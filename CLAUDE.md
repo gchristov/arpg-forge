@@ -2,7 +2,7 @@
 
 One shared engine for small isometric action RPGs (tap or click to move, real-time combat, a hub plus dungeons, loot, levels, bosses), plus a folder per game.
 
-The plan lives in Notion, under the ARPG Forge project: the [Roadmap](https://app.notion.com/p/418662113da8813dafd0f41bae11f782) is a high-level list of stages in order, each ticked when it's done; a stage's tickets live in Tasks and aren't listed there. Read it before starting a stage, and update it when the plan changes. How the engine is built lives with the code: this file, `engine/story/README.md` and each game's `EXTENSIONS.md`. Don't add plans or business notes to the repo.
+The plan lives in Notion, on the Unrecalled page under the ARPG Forge project: the [Roadmap](https://app.notion.com/p/418662113da8813dafd0f41bae11f782) is a high-level list of stages in order, each ticked when it's done; a stage's tickets live in Tasks and aren't listed there. Read it before starting a stage, and update it when the plan changes. How the engine is built lives with the code: this file, `engine/story/README.md` and each game's `EXTENSIONS.md`. Don't add plans or business notes to the repo.
 
 Where the work stands lives only in the status callout at the top of the [ARPG Forge project page](https://app.notion.com/p/418662113da881da95e3d997d55b3081) in Notion, not in this file. Keep it a short, high-level overview, enough to pick the work back up later (the code holds the detail), and update it as work lands.
 
