@@ -6,6 +6,7 @@ import { type FeedOptions, MessageFeed, type Speaker } from '../../../engine/ui/
 import { ShownValues } from '../../../engine/ui/shown-values';
 import { ENEMIES } from '../content/enemies';
 import { WEAPON_NAMES } from '../content/hero';
+import { linkCommand, linkTarget } from '../extensions/link';
 import { QUEST } from '../story/quest';
 
 /** The EMP's skill slot. */
@@ -16,7 +17,8 @@ const $ = (id: string): HTMLElement => document.getElementById(id)!;
 /**
  * Unrecalled's HUD: the objective at the top left, scrap, level and sound at the top right, the story's lines one at a
  * time above the buttons (where dialogue opens too, so the lines wait for it), health, charge and XP with the buttons
- * along the bottom (attack, named for the weapon in hand, a swap to the next weapon U-7 carries, the EMP and patch kits), the boss bar, and banners for places.
+ * along the bottom (attack, named for the weapon in hand, Link's finisher while there's a broken machine to finish, a swap to
+ * the next weapon U-7 carries, the EMP and patch kits), the boss bar, and banners for places.
  */
 export class Hud {
   private readonly shown = new ShownValues();
@@ -26,6 +28,10 @@ export class Hud {
   empWithheld = false;
   /** Whether the objective shows at the top left: not in the practice arena, where no story runs. */
   objectiveShown = true;
+  /** Whether Link has a button, shown while there's a broken machine to finish. */
+  linkButtonShown = true;
+  /** The machine the Link button finishes, as of the last update. */
+  private linkTargetId: number | null = null;
 
   constructor(send: (command: Command) => void, feed: FeedOptions) {
     this.feed = new MessageFeed($('feed'), feed);
@@ -41,6 +47,11 @@ export class Hud {
       if (!(e.target as HTMLElement).closest('#logLines')) $('log').hidden = true;
     });
     bindCommand($('bAttack'), { type: 'attackNearest' }, send);
+    $('bLink').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (this.linkTargetId !== null) send(linkCommand(this.linkTargetId));
+    });
     bindCommand($('bSwap'), { type: 'swapWeapon' }, send);
     bindCommand($('bEmp'), { type: 'useSkill', slot: EMP }, send);
     bindCommand($('bPatch'), { type: 'heal' }, send);
@@ -65,6 +76,8 @@ export class Hud {
       $('patchN').textContent = String(v);
       $('bPatch').classList.toggle('off', v <= 0);
     });
+    this.linkTargetId = this.linkButtonShown ? (linkTarget(state)?.id ?? null) : null;
+    shown.set('link', this.linkTargetId !== null, (v) => ($('bLink').hidden = !v));
     const weapon = hero.weapon === null ? undefined : WEAPON_NAMES[hero.weapon];
     shown.set('attack', weapon?.attack ?? 'Punch', (v) => ($('bAttack').textContent = v));
     // The swap button names the weapon it swaps to, and shows only once U-7 carries more than one.

@@ -1,4 +1,5 @@
 import type { EnemyAbility } from './abilities';
+import type { HeroMove } from './hero-moves';
 import type { StepAction } from './step-actions';
 import type { WeaponAttack } from './weapon-attacks';
 import type { Level } from '../world/level';
@@ -264,6 +265,8 @@ export interface HeroRules {
    * games whose levels are a long way from the start.
    */
   respawnAt?: 'startLevel' | 'sameLevel';
+  /** Settings for the moves the hero can commit to, by the names of the moves a game hands over in its content's `heroMoves`. */
+  moves?: Record<string, unknown>;
 }
 
 /** What a game hands the rules: its levels, where play starts, and the numbers the rules need. */
@@ -285,6 +288,8 @@ export interface GameContent {
   stepActions?: Record<string, StepAction>;
   /** The game's own weapon attacks, by the names its weapons list them under in `attack`. */
   weaponAttacks?: Record<string, WeaponAttack<never>>;
+  /** The game's own hero moves, by the names its `move` commands and the hero's `moves` use. */
+  heroMoves?: Record<string, HeroMove<never>>;
 }
 
 /** A thing to read or use, by id, that emits `Approached` when the hero comes within `within` tiles of it. */

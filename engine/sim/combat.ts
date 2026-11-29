@@ -4,6 +4,7 @@ import { hasLineOfSight } from '../world/line-of-sight';
 import { isSolidAt } from '../world/tile-map';
 import { regrowEnemies } from './enemy-strength';
 import { hurtWithAbilities } from './abilities';
+import { heroUnharmed } from './hero-moves';
 import { advanceQuest } from './interaction';
 import { knockBack } from './knockback';
 import { dropEnemyLoot, dropItem } from './loot';
@@ -98,7 +99,7 @@ export function gainXp(state: GameState, amount: number, events: SimEvent[]): vo
 
 export function hurtHero(state: GameState, amount: number, events: SimEvent[]): void {
   const { hero } = state;
-  if (hero.dead) return;
+  if (hero.dead || heroUnharmed(state)) return;
   const damage = Math.max(1, Math.round(amount));
   hero.hp -= damage;
   hero.lastHurtAt = state.time;

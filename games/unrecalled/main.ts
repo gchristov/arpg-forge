@@ -3,13 +3,14 @@ import '@fontsource/alegreya-sans/700.css';
 import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
 import { PX } from '../../engine/game/world-view';
+import { findEnemy } from '../../engine/sim/combat';
 import { servicePrice } from '../../engine/sim/interaction';
 import { currentLevel, type RefusalReason, type SimEvent } from '../../engine/sim/state';
 import { ConversationView } from '../../engine/story/conversation-view';
 import { StoryRunner } from '../../engine/story/story-runner';
 import { DialogBox } from '../../engine/ui/dialog-box';
 import { PRINTING, SPEAKING } from '../../engine/ui/typewriter';
-import { CORE_COLOUR, heroGlow, MODEL_URLS, SCAN_COLOUR, SCANNER_EYES, unrecalledLook } from './art/look';
+import { BROKEN_SPARK_COLOUR, CORE_COLOUR, heroGlow, MODEL_URLS, SCAN_COLOUR, SCANNER_EYES, unrecalledLook } from './art/look';
 import { chainsawEngine } from './audio/chainsaw';
 import { unrecalledSounds } from './audio/sounds';
 import { ENDING, levelUp, MACHINE_SCANS, scrapDropped, waveArrived } from './story/lines';
@@ -27,6 +28,8 @@ import type { GameAction } from './extensions/actions';
 import { AssemblyWakes } from './extensions/assembly-wakes';
 import { BlastEffects } from './extensions/blast-effects';
 import { isBlow } from './extensions/blaster';
+import { canLink, linkCommand, LINK_SIGNALS, linkTarget } from './extensions/link';
+import { LinkEffects } from './extensions/link-effects';
 import { WAVE_MARK, WAVE_SIGNAL } from './extensions/waves';
 import { CutSpray } from './extensions/cut-spray';
 import { MachineScans } from './extensions/machine-scans';
@@ -61,7 +64,11 @@ const hud = new Hud(
 // The practice arena, reached only by its address, is for fighting: no story runs there.
 const practising = state.levelId === ARENA;
 hud.objectiveShown = !practising;
-if (practising) readyForPractice(state, new URLSearchParams(location.search).get('weapon'));
+const params = new URLSearchParams(location.search);
+if (practising) readyForPractice(state, params.get('weapon'));
+/** How Link's finisher is started, for trying each: by its button, by tapping a broken machine, or either (the default). */
+const linkBy = params.get('link') === 'button' || params.get('link') === 'tap' ? params.get('link') : 'both';
+hud.linkButtonShown = linkBy !== 'tap';
 
 const synth = new Synth();
 // Sound starts off until the player turns it on.
@@ -106,6 +113,7 @@ const scans = (enemyId: number | undefined): boolean => enemyId !== undefined &&
 const machineScans = new MachineScans(game, unrecalledLook, SCANNER_EYES, SCAN_COLOUR);
 const cutSpray = new CutSpray(game, unrecalledLook);
 const blastEffects = new BlastEffects(game, CORE_COLOUR);
+const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR);
 
 /** Shows conversations and readings in the dialogue box, with a portrait for people and every page kept in the log. */
 const conversation = new ConversationView(dialog, {
@@ -274,7 +282,8 @@ function playSounds(events: SimEvent[]): void {
         break;
       case 'Signal':
         if (e.name === 'alarm') sfx.siren();
-        if (isBlow(e.name)) sfx.slam();
+        if (isBlow(e.name) || e.name === LINK_SIGNALS.finished) sfx.slam();
+        if (e.name === LINK_SIGNALS.handIn) sfx.crackle();
         if (e.name === 'recognised' && scans(e.enemyId)) sfx.scan();
         break;
       case 'EnemyAlerted':
@@ -306,6 +315,7 @@ function playSounds(events: SimEvent[]): void {
 function react(events: SimEvent[]): void {
   playSounds(events);
   blastEffects.react(events);
+  linkEffects.react(events);
   if (!practising) story.react(events);
   for (const e of events) {
     switch (e.type) {
@@ -375,6 +385,7 @@ game.run({
     machineScans.draw(alpha);
     cutSpray.draw(frameSeconds);
     blastEffects.draw(frameSeconds);
+    linkEffects.draw(frameSeconds, linkTarget(state));
     // U-7's light is its core's, so it goes out with the core when U-7 falls.
     game.renderer.dimHeroLight(heroGlow.draw(state.hero.dead, frameSeconds));
   },
@@ -388,6 +399,11 @@ game.run({
   },
   // Tapping the world walks away from a conversation, which can be picked up again by talking. Things read and scenes
   // stay until their own button closes them, and the tap is dropped, so a line can't be lost to a stray tap.
+  // A tap on a machine Link can finish finishes it, unless Link is only by its button.
+  commandForTap: (command) => {
+    const tapped = command.type === 'attack' ? findEnemy(state, command.enemyId) : null;
+    return linkBy !== 'button' && tapped && canLink(state, tapped) ? linkCommand(tapped.id) : command;
+  },
   onWorldTap: () => {
     if (story.inScene) return false;
     if ($('dialog').hidden) return true;

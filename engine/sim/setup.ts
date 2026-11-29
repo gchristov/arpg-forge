@@ -1,4 +1,5 @@
 import { useAbilities } from './abilities';
+import { useHeroMoves } from './hero-moves';
 import { useStepActions } from './step-actions';
 import { useWeaponAttacks } from './weapon-attacks';
 import { createRng } from '../core/rng';
@@ -15,6 +16,7 @@ export function createGameState(content: GameContent, seed: number, startLevel =
   useAbilities(content.abilities);
   useStepActions(content.stepActions);
   useWeaponAttacks(content.weaponAttacks);
+  useHeroMoves(content.heroMoves);
   const state: GameState = {
     rng: createRng(seed),
     time: 0,
@@ -71,7 +73,7 @@ function newHero(rules: HeroRules): Hero {
     attackCooldown: 0, skillCooldowns: rules.skills.map(() => 0), swing: -1, struck: true, engagedId: null, attackMemory: {}, weapon: rules.startingWeapon ?? null,
     weapons: rules.startingWeapon ? [rules.startingWeapon] : [],
     lastHurtAt: -Infinity, dead: false, targetId: null, repathTimer: 0,
-    interact: null, meleeUpgrades: 0,
+    interact: null, meleeUpgrades: 0, move: null,
   };
 }
 

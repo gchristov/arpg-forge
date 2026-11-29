@@ -98,6 +98,7 @@ function advanceTransition(state: GameState, dt: number, events: SimEvent[]): vo
   hero.path = null;
   hero.targetId = null;
   hero.interact = null;
+  hero.move = null;
   hero.moving = false;
   state.projectiles.length = 0;
   state.telegraphs.length = 0;
