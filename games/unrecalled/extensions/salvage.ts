@@ -23,12 +23,13 @@ export interface WreckRules {
 
 /**
  * Salvaging a wreck with Link: one carrying a part within `range` tiles of U-7 (past both their edges) and in sight.
- * U-7 walks up to it, for at most `approachSeconds`, until within `reach`, then holds its hand in it for `seconds` and
- * takes the part. Any command, such as walking away, stops it; hits don't, but they still hurt.
+ * U-7 dashes up to it at `dash` times its speed, for at most `approachSeconds`, until within `reach`, then holds its
+ * hand in it for `seconds` and takes the part. Any command, such as walking away, stops it; hits don't, but they still hurt.
  */
 export interface SalvageSettings {
   range: number;
   reach: number;
+  dash: number;
   approachSeconds: number;
   seconds: number;
 }
@@ -137,7 +138,7 @@ export const SALVAGE: HeroMove<SalvageSettings> = {
       memory.approaching! -= dt;
       if (d - hero.r - target.r > settings.reach) {
         if (memory.approaching! <= 0) return true;
-        steerTowards(currentLevel(state).level.map, hero, target.x, target.y, hero.speed, dt);
+        steerTowards(currentLevel(state).level.map, hero, target.x, target.y, hero.speed * settings.dash, dt);
         hero.moving = true;
         return false;
       }

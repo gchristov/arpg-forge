@@ -88,8 +88,8 @@ export const HERO: HeroRules = {
   // lunge and just over half a second with U-7's hand in its core.
   moves: {
     link: { brokenBelow: 0.25, range: 3, lunge: 3.5, reach: 0.15, lungeSeconds: 0.8, seconds: 0.6, heal: 6 } satisfies LinkSettings,
-    // Salvage: a wreck's part comes out after a second and a half with U-7's hand in it, from a few tiles off.
-    salvage: { range: 3, reach: 0.2, approachSeconds: 2, seconds: 1.5 } satisfies SalvageSettings,
+    // Salvage: U-7 dashes to a wreck a few tiles off, and its part comes out as quickly as a finisher's.
+    salvage: { range: 3, reach: 0.2, dash: 2.5, approachSeconds: 1, seconds: 0.6 } satisfies SalvageSettings,
   },
   // The Foundry is four floors deep; getting back up at the floor's entrance keeps a death from costing the walk down.
   respawnAt: 'sameLevel',

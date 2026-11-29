@@ -9,7 +9,7 @@ import { linkAction } from './link-target';
 import { carriesPart, SALVAGE, SALVAGE_SIGNALS, salvageCommand, salvageTarget, wrecks, type SalvageSettings } from './salvage';
 
 const LINK_SETTINGS: LinkSettings = { brokenBelow: 0.25, range: 3, lunge: 3.5, reach: 0.15, lungeSeconds: 0.8, seconds: 0.6, heal: 6 };
-const SALVAGE_SETTINGS: SalvageSettings = { range: 3, reach: 0.2, approachSeconds: 2, seconds: 1.5 };
+const SALVAGE_SETTINGS: SalvageSettings = { range: 3, reach: 0.2, dash: 2.5, approachSeconds: 1, seconds: 0.6 };
 
 /** An arena whose brutes always leave a claw in their wrecks and dummies never do, wrecks lasting 30 s, at most `most`. */
 function salvageArena(enemies: Array<{ kind: string; x: number; y: number }>, most = 15): GameState {
@@ -60,10 +60,10 @@ describe('salvage', () => {
     kill(state, 0);
     run(state, DT);
     expect(salvageTarget(state)).toBe(brute);
-    const started = run(state, 1, [salvageCommand(brute.id)]);
+    const started = run(state, 0.4, [salvageCommand(brute.id)]);
     expect(state.hero.x).toBeGreaterThan(6.5);
     expect(ofType(started, 'Signal').map((s) => s.name)).toEqual([SALVAGE_SIGNALS.started]);
-    const taken = run(state, 1.5);
+    const taken = run(state, 0.6);
     expect(ofType(taken, 'Signal').map((s) => s.name)).toEqual([SALVAGE_SIGNALS.taken]);
     expect(carriesPart(brute)).toBe(false);
     expect(state.hero.move).toBeNull();
@@ -74,7 +74,7 @@ describe('salvage', () => {
     const brute = currentLevel(state).enemies[0]!;
     kill(state, 0);
     run(state, DT);
-    run(state, 0.5, [salvageCommand(brute.id)]);
+    run(state, 0.2, [salvageCommand(brute.id)]);
     hurtHero(state, 10, []);
     expect(state.hero.hp).toBe(state.hero.maxHp - 10);
     const after = run(state, 2, [{ type: 'walk', x: 1.5, y: 5.5 }]);
