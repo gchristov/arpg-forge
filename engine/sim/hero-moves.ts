@@ -23,7 +23,10 @@ export interface HeroMove<Settings = never> {
   begin(turn: HeroMoveTurn<Settings>): boolean;
   /** Each step while the move runs: whether it's done. */
   update(turn: HeroMoveTurn<Settings> & { dt: number }): boolean;
-  /** What a command given while the move runs does: dropped (`ignore`, the default) or ending the move, then obeyed (`cancel`). */
+  /**
+   * What a command given while the move runs does: it's dropped (`ignore`, the default), or it ends the move and is
+   * then obeyed (`cancel`).
+   */
   commands?: 'ignore' | 'cancel';
   /** Whether nothing can hurt the hero while the move runs. */
   unharmed?: boolean;
