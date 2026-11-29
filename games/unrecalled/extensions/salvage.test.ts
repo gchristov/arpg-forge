@@ -6,6 +6,7 @@ import { LINK, linkCommand, type LinkSettings } from './link';
 import { linkAction } from './link-target';
 import { carriesPart, SALVAGE, SALVAGE_SIGNALS, salvageCommand, salvageTarget, WRECK, type SalvageSettings } from './salvage';
 import { unrecalledStep, unrecalledStepWith } from '../step';
+import { newUnrecalledData } from './unrecalled-state';
 
 /** Runs Unrecalled's own rules, which sound its alarms and leave its wrecks. */
 const play = (...[state, seconds, commands]: Parameters<typeof run>) => run(state, seconds, commands, unrecalledStep);
@@ -24,6 +25,7 @@ function salvageArena(enemies: Array<{ kind: string; x: number; y: number }>): G
     brute: { ...TEST_ENEMIES.brute!, speed: 0, abilities: { wreck: { part: 'claw', chance: 1 } } },
     dummy: { ...TEST_ENEMIES.dummy!, abilities: { wreck: { part: 'claw', chance: 0 } } },
   };
+  state.game = newUnrecalledData();
   return state;
 }
 

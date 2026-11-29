@@ -10,6 +10,7 @@ import { BLAST } from '../extensions/blaster';
 import { CUT } from '../extensions/cutting';
 import { LINK } from '../extensions/link';
 import { SALVAGE, WRECK } from '../extensions/salvage';
+import { newUnrecalledData } from '../extensions/unrecalled-state';
 import { ENEMIES } from './enemies';
 import { HERO } from './hero';
 import { NPCS } from '../story/people';
@@ -34,6 +35,7 @@ export function unrecalledContent(): GameContent {
     watch: watchFor(RULES),
     brains: { calm: CALM },
     abilities: { wreck: WRECK },
+    newGame: newUnrecalledData,
     stepActions: STEP_ACTIONS,
     weaponAttacks: { cut: CUT, blast: BLAST },
     heroMoves: { link: LINK, salvage: SALVAGE },

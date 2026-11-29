@@ -48,6 +48,12 @@ const MARK_ABOVE = 0.6;
  */
 const GOAL_NEAR = { doorway: 1.5, actor: 4 };
 
+/** The marks a game has set on the hero's level, by name, which its lights and mood wait for, such as an alarm. */
+export type LevelMarks = (state: GameState) => Readonly<Record<string, unknown>>;
+
+const NO_MARKS: Readonly<Record<string, unknown>> = {};
+export const noMarks: LevelMarks = () => NO_MARKS;
+
 /**
  * Draws the game state each frame and shows the rules' events in the world: actors and their animations, health
  * bars, lights, projectiles, markers, hit flashes, screen shake, explosions and moving between levels. Everything a
@@ -79,6 +85,7 @@ export class WorldView {
     private readonly labels: WorldLabels,
     private readonly fade: ScreenFade,
     private readonly project: Project,
+    private readonly marksOf: LevelMarks,
   ) {
     const { guide } = look.effects;
     this.guideColours = guide ? { arrow: cssColour(guide.arrow), name: cssColour(guide.name) } : null;
@@ -218,7 +225,7 @@ export class WorldView {
         renderer.glow(lerp(e.prevX, e.x, alpha), lerp(e.prevY, e.y, alpha), 2.2, look.effects.bossLight, 0.6 * this.sight.of(e.id));
       }
     }
-    renderer.showLevelMemory(ls.memory);
+    renderer.showLevelMarks(this.marksOf(state));
     if (look.effects.lightning !== undefined) this.crackleProjectiles(alpha, look.effects.lightning);
     renderer.effects.showProjectiles(state.projectiles, alpha);
     renderer.effects.showTelegraphs(state.telegraphs);

@@ -11,7 +11,7 @@ import { stepIndex } from '../../engine/sim/story-steps';
 import { ARENA_WAVES, readyForPractice } from './levels/arena';
 import { BLOW_SIGNALS, isBlow, type BlastSettings } from './extensions/blaster';
 import { FLOOR_ORDER } from './levels/foundry';
-import { WAVE_MARK, WAVE_SIGNAL } from './extensions/waves';
+import { WAVE_SIGNAL, waveOn } from './extensions/waves';
 import { unrecalledStep } from './step';
 
 const DT = 1 / 60;
@@ -208,7 +208,7 @@ describe('Unrecalled scenarios', () => {
     for (const e of first) e.dead = true;
     expect(waveIn(ARENA_WAVES.pause + 0.1)).toBe(1);
     const second = currentLevel(state).enemies.filter((e) => !e.dead);
-    expect(currentLevel(state).memory[WAVE_MARK]).toBe(2);
+    expect(waveOn(state, state.levelId)).toBe(2);
     expect(Math.min(...second.map((e) => e.strength))).toBeGreaterThan(Math.max(...first.map((e) => e.strength)));
   });
 

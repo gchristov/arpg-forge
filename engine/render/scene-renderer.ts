@@ -90,8 +90,8 @@ export class SceneRenderer {
   private levelLights: LevelLight[] = [];
   /** Each building's windows that start dark, by its index in the level's structures. */
   private readonly darkWindows = new Map<number, StoreyWindows[]>();
-  /** What the shown level's extensions keep, whose marks switch on the lights waiting for them. */
-  private levelMemory: Readonly<Record<string, number>> = {};
+  /** The marks the game has set on the shown level, which switch on the lights waiting for them. */
+  private levelMarks: Readonly<Record<string, unknown>> = {};
   /** Whether the air is the mood's `ambientWhen` colour. */
   private ambientSwitched = false;
   private mood: Mood | null = null;
@@ -193,7 +193,7 @@ export class SceneRenderer {
 
     const mood = this.look.mood(level.id);
     this.mood = mood;
-    this.levelMemory = {};
+    this.levelMarks = {};
     this.ambientSwitched = false;
     this.scene.background = new THREE.Color(mood.background);
     this.scene.environmentIntensity = mood.reflections ?? 0;
@@ -488,11 +488,11 @@ export class SceneRenderer {
     this.moon.target.position.copy(this.target);
   }
 
-  /** Lights the level's lights whose mark is set in its memory, and turns its air to the mood's colour for its mark. */
-  showLevelMemory(memory: Readonly<Record<string, number>>): void {
-    this.levelMemory = memory;
+  /** Lights the level's lights whose mark is set, and turns its air to the mood's colour for its mark. */
+  showLevelMarks(marks: Readonly<Record<string, unknown>>): void {
+    this.levelMarks = marks;
     const when = this.mood?.ambientWhen;
-    if (!when || Boolean(memory[when.mark]) === this.ambientSwitched) return;
+    if (!when || Boolean(marks[when.mark]) === this.ambientSwitched) return;
     this.ambientSwitched = !this.ambientSwitched;
     this.ambient.color.set(this.ambientSwitched ? when.colour : this.mood!.ambient);
   }
@@ -506,7 +506,7 @@ export class SceneRenderer {
   private updateLightMap(seconds: number): void {
     this.lightMap.begin();
     for (const l of this.levelLights) {
-      if (l.onlyWhen !== undefined && !this.levelMemory[l.onlyWhen]) continue;
+      if (l.onlyWhen !== undefined && !this.levelMarks[l.onlyWhen]) continue;
       const flicker = l.flicker
         ? 1 + Math.sin(seconds * 9 + l.seed) * 0.06 * l.flicker + Math.sin(seconds * 23 + l.seed * 3) * 0.04 * l.flicker
         : 1;
