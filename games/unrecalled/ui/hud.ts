@@ -1,5 +1,5 @@
-import { reached } from '../../../engine/sim/story-steps';
-import { currentLevel, type Command, type GameState } from '../../../engine/sim/state';
+import { reached } from '../rules/story-steps';
+import { currentLevel, type Command, type GameState } from '../rules/state';
 import { Banner } from '../../../engine/ui/banner';
 import { bindCommand } from '../../../engine/ui/command-button';
 import { type FeedOptions, MessageFeed, type Speaker } from '../../../engine/ui/message-feed';

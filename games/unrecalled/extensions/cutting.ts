@@ -1,9 +1,9 @@
 import { chance, range } from '../../../engine/core/rng';
-import { findEnemy, hurtEnemy } from '../../../engine/sim/combat';
-import type { Enemy, SimEvent } from '../../../engine/sim/state';
-import { swingAtNothing } from '../../../engine/sim/hero';
-import { closeInOn, engage, hasTarget, inReach, type WeaponAttack, type WeaponAttackTurnOn } from '../../../engine/sim/weapon-attacks';
-import { meleeOf } from '../../../engine/sim/weapons';
+import { findEnemy, hurtEnemy } from '../rules/combat';
+import type { Enemy, SimEvent } from '../rules/state';
+import { swingAtNothing } from '../rules/hero';
+import { closeInOn, engage, hasTarget, inReach, type WeaponAttack, type WeaponAttackTurnOn } from '../rules/weapon-attacks';
+import { meleeOf } from '../rules/weapons';
 import { goForNextDowned } from './downed';
 
 /**

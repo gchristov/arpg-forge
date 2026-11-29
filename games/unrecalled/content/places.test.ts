@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGameState } from '../../../engine/sim/setup';
+import { createGameState } from '../rules/setup';
 import { TOWN_WIDTH } from '../levels/rustbelt';
 import { placeOf, WOODS } from './places';
 import { unrecalledContent } from './world';

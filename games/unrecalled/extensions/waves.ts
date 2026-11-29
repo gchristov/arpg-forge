@@ -1,7 +1,7 @@
 import { dist } from '../../../engine/core/math';
 import { pick, range } from '../../../engine/core/rng';
-import { makeEnemy } from '../../../engine/sim/spawning';
-import { currentLevel, type GameState, type LevelState, type SimEvent } from '../../../engine/sim/state';
+import { makeEnemy } from '../rules/spawning';
+import { currentLevel, type GameState, type LevelState, type SimEvent } from '../rules/state';
 import { isBlocked } from '../../../engine/world/collision';
 import { unrecalled } from './unrecalled-state';
 

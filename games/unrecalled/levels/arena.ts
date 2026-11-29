@@ -1,9 +1,9 @@
-import type { LevelContent } from '../../../engine/sim/content';
-import { roomFromRows, type RoomKey } from '../../../engine/sim/rooms';
-import { jumpToStep } from '../../../engine/sim/shortcuts';
-import type { GameState } from '../../../engine/sim/state';
-import { stepIndex } from '../../../engine/sim/story-steps';
-import { carry } from '../../../engine/sim/weapons';
+import type { LevelContent } from '../rules/content';
+import { roomFromRows, type RoomKey } from '../rules/rooms';
+import { jumpToStep } from '../rules/shortcuts';
+import type { GameState } from '../rules/state';
+import { stepIndex } from '../rules/story-steps';
+import { carry } from '../rules/weapons';
 import { Ground, Prop } from '../content/tiles';
 import type { WaveSettings } from '../extensions/waves';
 

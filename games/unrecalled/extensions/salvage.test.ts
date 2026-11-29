@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { damageEnemy, hurtHero } from '../../../engine/sim/combat';
-import { currentLevel, type GameState } from '../../../engine/sim/state';
-import { arena, DT, ofType, OPEN_ROOM, run, TEST_ENEMIES, TEST_HERO, withBehaviours } from '../../../engine/sim/testing';
+import { damageEnemy, hurtHero } from '../rules/combat';
+import { currentLevel, type GameState } from '../rules/state';
+import { arena, DT, ofType, OPEN_ROOM, run, TEST_ENEMIES, TEST_HERO, withBehaviours } from '../rules/testing';
 import { LINK, linkCommand, type LinkSettings } from './link';
 import { linkAction } from './link-target';
 import { carriesPart, SALVAGE, SALVAGE_SIGNALS, salvageCommand, salvageTarget, WRECK, type SalvageSettings } from './salvage';

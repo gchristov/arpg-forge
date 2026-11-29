@@ -3,9 +3,9 @@ import '@fontsource/alegreya-sans/700.css';
 import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
 import { PX } from '../../engine/game/world-view';
-import { findEnemy } from '../../engine/sim/combat';
-import { servicePrice } from '../../engine/sim/interaction';
-import { currentLevel, type RefusalReason, type SimEvent } from '../../engine/sim/state';
+import { findEnemy } from './rules/combat';
+import { servicePrice } from './rules/interaction';
+import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
 import { ConversationView } from '../../engine/story/conversation-view';
 import { StoryRunner } from '../../engine/story/story-runner';
 import { DialogBox } from '../../engine/ui/dialog-box';
@@ -38,6 +38,8 @@ import { CutSpray } from './extensions/cut-spray';
 import { MachineScans } from './extensions/machine-scans';
 import { Hud } from './ui/hud';
 import { Portraits } from './ui/portraits';
+import { createGameState } from './rules/setup';
+import { jumpToStep, removeEnemies } from './rules/shortcuts';
 import { unrecalledStep } from './step';
 
 const game = new Game({
@@ -46,7 +48,7 @@ const game = new Game({
   content: unrecalledContent(),
   look: unrecalledLook,
   models: MODEL_URLS,
-  step: unrecalledStep,
+  rules: { newState: createGameState, step: unrecalledStep, jumpToStep, removeEnemies },
   levelMarks: alarmMarks,
   // Close up, a building fills much of the screen, so a tap on it is more often meant as a walk past it.
   buildingsEnterOnTap: false,

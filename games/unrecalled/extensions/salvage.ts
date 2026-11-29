@@ -1,9 +1,9 @@
 import { chance } from '../../../engine/core/rng';
 import { dist } from '../../../engine/core/math';
-import type { EnemyAbility } from '../../../engine/sim/abilities';
-import type { HeroMove } from '../../../engine/sim/hero-moves';
-import { currentLevel, type Command, type Enemy, type GameState } from '../../../engine/sim/state';
-import { steerTowards } from '../../../engine/sim/walking';
+import type { EnemyAbility } from '../rules/abilities';
+import type { HeroMove } from '../rules/hero-moves';
+import { currentLevel, type Command, type Enemy, type GameState } from '../rules/state';
+import { steerTowards } from '../rules/walking';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 
 /** What a kind of machine leaves in its wreck: the part, by its id, and the chance its wreck has one. */

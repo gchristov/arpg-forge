@@ -1,4 +1,4 @@
-import type { EnemyType } from '../../../engine/sim/content';
+import type { EnemyType } from '../rules/content';
 import type { WreckSettings } from '../extensions/salvage';
 
 export interface UnrecalledEnemy extends EnemyType {

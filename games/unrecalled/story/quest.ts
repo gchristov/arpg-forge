@@ -1,5 +1,5 @@
-import type { QuestStep } from '../../../engine/sim/content';
-import { stepNumbers } from '../../../engine/sim/story-steps';
+import type { QuestStep } from '../rules/content';
+import { stepNumbers } from '../rules/story-steps';
 // Typed, so a misspelt step action is an error in the editor.
 import type { StepActionName } from '../extensions/calm-machines';
 

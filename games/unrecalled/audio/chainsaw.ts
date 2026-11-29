@@ -1,5 +1,5 @@
 import type { Synth } from '../../../engine/audio/synth';
-import { currentLevel, type GameState } from '../../../engine/sim/state';
+import { currentLevel, type GameState } from '../rules/state';
 
 /**
  * The chainsaw's engine, running while it's in U-7's hand: a low putter at rest, a little higher on the move, revving

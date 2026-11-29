@@ -1,6 +1,6 @@
 import type { Game } from '../../../engine/game/game';
 import type { Look } from '../../../engine/render/look';
-import { currentLevel } from '../../../engine/sim/state';
+import { currentLevel } from '../rules/state';
 
 /** The screen rumbles this strongly while U-7 cuts, under the jolt of being hit, and this much harder into a machine that's down. */
 const CUT_RUMBLE = 0.1;

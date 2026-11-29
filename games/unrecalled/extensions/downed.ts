@@ -1,7 +1,7 @@
 import { dist } from '../../../engine/core/math';
-import { findEnemy } from '../../../engine/sim/combat';
-import { currentLevel, type Enemy, type GameState, type SimEvent } from '../../../engine/sim/state';
-import { attacksItsOwnWay } from '../../../engine/sim/weapon-attacks';
+import { findEnemy } from '../rules/combat';
+import { currentLevel, type Enemy, type GameState, type SimEvent } from '../rules/state';
+import { attacksItsOwnWay } from '../rules/weapon-attacks';
 
 /** How far round U-7 it looks for the next machine that's down (stunned, as by the EMP). */
 const NEXT_DOWNED_RANGE = 6;

@@ -1,5 +1,5 @@
 import type { Game } from '../../../engine/game/game';
-import { currentLevel, type SimEvent } from '../../../engine/sim/state';
+import { currentLevel, type SimEvent } from '../rules/state';
 import { BLOW_SIGNALS } from './blaster';
 import { ForkedLightning } from './forked-lightning';
 

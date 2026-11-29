@@ -1,5 +1,5 @@
 import { valueNoise } from '../../../engine/core/math';
-import type { LevelContent } from '../../../engine/sim/content';
+import type { LevelContent } from '../rules/content';
 import { inBounds, setProp, setSolid, tileIndex } from '../../../engine/world/tile-map';
 import { TAG } from '../story/quest';
 import { Ground, Prop } from '../content/tiles';

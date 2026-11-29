@@ -1,5 +1,5 @@
-import type { LevelContent, NpcPlacement } from '../../../engine/sim/content';
-import { roomFromRows, type RoomKey } from '../../../engine/sim/rooms';
+import type { LevelContent, NpcPlacement } from '../rules/content';
+import { roomFromRows, type RoomKey } from '../rules/rooms';
 import { TAG, type StepId } from '../story/quest';
 import { Ground, Prop } from '../content/tiles';
 import { ALARM_MARK } from '../extensions/calm-machines';

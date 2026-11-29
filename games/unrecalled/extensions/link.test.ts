@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { hurtHero } from '../../../engine/sim/combat';
-import { currentLevel, type GameState } from '../../../engine/sim/state';
-import { arena, DT, ofType, OPEN_ROOM, run, TEST_HERO, withBehaviours } from '../../../engine/sim/testing';
+import { hurtHero } from '../rules/combat';
+import { currentLevel, type GameState } from '../rules/state';
+import { arena, DT, ofType, OPEN_ROOM, run, TEST_HERO, withBehaviours } from '../rules/testing';
 import { isBroken, LINK, LINK_SIGNALS, linkCommand, linkTarget, type LinkSettings } from './link';
 
 const SETTINGS: LinkSettings = { brokenBelow: 0.25, range: 3, lunge: 3.5, reach: 0.15, lungeSeconds: 0.8, seconds: 0.6, heal: 6 };

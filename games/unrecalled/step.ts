@@ -1,8 +1,8 @@
-import { noticeApproaches } from '../../engine/sim/approach';
-import { moveEnemies, removeFadedEnemies } from '../../engine/sim/enemies';
-import { applyCommand, updateHeroMovement, updateHeroTimers } from '../../engine/sim/hero';
-import type { GameState, SimEvent, StepInput } from '../../engine/sim/state';
-import { advanceTransition, beginStep, enterPortalUnderHero, updateWorld, type Step } from '../../engine/sim/step';
+import { noticeApproaches } from './rules/approach';
+import { moveEnemies, removeFadedEnemies } from './rules/enemies';
+import { applyCommand, updateHeroMovement, updateHeroTimers } from './rules/hero';
+import type { GameState, SimEvent, StepInput } from './rules/state';
+import { advanceTransition, beginStep, enterPortalUnderHero, updateWorld, type Step } from './rules/step';
 import { soundAlarms } from './extensions/calm-machines';
 import { goForDownedAfterSkill } from './extensions/downed';
 import { wrecks, type WreckRules } from './extensions/salvage';

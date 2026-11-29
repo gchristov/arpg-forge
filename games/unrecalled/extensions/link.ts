@@ -1,8 +1,8 @@
 import { dist } from '../../../engine/core/math';
-import { damageEnemy, findEnemy } from '../../../engine/sim/combat';
-import type { HeroMove } from '../../../engine/sim/hero-moves';
-import { currentLevel, type Command, type Enemy, type GameState } from '../../../engine/sim/state';
-import { steerTowards } from '../../../engine/sim/walking';
+import { damageEnemy, findEnemy } from '../rules/combat';
+import type { HeroMove } from '../rules/hero-moves';
+import { currentLevel, type Command, type Enemy, type GameState } from '../rules/state';
+import { steerTowards } from '../rules/walking';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 
 /**
