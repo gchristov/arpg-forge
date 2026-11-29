@@ -33,7 +33,7 @@ const SHOT_LIFETIME = 1.2;
 const SHOT_OFFSET = 0.3;
 const SWING_SECONDS = 0.22;
 const COOLDOWN_VARIATION = 0.15;
-/** The dead are removed once their fade is over. */
+/** The dead are removed once their fade is over: this long after they've remained as long as a game keeps them. */
 const CORPSE_SECONDS = 1;
 
 export function updateEnemies(state: GameState, dt: number, events: SimEvent[]): void {
@@ -42,7 +42,7 @@ export function updateEnemies(state: GameState, dt: number, events: SimEvent[]):
   afterEnemiesWithAbilities(state, ls, events);
   for (let k = ls.enemies.length - 1; k >= 0; k--) {
     const e = ls.enemies[k]!;
-    if (e.dead && e.deadFor > CORPSE_SECONDS) ls.enemies.splice(k, 1);
+    if (e.dead && e.deadFor > e.remainsFor + CORPSE_SECONDS) ls.enemies.splice(k, 1);
   }
 }
 

@@ -149,4 +149,14 @@ describe('bodies', () => {
     const dummy = enemiesOf(state)[0]!;
     expect(dist(state.hero.x, state.hero.y, dummy.x, dummy.y)).toBeGreaterThan(0.5);
   });
+  it('keeps a fallen enemy for as long as a game says it remains, then removes it once it has faded', () => {
+    const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'dummy', x: 9.5, y: 5.5 }, { kind: 'dummy', x: 5.5, y: 9.5 }]);
+    const [kept, gone] = currentLevel(state).enemies;
+    kept!.dead = gone!.dead = true;
+    kept!.remainsFor = 3;
+    run(state, 2);
+    expect(currentLevel(state).enemies).toEqual([kept]);
+    run(state, 2.1);
+    expect(currentLevel(state).enemies).toEqual([]);
+  });
 });

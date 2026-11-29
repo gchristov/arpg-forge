@@ -82,7 +82,7 @@ export const LINK: HeroMove<LinkSettings> = {
   },
 
   update({ state, target, memory, settings, events, dt }) {
-    if (!target) return true;
+    if (!target || target.dead) return true;
     const { hero } = state;
     hold(target, settings);
     const d = dist(hero.x, hero.y, target.x, target.y) || 1;

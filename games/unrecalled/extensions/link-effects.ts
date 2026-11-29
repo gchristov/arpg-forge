@@ -3,6 +3,7 @@ import type { Game } from '../../../engine/game/game';
 import { currentLevel, type Enemy, type SimEvent } from '../../../engine/sim/state';
 import { ForkedLightning } from './forked-lightning';
 import { isBroken, LINK_MOVE, LINK_SIGNALS } from './link';
+import { carriesPart, SALVAGE_MOVE, SALVAGE_SIGNALS, salvageProgress } from './salvage';
 
 /** The hand Link reaches in with, by its bone's name, and how high on a machine its core is, in tiles. */
 const LINK_HAND = 'hand_l';
@@ -32,14 +33,25 @@ const HAND_LIGHT = 1.1;
 const HAND_SPARK_SECONDS = 0.12;
 /** How quickly the hand's glow comes up when a machine is marked and dies away when none is, a second. */
 const HAND_FADE_RATE = 8;
+/**
+ * A wreck with a part in it glints: about this often, in this colour, this big, and with this much light round it all
+ * the while. While it's salvaged, the ring round it closes in to this share of its size, showing how far along it is.
+ */
+const GLINT_SECONDS = 0.9;
+const GLINT_COLOUR = 0xfff0c0;
+const GLINT_SIZE = 0.35;
+const WRECK_GLOW = 0.35;
+const SALVAGED_RING = 0.45;
 
 /**
- * Draws Link (`link.ts`): sparks off the cores of broken machines; while there's one Link would finish, a ring round
- * it lit from below and U-7's left hand glowing bright in the same light, pulsing with it; a current between hand and
- * core while the hand is in; and a flash and a jolt as it goes in and as the machine dies.
+ * Draws Link (`link.ts`) and salvaging (`salvage.ts`): sparks off the cores of broken machines and glints off wrecks
+ * with a part in them; while there's one Link would finish or salvage, a ring round it lit from below and U-7's left
+ * hand glowing bright in the same light, pulsing with it; a current between hand and machine while the hand is in,
+ * the ring closing in as a wreck is salvaged; and a flash and a jolt as the hand goes in and as a machine dies.
  */
 export class LinkEffects {
   private untilSpark = 0;
+  private untilGlint = 0;
   private untilHandSpark = 0;
   private untilCurrent = 0;
   private time = 0;
@@ -67,7 +79,13 @@ export class LinkEffects {
     const { renderer, state } = this.game;
     for (const e of events) {
       if (e.type !== 'Signal') continue;
-      if (e.name === LINK_SIGNALS.handIn) {
+      if (e.name === SALVAGE_SIGNALS.started) {
+        renderer.effects.flash(e.x, e.y, 0.7, this.colour, 0.25);
+        renderer.playActor(String(state.hero.id), 'attack', 0.4, 'AimOneHanded');
+      } else if (e.name === SALVAGE_SIGNALS.taken) {
+        renderer.effects.flash(e.x, e.y, 1.2, GLINT_COLOUR, 0.35);
+        this.lightning.burst({ x: e.x, y: e.y, h: 0.2 }, this.colour, 0.25, 6, 0.8);
+      } else if (e.name === LINK_SIGNALS.handIn) {
         renderer.effects.flash(e.x, e.y, 1, this.colour, 0.3);
         this.lightning.burst({ x: e.x, y: e.y, h: CORE_HEIGHT }, this.colour, 0.25, 6, 1);
         renderer.shake(0.3);
@@ -81,21 +99,25 @@ export class LinkEffects {
     }
   }
 
-  /** Draws this frame's Link, `target` being the machine Link would finish now, or null. */
+  /** Draws this frame's Link, `target` being the machine or wreck Link would finish or salvage now, or null. */
   draw(frameSeconds: number, target: Enemy | null): void {
     this.time += frameSeconds;
     const { state, renderer } = this.game;
     const { hero } = state;
-    const linking = hero.move?.name === LINK_MOVE ? currentLevel(state).enemies.find((e) => e.id === hero.move!.targetId && !e.dead) : undefined;
+    const move = hero.move?.name === LINK_MOVE || hero.move?.name === SALVAGE_MOVE ? hero.move : null;
+    const linking = move ? currentLevel(state).enemies.find((e) => e.id === move.targetId) : undefined;
     this.sparkBroken(frameSeconds);
+    this.glintWrecks(frameSeconds);
     const marked = linking ?? target ?? undefined;
     const pulse = Math.sin(this.time * Math.PI * 2 * PULSE_HZ);
-    const inCore = linking !== undefined && (hero.move!.memory.lunging ?? 0) <= 0;
+    const salvaged = salvageProgress(state);
+    const inCore = move !== null && (move.name === LINK_MOVE ? (move.memory.lunging ?? 0) <= 0 : (salvaged ?? 0) > 0);
     this.drawHand(frameSeconds, marked, pulse, inCore);
     this.ring.visible = Boolean(marked);
     if (!marked) return;
     this.ring.position.set(marked.x, 0.03, marked.y);
-    this.ring.scale.setScalar(marked.r * RING_SPREAD * (1 + pulse * RING_PULSE));
+    const closing = salvaged === null ? 1 : 1 - salvaged * (1 - SALVAGED_RING);
+    this.ring.scale.setScalar(marked.r * RING_SPREAD * closing * (1 + pulse * RING_PULSE));
     renderer.glow(marked.x, marked.y, 1.4, this.colour, linking ? LINKED_GLOW : MARKED_GLOW);
     this.untilCurrent -= frameSeconds;
     if (!inCore || this.untilCurrent > 0) return;
@@ -135,6 +157,24 @@ export class LinkEffects {
     this.hand.x = hero.x + (dx / d) * HAND_AHEAD;
     this.hand.y = hero.y + (dy / d) * HAND_AHEAD;
     this.hand.h = HAND_HEIGHT;
+  }
+
+  /** A wreck with a part in it glints now and then, and is lit faintly all the while, so it's seen to be worth taking. */
+  private glintWrecks(frameSeconds: number): void {
+    const { state, renderer } = this.game;
+    this.untilGlint -= frameSeconds;
+    const glint = this.untilGlint <= 0;
+    if (glint) this.untilGlint = GLINT_SECONDS;
+    for (const e of currentLevel(state).enemies) {
+      if (!carriesPart(e)) continue;
+      renderer.glow(e.x, e.y, 0.9, GLINT_COLOUR, WRECK_GLOW);
+      if (!glint) continue;
+      const a = Math.random() * Math.PI * 2;
+      const x = e.x + Math.cos(a) * e.r * 0.5;
+      const y = e.y + Math.sin(a) * e.r * 0.5;
+      renderer.effects.flash(x, y, GLINT_SIZE, GLINT_COLOUR, 0.25);
+      this.lightning.crawl({ x, y, h: 0.25 }, 0.15, GLINT_COLOUR, 0.2, 2);
+    }
   }
 
   private sparkBroken(frameSeconds: number): void {
