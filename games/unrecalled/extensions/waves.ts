@@ -3,6 +3,7 @@ import { pick, range } from '../../../engine/core/rng';
 import { makeEnemy } from '../../../engine/sim/spawning';
 import { currentLevel, type GameState, type LevelState, type SimEvent } from '../../../engine/sim/state';
 import { isBlocked } from '../../../engine/world/collision';
+import { unrecalled } from './unrecalled-state';
 
 /**
  * Machines coming at U-7 in waves: once every machine on the level is down, the next wave arrives after `pause`
@@ -20,14 +21,14 @@ export interface WaveSettings {
   minHeroDistance: number;
 }
 
-/** The signal sent as a wave arrives, for the HUD; the level's memory holds its number under `WAVE_MARK`. */
+/** The signal sent as a wave arrives, for the HUD; `waveOn` gives its number. */
 export const WAVE_SIGNAL = 'waveArrived';
-export const WAVE_MARK = 'wave';
 /** How far round its gathering place a wave's machines are spread, and how far clear of walls each stands, in tiles. */
 const GATHER_SPREAD = 1.8;
 const WALL_CLEARANCE = 0.5;
-/** The level's memory holds the game time the next wave comes at under this. */
-const NEXT_WAVE_AT = 'nextWaveAt';
+
+/** The number of the wave last sent on this level, 0 before the first. */
+export const waveOn = (state: GameState, levelId: string): number => unrecalled(state).waves[levelId]?.wave ?? 0;
 
 /**
  * Sends waves on U-7's level if it's one of those in `byLevel`, by their ids, once a step after the machines have
@@ -43,16 +44,16 @@ export function waves(byLevel: Record<string, WaveSettings>): (state: GameState,
 
 function sendWave(state: GameState, level: LevelState, settings: WaveSettings, events: SimEvent[]): void {
   const { hero } = state;
-  const { memory } = level;
+  const soFar = (unrecalled(state).waves[level.level.id] ??= { wave: 0 });
   // The pause runs from the last machine falling, or from U-7 first being here.
-  if (hero.dead || level.enemies.some((e) => !e.dead) || memory[NEXT_WAVE_AT] === undefined) {
-    memory[NEXT_WAVE_AT] = state.time + settings.pause;
+  if (hero.dead || level.enemies.some((e) => !e.dead) || soFar.nextAt === undefined) {
+    soFar.nextAt = state.time + settings.pause;
     return;
   }
-  if (state.time < memory[NEXT_WAVE_AT]) return;
-  delete memory[NEXT_WAVE_AT];
-  const wave = (memory[WAVE_MARK] ?? 0) + 1;
-  memory[WAVE_MARK] = wave;
+  if (state.time < soFar.nextAt) return;
+  delete soFar.nextAt;
+  const wave = soFar.wave + 1;
+  soFar.wave = wave;
   const far = settings.points.filter((p) => dist(hero.x, hero.y, p.tx + 0.5, p.ty + 0.5) >= settings.minHeroDistance);
   const strength = level.enemyStrength * (1 + settings.strengthEachWave * (wave - 1));
   for (let g = 0; g < settings.groups + settings.moreEachWave * (wave - 1); g++) {

@@ -288,6 +288,8 @@ export interface GameContent {
   enemyGrowthPerHeroLevel?: number;
   /** Things to read or use whose approach the story listens for, and how near, in tiles, counts as approaching. */
   watch?: Watch[];
+  /** What the game keeps of its own at the start, as plain data a save can hold; its state's `game`. */
+  newGame?: () => unknown;
   /** The game's own enemy abilities, by the names its enemies list them under. */
   abilities?: Record<string, EnemyAbility<never>>;
   /** The game's own enemy brains, by the names its enemy kinds give in `brain`. */

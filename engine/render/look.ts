@@ -152,7 +152,7 @@ export interface Mood {
   background: number;
   ambient: number;
   ambientIntensity: number;
-  /** The ambient colour while the level's memory has this mark set, such as during a game's alarm, so the whole room shows it. */
+  /** The ambient colour while the game has this mark set on the level, such as during its alarm, so the whole room shows it. */
   ambientWhen?: { mark: string; colour: number };
   /**
    * How strongly surfaces reflect a plain, neutral room around them (0 to 1), so metal and gloss look as their models

@@ -162,8 +162,6 @@ export interface LevelState {
   readablePlacements: Readable[];
   /** Enemies the story hasn't brought in yet, each turning up once the quest reaches its `fromStep`. */
   storySpawns: EnemySpawn[];
-  /** What a game's extensions keep on the level, such as whether its alarm is sounding, starting empty. */
-  memory: Record<string, number>;
   camps: Camp[];
   campRespawns?: CampRespawns;
   campTimer: number;
@@ -197,6 +195,8 @@ export interface GameState {
     watch: Watch[];
   };
   behaviours: Behaviours;
+  /** What the game keeps of its own, as plain data, such as which floors' alarms are sounding: its content's `newGame`. */
+  game: unknown;
   /** Index of the current quest step. */
   quest: number;
   /** The story's flags that are set, by name: what the story remembers that isn't a step, such as "has gone down". */

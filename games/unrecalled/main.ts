@@ -32,7 +32,8 @@ import { canLink, linkCommand, LINK_SIGNALS } from './extensions/link';
 import { linkAction } from './extensions/link-target';
 import { partOf, salvageCommand, SALVAGE_SIGNALS, wreckAt } from './extensions/salvage';
 import { LinkEffects } from './extensions/link-effects';
-import { WAVE_MARK, WAVE_SIGNAL } from './extensions/waves';
+import { WAVE_SIGNAL, waveOn } from './extensions/waves';
+import { alarmMarks } from './extensions/calm-machines';
 import { CutSpray } from './extensions/cut-spray';
 import { MachineScans } from './extensions/machine-scans';
 import { Hud } from './ui/hud';
@@ -46,6 +47,7 @@ const game = new Game({
   look: unrecalledLook,
   models: MODEL_URLS,
   step: unrecalledStep,
+  levelMarks: alarmMarks,
   // Close up, a building fills much of the screen, so a tap on it is more often meant as a walk past it.
   buildingsEnterOnTap: false,
 });
@@ -343,7 +345,7 @@ function react(events: SimEvent[]): void {
           labels.text(e.x, e.y, 60 * PX * view.scaleOf(kind), `+ ${PART_NAMES[part ?? ''] ?? part}`, '#8ae8ff', 16);
         }
         if (e.name === WAVE_SIGNAL) {
-          const { title, subtitle } = waveArrived(currentLevel(state).memory[WAVE_MARK] ?? 1);
+          const { title, subtitle } = waveArrived(waveOn(state, state.levelId) || 1);
           hud.banner(title, subtitle, 1.5);
         }
         break;

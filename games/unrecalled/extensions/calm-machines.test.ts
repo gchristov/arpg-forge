@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { currentLevel, type GameState } from '../../../engine/sim/state';
 import { arena, ofType, OPEN_ROOM, run, withBehaviours } from '../../../engine/sim/testing';
 import { TAG } from '../story/quest';
-import { ALARM_MARK, CALM, STEP_ACTIONS } from './calm-machines';
+import { alarmSounding, CALM, STEP_ACTIONS } from './calm-machines';
+import { newUnrecalledData } from './unrecalled-state';
 import { unrecalledStep } from '../step';
 
 /** Runs Unrecalled's own rules, which sound its alarms and leave its wrecks. */
@@ -14,11 +15,12 @@ const WIDE = Array.from({ length: 6 }, () => '.'.repeat(40));
 function calmArena(...args: Parameters<typeof arena>): GameState {
   const state = withBehaviours(arena(...args), { brains: { calm: CALM }, stepActions: STEP_ACTIONS });
   state.rules.enemies = { ...state.rules.enemies, brute: { ...state.rules.enemies.brute!, brain: { calm: {} } } };
+  state.game = newUnrecalledData();
   return state;
 }
 
 const machinesOf = (state: GameState) => currentLevel(state).enemies;
-const alarmed = (state: GameState) => Boolean(currentLevel(state).memory[ALARM_MARK]);
+const alarmed = (state: GameState) => alarmSounding(state, state.levelId);
 const signals = (events: ReturnType<typeof run>, name: string) => ofType(events, 'Signal').filter((s) => s.name === name);
 
 describe('calm machines', () => {
@@ -107,7 +109,7 @@ describe('the step actions', () => {
     raider!.hp = 1;
     const events = play(state, 1, [{ type: 'attack', enemyId: raider!.id }]);
     expect(state.quest).toBe(1);
-    expect([here.memory[ALARM_MARK], elsewhere.memory[ALARM_MARK]]).toEqual([1, 1]);
+    expect([alarmSounding(state, here.level.id), alarmSounding(state, elsewhere.level.id)]).toEqual([true, true]);
     expect(signals(events, 'alarm')).toHaveLength(1);
     play(state, 1);
     expect(other!.mode).toBe('chase');

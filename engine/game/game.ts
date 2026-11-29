@@ -17,7 +17,7 @@ import { step, type Step } from '../sim/step';
 import { ScreenFade } from '../ui/fade';
 import { WorldLabels, type Project } from '../ui/world-labels';
 import { tapCommand } from './tap-command';
-import { WorldView } from './world-view';
+import { noMarks, WorldView, type LevelMarks } from './world-view';
 
 const FADE_SECONDS = 0.3;
 
@@ -28,6 +28,8 @@ export interface GameSetup {
   content: GameContent;
   /** How the game's rules advance each fixed step, built from the engine's systems; the engine's own `step` if not given. */
   step?: Step;
+  /** The marks the game has set on the hero's level, such as its alarm, for the lights and mood waiting for them; none if not given. */
+  levelMarks?: LevelMarks;
   look: Look;
   /** URLs of the game's models, by name. */
   models: Record<string, string>;
@@ -121,7 +123,7 @@ export class Game {
     if (params.has('noEnemies')) removeEnemies(this.state);
     if (debugMode) this.scatterLights(Number(params.get('lights') ?? 0));
     const fade = new ScreenFade(document.body, FADE_SECONDS);
-    this.view = new WorldView(this.state, this.renderer, setup.look, this.labels, fade, this.project);
+    this.view = new WorldView(this.state, this.renderer, setup.look, this.labels, fade, this.project, setup.levelMarks ?? noMarks);
 
     if (debugMode) Object.assign(window, { game: { state: this.state, send: (c: Command) => this.send(c), start: () => this.start() } });
     // 1 heals, 2 and space attack, 3 onwards use the skills in order, and Q swaps weapons.

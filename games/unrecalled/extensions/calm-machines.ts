@@ -4,6 +4,7 @@ import { currentLevel, type GameState, type LevelState, type SimEvent } from '..
 import type { StepAction } from '../../../engine/sim/step-actions';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 import { ARENA } from '../levels/arena';
+import { unrecalled } from './unrecalled-state';
 import { TAG } from '../story/quest';
 
 /**
@@ -27,11 +28,21 @@ const ALARM_CALL_RADIUS = 8;
  */
 const QUIET_TAGS: readonly string[] = [TAG.raider];
 
-/** The mark in a floor's memory while its alarm sounds, which its alarm lights and air wait for. */
+/** The mark on a floor while its alarm sounds, which its alarm lights and air wait for (`levelMarks`). */
 export const ALARM_MARK = 'alarmed';
 
 /** Whether a floor's machines come for U-7 on sight: while its alarm sounds, and always in the practice arena. */
-const isAlarmed = (level: LevelState): boolean => Boolean(level.memory[ALARM_MARK]) || level.level.id === ARENA;
+const isAlarmed = (state: GameState, level: LevelState): boolean => alarmSounding(state, level.level.id) || level.level.id === ARENA;
+
+const ALARM_MARKS: Readonly<Record<string, unknown>> = { [ALARM_MARK]: 1 };
+const NO_MARKS: Readonly<Record<string, unknown>> = {};
+
+/** The marks on U-7's floor for its lights and air: the alarm's, while it sounds. */
+export const alarmMarks = (state: GameState): Readonly<Record<string, unknown>> =>
+  (alarmSounding(state, state.levelId) ? ALARM_MARKS : NO_MARKS);
+
+/** Whether the alarm is sounding on this floor. */
+export const alarmSounding = (state: GameState, levelId: string): boolean => unrecalled(state).alarmed[levelId] === true;
 
 /**
  * What a calm machine keeps in its memory: whether it has `recognised` U-7 yet, whether it's been `provoked` (hit,
@@ -70,11 +81,11 @@ export const CALM: EnemyBrain = {
  */
 export function soundAlarms(state: GameState, events: SimEvent[]): void {
   const level = currentLevel(state);
-  if (isAlarmed(level)) return;
+  if (isAlarmed(state, level)) return;
   if (!level.enemies.some((e) => !e.dead && e.memory.provoked && e.mode === 'chase' && !QUIET_TAGS.includes(e.tag ?? ''))) return;
   const { building } = level.level;
   for (const other of Object.values(state.levels)) {
-    if (other === level || (building !== undefined && other.level.building === building)) other.memory[ALARM_MARK] = 1;
+    if (other === level || (building !== undefined && other.level.building === building)) unrecalled(state).alarmed[other.level.id] = true;
   }
   signalAlarm(state, events);
 }
@@ -85,7 +96,7 @@ export function soundAlarms(state: GameState, events: SimEvent[]): void {
  */
 function goAboutWork(turn: EnemyTurn<unknown>): void {
   const { state, level, enemy, sees, distance, dt, events, memory } = turn;
-  if (sees && !memory.provoked && !isAlarmed(level)) {
+  if (sees && !memory.provoked && !isAlarmed(state, level)) {
     if (!memory.recognised) {
       events.push({ type: 'Signal', name: 'recognised', enemyId: enemy.id, x: enemy.x, y: enemy.y });
       memory.scan = 0;
@@ -121,14 +132,14 @@ export type StepActionName = 'alarmEverything' | 'calmEverything';
 export const STEP_ACTIONS: Record<StepActionName, StepAction> = {
   // From then on every calm machine everywhere comes for U-7 on sight. Signals once, however many floors it reaches.
   alarmEverything(state, events) {
-    if (Object.values(state.levels).every(isAlarmed)) return;
-    for (const ls of Object.values(state.levels)) ls.memory[ALARM_MARK] = 1;
+    if (Object.values(state.levels).every((ls) => isAlarmed(state, ls))) return;
+    for (const id of Object.keys(state.levels)) unrecalled(state).alarmed[id] = true;
     signalAlarm(state, events);
   },
   // Ends every floor's alarm and sends the calm machines everywhere back to their work.
   calmEverything(state) {
     for (const ls of Object.values(state.levels)) {
-      delete ls.memory[ALARM_MARK];
+      delete unrecalled(state).alarmed[ls.level.id];
       for (const e of ls.enemies) {
         if (e.dead || !isCalm(state, e.kind)) continue;
         e.mode = 'idle';

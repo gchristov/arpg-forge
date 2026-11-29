@@ -11,7 +11,7 @@ export interface LevelLight {
   /** How strongly it flickers, 0 for steady. */
   flicker: number;
   seed: number;
-  /** Dark unless the level's memory has this mark set, such as by a game's alarm. */
+  /** Dark unless the game has this mark set on the level, such as during its alarm. */
   onlyWhen?: string;
   /** Pulses like a rotating beacon. */
   pulse?: boolean;
