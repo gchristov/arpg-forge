@@ -1,7 +1,7 @@
 # Ashen Hollow's extensions
 
-What only Ashen Hollow does, plugged into the engine's extension points. Each moves into the engine when a second
-game wants it.
+Ashen Hollow's own scripts: what only it does, built from the engine's blocks and named in its content. It runs the
+engine's own step. Each moves into the engine when a second game wants it.
 
 | Extension | What it is | Plugged in through |
 | --- | --- | --- |
