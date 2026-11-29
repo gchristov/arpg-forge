@@ -8,17 +8,13 @@ import { DebugOverlay } from '../render/debug-overlay';
 import type { Look } from '../render/look';
 import { ModelLibrary } from '../render/models';
 import { SceneRenderer } from '../render/scene-renderer';
-import { ScreenFade } from '../ui/fade';
 import { WorldLabels, type Project } from '../ui/world-labels';
 import type { Level } from '../world/level';
-
-const FADE_SECONDS = 0.3;
 
 /** What the engine gives a game's play to work with: what it draws on, and how it sends the player's commands. */
 export interface Stage<C> {
   readonly renderer: SceneRenderer;
   readonly labels: WorldLabels;
-  readonly fade: ScreenFade;
   readonly project: Project;
   readonly look: Look;
   /** The page address's query, for a game's own shortcuts such as `?step=`. */
@@ -113,9 +109,8 @@ export class Game<P extends AnyPlay> {
     this.platform = webPlatform(setup.saveKey);
     this.debug = debugMode ? new DebugOverlay(document.body) : null;
     this.project = (x, y, height, out) => this.renderer.screenPosition(x, y, height, out);
-    const fade = new ScreenFade(document.body, FADE_SECONDS);
     this.play = setup.play({
-      renderer: this.renderer, labels: this.labels, fade, project: this.project, look: setup.look, params,
+      renderer: this.renderer, labels: this.labels, project: this.project, look: setup.look, params,
       send: (command) => this.send(command),
     });
     if (debugMode) this.scatterLights(Number(params.get('lights') ?? 0));

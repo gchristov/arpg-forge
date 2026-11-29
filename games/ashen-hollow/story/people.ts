@@ -1,5 +1,5 @@
-import type { NpcType } from '../../../engine/sim/content';
-import type { Person } from '../../../engine/story/talk';
+import type { NpcType } from '../rules/content';
+import type { Person } from './runner/talk';
 import type { StepId } from './quest';
 
 /** What each person can do for the hero, by kind: the services their buttons buy, by index. */
@@ -11,7 +11,7 @@ export const NPCS: Record<string, NpcType> = {
 
 /**
  * What each person says, by kind: the first entry whose condition holds, as things stood before talking to them. See
- * `engine/story/README.md`.
+ * `README.md`.
  */
 export const PEOPLE: Record<string, Person<StepId>> = {
   elder: {

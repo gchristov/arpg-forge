@@ -1,5 +1,5 @@
 import type { Sitter } from './portrait-drawing';
-import type { Speaker } from '../../../engine/ui/message-feed';
+import type { Speaker } from './message-feed';
 import { SPEAKERS, VOICES } from '../story/voices';
 import { dressHero } from '../art/look';
 

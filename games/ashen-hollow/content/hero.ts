@@ -1,4 +1,4 @@
-import type { HeroRules } from '../../../engine/sim/content';
+import type { HeroRules } from '../rules/content';
 
 /** The hero's numbers. The resource is mana, healing items are potions and the one skill is a fireball. */
 export const HERO: HeroRules = {

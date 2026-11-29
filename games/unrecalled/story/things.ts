@@ -1,10 +1,10 @@
-import type { Thing } from '../../../engine/story/talk';
+import type { Thing } from './runner/talk';
 import type { StepId } from './quest';
 
 /**
  * What each thing to read or use shows, by its id in the levels. Machines are titled by what they are and show short
  * status lines in capitals; what has happened is told by people or U-7's thoughts. Each shows the first entry whose
- * condition holds, the specific ones first. See `engine/story/README.md`.
+ * condition holds, the specific ones first. See `README.md`.
  *
  * Opening Odell's crate shows nothing: it lets him out, and he speaks.
  */

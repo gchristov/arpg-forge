@@ -2,16 +2,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/** The rules layers run headless, so they can be tested, replayed and run at a fixed rate. */
-const PURE_LAYERS = ['engine/core', 'engine/world', 'engine/sim', 'games/unrecalled/rules'];
-/** Games that own all their gameplay and so use none of the engine's old shared rules, play or drawing. */
-const OWN_RULES = ['games/unrecalled'];
-const SHARED_GAMEPLAY = [join('engine', 'sim'), ...['shared-play', 'world-view', 'tap-command', 'enemy-sight'].map((f) => join('engine', 'game', f))];
+/** The headless layers, so rules can be tested, replayed and run at a fixed rate: the engine's core and world, and each game's rules. */
+const GAMES = readdirSync('games', { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => join('games', e.name));
+const ENGINE_PURE = [join('engine', 'core'), join('engine', 'world')];
+const PURE_LAYERS = [...ENGINE_PURE, ...GAMES.map((game) => join(game, 'rules'))];
 const FORBIDDEN = [
   { pattern: /from ['"]three/, what: 'Three.js' },
   { pattern: /\b(window|document|navigator|localStorage|requestAnimationFrame)\b/, what: 'browser APIs' },
   { pattern: /\b(Math\.random|Date\.now|performance\.now)\b/, what: 'unseeded randomness or the clock' },
-  { pattern: /from ['"]\.\.\/(render|ui|input|audio|shell|platform)\b/, what: 'presentation or platform code' },
 ];
 
 function sourceFiles(dir: string): string[] {
@@ -62,19 +60,12 @@ describe('architecture', () => {
     expect(problems).toEqual([]);
   });
 
-  for (const game of OWN_RULES) {
-    it(`keeps ${game} on its own rules`, () => {
-      const problems = codeFiles(game).flatMap((file) =>
-        importsOf(file).filter((to) => SHARED_GAMEPLAY.some((shared) => to.startsWith(shared))).map((to) => `${file} uses the engine's shared gameplay in ${to}`));
-      expect(problems).toEqual([]);
-    });
-  }
-
   for (const layer of PURE_LAYERS) {
     it(`keeps ${layer} free of the browser, Three.js, the clock and outer layers`, () => {
       const problems = sourceFiles(layer).flatMap((file) => {
         const text = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-        return FORBIDDEN.filter((f) => f.pattern.test(text)).map((f) => `${file} uses ${f.what}`);
+        const outer = importsOf(file).filter((to) => !to.startsWith(layer) && !ENGINE_PURE.some((inner) => to.startsWith(inner)));
+        return [...FORBIDDEN.filter((f) => f.pattern.test(text)).map((f) => `${file} uses ${f.what}`), ...outer.map((to) => `${file} imports ${to}`)];
       });
       expect(problems).toEqual([]);
     });

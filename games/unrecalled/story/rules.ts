@@ -1,4 +1,4 @@
-import type { Rule } from '../../../engine/story/story-runner';
+import type { Rule } from './runner/story-runner';
 import { ARRIVAL, FIRST_EMP, GIVING_THE_ORDER, HOMECOMING, OVERRIDE, THE_ASSEMBLY } from './scenes';
 import type { ReplyId, StepId } from './quest';
 import type { VoiceId } from './voices';
@@ -6,7 +6,7 @@ import type { VoiceId } from './voices';
 /**
  * What happens as the story goes: on an event, if the condition holds, the actions in order. Lines with `think` are
  * U-7's thoughts; `say` lines are someone else's, by their voice in `voices.ts`. The scenes are in `scenes.ts`; `run`
- * names one of the game's own actions (see `EXTENSIONS.md`). See `engine/story/README.md`.
+ * names one of the game's own actions (see `EXTENSIONS.md`). See `README.md`.
  */
 export const RULES: Rule<StepId, VoiceId, ReplyId>[] = [
   // The game opens on U-7 arriving in the town.

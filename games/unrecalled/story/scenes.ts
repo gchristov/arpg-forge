@@ -1,5 +1,5 @@
-import type { Action } from '../../../engine/story/story-runner';
-import type { Talk } from '../../../engine/story/talk';
+import type { Action } from './runner/story-runner';
+import type { Talk } from './runner/talk';
 import { ASSEMBLY_VIEW } from '../levels/upriver';
 import type { ReplyId, StepId } from './quest';
 import type { VoiceId } from './voices';
@@ -7,7 +7,7 @@ import type { VoiceId } from './voices';
 /**
  * The story's scenes: lists of actions played one after another, each waiting for the one before. The rules in
  * `rules.ts` say when each plays. `run` names one of the game's own actions (see `EXTENSIONS.md`). See
- * `engine/story/README.md`.
+ * `README.md`.
  */
 type Scene = Action<StepId, VoiceId, ReplyId>[];
 

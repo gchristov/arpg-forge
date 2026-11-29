@@ -6,10 +6,14 @@ import { jumpToStep, removeEnemies } from '../rules/shortcuts';
 import { currentLevel, type Command, type GameState, type SimEvent } from '../rules/state';
 import { alarmMarks } from '../extensions/calm-machines';
 import { unrecalledStep } from '../step';
+import { ScreenFade } from '../../../engine/ui/fade';
 import type { Level } from '../../../engine/world/level';
 import type { Play, Stage } from '../../../engine/game/game';
 import { tapCommand } from './tap-command';
 import { WorldView } from './world-view';
+
+/** How long the screen takes to fade to black or back, moving between levels. */
+const FADE_SECONDS = 0.3;
 
 /** What the game does on top of what its play shows: sounds, text, its HUD and dialogue. */
 export interface GameHooks {
@@ -49,6 +53,7 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   private readonly buildingsEnterOnTap = false;
 
   constructor(private readonly stage: Stage<Command>, content: GameContent) {
+    const fade = new ScreenFade(document.body, FADE_SECONDS);
     const { params } = stage;
     const jumpTo = location.hash.slice(1);
     const startLevel = content.levels.some((l) => l.level.id === jumpTo) ? jumpTo : content.startLevel;
@@ -60,7 +65,7 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
       jumpToStep(this.state, named >= 0 ? named : Number(startStep));
     }
     if (params.has('noEnemies')) removeEnemies(this.state);
-    this.view = new WorldView(this.state, stage.renderer, stage.look, stage.labels, stage.fade, stage.project, alarmMarks);
+    this.view = new WorldView(this.state, stage.renderer, stage.look, stage.labels, fade, stage.project, alarmMarks);
     const { send } = stage;
     // 1 heals, 2 and space attack, 3 onwards use the skills in order, and Q swaps weapons.
     bindKeys({
