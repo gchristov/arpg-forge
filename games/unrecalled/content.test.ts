@@ -8,12 +8,17 @@ import { PEOPLE } from './story/people';
 import { RULES } from './story/rules';
 import { THINGS } from './story/things';
 import { unrecalledContent } from './content/world';
+import { ARENA_WAVES } from './levels/arena';
 
 const content = unrecalledContent();
 
 describe('Unrecalled content', () => {
   it('passes the engine content checks', () => {
     expect(checkContent(content)).toEqual([]);
+  });
+
+  it("sends only machine kinds that exist in the arena's waves", () => {
+    expect(ARENA_WAVES.kinds.filter((kind) => !content.enemies[kind])).toEqual([]);
   });
 
   // Odell's crate shows nothing: opening it lets him out, and he speaks.

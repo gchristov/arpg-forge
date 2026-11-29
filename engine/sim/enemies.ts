@@ -3,7 +3,7 @@ import { int, pick, range } from '../core/rng';
 import { isBlocked } from '../world/collision';
 import { hasLineOfSight } from '../world/line-of-sight';
 import { planRoute } from '../world/pathfinding';
-import { afterEnemiesWithAbilities, fightWithAbilities, idleWithAbilities } from './abilities';
+import { fightWithAbilities, idleWithAbilities } from './abilities';
 import type { EnemyType } from './content';
 import { hurtHero } from './combat';
 import { enemyDamage } from './enemy-strength';
@@ -36,10 +36,21 @@ const COOLDOWN_VARIATION = 0.15;
 /** The dead are removed once their fade is over: this long after they've remained as long as a game keeps them. */
 const CORPSE_SECONDS = 1;
 
+/** Every enemy on the hero's level acts, then the dead whose fade is over are cleared away. */
 export function updateEnemies(state: GameState, dt: number, events: SimEvent[]): void {
+  moveEnemies(state, dt, events);
+  removeFadedEnemies(state);
+}
+
+/** Every enemy on the hero's level acts for one step. */
+export function moveEnemies(state: GameState, dt: number, events: SimEvent[]): void {
   const ls = currentLevel(state);
   for (const e of ls.enemies) updateEnemy(state, ls, e, dt, events);
-  afterEnemiesWithAbilities(state, ls, events);
+}
+
+/** Clears away the dead on the hero's level whose fade is over. */
+export function removeFadedEnemies(state: GameState): void {
+  const ls = currentLevel(state);
   for (let k = ls.enemies.length - 1; k >= 0; k--) {
     const e = ls.enemies[k]!;
     if (e.dead && e.deadFor > e.remainsFor + CORPSE_SECONDS) ls.enemies.splice(k, 1);

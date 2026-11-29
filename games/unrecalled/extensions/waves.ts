@@ -1,8 +1,7 @@
 import { dist } from '../../../engine/core/math';
 import { pick, range } from '../../../engine/core/rng';
-import type { EnemyAbility } from '../../../engine/sim/abilities';
 import { makeEnemy } from '../../../engine/sim/spawning';
-import type { GameState, LevelState, SimEvent } from '../../../engine/sim/state';
+import { currentLevel, type GameState, type LevelState, type SimEvent } from '../../../engine/sim/state';
 import { isBlocked } from '../../../engine/world/collision';
 
 /**
@@ -31,17 +30,14 @@ const WALL_CLEARANCE = 0.5;
 const NEXT_WAVE_AT = 'nextWaveAt';
 
 /**
- * Sends waves on the levels in `byLevel`, by their ids. It's an ability so it can run once a step on U-7's level,
- * even with no machine alive there; the machines list it, with no settings, so it runs. A wave's machines hunt U-7
- * down wherever it is and never give up. See EXTENSIONS.md.
+ * Sends waves on U-7's level if it's one of those in `byLevel`, by their ids, once a step after the machines have
+ * moved. A wave's machines hunt U-7 down wherever it is and never give up. See EXTENSIONS.md.
  */
-export function waves(byLevel: Record<string, WaveSettings>): EnemyAbility {
-  return {
-    afterEnemies(state, level, events) {
-      const settings = byLevel[level.level.id];
-      if (settings) sendWave(state, level, settings, events);
-    },
-    bringsIn: () => Object.values(byLevel).flatMap((s) => s.kinds),
+export function waves(byLevel: Record<string, WaveSettings>): (state: GameState, events: SimEvent[]) => void {
+  return (state, events) => {
+    const level = currentLevel(state);
+    const settings = byLevel[level.level.id];
+    if (settings) sendWave(state, level, settings, events);
   };
 }
 

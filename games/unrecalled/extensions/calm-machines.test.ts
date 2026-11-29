@@ -3,6 +3,10 @@ import { currentLevel, type GameState } from '../../../engine/sim/state';
 import { arena, ofType, OPEN_ROOM, run, withBehaviours } from '../../../engine/sim/testing';
 import { TAG } from '../story/quest';
 import { ALARM_MARK, CALM, STEP_ACTIONS } from './calm-machines';
+import { unrecalledStep } from '../step';
+
+/** Runs Unrecalled's own rules, which sound its alarms and leave its wrecks. */
+const play = (...[state, seconds, commands]: Parameters<typeof run>) => run(state, seconds, commands, unrecalledStep);
 
 const WIDE = Array.from({ length: 6 }, () => '.'.repeat(40));
 
@@ -20,7 +24,7 @@ const signals = (events: ReturnType<typeof run>, name: string) => ofType(events,
 describe('calm machines', () => {
   it('go about their work beside U-7, recognising it once', () => {
     const state = calmArena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'brute', x: 7.5, y: 5.5 }]);
-    const events = run(state, 5);
+    const events = play(state, 5);
     expect(signals(events, 'recognised')).toHaveLength(1);
     expect(ofType(events, 'HeroHurt')).toHaveLength(0);
     expect(machinesOf(state)[0]!.mode).toBe('idle');
@@ -31,11 +35,11 @@ describe('calm machines', () => {
     const machine = machinesOf(state)[0]!;
     machine.facingX = 1;
     machine.facingY = 0;
-    run(state, 0.6);
+    play(state, 0.6);
     expect(machine.memory.scan).toBeGreaterThan(0);
     expect([machine.x, machine.y]).toEqual([8.5, 5.5]);
     expect(machine.facingX).toBeLessThan(-0.9);
-    run(state, 1);
+    play(state, 1);
     expect(machine.memory.scan).toBeUndefined();
   });
 
@@ -44,13 +48,13 @@ describe('calm machines', () => {
       { kind: 'brute', x: 4.5, y: 2.5 }, { kind: 'brute', x: 9.5, y: 2.5 }, { kind: 'brute', x: 36.5, y: 2.5 },
     ]);
     const [struck, near, far] = machinesOf(state);
-    const events = run(state, 0.5, [{ type: 'attack', enemyId: struck!.id }]);
+    const events = play(state, 0.5, [{ type: 'attack', enemyId: struck!.id }]);
     expect(signals(events, 'alarm')).toHaveLength(1);
     expect(alarmed(state)).toBe(true);
     expect([struck!.mode, near!.mode, far!.mode]).toEqual(['chase', 'chase', 'idle']);
     struck!.dead = near!.dead = true;
     state.hero.x = state.hero.prevX = 33.5;
-    const later = run(state, 1);
+    const later = play(state, 1);
     expect(far!.mode).toBe('chase');
     expect(signals(later, 'recognised')).toHaveLength(0);
     expect(alarmed(state)).toBe(true);
@@ -61,12 +65,12 @@ describe('calm machines', () => {
     const state = calmArena(WIDE, { x: 3.5, y: 2.5 }, [{ kind: 'brute', x: 4.5, y: 2.5 }, { kind: 'brute', x: 36.5, y: 2.5 }]);
     const [raider, far] = machinesOf(state);
     raider!.tag = TAG.raider;
-    const events = run(state, 1, [{ type: 'attack', enemyId: raider!.id }]);
+    const events = play(state, 1, [{ type: 'attack', enemyId: raider!.id }]);
     expect(raider!.mode).toBe('chase');
     expect(signals(events, 'alarm')).toHaveLength(0);
     raider!.dead = true;
     state.hero.x = state.hero.prevX = 33.5;
-    run(state, 1);
+    play(state, 1);
     expect(far!.mode).toBe('idle');
   });
 
@@ -74,18 +78,18 @@ describe('calm machines', () => {
     const rows = ['.....#.....', '.....#.....', '...........'];
     const state = calmArena(rows, { x: 1.5, y: 1.5 }, [{ kind: 'brute', x: 2.5, y: 1.5 }, { kind: 'brute', x: 7.5, y: 1.5 }]);
     const [struck, nextDoor] = machinesOf(state);
-    run(state, 0.5, [{ type: 'attack', enemyId: struck!.id }]);
+    play(state, 0.5, [{ type: 'attack', enemyId: struck!.id }]);
     expect([struck!.mode, nextDoor!.mode]).toEqual(['chase', 'idle']);
     struck!.dead = true;
     state.hero.x = state.hero.prevX = 7.5;
     state.hero.y = state.hero.prevY = 2.5;
-    run(state, 0.5);
+    play(state, 0.5);
     expect(nextDoor!.mode).toBe('chase');
   });
 
   it('leave other enemies as they were, without sounding the alarm', () => {
     const state = calmArena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'dummy', x: 6.5, y: 5.5 }]);
-    const events = run(state, 0.5, [{ type: 'attack', enemyId: machinesOf(state)[0]!.id }]);
+    const events = play(state, 0.5, [{ type: 'attack', enemyId: machinesOf(state)[0]!.id }]);
     expect(ofType(events, 'EnemyDamaged').length).toBeGreaterThan(0);
     expect(signals(events, 'alarm')).toHaveLength(0);
   });
@@ -101,11 +105,11 @@ describe('the step actions', () => {
     const [raider, other] = here.enemies;
     raider!.tag = TAG.raider;
     raider!.hp = 1;
-    const events = run(state, 1, [{ type: 'attack', enemyId: raider!.id }]);
+    const events = play(state, 1, [{ type: 'attack', enemyId: raider!.id }]);
     expect(state.quest).toBe(1);
     expect([here.memory[ALARM_MARK], elsewhere.memory[ALARM_MARK]]).toEqual([1, 1]);
     expect(signals(events, 'alarm')).toHaveLength(1);
-    run(state, 1);
+    play(state, 1);
     expect(other!.mode).toBe('chase');
   });
 
@@ -114,11 +118,11 @@ describe('the step actions', () => {
     state.rules.quest = [{}, { reachedBy: { type: 'kill', enemyKind: 'brute' }, does: ['calmEverything'] }];
     const [first, second] = machinesOf(state);
     first!.hp = 1;
-    run(state, 1, [{ type: 'attack', enemyId: first!.id }]);
+    play(state, 1, [{ type: 'attack', enemyId: first!.id }]);
     expect(state.quest).toBe(1);
     expect(alarmed(state)).toBe(false);
     expect(second!.mode).toBe('idle');
-    const events = run(state, 3);
+    const events = play(state, 3);
     expect(ofType(events, 'HeroHurt')).toHaveLength(0);
   });
 });

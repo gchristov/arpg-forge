@@ -3,7 +3,7 @@ import { dist } from '../../engine/core/math';
 import { gainXp } from '../../engine/sim/combat';
 import { createGameState } from '../../engine/sim/setup';
 import { currentLevel, type Command, type GameState, type SimEvent } from '../../engine/sim/state';
-import { step } from '../../engine/sim/step';
+import { unrecalledStep } from './step';
 import { unrecalledContent } from './content/world';
 import { readyForPractice } from './levels/arena';
 import { WAVE_SIGNAL } from './extensions/waves';
@@ -53,7 +53,7 @@ function playArena(seed: number, level: number, weapon: string): Run {
     const commands = untilThink <= 0 ? think(state, emp) : [];
     if (untilThink <= 0) untilThink = THINK_SECONDS;
     for (const e of currentLevel(state).enemies) kinds.set(e.id, e.kind);
-    const events: SimEvent[] = step(state, { commands, held: null }, DT);
+    const events: SimEvent[] = unrecalledStep(state, { commands, held: null }, DT);
     for (const e of events) {
       if (e.type === 'HeroHurt') run.hurt += e.amount;
       if (e.type === 'EnemyDamaged') run.dealt += e.amount;

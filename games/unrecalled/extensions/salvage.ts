@@ -82,24 +82,30 @@ export function wreckAt(state: GameState, x: number, y: number): Enemy | null {
 export const salvageCommand = (enemyId: number): Command => ({ type: 'move', name: SALVAGE_MOVE, enemyId });
 
 /**
- * Turns the fallen into wrecks, each kind by its `wreck` settings: once a step, any machine that has just died on
- * the level becomes a wreck that carries its part or not, by chance, and lasts by the `rules`. See EXTENSIONS.md.
+ * What a machine kind leaves in its wreck, as its `wreck` settings in its `abilities`. The engine runs nothing for it;
+ * `wrecks` reads the settings.
  */
-export function wrecks(rules: WreckRules): EnemyAbility<WreckSettings> {
-  return {
-    afterEnemies(state, level) {
-      let standing = 0;
-      for (const e of level.enemies) {
-        if (!e.dead) continue;
-        if (e.memory[WRECKED] !== 1) {
-          const carries = wreck(state, e);
-          e.memory[CARRIES] = carries ? 1 : 0;
-          e.remainsFor = carries ? rules.seconds : 0;
-        }
-        if (carriesPart(e)) standing++;
+export const WRECK: EnemyAbility<WreckSettings> = {};
+
+/**
+ * Turns the fallen into wrecks, each kind by its `wreck` settings: once a step, after the machines have moved, any
+ * machine that has just died on U-7's level becomes a wreck that carries its part or not, by chance, and lasts by the
+ * `rules`. See EXTENSIONS.md.
+ */
+export function wrecks(rules: WreckRules): (state: GameState) => void {
+  return (state) => {
+    const level = currentLevel(state);
+    let standing = 0;
+    for (const e of level.enemies) {
+      if (!e.dead) continue;
+      if (e.memory[WRECKED] !== 1) {
+        const carries = wreck(state, e);
+        e.memory[CARRIES] = carries ? 1 : 0;
+        e.remainsFor = carries ? rules.seconds : 0;
       }
-      for (; standing > rules.most; standing--) crumble(oldestWreck(level.enemies)!);
-    },
+      if (carriesPart(e)) standing++;
+    }
+    for (; standing > rules.most; standing--) crumble(oldestWreck(level.enemies)!);
   };
 }
 
