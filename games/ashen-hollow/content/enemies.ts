@@ -1,4 +1,4 @@
-import type { EnemyType } from '../../../engine/sim/content';
+import type { EnemyType } from '../rules/content';
 import type { SlamSettings } from '../extensions/slam';
 import type { SummonSettings } from '../extensions/summon';
 

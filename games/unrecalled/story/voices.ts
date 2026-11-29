@@ -1,4 +1,4 @@
-import type { Speaker } from '../../../engine/ui/message-feed';
+import type { Speaker } from '../ui/message-feed';
 
 /** Who speaks in the message box; lines with no speaker are U-7's own thoughts. */
 export const VOICES = {

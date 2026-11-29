@@ -1,5 +1,5 @@
 import type { NpcType } from '../rules/content';
-import type { Person } from '../../../engine/story/talk';
+import type { Person } from './runner/talk';
 import { REPLY, type ReplyId, type StepId } from './quest';
 import { SPEAKERS } from './voices';
 
@@ -13,7 +13,7 @@ export const NPCS: Record<string, NpcType> = {
 
 /**
  * What each person says, by kind. Each says the first entry whose condition holds, so the specific ones come first and
- * the one with no condition, said otherwise, comes last. See `engine/story/README.md`.
+ * the one with no condition, said otherwise, comes last. See `README.md`.
  */
 export const PEOPLE: Record<string, Person<StepId, ReplyId>> = {
   foreman: {

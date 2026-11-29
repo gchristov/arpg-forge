@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { checkContent } from '../../engine/sim/content-checks';
-import { checkStory } from '../../engine/story/story-checks';
+import { checkContent } from './rules/content-checks';
+import { checkStory } from './story/runner/story-checks';
 import { ashenHollowLook, MODEL_URLS } from './art/look';
 import { ashenHollowContent } from './content/world';
 import { PEOPLE } from './story/people';

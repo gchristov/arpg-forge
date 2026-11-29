@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkContent } from './rules/content-checks';
-import { checkStory } from '../../engine/story/story-checks';
+import { checkStory } from './story/runner/story-checks';
 import { GAME_ACTIONS } from './extensions/actions';
 import { SIGNALS } from './extensions/calm-machines';
 import { MODEL_URLS, unrecalledLook } from './art/look';

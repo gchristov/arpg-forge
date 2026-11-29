@@ -1,7 +1,7 @@
 import { range } from '../../../engine/core/rng';
-import type { EnemyAbility } from '../../../engine/sim/abilities';
-import type { Range } from '../../../engine/sim/content';
-import { enemyDamage } from '../../../engine/sim/enemy-strength';
+import type { EnemyAbility } from '../rules/abilities';
+import type { Range } from '../rules/content';
+import { enemyDamage } from '../rules/enemy-strength';
 
 export interface SlamSettings {
   /** How long between slams, chosen afresh each time. */

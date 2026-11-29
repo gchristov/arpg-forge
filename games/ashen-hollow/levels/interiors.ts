@@ -1,5 +1,5 @@
-import type { Container, LevelContent } from '../../../engine/sim/content';
-import { roomFromRows, type RoomKey } from '../../../engine/sim/rooms';
+import type { Container, LevelContent } from '../rules/content';
+import { roomFromRows, type RoomKey } from '../rules/rooms';
 import { Ground, Prop } from '../content/tiles';
 
 const LAYOUTS = {

@@ -1,4 +1,4 @@
-import type { GameContent } from '../../../engine/sim/content';
+import type { GameContent } from '../rules/content';
 import { buildInterior, INTERIOR_IDS } from '../levels/interiors';
 import { generateVillage } from '../levels/village';
 import { ENEMIES } from './enemies';

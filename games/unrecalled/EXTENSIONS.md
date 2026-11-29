@@ -1,7 +1,6 @@
 # Unrecalled's extensions
 
-Unrecalled's own scripts, built from the blocks in its own rules (`rules/`, copied from the engine's old shared rules
-and Unrecalled's from then on) and run by its step (`step.ts`) or named in its content. Another game that wants one
+Unrecalled's own scripts, built from the blocks in its own rules (`rules/`) and run by its step (`step.ts`) or named in its content. Another game that wants one
 copies it.
 
 | Extension | What it is | Plugged in through |

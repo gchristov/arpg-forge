@@ -1,5 +1,5 @@
 import type { GameContent } from '../rules/content';
-import { watchFor } from '../../../engine/story/story-runner';
+import { watchFor } from '../story/runner/story-runner';
 import { buildArena } from '../levels/arena';
 import { buildFloor, FLOOR_ORDER } from '../levels/foundry';
 import { buildInterior, INTERIOR_IDS } from '../levels/interiors';

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { questGoal } from '../../engine/sim/quest-goal';
-import { createGameState } from '../../engine/sim/setup';
-import { currentLevel, type Command, type GameState, type SimEvent } from '../../engine/sim/state';
-import { step } from '../../engine/sim/step';
+import { questGoal } from './rules/quest-goal';
+import { createGameState } from './rules/setup';
+import { currentLevel, type Command, type GameState, type SimEvent } from './rules/state';
+import { step } from './rules/step';
 import { ashenHollowContent } from './content/world';
 
 const DT = 1 / 60;

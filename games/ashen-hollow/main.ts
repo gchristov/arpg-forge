@@ -5,13 +5,13 @@ import '@fontsource/cinzel/500.css';
 import '@fontsource/cinzel/700.css';
 import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
-import { SharedPlay } from '../../engine/game/shared-play';
+import { AshenPlay } from './play/ashen-play';
 import { PX } from '../../engine/render/pixel';
-import { servicePrice } from '../../engine/sim/interaction';
-import { currentLevel, type SimEvent } from '../../engine/sim/state';
-import { ConversationView } from '../../engine/story/conversation-view';
-import { StoryRunner } from '../../engine/story/story-runner';
-import { DialogBox } from '../../engine/ui/dialog-box';
+import { servicePrice } from './rules/interaction';
+import { currentLevel, type SimEvent } from './rules/state';
+import { ConversationView } from './story/runner/conversation-view';
+import { StoryRunner } from './story/runner/story-runner';
+import { DialogBox } from './ui/dialog-box';
 import { ashenHollowLook, MODEL_URLS } from './art/look';
 import { ashenHollowSounds } from './audio/sounds';
 import { NPCS, PEOPLE } from './story/people';
@@ -19,12 +19,12 @@ import { RULES } from './story/rules';
 import { ashenHollowContent } from './content/world';
 import { Hud } from './ui/hud';
 
-const game = new Game<SharedPlay>({
+const game = new Game<AshenPlay>({
   canvas: document.querySelector<HTMLCanvasElement>('#game')!,
   saveKey: 'ashen-hollow',
   look: ashenHollowLook,
   models: MODEL_URLS,
-  play: (stage) => new SharedPlay(stage, { content: ashenHollowContent() }),
+  play: (stage) => new AshenPlay(stage, ashenHollowContent()),
 });
 const { state, labels, platform } = game;
 const { view } = game.play;

@@ -1,5 +1,5 @@
-import type { EnemyAbility } from '../../../engine/sim/abilities';
-import { makeEnemy } from '../../../engine/sim/spawning';
+import type { EnemyAbility } from '../rules/abilities';
+import { makeEnemy } from '../rules/spawning';
 import { isBlocked } from '../../../engine/world/collision';
 
 export interface SummonSettings {

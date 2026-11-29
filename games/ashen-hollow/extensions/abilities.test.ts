@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { currentLevel } from '../../../engine/sim/state';
-import { arena, ofType, OPEN_ROOM, run, withBehaviours } from '../../../engine/sim/testing';
+import { currentLevel } from '../rules/state';
+import { arena, ofType, OPEN_ROOM, run, withBehaviours } from '../rules/testing';
 import { ABILITIES } from './abilities';
 import type { SlamSettings } from './slam';
 import type { SummonSettings } from './summon';

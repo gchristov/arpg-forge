@@ -1,5 +1,5 @@
-import type { QuestStep } from '../../../engine/sim/content';
-import { stepNumbers } from '../../../engine/sim/story-steps';
+import type { QuestStep } from '../rules/content';
+import { stepNumbers } from '../rules/story-steps';
 
 /** The quest line: what the HUD says at each step, and what moves the quest to it. */
 export const QUEST = [

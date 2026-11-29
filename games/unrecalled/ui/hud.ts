@@ -1,8 +1,8 @@
 import { reached } from '../rules/story-steps';
 import { currentLevel, type Command, type GameState } from '../rules/state';
-import { Banner } from '../../../engine/ui/banner';
+import { Banner } from './banner';
 import { onHudPress } from '../../../engine/ui/hud-button';
-import { type FeedOptions, MessageFeed, type Speaker } from '../../../engine/ui/message-feed';
+import { type FeedOptions, MessageFeed, type Speaker } from './message-feed';
 import { ShownValues } from '../../../engine/ui/shown-values';
 import { ENEMIES } from '../content/enemies';
 import { WEAPON_NAMES } from '../content/hero';

@@ -1,5 +1,5 @@
-import { currentLevel, type Command, type GameState } from '../../../engine/sim/state';
-import { Banner } from '../../../engine/ui/banner';
+import { currentLevel, type Command, type GameState } from '../rules/state';
+import { Banner } from './banner';
 import { onHudPress } from '../../../engine/ui/hud-button';
 import { ShownValues } from '../../../engine/ui/shown-values';
 import { QUEST } from '../story/quest';
