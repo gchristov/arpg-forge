@@ -1,10 +1,10 @@
-import { dist, lerp } from '../core/math';
+import { dist } from '../core/math';
 import { chance, int } from '../core/rng';
-import { hasLineOfSight } from '../world/line-of-sight';
 import { planRoute } from '../world/pathfinding';
 import { tileIndex } from '../world/tile-map';
 import { burst, damageEnemy, findEnemy, nearestEnemy } from './combat';
-import { approachSpeed, attackNothingNear, attacksItsOwnWay, attackWithWeapon, stopWeaponAttack, tellWeaponOfSkill } from './weapon-attacks';
+import { closeIn, inEngageRange, standFacing } from './hero-chase';
+import { actWithWeapon, stopWeaponAttack } from './weapon-attacks';
 import { meleeOf, swapWeapon } from './weapons';
 import { commandReachesHero, startMove, updateMove } from './hero-moves';
 import { reached } from './story-steps';
@@ -12,12 +12,10 @@ import { reply, updateInteraction, useService, walkToContainer, walkToNpc, walkT
 import { placeAt } from './setup';
 import type { ProjectileSkill } from './content';
 import { currentLevel, type Command, type GameState, type SimEvent } from './state';
-import { followPath, steerTowards, walkTo } from './walking';
+import { followPath, walkTo } from './walking';
 
 /** While the ground is held, the hero re-targets this often. */
 const HOLD_RETARGET_SECONDS = 0.14;
-/** While chasing a target out of sight, the route is re-planned this often. */
-const CHASE_REPATH_SECONDS = 0.3;
 /** How far into a swing it strikes. */
 const SWING_STRIKE_POINT = 0.5;
 /** A projectile leaves from a little in front of the hero. */
@@ -72,10 +70,7 @@ export function applyCommand(state: GameState, command: Command, events: SimEven
         hero.targetId = null;
         hero.path = null;
         hero.moving = false;
-        if (!attackNothingNear(state, events)) {
-          startSwing(state, events);
-          hero.struck = true;
-        }
+        if (!actWithWeapon(state, null, 0, events)) swingAtNothing(state, events);
       }
       break;
     }
@@ -133,6 +128,12 @@ function startSwing(state: GameState, events: SimEvent[]): void {
   events.push({ type: 'Swung', actorId: hero.id });
 }
 
+/** A swing at the air, for a hero attacking with nothing near: it strikes nothing. */
+export function swingAtNothing(state: GameState, events: SimEvent[]): void {
+  startSwing(state, events);
+  state.hero.struck = true;
+}
+
 function strike(state: GameState, events: SimEvent[]): void {
   const { hero } = state;
   const melee = meleeOf(state);
@@ -169,7 +170,6 @@ export function useSkill(state: GameState, slot: number, events: SimEvent[]): vo
       break;
   }
   events.push({ type: 'SkillUsed', slot, skill: skill.id });
-  tellWeaponOfSkill(state, skill.id, events);
 }
 
 function castProjectile(state: GameState, slot: number, skill: ProjectileSkill): void {
@@ -260,7 +260,7 @@ export function updateHeroTimers(state: GameState, dt: number, events: SimEvent[
   }
 }
 
-/** Walking, or chasing and attacking the target: swinging at it, or with the weapon in hand's own attack. */
+/** Walking, or chasing and attacking the target: swinging at it, or as the weapon in hand's own attack has it. */
 export function updateHeroMovement(state: GameState, held: { x: number; y: number } | null, dt: number, events: SimEvent[]): void {
   const { hero } = state;
   if (hero.dead) {
@@ -290,28 +290,12 @@ export function updateHeroMovement(state: GameState, held: { x: number; y: numbe
     hero.moving = false;
     return;
   }
-  const d = dist(hero.x, hero.y, e.x, e.y);
-  const melee = meleeOf(state);
-  if (d <= melee.engageRange + e.r) {
-    hero.path = null;
-    hero.moving = false;
-    hero.facingX = lerp(hero.facingX, (e.x - hero.x) / d, 0.4);
-    hero.facingY = lerp(hero.facingY, (e.y - hero.y) / d, 0.4);
-    if (attacksItsOwnWay(state)) attackWithWeapon(state, e, dt, events);
-    else if (hero.attackCooldown <= 0 && hero.swing < 0) startSwing(state, events);
+  if (actWithWeapon(state, e, dt, events)) return;
+  if (inEngageRange(state, e)) {
+    standFacing(state, e);
+    if (hero.attackCooldown <= 0 && hero.swing < 0) startSwing(state, events);
     return;
   }
   stopWeaponAttack(state, events);
-  const speed = hero.speed * approachSpeed(state, e);
-  if (hasLineOfSight(map, hero.x, hero.y, e.x, e.y, hero.r)) {
-    hero.path = null;
-    steerTowards(map, hero, e.x, e.y, speed, dt);
-  } else {
-    hero.repathTimer -= dt;
-    if (!hero.path || hero.repathTimer <= 0) {
-      hero.path = planRoute(map, hero, e);
-      hero.repathTimer = CHASE_REPATH_SECONDS;
-    }
-    followPath(map, hero, speed, dt);
-  }
+  closeIn(state, e, hero.speed, dt);
 }

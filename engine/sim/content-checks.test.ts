@@ -116,7 +116,7 @@ describe('checkContent', () => {
 
   it('finds a weapon with an attack no game has made available, or more than one attack', () => {
     const c = rooms();
-    c.weaponAttacks = { press: { attack: () => {} } };
+    c.weaponAttacks = { press: { act: () => {} } };
     c.hero = { ...c.hero, weapons: { saw: { attack: { cut: {} } }, vice: { attack: { press: {}, grip: {} } } } };
     expect(checkContent(c)).toEqual(expect.arrayContaining([
       'weapon "saw" has unknown attack "cut"',

@@ -1,5 +1,7 @@
 import { dist } from '../../../engine/core/math';
-import { currentLevel, type Enemy, type GameState } from '../../../engine/sim/state';
+import { findEnemy } from '../../../engine/sim/combat';
+import { currentLevel, type Enemy, type GameState, type SimEvent } from '../../../engine/sim/state';
+import { attacksItsOwnWay } from '../../../engine/sim/weapon-attacks';
 
 /** How far round U-7 it looks for the next machine that's down (stunned, as by the EMP). */
 const NEXT_DOWNED_RANGE = 6;
@@ -18,4 +20,13 @@ export function goForNextDowned(state: GameState): void {
   hero.targetId = best.id;
   hero.path = null;
   hero.repathTimer = 0;
+}
+
+/**
+ * After a skill such as the EMP, with either of U-7's weapons in hand, U-7 goes for the nearest machine that's down,
+ * unless it's on one already. `events` are what the command just given did.
+ */
+export function goForDownedAfterSkill(state: GameState, events: SimEvent[]): void {
+  if (!events.some((e) => e.type === 'SkillUsed') || !attacksItsOwnWay(state)) return;
+  if ((findEnemy(state, state.hero.targetId)?.stunnedFor ?? 0) <= 0) goForNextDowned(state);
 }

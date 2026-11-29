@@ -77,7 +77,8 @@ function rememberPositions(state: GameState): void {
   }
 }
 
-function enterPortalUnderHero(state: GameState, events: SimEvent[]): void {
+/** Takes the hero through the portal they stand on, if it lets them. */
+export function enterPortalUnderHero(state: GameState, events: SimEvent[]): void {
   if (state.portalCooldown > 0 || state.hero.dead) return;
   const { level } = currentLevel(state);
   const tx = Math.floor(state.hero.x);
@@ -107,7 +108,8 @@ function enterPortalUnderHero(state: GameState, events: SimEvent[]): void {
   travel(state, portal.to, arrival.x, arrival.y, events);
 }
 
-function advanceTransition(state: GameState, dt: number, events: SimEvent[]): void {
+/** Moves the hero on through the fade to another level, arriving once it's over. */
+export function advanceTransition(state: GameState, dt: number, events: SimEvent[]): void {
   const t = state.transition!;
   t.remaining -= dt;
   if (t.remaining > 0) return;
