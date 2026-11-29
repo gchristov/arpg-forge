@@ -2,6 +2,7 @@ import type { AreaSkill, HeroRules, ProjectileSkill } from '../../../engine/sim/
 import type { BlastSettings } from '../extensions/blaster';
 import type { CutSettings } from '../extensions/cutting';
 import type { LinkSettings } from '../extensions/link';
+import type { SalvageSettings } from '../extensions/salvage';
 
 /**
  * Hits every machine around U-7 at once, throws them back and knocks them down, for U-7's blaster to finish them:
@@ -26,6 +27,13 @@ export const BOLT: ProjectileSkill = {
  * resource is charge, for the EMP, and healing items are patch kits.
  */
 /** What U-7's weapons are called, and what attacking with each is called, on the HUD and over a dropped one. */
+/** What the parts machines leave in their wrecks are called, by id, when one is taken. */
+export const PART_NAMES: Record<string, string> = {
+  plating: 'Crawler plating',
+  claw: 'Loader claw',
+  optics: 'Sentry optics',
+};
+
 export const WEAPON_NAMES: Record<string, { name: string; attack: string }> = {
   blaster: { name: 'Blaster', attack: 'Blast' },
   chainsaw: { name: 'Chainsaw', attack: 'Cut' },
@@ -80,6 +88,8 @@ export const HERO: HeroRules = {
   // lunge and just over half a second with U-7's hand in its core.
   moves: {
     link: { brokenBelow: 0.25, range: 3, lunge: 3.5, reach: 0.15, lungeSeconds: 0.8, seconds: 0.6, heal: 6 } satisfies LinkSettings,
+    // Salvage: U-7 dashes to a wreck a few tiles off, and its part comes out as quickly as a finisher's.
+    salvage: { range: 3, reach: 0.2, dash: 2.5, approachSeconds: 1, seconds: 0.6 } satisfies SalvageSettings,
   },
   // The Foundry is four floors deep; getting back up at the floor's entrance keeps a death from costing the walk down.
   respawnAt: 'sameLevel',

@@ -87,6 +87,8 @@ export interface Enemy extends Actor {
   repathTimer: number;
   dead: boolean;
   deadFor: number;
+  /** Once dead, how many seconds its body stays where it fell before fading away, as a game sets it; 0 fades at once. */
+  remainsFor: number;
   /** What its abilities keep between steps, by name. */
   memory: Record<string, number>;
   /** Seconds it can't move of its own accord, such as held by a weapon cutting into it; 0 when free. */

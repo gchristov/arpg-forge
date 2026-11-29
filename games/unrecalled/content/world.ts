@@ -9,6 +9,7 @@ import { CALM, STEP_ACTIONS } from '../extensions/calm-machines';
 import { BLAST } from '../extensions/blaster';
 import { CUT } from '../extensions/cutting';
 import { LINK } from '../extensions/link';
+import { SALVAGE, wrecks } from '../extensions/salvage';
 import { waves } from '../extensions/waves';
 import { ENEMIES } from './enemies';
 import { HERO } from './hero';
@@ -32,9 +33,10 @@ export function unrecalledContent(): GameContent {
     // Machines keep pace with U-7, so a level gained makes fights easier without making them trivial.
     enemyGrowthPerHeroLevel: 0.05,
     watch: watchFor(RULES),
-    abilities: { calm: CALM, waves: waves({ [ARENA]: ARENA_WAVES }) },
+    // A wreck carrying a part stays half a minute, at most fifteen at once.
+    abilities: { calm: CALM, waves: waves({ [ARENA]: ARENA_WAVES }), wreck: wrecks({ seconds: 30, most: 15 }) },
     stepActions: STEP_ACTIONS,
     weaponAttacks: { cut: CUT, blast: BLAST },
-    heroMoves: { link: LINK },
+    heroMoves: { link: LINK, salvage: SALVAGE },
   };
 }

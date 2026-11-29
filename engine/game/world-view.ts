@@ -196,7 +196,7 @@ export class WorldView {
     this.sight.update(state, frameSeconds, sightRange === undefined ? null : this.exploration);
     for (const e of ls.enemies) {
       const seen = this.sight.of(e.id);
-      this.drawActor(e, alpha, seen * (e.dead ? Math.max(0, 1 - e.deadFor) : 1));
+      this.drawActor(e, alpha, seen * (e.dead ? Math.max(0, 1 - Math.max(0, e.deadFor - e.remainsFor)) : 1));
       const scale = this.scaleOf(e.kind);
       if (seen > 0.5 && !e.dead && !state.rules.enemies[e.kind]?.boss && (e.hp < e.maxHp || e.id === state.hero.targetId)) {
         const x = lerp(e.prevX, e.x, alpha);

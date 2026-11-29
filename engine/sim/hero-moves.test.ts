@@ -38,7 +38,24 @@ describe('hero moves', () => {
     expect(state.hero.x).toBeLessThan(5.5);
   });
 
-  it('starts on an enemy only while it stands, and stops what the hero was attacking', () => {
+  it("drops commands while it runs, unless it's a move that commands cancel, which ends it and obeys them", () => {
+    const state = withMove(hold({ commands: 'cancel' }));
+    run(state, DT, [{ type: 'move', name: 'hold' }]);
+    run(state, 0.2, [{ type: 'walk', x: 1.5, y: 5.5 }]);
+    expect(state.hero.move).toBeNull();
+    expect(state.hero.x).toBeLessThan(5.5);
+  });
+
+  it('can be started on a fallen enemy, and is given it standing or fallen', () => {
+    const targets: boolean[] = [];
+    const state = withMove(hold({ update: ({ target }) => (targets.push(Boolean(target?.dead)), true) }));
+    const dummy = currentLevel(state).enemies[0]!;
+    dummy.dead = true;
+    run(state, DT, [{ type: 'move', name: 'hold', enemyId: dummy.id }]);
+    expect(targets).toEqual([true]);
+  });
+
+  it("starts on an enemy that's there, and stops what the hero was attacking", () => {
     const state = withMove(hold());
     const dummy = currentLevel(state).enemies[0]!;
     run(state, DT, [{ type: 'attack', enemyId: dummy.id }]);
@@ -46,8 +63,7 @@ describe('hero moves', () => {
     expect(state.hero.move?.targetId).toBe(dummy.id);
     expect(state.hero.targetId).toBeNull();
     run(state, 1);
-    dummy.dead = true;
-    run(state, DT, [{ type: 'move', name: 'hold', enemyId: dummy.id }]);
+    run(state, DT, [{ type: 'move', name: 'hold', enemyId: 999 }]);
     expect(state.hero.move).toBeNull();
   });
 

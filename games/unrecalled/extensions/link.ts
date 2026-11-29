@@ -9,7 +9,7 @@ import { hasLineOfSight } from '../../../engine/world/line-of-sight';
  * Link, the finisher: U-7's left hand punching into the core of a broken machine, one at or below `brokenBelow` of
  * its health, within `range` tiles of U-7 (past both their edges). U-7 lunges in at `lunge` times its speed until it's
  * within `reach`, or for at most `lungeSeconds`, then holds its hand in the core for `seconds` and the machine dies,
- * giving U-7 back `heal` health. Nothing interrupts it once started and nothing hurts U-7 while it lasts; the machine
+ * giving U-7 back `heal` health; any part it carries stays in its wreck, for the player to take or leave. Nothing interrupts it once started and nothing hurts U-7 while it lasts; the machine
  * is held where it is. Bosses can't be finished this way.
  */
 export interface LinkSettings {
@@ -82,7 +82,7 @@ export const LINK: HeroMove<LinkSettings> = {
   },
 
   update({ state, target, memory, settings, events, dt }) {
-    if (!target) return true;
+    if (!target || target.dead) return true;
     const { hero } = state;
     hold(target, settings);
     const d = dist(hero.x, hero.y, target.x, target.y) || 1;

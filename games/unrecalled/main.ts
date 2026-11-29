@@ -19,7 +19,7 @@ import { UPRIVER } from './story/quest';
 import { RULES } from './story/rules';
 import { THINGS } from './story/things';
 import { VOICES } from './story/voices';
-import { WEAPON_NAMES } from './content/hero';
+import { PART_NAMES, WEAPON_NAMES } from './content/hero';
 import { placeOf, type Place } from './content/places';
 import { unrecalledContent } from './content/world';
 import { drawPortraits } from './ui/portrait-drawing';
@@ -28,7 +28,9 @@ import type { GameAction } from './extensions/actions';
 import { AssemblyWakes } from './extensions/assembly-wakes';
 import { BlastEffects } from './extensions/blast-effects';
 import { isBlow } from './extensions/blaster';
-import { canLink, linkCommand, LINK_SIGNALS, linkTarget } from './extensions/link';
+import { canLink, linkCommand, LINK_SIGNALS } from './extensions/link';
+import { linkAction } from './extensions/link-target';
+import { partOf, salvageCommand, SALVAGE_SIGNALS, wreckAt } from './extensions/salvage';
 import { LinkEffects } from './extensions/link-effects';
 import { WAVE_MARK, WAVE_SIGNAL } from './extensions/waves';
 import { CutSpray } from './extensions/cut-spray';
@@ -66,7 +68,7 @@ const practising = state.levelId === ARENA;
 hud.objectiveShown = !practising;
 const params = new URLSearchParams(location.search);
 if (practising) readyForPractice(state, params.get('weapon'));
-/** How Link's finisher is started, for trying each: by its button, by tapping a broken machine, or either (the default). */
+/** How Link is started, for trying each: by its button, by tapping a broken machine or a wreck, or either (the default). */
 const linkBy = params.get('link') === 'button' || params.get('link') === 'tap' ? params.get('link') : 'both';
 hud.linkButtonShown = linkBy !== 'tap';
 
@@ -283,7 +285,8 @@ function playSounds(events: SimEvent[]): void {
       case 'Signal':
         if (e.name === 'alarm') sfx.siren();
         if (isBlow(e.name) || e.name === LINK_SIGNALS.finished) sfx.slam();
-        if (e.name === LINK_SIGNALS.handIn) sfx.crackle();
+        if (e.name === LINK_SIGNALS.handIn || e.name === SALVAGE_SIGNALS.started) sfx.crackle();
+        if (e.name === SALVAGE_SIGNALS.taken) sfx.cache();
         if (e.name === 'recognised' && scans(e.enemyId)) sfx.scan();
         break;
       case 'EnemyAlerted':
@@ -333,6 +336,10 @@ function react(events: SimEvent[]): void {
       case 'Signal': {
         const kind = kindOf(e.enemyId);
         if (e.name === 'recognised' && kind && scans(e.enemyId)) labels.text(e.x, e.y, 70 * PX * view.scaleOf(kind), MACHINE_SCANS, '#ff8a6a', 15);
+        if (e.name === SALVAGE_SIGNALS.taken && kind) {
+          const part = partOf(state, kind);
+          labels.text(e.x, e.y, 60 * PX * view.scaleOf(kind), `+ ${PART_NAMES[part ?? ''] ?? part}`, '#8ae8ff', 16);
+        }
         if (e.name === WAVE_SIGNAL) {
           const { title, subtitle } = waveArrived(currentLevel(state).memory[WAVE_MARK] ?? 1);
           hud.banner(title, subtitle, 1.5);
@@ -385,7 +392,7 @@ game.run({
     machineScans.draw(alpha);
     cutSpray.draw(frameSeconds);
     blastEffects.draw(frameSeconds);
-    linkEffects.draw(frameSeconds, linkTarget(state));
+    linkEffects.draw(frameSeconds, linkAction(state)?.target ?? null);
     // U-7's light is its core's, so it goes out with the core when U-7 falls.
     game.renderer.dimHeroLight(heroGlow.draw(state.hero.dead, frameSeconds));
   },
@@ -399,10 +406,14 @@ game.run({
   },
   // Tapping the world walks away from a conversation, which can be picked up again by talking. Things read and scenes
   // stay until their own button closes them, and the tap is dropped, so a line can't be lost to a stray tap.
-  // A tap on a machine Link can finish finishes it, unless Link is only by its button.
+  // A tap on a machine Link can finish finishes it, and one on a wreck with a part salvages it, unless Link is only by
+  // its button.
   commandForTap: (command) => {
+    if (linkBy === 'button') return command;
     const tapped = command.type === 'attack' ? findEnemy(state, command.enemyId) : null;
-    return linkBy !== 'button' && tapped && canLink(state, tapped) ? linkCommand(tapped.id) : command;
+    if (tapped && canLink(state, tapped)) return linkCommand(tapped.id);
+    const wreck = command.type === 'walk' ? wreckAt(state, command.x, command.y) : null;
+    return wreck ? salvageCommand(wreck.id) : command;
   },
   onWorldTap: () => {
     if (story.inScene) return false;
