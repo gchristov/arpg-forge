@@ -1,6 +1,5 @@
-import { dist, lerp } from '../core/math';
+import { dist } from '../core/math';
 import { chance, int } from '../core/rng';
-import { hasLineOfSight } from '../world/line-of-sight';
 import { planRoute } from '../world/pathfinding';
 import { tileIndex } from '../world/tile-map';
 import { burst, damageEnemy, findEnemy, nearestEnemy } from './combat';
@@ -13,7 +12,7 @@ import { reply, updateInteraction, useService, walkToContainer, walkToNpc, walkT
 import { placeAt } from './setup';
 import type { ProjectileSkill } from './content';
 import { currentLevel, type Command, type GameState, type SimEvent } from './state';
-import { followPath, steerTowards, walkTo } from './walking';
+import { followPath, walkTo } from './walking';
 
 /** While the ground is held, the hero re-targets this often. */
 const HOLD_RETARGET_SECONDS = 0.14;
