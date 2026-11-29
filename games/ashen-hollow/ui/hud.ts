@@ -1,6 +1,6 @@
 import { currentLevel, type Command, type GameState } from '../../../engine/sim/state';
 import { Banner } from '../../../engine/ui/banner';
-import { bindCommand } from '../../../engine/ui/command-button';
+import { onHudPress } from '../../../engine/ui/hud-button';
 import { ShownValues } from '../../../engine/ui/shown-values';
 import { QUEST } from '../story/quest';
 
@@ -15,9 +15,9 @@ export class Hud {
   private readonly bannerBox = new Banner({ root: $('banner'), title: $('bannerT'), subtitle: $('bannerS') });
 
   constructor(onCommand: (command: Command) => void) {
-    bindCommand($('bAttack'), { type: 'attackNearest' }, onCommand);
-    bindCommand($('bFire'), { type: 'useSkill', slot: FIREBALL }, onCommand);
-    bindCommand($('bPotion'), { type: 'heal' }, onCommand);
+    onHudPress($('bAttack'), () => onCommand({ type: 'attackNearest' }));
+    onHudPress($('bFire'), () => onCommand({ type: 'useSkill', slot: FIREBALL }));
+    onHudPress($('bPotion'), () => onCommand({ type: 'heal' }));
   }
 
   update(state: GameState): void {

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Game } from '../../../engine/game/game';
+import type { UnrecalledPlay } from '../play/unrecalled-play';
 import { currentLevel, type Enemy, type SimEvent } from '../rules/state';
 import { ForkedLightning } from './forked-lightning';
 import { isBroken, LINK_MOVE, LINK_SIGNALS } from './link';
@@ -63,7 +64,7 @@ export class LinkEffects {
   private readonly ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private readonly handGlow: THREE.Sprite;
 
-  constructor(private readonly game: Game, private readonly colour: number, private readonly sparkColour: number) {
+  constructor(private readonly game: Game<UnrecalledPlay>, private readonly colour: number, private readonly sparkColour: number) {
     const { effects } = game.renderer;
     this.lightning = new ForkedLightning(effects.arc.bind(effects));
     const glowing = { color: colour, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending };

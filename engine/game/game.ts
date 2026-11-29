@@ -1,6 +1,5 @@
 import { advance, createFixedLoop } from '../core/loop';
-import { lerp, type Vec2 } from '../core/math';
-import { bindKeys } from '../input/keys';
+import type { Vec2 } from '../core/math';
 import { PointerInput } from '../input/pointer';
 import type { Platform } from '../platform/platform';
 import { webPlatform } from '../platform/web';
@@ -9,108 +8,101 @@ import { DebugOverlay } from '../render/debug-overlay';
 import type { Look } from '../render/look';
 import { ModelLibrary } from '../render/models';
 import { SceneRenderer } from '../render/scene-renderer';
-import type { GameContent } from '../sim/content';
-import { createGameState } from '../sim/setup';
-import { jumpToStep, removeEnemies } from '../sim/shortcuts';
-import { currentLevel, type Command, type GameState, type SimEvent } from '../sim/state';
-import { step, type Step } from '../sim/step';
 import { ScreenFade } from '../ui/fade';
 import { WorldLabels, type Project } from '../ui/world-labels';
-import { tapCommand } from './tap-command';
-import { noMarks, WorldView, type LevelMarks } from './world-view';
+import type { Level } from '../world/level';
 
 const FADE_SECONDS = 0.3;
 
-export interface GameSetup {
-  canvas: HTMLCanvasElement;
-  /** Names the game's saved settings, so games on the same site don't share them. */
-  saveKey: string;
-  content: GameContent;
-  /** The game's own rules; the engine's old shared ones if not given, until every game has its own. */
-  rules?: GameRules;
-  /** The marks the game has set on the hero's level, such as its alarm, for the lights and mood waiting for them; none if not given. */
-  levelMarks?: LevelMarks;
-  look: Look;
-  /** URLs of the game's models, by name. */
-  models: Record<string, string>;
-  /**
-   * Whether a tap anywhere on a building walks in through its door, or only a tap round its entrance does and a tap on
-   * the building walks to the ground it hides. Yes if not given.
-   */
-  buildingsEnterOnTap?: boolean;
-}
-
-/** A game's rules: how its state starts, how it advances each fixed step, and the shortcuts the page's address asks for. */
-export interface GameRules {
-  newState(content: GameContent, seed: number, startLevel: string): GameState;
-  step: Step;
-  /** Puts the story at this step, as if it had been played to there, for `?step=`. */
-  jumpToStep(state: GameState, step: number): void;
-  /** Takes every enemy out of the game, for `?noEnemies`. */
-  removeEnemies(state: GameState): void;
-}
-
-const SHARED_RULES: GameRules = { newState: createGameState, step, jumpToStep, removeEnemies };
-
-/** What the game does on top of what the engine shows: sounds, text, its HUD and dialogue. */
-export interface GameHooks {
-  /** Called with each step's events, after the engine has shown them in the world. */
-  react(events: SimEvent[]): void;
-  /** Called every frame after drawing, for example to update the HUD. */
-  update(state: GameState): void;
-  /**
-   * Called every frame while the world is drawn, for a game drawing its own things in it: `alpha` is how far the frame
-   * is between the last two steps, for drawing moving things where they are now, and `frameSeconds` how long the frame is.
-   */
-  draw?(alpha: number, frameSeconds: number): void;
-  /** Called when play starts, after the title screen. */
-  onStart?(): void;
-  /**
-   * Called when a tap on the world is about to become a command, for example to close a dialogue. Returning false
-   * drops the tap, for example while something is open that only its own button closes.
-   */
-  onWorldTap?(): boolean | void;
-  /** Called with the command a tap on the world became, for the game to send its own instead, such as a move on a tapped enemy. */
-  commandForTap?(command: Command): Command;
+/** What the engine gives a game's play to work with: what it draws on, and how it sends the player's commands. */
+export interface Stage<C> {
+  readonly renderer: SceneRenderer;
+  readonly labels: WorldLabels;
+  readonly fade: ScreenFade;
+  readonly project: Project;
+  readonly look: Look;
+  /** The page address's query, for a game's own shortcuts such as `?step=`. */
+  readonly params: URLSearchParams;
+  /** Queues a command for the next step. */
+  send(command: C): void;
 }
 
 /**
- * A running game: the rules at a fixed rate, the world drawn every frame, and taps, held pointers and keys turned
- * into commands. The rules wait until `start`, typically from a title screen, and models load meanwhile.
+ * A game's play: its rules, what it draws of them and what the player's taps mean, all the game's own. The engine runs
+ * it at a fixed rate and draws the world it describes; it never looks inside the state or the commands.
+ */
+export interface Play<C, E extends { type: string }, H> {
+  /** What the game plays on, as plain data; `?debug` shows it as `window.game.state`. */
+  readonly state: unknown;
+  /** Takes the game's own reactions, such as its sounds and HUD, once they're made. */
+  listen(hooks: H): void;
+  /** Called when play starts, after the title screen. */
+  start(): void;
+  /** Advances the rules one fixed step with the commands sent since the last, holding the ground point `held`. */
+  step(commands: C[], held: Vec2 | null, dt: number): E[];
+  /** Shows a step's events in the world. */
+  react(events: E[]): void;
+  /** Places everything for a frame, `alpha` of the way from the previous step to the latest. */
+  draw(alpha: number, frameSeconds: number, stepSeconds: number): void;
+  /** Called every frame once it's drawn, for example to update the HUD. */
+  afterFrame(): void;
+  /** Shows the current level from scratch, for the start, once the models are in and after moving between levels. */
+  showLevel(): void;
+  /** The level being played, for the engine's own checks such as `?debug&lights=N`. */
+  level(): Level;
+  /** Where the player is, `alpha` of the way between steps: the camera follows it and the player's light shines there. */
+  viewer(alpha: number, out: Vec2): Vec2;
+  /** The command a tap on the world at this screen point becomes, or null. */
+  tap(x: number, y: number): C | null;
+  /** The ground point a pointer held at this screen point keeps the player going to, or null. */
+  held(screen: Vec2 | null): Vec2 | null;
+  /** A line for the `?debug` overlay, such as how many enemies are about. */
+  debugNote?(): string;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyPlay = Play<any, any, any>;
+type CommandOf<P> = P extends Play<infer C, { type: string }, unknown> ? C : never;
+type HooksOf<P> = P extends Play<unknown, { type: string }, infer H> ? H : never;
+
+export interface GameSetup<P extends AnyPlay> {
+  canvas: HTMLCanvasElement;
+  /** Names the game's saved settings, so games on the same site don't share them. */
+  saveKey: string;
+  look: Look;
+  /** URLs of the game's models, by name. */
+  models: Record<string, string>;
+  /** Makes the game's play, once the engine has made what it draws on. */
+  play(stage: Stage<CommandOf<P>>): P;
+}
+
+/**
+ * A running game: its play at a fixed rate, the world drawn every frame, and taps and held pointers handed to the play.
+ * The play waits until `start`, typically from a title screen, and models load meanwhile.
  *
  * With `?debug` in the page URL it shows frame timings and exposes `window.game` (`state`, `send`, `start`) for
- * scripted checks. `#<level id>` starts in that level, `?step=N` (or the step's name) at step N of the story,
- * `?noEnemies` with no enemies, `?debug&lights=N` scatters N extra lights and `?debug&resolution=N` draws N pixels per
- * screen point.
+ * scripted checks. `?debug&lights=N` scatters N extra lights and `?debug&resolution=N` draws N pixels per screen point.
  */
-export class Game {
-  readonly state: GameState;
+export class Game<P extends AnyPlay> {
+  readonly play: P;
   readonly renderer: SceneRenderer;
   readonly labels: WorldLabels;
   readonly platform: Platform;
-  readonly view: WorldView;
   /** Resolves once every model has loaded or failed; the game can start then. */
   readonly modelsLoaded: Promise<void>;
   readonly project: Project;
   private readonly pointer: PointerInput;
-  private readonly pending: Command[] = [];
+  private readonly pending: CommandOf<P>[] = [];
   private readonly debug: DebugOverlay | null;
-  private hooks: GameHooks | null = null;
   private started = false;
-  /** Holding the pointer keeps walking only when the press started a walk. */
-  private holdWalks = false;
-  /** Where the camera looks instead of at the hero, such as for a moment the game shows; null follows the hero. */
+  /** Where the camera looks instead of at the player, such as for a moment the game shows; null follows the player. */
   cameraFocus: { x: number; y: number } | null = null;
   /** The next frame jumps the camera to where it looks rather than easing there. */
   private cutting = false;
   private readonly models = new ModelLibrary();
+  private readonly viewerAt: Vec2 = { x: 0, y: 0 };
 
-  private readonly buildingsEnterOnTap: boolean;
-  private readonly rules: GameRules;
-
-  constructor(setup: GameSetup) {
-    this.buildingsEnterOnTap = setup.buildingsEnterOnTap ?? true;
-    this.rules = setup.rules ?? SHARED_RULES;
+  constructor(setup: GameSetup<P>) {
     const params = new URLSearchParams(location.search);
     const debugMode = params.has('debug');
     const camera = cameraFromQuery(setup.look.camera ?? ISOMETRIC_CAMERA, params);
@@ -121,48 +113,36 @@ export class Game {
     this.platform = webPlatform(setup.saveKey);
     this.debug = debugMode ? new DebugOverlay(document.body) : null;
     this.project = (x, y, height, out) => this.renderer.screenPosition(x, y, height, out);
-
-    const { content } = setup;
-    const jumpTo = location.hash.slice(1);
-    const startLevel = content.levels.some((l) => l.level.id === jumpTo) ? jumpTo : content.startLevel;
-    this.state = this.rules.newState(content, (Math.random() * 2 ** 32) >>> 0, startLevel);
-    const startStep = params.get('step');
-    // A step by its name or its number: `?step=sawFound` or `?step=5`. A name no step has is left alone.
-    const named = this.state.rules.quest.findIndex((s) => s.id === startStep);
-    if (startStep !== null && (/^\d+$/.test(startStep) || named >= 0)) {
-      this.rules.jumpToStep(this.state, named >= 0 ? named : Number(startStep));
-    }
-    if (params.has('noEnemies')) this.rules.removeEnemies(this.state);
-    if (debugMode) this.scatterLights(Number(params.get('lights') ?? 0));
     const fade = new ScreenFade(document.body, FADE_SECONDS);
-    this.view = new WorldView(this.state, this.renderer, setup.look, this.labels, fade, this.project, setup.levelMarks ?? noMarks);
-
-    if (debugMode) Object.assign(window, { game: { state: this.state, send: (c: Command) => this.send(c), start: () => this.start() } });
-    // 1 heals, 2 and space attack, 3 onwards use the skills in order, and Q swaps weapons.
-    bindKeys({
-      q: () => this.send({ type: 'swapWeapon' }),
-      '1': () => this.send({ type: 'heal' }),
-      '2': () => this.send({ type: 'attackNearest' }),
-      ' ': () => this.send({ type: 'attackNearest' }),
-      ...Object.fromEntries(content.hero.skills.map((_, slot) => [String(slot + 3), () => this.send({ type: 'useSkill', slot })])),
+    this.play = setup.play({
+      renderer: this.renderer, labels: this.labels, fade, project: this.project, look: setup.look, params,
+      send: (command) => this.send(command),
     });
+    if (debugMode) this.scatterLights(Number(params.get('lights') ?? 0));
+
+    if (debugMode) Object.assign(window, { game: { state: this.play.state, send: (c: CommandOf<P>) => this.send(c), start: () => this.start() } });
     const resolution = debugMode ? Number(params.get('resolution')) || 0 : 0;
     const fit = (): void => this.renderer.resize(innerWidth, innerHeight, resolution || devicePixelRatio);
     addEventListener('resize', fit);
     fit();
-    this.view.showCurrentLevel();
+    this.play.showLevel();
     // Shown again once models are in, so the level is drawn with them behind the title screen.
-    void this.modelsLoaded.then(() => this.view.showCurrentLevel());
+    void this.modelsLoaded.then(() => this.play.showLevel());
+  }
+
+  /** What the play plays on. */
+  get state(): P['state'] {
+    return this.play.state;
   }
 
   /** Queues a command for the next step, such as one from a HUD button. Ignored until the game starts. */
-  send(command: Command): void {
+  send(command: CommandOf<P>): void {
     this.pending.push(command);
   }
 
   /** Starts drawing and listening to the player, with the game's own reactions. */
-  run(hooks: GameHooks): void {
-    this.hooks = hooks;
+  run(hooks: HooksOf<P>): void {
+    this.play.listen(hooks);
     let last = performance.now();
     const loop = createFixedLoop();
     const frame = (now: number): void => {
@@ -174,7 +154,7 @@ export class Game {
     requestAnimationFrame(frame);
   }
 
-  /** Points the camera at `focus`, or back at the hero with null, at once rather than easing there, as a film cuts. */
+  /** Points the camera at `focus`, or back at the player with null, at once rather than easing there, as a film cuts. */
   cutTo(focus: { x: number; y: number } | null): void {
     this.cameraFocus = focus;
     this.cutting = true;
@@ -192,67 +172,45 @@ export class Game {
     await this.modelsLoaded;
     if (this.started) return;
     this.started = true;
-    this.hooks?.onStart?.();
+    this.play.start();
   }
 
   private frame(loop: ReturnType<typeof createFixedLoop>, now: number, frameSeconds: number): void {
-    const { state, renderer, debug } = this;
+    const { play, renderer, debug } = this;
     for (const tap of this.pointer.takeTaps()) {
-      const command = this.commandForTap(tap.x, tap.y);
-      this.holdWalks = command?.type === 'walk';
+      const command = play.tap(tap.x, tap.y);
       if (command) this.pending.push(command);
     }
     if (!this.started) this.pending.length = 0;
-    const held = this.heldGroundPoint();
+    const held = play.held(this.pointer.held());
     const t0 = performance.now();
     const alpha = this.started
-      ? advance(loop, frameSeconds, (dt) => this.react(this.rules.step(state, { commands: this.pending.splice(0), held }, dt)))
+      ? advance(loop, frameSeconds, (dt) => this.react(play.step(this.pending.splice(0), held, dt)))
       : 1;
     const t1 = performance.now();
-    this.view.draw(alpha, frameSeconds, loop.stepSeconds);
-    this.hooks?.draw?.(alpha, frameSeconds);
-    const heroX = lerp(state.hero.prevX, state.hero.x, alpha);
-    const heroY = lerp(state.hero.prevY, state.hero.y, alpha);
-    renderer.follow(this.cameraFocus?.x ?? heroX, this.cameraFocus?.y ?? heroY, frameSeconds, this.cutting);
+    play.draw(alpha, frameSeconds, loop.stepSeconds);
+    const viewer = play.viewer(alpha, this.viewerAt);
+    renderer.follow(this.cameraFocus?.x ?? viewer.x, this.cameraFocus?.y ?? viewer.y, frameSeconds, this.cutting);
     this.cutting = false;
-    renderer.lightHero(heroX, heroY);
+    renderer.lightHero(viewer.x, viewer.y);
     renderer.render(now / 1000, frameSeconds);
     this.labels.update(this.project, frameSeconds);
-    this.hooks?.update(state);
+    play.afterFrame();
     if (debug) {
       const { calls, triangles } = renderer.stats();
-      const alive = currentLevel(state).enemies.filter((e) => !e.dead).length;
-      debug.note(`${calls} draw calls  ${(triangles / 1000).toFixed(0)}k triangles  ${alive} enemies`);
+      debug.note(`${calls} draw calls  ${(triangles / 1000).toFixed(0)}k triangles  ${play.debugNote?.() ?? ''}`);
     }
     debug?.record(frameSeconds * 1000, t1 - t0, performance.now() - t1);
   }
 
-  private react(events: SimEvent[]): void {
+  private react(events: { type: string }[]): void {
     if (this.debug) for (const e of events) this.debug.mark(e.type);
-    this.view.react(events);
-    this.hooks?.react(events);
-  }
-
-  /** While the rules move between levels taps do nothing, and once the hero has fallen any tap rises again. */
-  private commandForTap(x: number, y: number): Command | null {
-    if (this.state.transition) return null;
-    if (this.state.hero.dead) return { type: 'respawn' };
-    if (this.hooks?.onWorldTap?.() === false) return null;
-    const command = tapCommand(this.state, this.renderer, (kind) => this.view.scaleOf(kind), x, y, (id) => this.view.sight.of(id) > 0.5, this.buildingsEnterOnTap);
-    return command && this.hooks?.commandForTap ? this.hooks.commandForTap(command) : command;
-  }
-
-  private heldGroundPoint(): Vec2 | null {
-    const held = this.pointer.held();
-    if (!held || !this.holdWalks) return null;
-    const picked = this.renderer.pick(held.x, held.y);
-    if (!picked || ('structure' in picked && this.buildingsEnterOnTap)) return null;
-    return picked.ground;
+    this.play.react(events);
   }
 
   /** Scatters extra flickering lights over the start level, to check lighting cost stays flat. */
   private scatterLights(count: number): void {
-    const { map, lights } = currentLevel(this.state).level;
+    const { map, lights } = this.play.level();
     for (let i = 0; i < count; i++) {
       const colour = ['warm', 'purple', 'cold'][i % 3]!;
       lights.push({ x: Math.random() * map.width, y: Math.random() * map.height, radius: 2.5, intensity: 0.8, colour, flicker: 1, seed: i });

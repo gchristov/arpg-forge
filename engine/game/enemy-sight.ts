@@ -1,5 +1,5 @@
 import { currentLevel, type GameState } from '../sim/state';
-import type { Exploration } from './exploration';
+import type { Exploration } from '../world/exploration';
 
 /** Enemies fade in and out of sight over about this long, rather than popping. */
 const FADE_SECONDS = 0.25;

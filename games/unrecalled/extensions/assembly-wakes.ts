@@ -1,4 +1,5 @@
 import type { Game } from '../../../engine/game/game';
+import type { UnrecalledPlay } from '../play/unrecalled-play';
 import { ASSEMBLY_LIGHTS } from '../levels/upriver';
 
 /**
@@ -29,7 +30,7 @@ export class AssemblyWakes {
   private awoken: (() => void) | null = null;
 
   constructor(
-    private readonly game: Game,
+    private readonly game: Game<UnrecalledPlay>,
     private readonly sounds: WakingSounds,
   ) {}
 

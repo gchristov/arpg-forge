@@ -1,4 +1,5 @@
 import type { Game } from '../../../engine/game/game';
+import type { UnrecalledPlay } from '../play/unrecalled-play';
 import type { Look } from '../../../engine/render/look';
 import { currentLevel } from '../rules/state';
 
@@ -21,7 +22,7 @@ const SPRAY_BURST = 0.16;
 export class CutSpray {
   private untilSpray = 0;
 
-  constructor(private readonly game: Game, private readonly look: Look) {}
+  constructor(private readonly game: Game<UnrecalledPlay>, private readonly look: Look) {}
 
   draw(frameSeconds: number): void {
     const { state, renderer } = this.game;

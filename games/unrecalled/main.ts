@@ -2,7 +2,7 @@ import '@fontsource/alegreya-sans/500.css';
 import '@fontsource/alegreya-sans/700.css';
 import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
-import { PX } from '../../engine/game/world-view';
+import { PX } from '../../engine/render/pixel';
 import { findEnemy } from './rules/combat';
 import { servicePrice } from './rules/interaction';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
@@ -33,27 +33,21 @@ import { linkAction } from './extensions/link-target';
 import { partOf, salvageCommand, SALVAGE_SIGNALS, wreckAt } from './extensions/salvage';
 import { LinkEffects } from './extensions/link-effects';
 import { WAVE_SIGNAL, waveOn } from './extensions/waves';
-import { alarmMarks } from './extensions/calm-machines';
 import { CutSpray } from './extensions/cut-spray';
 import { MachineScans } from './extensions/machine-scans';
 import { Hud } from './ui/hud';
 import { Portraits } from './ui/portraits';
-import { createGameState } from './rules/setup';
-import { jumpToStep, removeEnemies } from './rules/shortcuts';
-import { unrecalledStep } from './step';
+import { UnrecalledPlay } from './play/unrecalled-play';
 
-const game = new Game({
+const game = new Game<UnrecalledPlay>({
   canvas: document.querySelector<HTMLCanvasElement>('#game')!,
   saveKey: 'unrecalled',
-  content: unrecalledContent(),
   look: unrecalledLook,
   models: MODEL_URLS,
-  rules: { newState: createGameState, step: unrecalledStep, jumpToStep, removeEnemies },
-  levelMarks: alarmMarks,
-  // Close up, a building fills much of the screen, so a tap on it is more often meant as a walk past it.
-  buildingsEnterOnTap: false,
+  play: (stage) => new UnrecalledPlay(stage, unrecalledContent()),
 });
-const { state, labels, view, platform } = game;
+const { state, labels, platform } = game;
+const { view } = game.play;
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const dialog = new DialogBox({ root: $('dialog'), title: $('dlgT'), text: $('dlgP'), choices: $('dlgO') }, SPEAKING);
 const portraits = new Portraits(async (sitters) => drawPortraits(await game.loadedModels(), sitters));

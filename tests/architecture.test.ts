@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 /** The rules layers run headless, so they can be tested, replayed and run at a fixed rate. */
 const PURE_LAYERS = ['engine/core', 'engine/world', 'engine/sim', 'games/unrecalled/rules'];
-/** Games that own all their gameplay and so use none of the engine's old shared rules. */
+/** Games that own all their gameplay and so use none of the engine's old shared rules, play or drawing. */
 const OWN_RULES = ['games/unrecalled'];
+const SHARED_GAMEPLAY = [join('engine', 'sim'), ...['shared-play', 'world-view', 'tap-command', 'enemy-sight'].map((f) => join('engine', 'game', f))];
 const FORBIDDEN = [
   { pattern: /from ['"]three/, what: 'Three.js' },
   { pattern: /\b(window|document|navigator|localStorage|requestAnimationFrame)\b/, what: 'browser APIs' },
@@ -64,7 +65,7 @@ describe('architecture', () => {
   for (const game of OWN_RULES) {
     it(`keeps ${game} on its own rules`, () => {
       const problems = codeFiles(game).flatMap((file) =>
-        importsOf(file).filter((to) => to.startsWith(join('engine', 'sim'))).map((to) => `${file} uses the engine's shared rules in ${to}`));
+        importsOf(file).filter((to) => SHARED_GAMEPLAY.some((shared) => to.startsWith(shared))).map((to) => `${file} uses the engine's shared gameplay in ${to}`));
       expect(problems).toEqual([]);
     });
   }

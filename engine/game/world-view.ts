@@ -1,5 +1,6 @@
 import { lerp } from '../core/math';
 import type { Look } from '../render/look';
+import { PX } from '../render/pixel';
 import type { SceneRenderer } from '../render/scene-renderer';
 import { questGoal, type QuestGoal } from '../sim/quest-goal';
 import { currentLevel, type Actor, type GameState, type SimEvent } from '../sim/state';
@@ -7,12 +8,10 @@ import { meleeOf } from '../sim/weapons';
 import { inBounds, tileIndex } from '../world/tile-map';
 import type { ScreenFade } from '../ui/fade';
 import type { Project, WorldLabels } from '../ui/world-labels';
+import { Exploration } from '../world/exploration';
+import { GoalGuide } from '../world/goal-guide';
 import { EnemySight } from './enemy-sight';
-import { Exploration } from './exploration';
-import { GoalGuide } from './goal-guide';
 
-/** One screen pixel at zoom 1, in tiles. Heights of labels and taps are measured in these. */
-export const PX = 1 / 39.2;
 const HIT_FLASH_SECONDS = 0.12;
 const HERO_FLASH_SECONDS = 0.15;
 /** Lightning: where a burst's arcs start and where they reach an enemy, in tiles above the ground. */
@@ -196,7 +195,7 @@ export class WorldView {
       // A level drawn afresh shows everything until told what's been found, so it's told on arrival too.
       const arrived = this.exploredLevel !== state.levelId;
       this.exploredLevel = state.levelId;
-      if (this.exploration.update(state, frameSeconds, sightRange, this.blocksSight()) || arrived) {
+      if (this.exploration.update(state.levelId, ls.level.map, state.hero, frameSeconds, sightRange, this.blocksSight()) || arrived) {
         renderer.setExplored(this.exploration.shown(state.levelId)!);
       }
     }

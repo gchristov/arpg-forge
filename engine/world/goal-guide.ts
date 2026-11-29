@@ -1,7 +1,7 @@
 import type { Vec2 } from '../core/math';
-import { hasLineOfSight } from '../world/line-of-sight';
-import { findPath } from '../world/pathfinding';
-import type { TileMap } from '../world/tile-map';
+import { hasLineOfSight } from './line-of-sight';
+import { findPath } from './pathfinding';
+import type { TileMap } from './tile-map';
 
 /** The width a straight walk to the aim must leave either side, so it never aims across the corner of a wall. */
 const CLEARANCE = 0.25;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapFromRows } from '../world/testing';
+import { mapFromRows } from './testing';
 import { GoalGuide } from './goal-guide';
 
 // A wall between the hero (left) and the goal (right), open only at the bottom.
