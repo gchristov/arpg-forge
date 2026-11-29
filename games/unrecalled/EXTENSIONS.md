@@ -1,7 +1,7 @@
 # Unrecalled's extensions
 
-What only Unrecalled does, plugged into the engine's extension points. Each moves into the engine when a second game
-wants it.
+Unrecalled's own scripts: what only it does, built from the engine's blocks and run by its step (`step.ts`) or named
+in its content. Each moves into the engine when a second game wants it.
 
 | Extension | What it is | Plugged in through |
 | --- | --- | --- |
