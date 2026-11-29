@@ -1,5 +1,6 @@
 import { lerp } from '../../../engine/core/math';
 import type { Game } from '../../../engine/game/game';
+import type { UnrecalledPlay } from '../play/unrecalled-play';
 import type { Look } from '../../../engine/render/look';
 import { currentLevel } from '../rules/state';
 import { POOL, ScanBeams, scanStrength, type ScanView } from './scan-beams';
@@ -19,7 +20,7 @@ export class MachineScans {
   }));
 
   constructor(
-    private readonly game: Game,
+    private readonly game: Game<UnrecalledPlay>,
     private readonly look: Look,
     /** The height of the eye the beam comes from, in tiles, by machine kind. */
     private readonly eyeHeights: Readonly<Record<string, number>>,
@@ -29,7 +30,8 @@ export class MachineScans {
   }
 
   draw(alpha: number): void {
-    const { state, renderer, view } = this.game;
+    const { state, renderer } = this.game;
+    const { view } = this.game.play;
     const hero = this.look.actor(state.hero.kind);
     let count = 0;
     for (const e of currentLevel(state).enemies) {

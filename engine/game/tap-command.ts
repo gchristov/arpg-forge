@@ -1,7 +1,7 @@
 import type { Vec2 } from '../core/math';
 import type { SceneRenderer } from '../render/scene-renderer';
 import { currentLevel, type Command, type GameState } from '../sim/state';
-import { PX } from './world-view';
+import { PX } from '../render/pixel';
 
 /** Taps within this many pixels (at zoom 1) of an actor's body pick it: about a fingertip on a phone. */
 const TAP_REACH_PX = 44;

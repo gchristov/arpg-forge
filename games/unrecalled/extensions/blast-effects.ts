@@ -1,4 +1,5 @@
 import type { Game } from '../../../engine/game/game';
+import type { UnrecalledPlay } from '../play/unrecalled-play';
 import { currentLevel, type SimEvent } from '../rules/state';
 import { BLOW_SIGNALS } from './blaster';
 import { ForkedLightning } from './forked-lightning';
@@ -42,7 +43,7 @@ export class BlastEffects {
   private readonly hit = { x: 0, y: 0, h: HIT_HEIGHT };
   private readonly lightning: ForkedLightning;
 
-  constructor(private readonly game: Game, private readonly colour: number) {
+  constructor(private readonly game: Game<UnrecalledPlay>, private readonly colour: number) {
     const { effects } = game.renderer;
     this.lightning = new ForkedLightning(effects.arc.bind(effects));
   }

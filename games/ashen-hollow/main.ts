@@ -5,7 +5,8 @@ import '@fontsource/cinzel/500.css';
 import '@fontsource/cinzel/700.css';
 import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
-import { PX } from '../../engine/game/world-view';
+import { SharedPlay } from '../../engine/game/shared-play';
+import { PX } from '../../engine/render/pixel';
 import { servicePrice } from '../../engine/sim/interaction';
 import { currentLevel, type SimEvent } from '../../engine/sim/state';
 import { ConversationView } from '../../engine/story/conversation-view';
@@ -18,14 +19,15 @@ import { RULES } from './story/rules';
 import { ashenHollowContent } from './content/world';
 import { Hud } from './ui/hud';
 
-const game = new Game({
+const game = new Game<SharedPlay>({
   canvas: document.querySelector<HTMLCanvasElement>('#game')!,
   saveKey: 'ashen-hollow',
-  content: ashenHollowContent(),
   look: ashenHollowLook,
   models: MODEL_URLS,
+  play: (stage) => new SharedPlay(stage, { content: ashenHollowContent() }),
 });
-const { state, labels, platform, view } = game;
+const { state, labels, platform } = game;
+const { view } = game.play;
 const synth = new Synth();
 synth.muted = platform.load('muted') === 'true';
 const sfx = ashenHollowSounds(synth);

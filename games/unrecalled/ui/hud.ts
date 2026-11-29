@@ -1,7 +1,7 @@
 import { reached } from '../rules/story-steps';
 import { currentLevel, type Command, type GameState } from '../rules/state';
 import { Banner } from '../../../engine/ui/banner';
-import { bindCommand } from '../../../engine/ui/command-button';
+import { onHudPress } from '../../../engine/ui/hud-button';
 import { type FeedOptions, MessageFeed, type Speaker } from '../../../engine/ui/message-feed';
 import { ShownValues } from '../../../engine/ui/shown-values';
 import { ENEMIES } from '../content/enemies';
@@ -46,15 +46,15 @@ export class Hud {
       e.stopPropagation();
       if (!(e.target as HTMLElement).closest('#logLines')) $('log').hidden = true;
     });
-    bindCommand($('bAttack'), { type: 'attackNearest' }, send);
+    onHudPress($('bAttack'), () => send({ type: 'attackNearest' }));
     $('bLink').addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
       if (this.link) send(linkActionCommand(this.link));
     });
-    bindCommand($('bSwap'), { type: 'swapWeapon' }, send);
-    bindCommand($('bEmp'), { type: 'useSkill', slot: EMP }, send);
-    bindCommand($('bPatch'), { type: 'heal' }, send);
+    onHudPress($('bSwap'), () => send({ type: 'swapWeapon' }));
+    onHudPress($('bEmp'), () => send({ type: 'useSkill', slot: EMP }));
+    onHudPress($('bPatch'), () => send({ type: 'heal' }));
   }
 
   /** `place` names where U-7 is: its level, or the named part of it. */
