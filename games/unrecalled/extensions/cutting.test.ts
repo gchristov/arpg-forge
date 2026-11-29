@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { currentLevel, type GameState } from '../../../engine/sim/state';
-import { arena, ofType, OPEN_ROOM, run } from '../../../engine/sim/testing';
-import { useWeaponAttacks } from '../../../engine/sim/weapon-attacks';
+import { arena, ofType, OPEN_ROOM, run, withBehaviours } from '../../../engine/sim/testing';
 import { CUT, CUT_REPORT_SECONDS, type CutSettings } from './cutting';
 
 /** A saw that cuts ten times a second, at a swing's damage a second, building no charge and no harder into a machine that's down. */
@@ -11,7 +10,7 @@ const PLAIN: CutSettings = { tickSeconds: 0.1, power: 1, charge: 0, downedPower:
  * The test hero with a saw in hand, and no critical hits.
  */
 function holdingSaw(state: GameState, settings: CutSettings = PLAIN): GameState {
-  useWeaponAttacks({ cut: CUT });
+  withBehaviours(state, { weaponAttacks: { cut: CUT } });
   const { hero } = state.rules;
   state.rules.hero = { ...hero, melee: { ...hero.melee, critChance: 0 }, weapons: { saw: { attack: { cut: settings } } } };
   state.hero.weapon = 'saw';

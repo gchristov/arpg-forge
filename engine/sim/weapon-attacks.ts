@@ -33,21 +33,13 @@ export interface WeaponAttack<Settings = never> {
   approachSpeed?(turn: Omit<WeaponAttackTurn<Settings>, 'events' | 'dt'>): number;
 }
 
-// The rules state is plain data, so the attacks' code is kept here, by name, rather than in it.
-const attacks = new Map<string, WeaponAttack<unknown>>();
-
-/** Makes a game's weapon attacks available to its weapons, by name. */
-export function useWeaponAttacks(named: Record<string, WeaponAttack<never>> | undefined): void {
-  for (const [name, attack] of Object.entries(named ?? {})) attacks.set(name, attack as WeaponAttack<unknown>);
-}
-
 /** The attack of the weapon in the hero's hand and its settings, if it has its own. */
 function attackInHand(state: GameState): { attack: WeaponAttack<unknown>; settings: unknown } | null {
   const { hero } = state;
   const own = hero.weapon === null ? undefined : state.rules.hero.weapons?.[hero.weapon]?.attack;
   if (!own) return null;
   const [name, settings] = Object.entries(own)[0] ?? [];
-  const attack = name === undefined ? undefined : attacks.get(name);
+  const attack = name === undefined ? undefined : state.behaviours.weaponAttacks[name];
   return attack ? { attack, settings } : null;
 }
 
@@ -91,6 +83,3 @@ export function tellWeaponOfSkill(state: GameState, skill: string, events: SimEv
   const own = attackInHand(state);
   own?.attack.skillUsed?.({ state, events, settings: own.settings, memory: state.hero.attackMemory, skill });
 }
-
-/** The weapon attack with this name, if a game has made it available. */
-export const weaponAttackNamed = (name: string): WeaponAttack<unknown> | undefined => attacks.get(name);

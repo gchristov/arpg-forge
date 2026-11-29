@@ -1,7 +1,4 @@
-import { useAbilities } from './abilities';
-import { useHeroMoves } from './hero-moves';
-import { useStepActions } from './step-actions';
-import { useWeaponAttacks } from './weapon-attacks';
+import { behavioursOf } from './behaviours';
 import { createRng } from '../core/rng';
 import type { GameContent, HeroRules } from './content';
 import { spawnCamp, spawnEnemy } from './spawning';
@@ -13,10 +10,6 @@ import { castForStep } from './story-cast';
  * the game's own start level).
  */
 export function createGameState(content: GameContent, seed: number, startLevel = content.startLevel): GameState {
-  useAbilities(content.abilities);
-  useStepActions(content.stepActions);
-  useWeaponAttacks(content.weaponAttacks);
-  useHeroMoves(content.heroMoves);
   const state: GameState = {
     rng: createRng(seed),
     time: 0,
@@ -26,6 +19,7 @@ export function createGameState(content: GameContent, seed: number, startLevel =
       ...(content.enemyGrowthPerHeroLevel === undefined ? {} : { enemyGrowthPerHeroLevel: content.enemyGrowthPerHeroLevel }),
       watch: content.watch ?? [],
     },
+    behaviours: behavioursOf(content),
     quest: 0,
     flags: {},
     near: [],

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { hurtHero } from './combat';
 import { checkContent } from './content-checks';
-import { useHeroMoves, type HeroMove } from './hero-moves';
+import type { HeroMove } from './hero-moves';
 import { currentLevel, type GameState } from './state';
-import { arena, DT, OPEN_ROOM, run } from './testing';
+import { arena, DT, OPEN_ROOM, run, withBehaviours } from './testing';
 
 /** A move that holds the hero still for `seconds`, on a target if it's given one. */
 const hold = (extra: Partial<HeroMove<{ seconds: number }>> = {}): HeroMove<{ seconds: number }> => ({
@@ -19,8 +19,7 @@ const hold = (extra: Partial<HeroMove<{ seconds: number }>> = {}): HeroMove<{ se
 });
 
 function withMove(move: HeroMove<{ seconds: number }>, enemies = [{ kind: 'dummy', x: 9.5, y: 5.5 }]): GameState {
-  useHeroMoves({ hold: move });
-  const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, enemies);
+  const state = withBehaviours(arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, enemies), { heroMoves: { hold: move } });
   state.rules.hero = { ...state.rules.hero, moves: { hold: { seconds: 0.5 } } };
   return state;
 }

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { useAbilities } from '../../../engine/sim/abilities';
 import { currentLevel } from '../../../engine/sim/state';
-import { arena, ofType, OPEN_ROOM, run } from '../../../engine/sim/testing';
+import { arena, ofType, OPEN_ROOM, run, withBehaviours } from '../../../engine/sim/testing';
 import { ABILITIES } from './abilities';
 import type { SlamSettings } from './slam';
 import type { SummonSettings } from './summon';
@@ -11,8 +10,7 @@ const SUMMON: SummonSettings = { belowHealthShare: 0.5, kind: 'brute', count: 3,
 
 /** A boss with the Bone Lord's abilities, the hero five tiles off, and the slam due at once. */
 function bossFight(abilities: Record<string, unknown>) {
-  useAbilities(ABILITIES);
-  const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'lord', x: 10.5, y: 5.5 }]);
+  const state = withBehaviours(arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'lord', x: 10.5, y: 5.5 }]), { abilities: ABILITIES });
   state.rules.enemies.lord = { ...state.rules.enemies.lord!, abilities };
   const lord = currentLevel(state).enemies[0]!;
   lord.memory.slamIn = 0;
