@@ -1,8 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { currentLevel } from './state';
 import { arena, ofType, OPEN_ROOM, run, withBehaviours } from './testing';
-import type { WeaponAttack, WeaponAttackTurn } from './weapon-attacks';
+import { closeInOn, engage, inReach, type WeaponAttack, type WeaponAttackTurn, type WeaponAttackTurnOn } from './weapon-attacks';
 import { arm, meleeOf } from './weapons';
+
+/** A weapon's own attack that closes in on the target, stops to fight it once in reach, then does `onTarget`. */
+function pressing<Settings>(onTarget: (turn: WeaponAttackTurnOn<Settings>) => void, stop?: () => void): WeaponAttack<Settings> {
+  return {
+    act: (turn: WeaponAttackTurn<Settings>) => {
+      if (!turn.target) return;
+      const on = turn as WeaponAttackTurnOn<Settings>;
+      if (!inReach(on)) return closeInOn(on);
+      engage(on);
+      onTarget(on);
+    },
+    ...(stop ? { stop } : {}),
+  };
+}
 
 describe('weapons', () => {
   it("fights bare-handed until a weapon is in hand, then with its numbers in place of bare hands' own", () => {
@@ -16,13 +30,13 @@ describe('weapons', () => {
   it("attacks with a weapon's own attack rather than swinging, keeping it up on the target until the hero walks off", () => {
     const turns: Array<{ target: number; setting: number; turn: number }> = [];
     let stops = 0;
-    const press = {
-      attack: ({ target, settings, memory }: WeaponAttackTurn<{ setting: number }>) => {
+    const press = pressing<{ setting: number }>(
+      ({ target, settings, memory }) => {
         memory.turn = (memory.turn ?? 0) + 1;
         turns.push({ target: target.id, setting: settings.setting, turn: memory.turn });
       },
-      stop: () => void stops++,
-    };
+      () => void stops++,
+    );
     const state = withBehaviours(arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'dummy', x: 6.3, y: 5.5 }]), { weaponAttacks: { press } });
     state.rules.hero = { ...state.rules.hero, weapons: { press: { attack: { press: { setting: 3 } } } } };
     const dummy = currentLevel(state).enemies[0]!;
@@ -38,22 +52,14 @@ describe('weapons', () => {
     expect([state.hero.engagedId, state.hero.attackMemory, stops]).toEqual([null, {}, 1]);
   });
 
-  it('lets the weapon in hand act in place of a swing at nothing, and tells it of each skill the hero uses', () => {
-    const told: string[] = [];
-    const gun: WeaponAttack = {
-      attack: () => {},
-      nothingNear: ({ state }) => {
-        told.push('nothingNear');
-        return state.hero.weapon === 'gun';
-      },
-      skillUsed: ({ skill }) => void told.push(skill),
-    };
+  it('lets the weapon in hand act in place of a swing at nothing, with no target and no time passing', () => {
+    const told: Array<{ target: unknown; dt: number }> = [];
+    const gun: WeaponAttack = { act: ({ target, dt }) => void told.push({ target, dt }) };
     const state = withBehaviours(arena(OPEN_ROOM, { x: 5.5, y: 5.5 }), { weaponAttacks: { gun } });
     state.rules.hero = { ...state.rules.hero, weapons: { gun: { attack: { gun: {} } } } };
     state.hero.weapon = 'gun';
     expect(ofType(run(state, 1 / 60, [{ type: 'attackNearest' }]), 'Swung')).toEqual([]);
-    run(state, 1 / 60, [{ type: 'useSkill', slot: 0 }]);
-    expect(told).toEqual(['nothingNear', state.rules.hero.skills[0]!.id]);
+    expect(told).toEqual([{ target: null, dt: 0 }]);
     state.hero.weapon = null;
     run(state, 1);
     expect(ofType(run(state, 1 / 60, [{ type: 'attackNearest' }]), 'Swung')).toHaveLength(1);
@@ -93,7 +99,7 @@ describe('weapons', () => {
 
   it("stops the weapon's own attack on a swap, and keeps at the target with the next", () => {
     let stops = 0;
-    const press = { attack: () => {}, stop: () => void stops++ };
+    const press = pressing(() => {}, () => void stops++);
     const state = withBehaviours(arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'dummy', x: 6.3, y: 5.5 }]), { weaponAttacks: { press } });
     state.rules.hero = { ...state.rules.hero, weapons: { press: { attack: { press: {} } }, club: {} } };
     state.hero.weapon = 'press';

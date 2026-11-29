@@ -1,36 +1,39 @@
+import { closeIn, inEngageRange, standFacing } from './hero-chase';
 import type { Enemy, GameState, SimEvent } from './state';
 
-/** What a weapon's own attack gets each step the hero is in reach of their target with it in hand. */
+/** What a weapon's own attack gets each time it acts. */
 export interface WeaponAttackTurn<Settings> {
   state: GameState;
-  target: Enemy;
+  /** The enemy the hero is attacking, or null when they attack with nothing near. */
+  target: Enemy | null;
   dt: number;
   events: SimEvent[];
   /** The weapon's settings for its attack, from its `attack`. */
   settings: Settings;
-  /** What the attack keeps between steps, emptied whenever the hero stops attacking. */
+  /** What the attack keeps between steps, emptied whenever the hero stops keeping up an attack. */
   memory: Record<string, number>;
 }
 
+/** A turn with an enemy to attack. */
+export type WeaponAttackTurnOn<Settings> = WeaponAttackTurn<Settings> & { target: Enemy };
+
+export const hasTarget = <Settings>(turn: WeaponAttackTurn<Settings>): turn is WeaponAttackTurnOn<Settings> => turn.target !== null;
+
 /**
- * A weapon's own way of attacking, in place of swinging, such as a chainsaw cutting for as long as it's held against
- * the target. While it attacks, the hero keeps up the attack (`Hero.engagedId`) and is drawn channelling. A game that wants one defines it in its extensions and hands it over in its content's
- * `weaponAttacks`, by the name its weapons use.
+ * A weapon's own way of attacking, in place of the engine's swing, such as a chainsaw cutting for as long as it's held
+ * against the target. It decides everything the hero does while attacking, built from the blocks below: closing in
+ * (`closeInOn`), stopping to fight (`inReach`, `engage`), or swinging at nothing (`swingAtNothing` in `hero.ts`). A
+ * game that wants one defines it in its extensions and hands it over in its content's `weaponAttacks`, by the name its
+ * weapons use.
  */
 export interface WeaponAttack<Settings = never> {
-  /** Each step the hero is in reach of their target. */
-  attack(turn: WeaponAttackTurn<Settings>): void;
-  /** When the hero stops attacking, by walking off, losing the target, falling or changing weapon, before the memory is emptied. */
-  stop?(turn: Omit<WeaponAttackTurn<Settings>, 'target' | 'dt'>): void;
   /**
-   * When the hero attacks with no enemy near: whether the weapon did something of its own, such as firing straight
-   * ahead, in place of a swing at nothing.
+   * Each step the hero has a target, while it's in hand; and once, with no target and no time passing, when the hero
+   * attacks with no enemy near and is ready to swing.
    */
-  nothingNear?(turn: Omit<WeaponAttackTurn<Settings>, 'target' | 'dt'>): boolean;
-  /** Just after the hero uses one of their skills, by its id, with the weapon in hand. */
-  skillUsed?(turn: Omit<WeaponAttackTurn<Settings>, 'target' | 'dt'> & { skill: string }): void;
-  /** While the hero closes in on their target: how many times their speed to move at, such as a dash; 1 if not given. */
-  approachSpeed?(turn: Omit<WeaponAttackTurn<Settings>, 'events' | 'dt'>): number;
+  act(turn: WeaponAttackTurn<Settings>): void;
+  /** When the hero stops keeping up an attack, by walking off, losing the target, falling or changing weapon, before the memory is emptied. */
+  stop?(turn: Omit<WeaponAttackTurn<Settings>, 'target' | 'dt'>): void;
 }
 
 /** The attack of the weapon in the hero's hand and its settings, if it has its own. */
@@ -46,14 +49,15 @@ function attackInHand(state: GameState): { attack: WeaponAttack<unknown>; settin
 /** Whether the weapon in the hero's hand attacks its own way rather than swinging. */
 export const attacksItsOwnWay = (state: GameState): boolean => attackInHand(state) !== null;
 
-/** Attacks `target` for one step with the weapon in hand's own attack, keeping up the attack on it. */
-export function attackWithWeapon(state: GameState, target: Enemy, dt: number, events: SimEvent[]): void {
+/**
+ * Lets the weapon in hand's own attack act, on `target` or on nothing: whether it has one. Without one, the engine
+ * swings.
+ */
+export function actWithWeapon(state: GameState, target: Enemy | null, dt: number, events: SimEvent[]): boolean {
   const own = attackInHand(state);
-  if (!own) return;
-  const { hero } = state;
-  if (hero.engagedId !== null && hero.engagedId !== target.id) stopWeaponAttack(state, events);
-  hero.engagedId = target.id;
-  own.attack.attack({ state, target, dt, events, settings: own.settings, memory: hero.attackMemory });
+  if (!own) return false;
+  own.attack.act({ state, target, dt, events, settings: own.settings, memory: state.hero.attackMemory });
+  return true;
 }
 
 /** Ends the attack the hero is keeping up, if any. */
@@ -66,20 +70,28 @@ export function stopWeaponAttack(state: GameState, events: SimEvent[]): void {
   hero.attackMemory = {};
 }
 
-/** Asks the weapon in hand what it does when the hero attacks with nothing near: whether it did anything. */
-export function attackNothingNear(state: GameState, events: SimEvent[]): boolean {
-  const own = attackInHand(state);
-  return own?.attack.nothingNear?.({ state, events, settings: own.settings, memory: state.hero.attackMemory }) ?? false;
+/** Whether the hero is close enough to the target to stop and fight it, by the weapon's `engageRange`. */
+export const inReach = (turn: WeaponAttackTurnOn<unknown>): boolean => inEngageRange(turn.state, turn.target);
+
+/**
+ * Stops keeping up any attack and closes in on the target for this step at `speedTimes` the hero's speed, such as a
+ * dash.
+ */
+export function closeInOn(turn: WeaponAttackTurnOn<unknown>, speedTimes = 1): void {
+  const { state } = turn;
+  stopWeaponAttack(state, turn.events);
+  closeIn(state, turn.target, state.hero.speed * speedTimes, turn.dt);
 }
 
-/** How many times their speed the hero closes in on `target` at, as the weapon in hand would have it. */
-export function approachSpeed(state: GameState, target: Enemy): number {
-  const own = attackInHand(state);
-  return own?.attack.approachSpeed?.({ state, target, settings: own.settings, memory: state.hero.attackMemory }) ?? 1;
-}
-
-/** Tells the weapon in hand the hero just used the skill `skill`. */
-export function tellWeaponOfSkill(state: GameState, skill: string, events: SimEvent[]): void {
-  const own = attackInHand(state);
-  own?.attack.skillUsed?.({ state, events, settings: own.settings, memory: state.hero.attackMemory, skill });
+/**
+ * The hero stops and turns to the target and keeps up the attack on it (`Hero.engagedId`), drawn channelling. An
+ * attack kept up on another enemy stops first, which empties the memory: `turn.memory` is the fresh one after this.
+ */
+export function engage(turn: WeaponAttackTurnOn<unknown>): void {
+  const { state, target } = turn;
+  const { hero } = state;
+  standFacing(state, target);
+  if (hero.engagedId !== null && hero.engagedId !== target.id) stopWeaponAttack(state, turn.events);
+  hero.engagedId = target.id;
+  turn.memory = hero.attackMemory;
 }
