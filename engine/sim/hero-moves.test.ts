@@ -5,14 +5,13 @@ import { useHeroMoves, type HeroMove } from './hero-moves';
 import { currentLevel, type GameState } from './state';
 import { arena, DT, OPEN_ROOM, run } from './testing';
 
-/** A move that holds the hero still for `seconds`, counting its steps, on a target if it's given one. */
+/** A move that holds the hero still for `seconds`, on a target if it's given one. */
 const hold = (extra: Partial<HeroMove<{ seconds: number }>> = {}): HeroMove<{ seconds: number }> => ({
   begin: ({ memory, settings }) => {
     memory.left = settings.seconds;
     return true;
   },
   update: ({ memory, dt }) => {
-    memory.steps = (memory.steps ?? 0) + 1;
     memory.left! -= dt;
     return memory.left! <= 0;
   },

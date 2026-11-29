@@ -29,5 +29,5 @@ A game adds its own story action by naming it in `extensions/actions.ts` (so the
 waits for it if it returns a promise.
 
 A new enemy ability goes in `content/world.ts`'s `abilities`, a new step action in its `stepActions`, a new weapon
-attack in its `weaponAttacks` and a new hero move in its `heroMoves`, by the name the enemy kinds, quest steps or weapons use; a new signal goes in its
-extension's `SIGNALS`, so the story checks know it.
+attack in its `weaponAttacks` and a new hero move in its `heroMoves`, by the name the enemy kinds, quest steps, weapons
+or `move` commands use; a new signal goes in its extension's `SIGNALS`, so the story checks know it.

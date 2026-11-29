@@ -16,8 +16,9 @@ export interface HeroMoveTurn<Settings> {
 
 /**
  * Something the hero commits to for a while once started, such as a finishing blow: the move runs every step until
- * it says it's done, in place of the hero's walking and attacking, and the player's commands meanwhile are dropped. A game that wants one defines it in its extensions
- * and hands it over in its content's `heroMoves`, and starts it with a `move` command by that name.
+ * it says it's done, in place of the hero's walking and attacking, and the player's commands meanwhile are dropped. A
+ * game that wants one defines it in its extensions, hands it over in its content's `heroMoves`, and starts it with a
+ * `move` command by that name.
  */
 export interface HeroMove<Settings = never> {
   /** Whether the move starts now; if not, the hero carries on as they were. */
@@ -35,9 +36,6 @@ const moves = new Map<string, HeroMove<unknown>>();
 export function useHeroMoves(named: Record<string, HeroMove<never>> | undefined): void {
   for (const [name, move] of Object.entries(named ?? {})) moves.set(name, move as HeroMove<unknown>);
 }
-
-/** The hero move with this name, if a game has made it available. */
-export const heroMoveNamed = (name: string): HeroMove<unknown> | undefined => moves.get(name);
 
 function turnOf(state: GameState, events: SimEvent[]): { move: HeroMove<unknown>; turn: HeroMoveTurn<unknown> } | null {
   const running = state.hero.move;
