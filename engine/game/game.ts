@@ -13,7 +13,7 @@ import type { GameContent } from '../sim/content';
 import { createGameState } from '../sim/setup';
 import { jumpToStep, removeEnemies } from '../sim/shortcuts';
 import { currentLevel, type Command, type GameState, type SimEvent } from '../sim/state';
-import { step } from '../sim/step';
+import { step, type Step } from '../sim/step';
 import { ScreenFade } from '../ui/fade';
 import { WorldLabels, type Project } from '../ui/world-labels';
 import { tapCommand } from './tap-command';
@@ -26,6 +26,8 @@ export interface GameSetup {
   /** Names the game's saved settings, so games on the same site don't share them. */
   saveKey: string;
   content: GameContent;
+  /** How the game's rules advance each fixed step, built from the engine's systems; the engine's own `step` if not given. */
+  step?: Step;
   look: Look;
   /** URLs of the game's models, by name. */
   models: Record<string, string>;
@@ -90,9 +92,11 @@ export class Game {
   private readonly models = new ModelLibrary();
 
   private readonly buildingsEnterOnTap: boolean;
+  private readonly step: Step;
 
   constructor(setup: GameSetup) {
     this.buildingsEnterOnTap = setup.buildingsEnterOnTap ?? true;
+    this.step = setup.step ?? step;
     const params = new URLSearchParams(location.search);
     const debugMode = params.has('debug');
     const camera = cameraFromQuery(setup.look.camera ?? ISOMETRIC_CAMERA, params);
@@ -188,7 +192,7 @@ export class Game {
     const held = this.heldGroundPoint();
     const t0 = performance.now();
     const alpha = this.started
-      ? advance(loop, frameSeconds, (dt) => this.react(step(state, { commands: this.pending.splice(0), held }, dt)))
+      ? advance(loop, frameSeconds, (dt) => this.react(this.step(state, { commands: this.pending.splice(0), held }, dt)))
       : 1;
     const t1 = performance.now();
     this.view.draw(alpha, frameSeconds, loop.stepSeconds);

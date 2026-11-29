@@ -42,8 +42,6 @@ export interface EnemyAbility<Settings = never> {
   idle?(turn: AbilityTurn<Settings>): IdleChoice;
   /** Each time the enemy is hurt. */
   hurt?(hit: AbilityContext<Settings>): void;
-  /** Once a step, after every enemy on the hero's level has moved, if any enemy kind in the game has the ability. */
-  afterEnemies?(state: GameState, level: LevelState, events: SimEvent[]): void;
   /** The kinds of enemy it can bring into the world, so content checks know they appear. */
   bringsIn?(settings: Settings): string[];
   /** Mistakes in an enemy kind's settings for it, for the content checks. */
@@ -79,16 +77,3 @@ export function idleWithAbilities(state: GameState, level: LevelState, enemy: En
 export function hurtWithAbilities(state: GameState, level: LevelState, enemy: Enemy, type: EnemyType, events: SimEvent[]): void {
   eachAbility(state, type, (a, settings) => a.hurt?.({ state, level, enemy, type, events, settings, memory: enemy.memory }));
 }
-
-/** Runs, once, each ability some enemy kind in the game has that acts after every enemy has moved. */
-export function afterEnemiesWithAbilities(state: GameState, level: LevelState, events: SimEvent[]): void {
-  let names = namesInUse.get(state.rules.enemies);
-  if (!names) {
-    names = [...new Set(Object.values(state.rules.enemies).flatMap((t) => Object.keys(t.abilities ?? {})))];
-    namesInUse.set(state.rules.enemies, names);
-  }
-  for (const name of names) state.behaviours.abilities[name]?.afterEnemies?.(state, level, events);
-}
-
-/** The ability names a game's enemy kinds list, worked out once a game rather than every step. */
-const namesInUse = new WeakMap<object, string[]>();

@@ -104,9 +104,9 @@ describe('abilities', () => {
     expect(modes).toEqual([{ mode: 'idle', stayed: true }, { mode: 'idle', stayed: false }, { mode: 'chase', stayed: false }]);
   });
 
-  it('hear when an enemy that lists them is hurt, and act once a step after every enemy has moved', () => {
-    const heard = { hurt: 0, after: 0 };
-    const listen = { hurt: () => void heard.hurt++, afterEnemies: () => void heard.after++ };
+  it('hear when an enemy that lists them is hurt', () => {
+    const heard = { hurt: 0 };
+    const listen = { hurt: () => void heard.hurt++ };
     const state = withBehaviours(
       arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'dummy', x: 6.5, y: 5.5 }, { kind: 'dummy', x: 8.5, y: 5.5 }]),
       { abilities: { listen } },
@@ -115,7 +115,6 @@ describe('abilities', () => {
     const events = run(state, 10 / 60, [{ type: 'attack', enemyId: enemiesOf(state)[0]!.id }]);
     expect(heard.hurt).toBe(ofType(events, 'EnemyDamaged').length);
     expect(heard.hurt).toBeGreaterThan(0);
-    expect(heard.after).toBe(10);
   });
 });
 

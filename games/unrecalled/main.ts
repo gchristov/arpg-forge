@@ -37,6 +37,7 @@ import { CutSpray } from './extensions/cut-spray';
 import { MachineScans } from './extensions/machine-scans';
 import { Hud } from './ui/hud';
 import { Portraits } from './ui/portraits';
+import { unrecalledStep } from './step';
 
 const game = new Game({
   canvas: document.querySelector<HTMLCanvasElement>('#game')!,
@@ -44,6 +45,7 @@ const game = new Game({
   content: unrecalledContent(),
   look: unrecalledLook,
   models: MODEL_URLS,
+  step: unrecalledStep,
   // Close up, a building fills much of the screen, so a tap on it is more often meant as a walk past it.
   buildingsEnterOnTap: false,
 });

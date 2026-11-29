@@ -5,7 +5,6 @@ import { createGameState } from '../../engine/sim/setup';
 import { makeEnemy } from '../../engine/sim/spawning';
 import { isBlocked } from '../../engine/world/collision';
 import { currentLevel, type Command, type GameState, type SimEvent } from '../../engine/sim/state';
-import { step } from '../../engine/sim/step';
 import { unrecalledContent } from './content/world';
 import { jumpToStep } from '../../engine/sim/shortcuts';
 import { stepIndex } from '../../engine/sim/story-steps';
@@ -13,6 +12,7 @@ import { ARENA_WAVES, readyForPractice } from './levels/arena';
 import { BLOW_SIGNALS, isBlow, type BlastSettings } from './extensions/blaster';
 import { FLOOR_ORDER } from './levels/foundry';
 import { WAVE_MARK, WAVE_SIGNAL } from './extensions/waves';
+import { unrecalledStep } from './step';
 
 const DT = 1 / 60;
 const content = unrecalledContent();
@@ -21,7 +21,7 @@ const content = unrecalledContent();
 function play(state: GameState, seconds: number, commands: Command[] = []): SimEvent[] {
   const events: SimEvent[] = [];
   for (let i = 0; i < Math.round(seconds / DT); i++) {
-    events.push(...step(state, { commands: i === 0 ? commands : [], held: null }, DT));
+    events.push(...unrecalledStep(state, { commands: i === 0 ? commands : [], held: null }, DT));
   }
   return events;
 }

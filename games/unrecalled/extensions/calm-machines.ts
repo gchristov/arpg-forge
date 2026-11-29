@@ -1,6 +1,6 @@
 import { dist, lerp } from '../../../engine/core/math';
 import type { EnemyAbility } from '../../../engine/sim/abilities';
-import { type GameState, type LevelState, type SimEvent } from '../../../engine/sim/state';
+import { currentLevel, type GameState, type LevelState, type SimEvent } from '../../../engine/sim/state';
 import type { StepAction } from '../../../engine/sim/step-actions';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 import { ARENA } from '../levels/arena';
@@ -75,19 +75,22 @@ export const CALM: EnemyAbility = {
       events.push({ type: 'EnemyAlerted', enemyId: e.id, boss: Boolean(state.rules.enemies[e.kind]!.boss) });
     }
   },
-
-  // The alarm sounds once a provoked machine first hunts U-7, and then stays on, on the floor and on every other floor
-  // of its building. Only the story calming everything puts it out.
-  afterEnemies(state, level, events) {
-    if (isAlarmed(level)) return;
-    if (!level.enemies.some((e) => !e.dead && e.memory.provoked && e.mode === 'chase' && !QUIET_TAGS.includes(e.tag ?? ''))) return;
-    const { building } = level.level;
-    for (const other of Object.values(state.levels)) {
-      if (other === level || (building !== undefined && other.level.building === building)) other.memory[ALARM_MARK] = 1;
-    }
-    signalAlarm(state, events);
-  },
 };
+
+/**
+ * Sounds the alarm on U-7's floor once a provoked machine there first hunts U-7, and on every other floor of its
+ * building; it stays on until the story calms everything. Runs once a step, after the machines have moved.
+ */
+export function soundAlarms(state: GameState, events: SimEvent[]): void {
+  const level = currentLevel(state);
+  if (isAlarmed(level)) return;
+  if (!level.enemies.some((e) => !e.dead && e.memory.provoked && e.mode === 'chase' && !QUIET_TAGS.includes(e.tag ?? ''))) return;
+  const { building } = level.level;
+  for (const other of Object.values(state.levels)) {
+    if (other === level || (building !== undefined && other.level.building === building)) other.memory[ALARM_MARK] = 1;
+  }
+  signalAlarm(state, events);
+}
 
 const isCalm = (state: GameState, kind: string): boolean => Boolean(state.rules.enemies[kind]?.abilities?.calm);
 

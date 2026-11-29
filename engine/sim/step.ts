@@ -15,16 +15,33 @@ const PORTAL_COOLDOWN_SECONDS = 0.7;
 const SEALED_REMINDER_SECONDS = 1.5;
 
 /**
- * Advances the game by one fixed step and returns what happened. The only function that changes the game state;
- * drawing, sound and the HUD react to the returned events. Systems run in a fixed order: the hero, portals,
- * enemies, NPCs, bodies pushing apart, projectiles, slams, then camps refilling.
+ * How a game advances by one fixed step, returning what happened: the only thing that changes the game state; drawing,
+ * sound and the HUD react to the returned events. A game hands its own to `Game`, or uses `step`.
  */
-export function step(state: GameState, input: StepInput, dt: number): SimEvent[] {
-  const events: SimEvent[] = [];
+export type Step = (state: GameState, input: StepInput, dt: number) => SimEvent[];
+
+/**
+ * The engine's own step, for a game to use as it is or to build its own from the same systems: the hero, enemies,
+ * then the rest of the world.
+ */
+export const step: Step = (state, input, dt) => {
+  const events = beginStep(state, dt);
+  updateHero(state, input, dt, events);
+  updateEnemies(state, dt, events);
+  updateWorld(state, dt, events);
+  return events;
+};
+
+/** Moves the clock on and remembers where everyone was, for drawing to smooth between steps; the step's events start empty. */
+export function beginStep(state: GameState, dt: number): SimEvent[] {
   state.time += dt;
   state.portalCooldown -= dt;
   rememberPositions(state);
+  return [];
+}
 
+/** The hero's cooldowns, then either the move to another level or the player's commands, walking, portals and approaches. */
+export function updateHero(state: GameState, input: StepInput, dt: number, events: SimEvent[]): void {
   updateHeroTimers(state, dt, events);
   if (state.transition) advanceTransition(state, dt, events);
   else {
@@ -33,14 +50,16 @@ export function step(state: GameState, input: StepInput, dt: number): SimEvent[]
     enterPortalUnderHero(state, events);
     noticeApproaches(state, events);
   }
-  updateEnemies(state, dt, events);
+}
+
+/** NPCs, bodies pushing apart, projectiles, marked circles landing, things on the ground, then camps refilling. */
+export function updateWorld(state: GameState, dt: number, events: SimEvent[]): void {
   updateNpcs(state);
   separateBodies(state);
   updateProjectiles(state, dt, events);
   updateTelegraphs(state, dt, events);
   updateItems(state, dt, events);
   updateCampRespawns(state, dt);
-  return events;
 }
 
 function rememberPositions(state: GameState): void {

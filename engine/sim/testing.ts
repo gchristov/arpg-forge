@@ -4,7 +4,7 @@ import { behavioursOf, type Behaviours } from './behaviours';
 import type { EnemyType, GameContent, HeroRules, SpawnPoint } from './content';
 import { createGameState } from './setup';
 import type { Command, GameState, SimEvent } from './state';
-import { step } from './step';
+import { step, type Step } from './step';
 
 export const DT = 1 / 60;
 
@@ -68,11 +68,11 @@ export function withBehaviours(
 
 export const OPEN_ROOM = Array.from({ length: 20 }, () => '.'.repeat(20));
 
-/** Runs the rules for a while, sending `commands` on the first step, and returns every event. */
-export function run(state: GameState, seconds: number, commands: Command[] = []): SimEvent[] {
+/** Runs the rules for a while, by the engine's step or a game's own, sending `commands` on the first step, and returns every event. */
+export function run(state: GameState, seconds: number, commands: Command[] = [], rules: Step = step): SimEvent[] {
   const events: SimEvent[] = [];
   for (let i = 0; i < Math.round(seconds / DT); i++) {
-    events.push(...step(state, { commands: i === 0 ? commands : [], held: null }, DT));
+    events.push(...rules(state, { commands: i === 0 ? commands : [], held: null }, DT));
   }
   return events;
 }
