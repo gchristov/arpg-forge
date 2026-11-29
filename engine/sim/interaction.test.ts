@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { advanceQuest } from './interaction';
 import { dropItem } from './loot';
 import { currentLevel, type GameState, type SimEvent } from './state';
-import { useStepActions } from './step-actions';
-import { arena, ofType, OPEN_ROOM, run } from './testing';
+import { arena, ofType, OPEN_ROOM, run, withBehaviours } from './testing';
 
 function withNpc(state: GameState, kind: string, x: number, y: number): number {
   const ls = currentLevel(state);
@@ -195,8 +194,9 @@ describe('quest', () => {
 describe('quest steps that do something', () => {
   it('do the step actions they name, once, on being reached', () => {
     const done: string[] = [];
-    useStepActions({ ring: () => void done.push('ring'), sing: () => void done.push('sing') });
-    const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'brute', x: 6.5, y: 5.5 }]);
+    const state = withBehaviours(arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'brute', x: 6.5, y: 5.5 }]), {
+      stepActions: { ring: () => void done.push('ring'), sing: () => void done.push('sing') },
+    });
     state.rules.quest = [{}, { reachedBy: { type: 'kill', enemyKind: 'brute' }, does: ['ring', 'sing'] }];
     const brute = currentLevel(state).enemies[0]!;
     brute.hp = 1;

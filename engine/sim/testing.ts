@@ -1,5 +1,6 @@
 import type { Level } from '../world/level';
 import { mapFromRows } from '../world/testing';
+import { behavioursOf, type Behaviours } from './behaviours';
 import type { EnemyType, GameContent, HeroRules, SpawnPoint } from './content';
 import { createGameState } from './setup';
 import type { Command, GameState, SimEvent } from './state';
@@ -53,6 +54,16 @@ export function arena(rows: string[], start: { x: number; y: number }, enemies: 
     quest: [{}],
   };
   return createGameState(content, seed, 'testRoom');
+}
+
+/** Gives a test's state code of a game's own, by name, as a game hands it over in its content. */
+export function withBehaviours(
+  state: GameState,
+  named: Pick<GameContent, 'abilities' | 'weaponAttacks' | 'heroMoves' | 'stepActions'>,
+): GameState {
+  const more = behavioursOf(named);
+  for (const key of Object.keys(more) as (keyof Behaviours)[]) Object.assign(state.behaviours[key], more[key]);
+  return state;
 }
 
 export const OPEN_ROOM = Array.from({ length: 20 }, () => '.'.repeat(20));

@@ -1,7 +1,4 @@
-import { abilityNamed, useAbilities } from './abilities';
-import { useHeroMoves } from './hero-moves';
-import { useStepActions } from './step-actions';
-import { useWeaponAttacks, weaponAttackNamed } from './weapon-attacks';
+import { behavioursOf } from './behaviours';
 import type { Vec2 } from '../core/math';
 import type { Level } from '../world/level';
 import { inBounds, tileIndex, type TileMap } from '../world/tile-map';
@@ -13,10 +10,6 @@ import type { GameContent, LevelContent } from './content';
  * reach. Returns one message per problem, empty when the content is sound. Every game's tests should run it.
  */
 export function checkContent(content: GameContent): string[] {
-  useAbilities(content.abilities);
-  useStepActions(content.stepActions);
-  useWeaponAttacks(content.weaponAttacks);
-  useHeroMoves(content.heroMoves);
   const problems: string[] = [];
   const levels = new Map(content.levels.map((l) => [l.level.id, l]));
   if (levels.size !== content.levels.length) problems.push('two levels share an id');
@@ -44,7 +37,7 @@ export function checkContent(content: GameContent): string[] {
   if (new Set(skillIds).size !== skillIds.length) problems.push('two hero skills share an id');
   for (const [kind, type] of Object.entries(content.enemies)) {
     for (const [name, settings] of Object.entries(type.abilities ?? {})) {
-      const ability = abilityNamed(name);
+      const ability = behavioursOf(content).abilities[name];
       if (!ability) problems.push(`enemy "${kind}" has unknown ability "${name}"`);
       for (const brought of ability?.bringsIn?.(settings) ?? []) {
         if (!content.enemies[brought]) problems.push(`enemy "${kind}"'s ${name} brings in unknown kind "${brought}"`);
@@ -81,7 +74,7 @@ export function checkContent(content: GameContent): string[] {
   for (const [id, weapon] of Object.entries(content.hero.weapons ?? {})) {
     const named = Object.keys(weapon.attack ?? {});
     if (named.length > 1) problems.push(`weapon "${id}" has more than one attack of its own`);
-    for (const name of named) if (!weaponAttackNamed(name)) problems.push(`weapon "${id}" has unknown attack "${name}"`);
+    for (const name of named) if (!content.weaponAttacks?.[name]) problems.push(`weapon "${id}" has unknown attack "${name}"`);
   }
   return problems;
 }
@@ -204,7 +197,7 @@ function checkQuest(content: GameContent, levels: Map<string, LevelContent>): st
   ]));
   for (const type of Object.values(content.enemies)) {
     for (const [name, settings] of Object.entries(type.abilities ?? {})) {
-      for (const brought of abilityNamed(name)?.bringsIn?.(settings) ?? []) enemyKinds.add(brought);
+      for (const brought of behavioursOf(content).abilities[name]?.bringsIn?.(settings) ?? []) enemyKinds.add(brought);
     }
   }
   const tags = new Set(content.levels.flatMap((l) => l.spawns.flatMap((s) => (s.tag ? [s.tag] : []))));

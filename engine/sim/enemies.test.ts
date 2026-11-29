@@ -1,8 +1,8 @@
-import { type AbilityTurn, type IdleChoice, useAbilities } from './abilities';
+import type { AbilityTurn, IdleChoice } from './abilities';
 import { describe, expect, it } from 'vitest';
 import { dist } from '../core/math';
 import { currentLevel } from './state';
-import { arena, ofType, OPEN_ROOM, run } from './testing';
+import { arena, ofType, OPEN_ROOM, run, withBehaviours } from './testing';
 
 const enemiesOf = (state: ReturnType<typeof arena>) => currentLevel(state).enemies;
 
@@ -75,15 +75,15 @@ describe('enemy behaviour', () => {
 describe('abilities', () => {
   it('run each step an enemy that lists them fights the hero, with its settings and a memory of its own', () => {
     const turns: Array<{ setting: number; turn: number }> = [];
-    useAbilities({
+    const count = {
       count: {
         fight: ({ settings, memory }: AbilityTurn<{ setting: number }>) => {
           memory.turn = (memory.turn ?? 0) + 1;
           turns.push({ setting: settings.setting, turn: memory.turn });
         },
       },
-    });
-    const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'lord', x: 7.5, y: 5.5 }]);
+    };
+    const state = withBehaviours(arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'lord', x: 7.5, y: 5.5 }]), { abilities: count });
     state.rules.enemies.lord = { ...state.rules.enemies.lord!, abilities: { count: { setting: 7 } } };
     run(state, 3 / 60);
     expect(turns.length).toBeGreaterThan(0);
@@ -93,9 +93,9 @@ describe('abilities', () => {
 
   it('can keep an idle enemy busy, where it stands, or unseeing, wandering past the hero, or let it go on as usual', () => {
     const choices: Record<string, IdleChoice> = { busy: 'busy', unseeing: 'unseeing', usual: 'asUsual' };
-    useAbilities({ choose: { idle: ({ settings }: AbilityTurn<IdleChoice>) => settings } });
+    const choose = { idle: ({ settings }: AbilityTurn<IdleChoice>) => settings };
     const modes = Object.values(choices).map((choice) => {
-      const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'brute', x: 7.5, y: 5.5 }]);
+      const state = withBehaviours(arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'brute', x: 7.5, y: 5.5 }]), { abilities: { choose } });
       state.rules.enemies = { ...state.rules.enemies, brute: { ...state.rules.enemies.brute!, abilities: { choose: choice } } };
       run(state, 3);
       const brute = enemiesOf(state)[0]!;
@@ -106,8 +106,11 @@ describe('abilities', () => {
 
   it('hear when an enemy that lists them is hurt, and act once a step after every enemy has moved', () => {
     const heard = { hurt: 0, after: 0 };
-    useAbilities({ listen: { hurt: () => void heard.hurt++, afterEnemies: () => void heard.after++ } });
-    const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'dummy', x: 6.5, y: 5.5 }, { kind: 'dummy', x: 8.5, y: 5.5 }]);
+    const listen = { hurt: () => void heard.hurt++, afterEnemies: () => void heard.after++ };
+    const state = withBehaviours(
+      arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'dummy', x: 6.5, y: 5.5 }, { kind: 'dummy', x: 8.5, y: 5.5 }]),
+      { abilities: { listen } },
+    );
     state.rules.enemies = { ...state.rules.enemies, dummy: { ...state.rules.enemies.dummy!, abilities: { listen: {} } } };
     const events = run(state, 10 / 60, [{ type: 'attack', enemyId: enemiesOf(state)[0]!.id }]);
     expect(heard.hurt).toBe(ofType(events, 'EnemyDamaged').length);

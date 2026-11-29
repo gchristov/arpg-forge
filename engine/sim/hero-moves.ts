@@ -32,17 +32,9 @@ export interface HeroMove<Settings = never> {
   unharmed?: boolean;
 }
 
-// The rules state is plain data, so the moves' code is kept here, by name, rather than in it.
-const moves = new Map<string, HeroMove<unknown>>();
-
-/** Makes a game's hero moves available, by name. */
-export function useHeroMoves(named: Record<string, HeroMove<never>> | undefined): void {
-  for (const [name, move] of Object.entries(named ?? {})) moves.set(name, move as HeroMove<unknown>);
-}
-
 function turnOf(state: GameState, events: SimEvent[]): { move: HeroMove<unknown>; turn: HeroMoveTurn<unknown> } | null {
   const running = state.hero.move;
-  const move = running ? moves.get(running.name) : undefined;
+  const move = running ? state.behaviours.heroMoves[running.name] : undefined;
   if (!running || !move) return null;
   const target = enemyOnLevel(state, running.targetId);
   return { move, turn: { state, target, events, settings: state.rules.hero.moves?.[running.name], memory: running.memory } };
@@ -51,7 +43,7 @@ function turnOf(state: GameState, events: SimEvent[]): { move: HeroMove<unknown>
 /** Starts the move `name`, on the enemy `enemyId` if given, unless one is running already or it won't start. */
 export function startMove(state: GameState, name: string, enemyId: number | null, events: SimEvent[]): void {
   const { hero } = state;
-  const move = moves.get(name);
+  const move = state.behaviours.heroMoves[name];
   if (hero.move || !move) return;
   const memory: Record<string, number> = {};
   const target = enemyOnLevel(state, enemyId);
@@ -74,7 +66,7 @@ const enemyOnLevel = (state: GameState, id: number | null): Enemy | null =>
 export function commandReachesHero(state: GameState, command: Command): boolean {
   const running = state.hero.move;
   if (!running || command.type === 'respawn') return true;
-  if (moves.get(running.name)?.commands !== 'cancel') return false;
+  if (state.behaviours.heroMoves[running.name]?.commands !== 'cancel') return false;
   state.hero.move = null;
   return true;
 }
@@ -92,4 +84,4 @@ export function updateMove(state: GameState, dt: number, events: SimEvent[]): bo
 
 /** Whether the move the hero is doing keeps them from harm. */
 export const heroUnharmed = (state: GameState): boolean =>
-  state.hero.move !== null && moves.get(state.hero.move.name)?.unharmed === true;
+  state.hero.move !== null && state.behaviours.heroMoves[state.hero.move.name]?.unharmed === true;

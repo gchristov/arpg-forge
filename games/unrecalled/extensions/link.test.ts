@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { hurtHero } from '../../../engine/sim/combat';
-import { useHeroMoves } from '../../../engine/sim/hero-moves';
 import { currentLevel, type GameState } from '../../../engine/sim/state';
-import { arena, DT, ofType, OPEN_ROOM, run, TEST_HERO } from '../../../engine/sim/testing';
+import { arena, DT, ofType, OPEN_ROOM, run, TEST_HERO, withBehaviours } from '../../../engine/sim/testing';
 import { isBroken, LINK, LINK_SIGNALS, linkCommand, linkTarget, type LinkSettings } from './link';
 
 const SETTINGS: LinkSettings = { brokenBelow: 0.25, range: 3, lunge: 3.5, reach: 0.15, lungeSeconds: 0.8, seconds: 0.6, heal: 6 };
 
 function linkArena(enemies: Array<{ kind: string; x: number; y: number }>, rows = OPEN_ROOM): GameState {
-  useHeroMoves({ link: LINK });
-  return arena(rows, { x: 5.5, y: 5.5 }, enemies, 1, { ...TEST_HERO, moves: { link: SETTINGS } });
+  return withBehaviours(arena(rows, { x: 5.5, y: 5.5 }, enemies, 1, { ...TEST_HERO, moves: { link: SETTINGS } }), { heroMoves: { link: LINK } });
 }
 
 const breakDown = (state: GameState, index: number) => {

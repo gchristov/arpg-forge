@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { useAbilities } from '../../../engine/sim/abilities';
 import { damageEnemy, hurtHero } from '../../../engine/sim/combat';
-import { useHeroMoves } from '../../../engine/sim/hero-moves';
 import { currentLevel, type GameState } from '../../../engine/sim/state';
-import { arena, DT, ofType, OPEN_ROOM, run, TEST_ENEMIES, TEST_HERO } from '../../../engine/sim/testing';
+import { arena, DT, ofType, OPEN_ROOM, run, TEST_ENEMIES, TEST_HERO, withBehaviours } from '../../../engine/sim/testing';
 import { LINK, linkCommand, type LinkSettings } from './link';
 import { linkAction } from './link-target';
 import { carriesPart, SALVAGE, SALVAGE_SIGNALS, salvageCommand, salvageTarget, wrecks, type SalvageSettings } from './salvage';
@@ -13,9 +11,10 @@ const SALVAGE_SETTINGS: SalvageSettings = { range: 3, reach: 0.2, dash: 2.5, app
 
 /** An arena whose brutes always leave a claw in their wrecks and dummies never do, wrecks lasting 30 s, at most `most`. */
 function salvageArena(enemies: Array<{ kind: string; x: number; y: number }>, most = 15): GameState {
-  useHeroMoves({ link: LINK, salvage: SALVAGE });
-  useAbilities({ wreck: wrecks({ seconds: 30, most }) });
-  const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, enemies, 1, { ...TEST_HERO, moves: { link: LINK_SETTINGS, salvage: SALVAGE_SETTINGS } });
+  const state = withBehaviours(
+    arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, enemies, 1, { ...TEST_HERO, moves: { link: LINK_SETTINGS, salvage: SALVAGE_SETTINGS } }),
+    { heroMoves: { link: LINK, salvage: SALVAGE }, abilities: { wreck: wrecks({ seconds: 30, most }) } },
+  );
   state.rules.enemies = {
     ...TEST_ENEMIES,
     brute: { ...TEST_ENEMIES.brute!, speed: 0, abilities: { wreck: { part: 'claw', chance: 1 } } },

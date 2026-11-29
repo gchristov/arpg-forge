@@ -1,6 +1,7 @@
 import type { Vec2 } from '../core/math';
 import type { Rng } from '../core/rng';
 import type { Level } from '../world/level';
+import type { Behaviours } from './behaviours';
 import type {
   Camp, CampRespawns, Container, EnemySpawn, EnemyType, HeroRules, NpcPlacement, NpcType, QuestStep, Readable, Watch,
 } from './content';
@@ -178,7 +179,10 @@ export interface Transition {
   remaining: number;
 }
 
-/** Everything the rules need, as plain data: it can be saved, copied and replayed. */
+/**
+ * Everything the rules need, as plain data so it can be saved, copied and replayed, apart from `behaviours`: the
+ * game's own code, which comes from its content rather than from a save.
+ */
 export interface GameState {
   rng: Rng;
   time: number;
@@ -192,6 +196,7 @@ export interface GameState {
     enemyGrowthPerHeroLevel?: number;
     watch: Watch[];
   };
+  behaviours: Behaviours;
   /** Index of the current quest step. */
   quest: number;
   /** The story's flags that are set, by name: what the story remembers that isn't a step, such as "has gone down". */

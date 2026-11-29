@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { useAbilities } from '../../../engine/sim/abilities';
 import { currentLevel, type GameState } from '../../../engine/sim/state';
-import { useStepActions } from '../../../engine/sim/step-actions';
-import { arena, ofType, OPEN_ROOM, run } from '../../../engine/sim/testing';
+import { arena, ofType, OPEN_ROOM, run, withBehaviours } from '../../../engine/sim/testing';
 import { TAG } from '../story/quest';
 import { ALARM_MARK, CALM, STEP_ACTIONS } from './calm-machines';
 
@@ -10,9 +8,7 @@ const WIDE = Array.from({ length: 6 }, () => '.'.repeat(40));
 
 /** An arena whose brutes are calm machines, with the calm machines' step actions available. */
 function calmArena(...args: Parameters<typeof arena>): GameState {
-  useAbilities({ calm: CALM });
-  useStepActions(STEP_ACTIONS);
-  const state = arena(...args);
+  const state = withBehaviours(arena(...args), { abilities: { calm: CALM }, stepActions: STEP_ACTIONS });
   state.rules.enemies = { ...state.rules.enemies, brute: { ...state.rules.enemies.brute!, abilities: { calm: {} } } };
   return state;
 }

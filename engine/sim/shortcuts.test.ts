@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { QuestStep } from './content';
 import { jumpToStep, removeEnemies } from './shortcuts';
-import { useStepActions } from './step-actions';
-import { arena, OPEN_ROOM } from './testing';
+import { arena, OPEN_ROOM, withBehaviours } from './testing';
 
 function withQuest(quest: QuestStep[]) {
   const state = arena(OPEN_ROOM, { x: 2, y: 2 }, [{ kind: 'brute', x: 8, y: 8 }]);
@@ -47,8 +46,10 @@ describe('shortcuts', () => {
 
   it('does what each step on the way does', () => {
     const done: string[] = [];
-    useStepActions({ ring: () => void done.push('ring') });
-    const state = withQuest([{}, { reachedBy: { type: 'kill', enemyKind: 'lord' }, does: ['ring'] }, { reachedBy: { type: 'talk', npcKind: 'smith' } }]);
+    const state = withBehaviours(
+      withQuest([{}, { reachedBy: { type: 'kill', enemyKind: 'lord' }, does: ['ring'] }, { reachedBy: { type: 'talk', npcKind: 'smith' } }]),
+      { stepActions: { ring: () => void done.push('ring') } },
+    );
     jumpToStep(state, 2);
     expect(done).toEqual(['ring']);
   });
