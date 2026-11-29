@@ -54,7 +54,7 @@ describe('Link, the finisher', () => {
     expect(brute.dead).toBe(false);
     const finished = run(state, 0.6);
     expect(brute.dead).toBe(true);
-    expect(ofType(finished, 'Signal').map((s) => s.name)).toEqual([LINK_SIGNALS.finished]);
+    expect(ofType(finished, 'Signal').map((s) => s.name)[0]).toBe(LINK_SIGNALS.finished);
     expect(ofType(finished, 'EnemyKilled')).toHaveLength(1);
     expect(ofType(finished, 'Healed').map((h) => h.amount)).toEqual([6]);
     expect(state.hero.move).toBeNull();

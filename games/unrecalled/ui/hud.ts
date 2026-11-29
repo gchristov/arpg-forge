@@ -77,10 +77,7 @@ export class Hud {
       $('bPatch').classList.toggle('off', v <= 0);
     });
     this.link = this.linkButtonShown ? linkAction(state) : null;
-    shown.set('link', this.link?.does ?? '', (v) => {
-      $('bLink').hidden = v === '';
-      $('bLink').textContent = v === 'salvage' ? 'Salvage' : 'Finish';
-    });
+    shown.set('link', this.link !== null, (v) => ($('bLink').hidden = !v));
     const weapon = hero.weapon === null ? undefined : WEAPON_NAMES[hero.weapon];
     shown.set('attack', weapon?.attack ?? 'Punch', (v) => ($('bAttack').textContent = v));
     // The swap button names the weapon it swaps to, and shows only once U-7 carries more than one.

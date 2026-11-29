@@ -4,7 +4,7 @@ import { damageEnemy, hurtHero } from '../../../engine/sim/combat';
 import { useHeroMoves } from '../../../engine/sim/hero-moves';
 import { currentLevel, type GameState } from '../../../engine/sim/state';
 import { arena, DT, ofType, OPEN_ROOM, run, TEST_ENEMIES, TEST_HERO } from '../../../engine/sim/testing';
-import { LINK, type LinkSettings } from './link';
+import { LINK, linkCommand, type LinkSettings } from './link';
 import { linkAction } from './link-target';
 import { carriesPart, SALVAGE, SALVAGE_SIGNALS, salvageCommand, salvageTarget, wrecks, type SalvageSettings } from './salvage';
 
@@ -80,6 +80,17 @@ describe('salvage', () => {
     const after = run(state, 2, [{ type: 'walk', x: 1.5, y: 5.5 }]);
     expect(ofType(after, 'Signal').some((s) => s.name === SALVAGE_SIGNALS.taken)).toBe(false);
     expect(carriesPart(brute)).toBe(true);
+  });
+
+  it('takes the part there and then when Link finishes the machine, leaving an empty wreck', () => {
+    const state = salvageArena([{ kind: 'brute', x: 7, y: 5.5 }]);
+    const brute = currentLevel(state).enemies[0]!;
+    brute.hp = 1;
+    const events = run(state, 1.5, [linkCommand(brute.id)]);
+    expect(brute.dead).toBe(true);
+    expect(ofType(events, 'Signal').filter((s) => s.name === SALVAGE_SIGNALS.taken)).toHaveLength(1);
+    expect(carriesPart(brute)).toBe(false);
+    expect(salvageTarget(state)).toBeNull();
   });
 
   it('finishes a broken machine before salvaging a wreck', () => {
