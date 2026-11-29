@@ -34,8 +34,18 @@ for attempt in $(seq 1 120); do
 done
 
 echo "All required checks passed. Merging #$PR."
-gh pr merge "$PR" --squash --admin --body "" --delete-branch
-git switch -q "$BASE"
-git pull -q
+# gh's own local clean-up fails when the base branch is checked out in another worktree; the merge itself still happens.
+gh pr merge "$PR" --squash --admin --body "" --delete-branch 2>/dev/null || gh pr view "$PR" --json state --jq .state | grep -q MERGED
+
+# Update the base branch wherever it's checked out, which is often another worktree, such as the main checkout while
+# this runs from a worktree of its own.
+git fetch -q origin "$BASE"
+BASE_DIR=$(git worktree list --porcelain | awk -v ref="refs/heads/$BASE" '/^worktree /{dir=substr($0, 10)} $0 == "branch " ref {print dir}')
+if [ -z "$BASE_DIR" ]; then
+  git branch -f "$BASE" "origin/$BASE"
+  if [ "$(git rev-parse --abbrev-ref HEAD)" = "$BRANCH" ]; then git switch -q "$BASE"; fi
+elif ! git -C "$BASE_DIR" merge -q --ff-only "origin/$BASE"; then
+  echo "⚠️  $BASE in $BASE_DIR has changes of its own and wasn't updated; pull it there."
+fi
 git branch -D "$BRANCH" 2>/dev/null || true
-git log --oneline -1
+git log --oneline -1 "origin/$BASE"
