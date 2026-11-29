@@ -16,7 +16,7 @@ export interface HeroMoveTurn<Settings> {
 
 /**
  * Something the hero commits to for a while once started, such as a finishing blow: the move runs every step until
- * it says it's done, in place of the hero's walking and attacking. A game that wants one defines it in its extensions
+ * it says it's done, in place of the hero's walking and attacking, and the player's commands meanwhile are dropped. A game that wants one defines it in its extensions
  * and hands it over in its content's `heroMoves`, and starts it with a `move` command by that name.
  */
 export interface HeroMove<Settings = never> {
@@ -24,10 +24,6 @@ export interface HeroMove<Settings = never> {
   begin(turn: HeroMoveTurn<Settings>): boolean;
   /** Each step while the move runs: whether it's done. */
   update(turn: HeroMoveTurn<Settings> & { dt: number }): boolean;
-  /** When the move ends before it's done, as when a command cancels it or the hero falls. */
-  cancelled?(turn: HeroMoveTurn<Settings>): void;
-  /** What a command given while the move runs does: dropped (`ignore`, the default) or ending the move and then obeyed (`cancel`). */
-  commands?: 'ignore' | 'cancel';
   /** Whether nothing can hurt the hero while the move runs. */
   unharmed?: boolean;
 }
@@ -67,17 +63,8 @@ export function startMove(state: GameState, name: string, enemyId: number | null
   hero.interact = null;
 }
 
-/**
- * Whether a command given while a move runs still reaches the hero: none do while the move drops them, and each one
- * ends a move that's cancelled by commands. True when no move is running.
- */
-export function commandReachesHero(state: GameState, command: Command, events: SimEvent[]): boolean {
-  const running = turnOf(state, events);
-  if (!running || command.type === 'respawn') return true;
-  if (running.move.commands !== 'cancel') return false;
-  endMove(state, events);
-  return true;
-}
+/** Whether a command reaches the hero: none but getting back up do while a move runs. */
+export const commandReachesHero = (state: GameState, command: Command): boolean => state.hero.move === null || command.type === 'respawn';
 
 /** Runs the hero's move for one step, if one is running: whether one ran. */
 export function updateMove(state: GameState, dt: number, events: SimEvent[]): boolean {
@@ -88,13 +75,6 @@ export function updateMove(state: GameState, dt: number, events: SimEvent[]): bo
   }
   if (running.move.update({ ...running.turn, dt })) state.hero.move = null;
   return true;
-}
-
-/** Ends the hero's move before it's done, if one is running. */
-export function endMove(state: GameState, events: SimEvent[]): void {
-  const running = turnOf(state, events);
-  state.hero.move = null;
-  running?.move.cancelled?.(running.turn);
 }
 
 /** Whether the move the hero is doing keeps them from harm. */

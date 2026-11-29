@@ -39,15 +39,6 @@ describe('hero moves', () => {
     expect(state.hero.x).toBeLessThan(5.5);
   });
 
-  it("drops commands while it runs, unless it's a move that commands cancel, which ends it and obeys them", () => {
-    let cancelled = 0;
-    const state = withMove(hold({ commands: 'cancel', cancelled: () => void cancelled++ }));
-    run(state, DT, [{ type: 'move', name: 'hold' }]);
-    run(state, 0.2, [{ type: 'walk', x: 1.5, y: 5.5 }]);
-    expect([state.hero.move, cancelled]).toEqual([null, 1]);
-    expect(state.hero.x).toBeLessThan(5.5);
-  });
-
   it('starts on an enemy only while it stands, and stops what the hero was attacking', () => {
     const state = withMove(hold());
     const dummy = currentLevel(state).enemies[0]!;
@@ -76,12 +67,11 @@ describe('hero moves', () => {
     run(shielded, DT, [{ type: 'move', name: 'hold' }]);
     hurtHero(shielded, 30, []);
     expect(shielded.hero.hp).toBe(shielded.hero.maxHp);
-    let cancelled = 0;
-    const open = withMove(hold({ cancelled: () => void cancelled++ }));
+    const open = withMove(hold());
     run(open, DT, [{ type: 'move', name: 'hold' }]);
     hurtHero(open, open.hero.hp, []);
     run(open, DT);
-    expect([open.hero.move, cancelled]).toEqual([null, 1]);
+    expect(open.hero.move).toBeNull();
   });
 
   it('is a content mistake for the hero to have settings for a move the game has none for', () => {

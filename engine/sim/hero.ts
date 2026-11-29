@@ -6,7 +6,7 @@ import { tileIndex } from '../world/tile-map';
 import { burst, damageEnemy, findEnemy, nearestEnemy } from './combat';
 import { approachSpeed, attackNothingNear, attacksItsOwnWay, attackWithWeapon, stopWeaponAttack, tellWeaponOfSkill } from './weapon-attacks';
 import { meleeOf, swapWeapon } from './weapons';
-import { commandReachesHero, endMove, startMove, updateMove } from './hero-moves';
+import { commandReachesHero, startMove, updateMove } from './hero-moves';
 import { reached } from './story-steps';
 import { reply, updateInteraction, useService, walkToContainer, walkToNpc, walkToReadable } from './interaction';
 import { placeAt } from './setup';
@@ -31,7 +31,7 @@ export function applyCommand(state: GameState, command: Command, events: SimEven
     if (hero.dead) respawn(state, events);
     return;
   }
-  if (hero.dead || !commandReachesHero(state, command, events)) return;
+  if (hero.dead || !commandReachesHero(state, command)) return;
   const { level } = currentLevel(state);
   if (command.type !== 'useSkill' && command.type !== 'heal' && command.type !== 'useService' && command.type !== 'swapWeapon') hero.interact = null;
   switch (command.type) {
@@ -265,7 +265,7 @@ export function updateHeroMovement(state: GameState, held: { x: number; y: numbe
   const { hero } = state;
   if (hero.dead) {
     stopWeaponAttack(state, events);
-    endMove(state, events);
+    hero.move = null;
     return;
   }
   if (updateMove(state, dt, events)) return;
