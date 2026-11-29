@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { currentLevel, type GameState } from '../../../engine/sim/state';
-import { arena, ofType, OPEN_ROOM, run, withBehaviours } from '../../../engine/sim/testing';
+import { currentLevel, type GameState } from '../rules/state';
+import { arena, ofType, OPEN_ROOM, run, withBehaviours } from '../rules/testing';
 import { TAG } from '../story/quest';
 import { ALARM_MARK, alarmMarks, alarmSounding, CALM, STEP_ACTIONS } from './calm-machines';
 import { newUnrecalledData } from './unrecalled-state';

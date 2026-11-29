@@ -1,4 +1,4 @@
-import type { AreaSkill, HeroRules, ProjectileSkill } from '../../../engine/sim/content';
+import type { AreaSkill, HeroRules, ProjectileSkill } from '../rules/content';
 import type { BlastSettings } from '../extensions/blaster';
 import type { CutSettings } from '../extensions/cutting';
 import type { LinkSettings } from '../extensions/link';

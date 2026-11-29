@@ -1,4 +1,4 @@
-import type { GameState } from '../../../engine/sim/state';
+import type { GameState } from '../rules/state';
 
 /** How far the waves on one level have come: the wave last sent, and the game time the next comes at, while it waits. */
 export interface WavesSoFar {

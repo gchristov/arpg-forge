@@ -1,4 +1,4 @@
-import { currentLevel, type GameState } from '../../../engine/sim/state';
+import { currentLevel, type GameState } from '../rules/state';
 import { TOWN_WIDTH } from '../levels/rustbelt';
 
 export interface Place {

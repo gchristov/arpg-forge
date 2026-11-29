@@ -1,7 +1,7 @@
 import { lerp } from '../../../engine/core/math';
 import type { Game } from '../../../engine/game/game';
 import type { Look } from '../../../engine/render/look';
-import { currentLevel } from '../../../engine/sim/state';
+import { currentLevel } from '../rules/state';
 import { POOL, ScanBeams, scanStrength, type ScanView } from './scan-beams';
 
 /** A scan lights the ground round the body it looks over this far, this brightly at its height. */

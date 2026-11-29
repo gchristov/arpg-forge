@@ -1,13 +1,13 @@
 import { dist } from '../../../engine/core/math';
 import { chance, range } from '../../../engine/core/rng';
-import { damageEnemy, findEnemy, hurtEnemy } from '../../../engine/sim/combat';
-import { swingAtNothing, useSkill } from '../../../engine/sim/hero';
-import { currentLevel, type Enemy, type GameState, type SimEvent } from '../../../engine/sim/state';
+import { damageEnemy, findEnemy, hurtEnemy } from '../rules/combat';
+import { swingAtNothing, useSkill } from '../rules/hero';
+import { currentLevel, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import {
   closeInOn, engage, hasTarget, inReach, type WeaponAttack, type WeaponAttackTurn, type WeaponAttackTurnOn,
-} from '../../../engine/sim/weapon-attacks';
-import { meleeOf } from '../../../engine/sim/weapons';
-import { steerTowards } from '../../../engine/sim/walking';
+} from '../rules/weapon-attacks';
+import { meleeOf } from '../rules/weapons';
+import { steerTowards } from '../rules/walking';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 import { goForNextDowned } from './downed';
 

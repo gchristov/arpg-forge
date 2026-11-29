@@ -26,8 +26,8 @@ export interface GameSetup {
   /** Names the game's saved settings, so games on the same site don't share them. */
   saveKey: string;
   content: GameContent;
-  /** How the game's rules advance each fixed step, built from the engine's systems; the engine's own `step` if not given. */
-  step?: Step;
+  /** The game's own rules; the engine's old shared ones if not given, until every game has its own. */
+  rules?: GameRules;
   /** The marks the game has set on the hero's level, such as its alarm, for the lights and mood waiting for them; none if not given. */
   levelMarks?: LevelMarks;
   look: Look;
@@ -39,6 +39,18 @@ export interface GameSetup {
    */
   buildingsEnterOnTap?: boolean;
 }
+
+/** A game's rules: how its state starts, how it advances each fixed step, and the shortcuts the page's address asks for. */
+export interface GameRules {
+  newState(content: GameContent, seed: number, startLevel: string): GameState;
+  step: Step;
+  /** Puts the story at this step, as if it had been played to there, for `?step=`. */
+  jumpToStep(state: GameState, step: number): void;
+  /** Takes every enemy out of the game, for `?noEnemies`. */
+  removeEnemies(state: GameState): void;
+}
+
+const SHARED_RULES: GameRules = { newState: createGameState, step, jumpToStep, removeEnemies };
 
 /** What the game does on top of what the engine shows: sounds, text, its HUD and dialogue. */
 export interface GameHooks {
@@ -94,11 +106,11 @@ export class Game {
   private readonly models = new ModelLibrary();
 
   private readonly buildingsEnterOnTap: boolean;
-  private readonly step: Step;
+  private readonly rules: GameRules;
 
   constructor(setup: GameSetup) {
     this.buildingsEnterOnTap = setup.buildingsEnterOnTap ?? true;
-    this.step = setup.step ?? step;
+    this.rules = setup.rules ?? SHARED_RULES;
     const params = new URLSearchParams(location.search);
     const debugMode = params.has('debug');
     const camera = cameraFromQuery(setup.look.camera ?? ISOMETRIC_CAMERA, params);
@@ -113,14 +125,14 @@ export class Game {
     const { content } = setup;
     const jumpTo = location.hash.slice(1);
     const startLevel = content.levels.some((l) => l.level.id === jumpTo) ? jumpTo : content.startLevel;
-    this.state = createGameState(content, (Math.random() * 2 ** 32) >>> 0, startLevel);
+    this.state = this.rules.newState(content, (Math.random() * 2 ** 32) >>> 0, startLevel);
     const startStep = params.get('step');
     // A step by its name or its number: `?step=sawFound` or `?step=5`. A name no step has is left alone.
     const named = this.state.rules.quest.findIndex((s) => s.id === startStep);
     if (startStep !== null && (/^\d+$/.test(startStep) || named >= 0)) {
-      jumpToStep(this.state, named >= 0 ? named : Number(startStep));
+      this.rules.jumpToStep(this.state, named >= 0 ? named : Number(startStep));
     }
-    if (params.has('noEnemies')) removeEnemies(this.state);
+    if (params.has('noEnemies')) this.rules.removeEnemies(this.state);
     if (debugMode) this.scatterLights(Number(params.get('lights') ?? 0));
     const fade = new ScreenFade(document.body, FADE_SECONDS);
     this.view = new WorldView(this.state, this.renderer, setup.look, this.labels, fade, this.project, setup.levelMarks ?? noMarks);
@@ -194,7 +206,7 @@ export class Game {
     const held = this.heldGroundPoint();
     const t0 = performance.now();
     const alpha = this.started
-      ? advance(loop, frameSeconds, (dt) => this.react(this.step(state, { commands: this.pending.splice(0), held }, dt)))
+      ? advance(loop, frameSeconds, (dt) => this.react(this.rules.step(state, { commands: this.pending.splice(0), held }, dt)))
       : 1;
     const t1 = performance.now();
     this.view.draw(alpha, frameSeconds, loop.stepSeconds);

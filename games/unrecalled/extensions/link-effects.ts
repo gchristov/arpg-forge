@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Game } from '../../../engine/game/game';
-import { currentLevel, type Enemy, type SimEvent } from '../../../engine/sim/state';
+import { currentLevel, type Enemy, type SimEvent } from '../rules/state';
 import { ForkedLightning } from './forked-lightning';
 import { isBroken, LINK_MOVE, LINK_SIGNALS } from './link';
 import { carriesPart, SALVAGE_MOVE, SALVAGE_SIGNALS, salvageProgress } from './salvage';

@@ -1,4 +1,4 @@
-import type { NpcType } from '../../../engine/sim/content';
+import type { NpcType } from '../rules/content';
 import type { Person } from '../../../engine/story/talk';
 import { REPLY, type ReplyId, type StepId } from './quest';
 import { SPEAKERS } from './voices';

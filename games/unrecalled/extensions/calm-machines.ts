@@ -1,7 +1,7 @@
 import { dist, lerp } from '../../../engine/core/math';
-import { fight, goHome, keepTime, notice, sense, wander, type EnemyBrain, type EnemyTurn } from '../../../engine/sim/enemy-brain';
-import { currentLevel, type GameState, type LevelState, type SimEvent } from '../../../engine/sim/state';
-import type { StepAction } from '../../../engine/sim/step-actions';
+import { fight, goHome, keepTime, notice, sense, wander, type EnemyBrain, type EnemyTurn } from '../rules/enemy-brain';
+import { currentLevel, type GameState, type LevelState, type SimEvent } from '../rules/state';
+import type { StepAction } from '../rules/step-actions';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 import { ARENA } from '../levels/arena';
 import { unrecalled } from './unrecalled-state';

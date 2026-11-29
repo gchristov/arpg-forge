@@ -1,8 +1,8 @@
 import { describe, it } from 'vitest';
 import { dist } from '../../engine/core/math';
-import { gainXp } from '../../engine/sim/combat';
-import { createGameState } from '../../engine/sim/setup';
-import { currentLevel, type Command, type GameState, type SimEvent } from '../../engine/sim/state';
+import { gainXp } from './rules/combat';
+import { createGameState } from './rules/setup';
+import { currentLevel, type Command, type GameState, type SimEvent } from './rules/state';
 import { unrecalledStep } from './step';
 import { unrecalledContent } from './content/world';
 import { readyForPractice } from './levels/arena';

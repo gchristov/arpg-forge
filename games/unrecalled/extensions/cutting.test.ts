@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { currentLevel, type GameState } from '../../../engine/sim/state';
-import { arena, ofType, OPEN_ROOM, run, withBehaviours } from '../../../engine/sim/testing';
+import { currentLevel, type GameState } from '../rules/state';
+import { arena, ofType, OPEN_ROOM, run, withBehaviours } from '../rules/testing';
 import { CUT, CUT_REPORT_SECONDS, type CutSettings } from './cutting';
 
 /** A saw that cuts ten times a second, at a swing's damage a second, building no charge and no harder into a machine that's down. */

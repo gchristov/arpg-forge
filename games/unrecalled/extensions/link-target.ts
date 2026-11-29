@@ -1,4 +1,4 @@
-import type { Command, Enemy, GameState } from '../../../engine/sim/state';
+import type { Command, Enemy, GameState } from '../rules/state';
 import { linkCommand, linkTarget } from './link';
 import { salvageCommand, salvageTarget } from './salvage';
 

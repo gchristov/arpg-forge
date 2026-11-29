@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkContent } from '../../engine/sim/content-checks';
+import { checkContent } from './rules/content-checks';
 import { checkStory } from '../../engine/story/story-checks';
 import { GAME_ACTIONS } from './extensions/actions';
 import { SIGNALS } from './extensions/calm-machines';

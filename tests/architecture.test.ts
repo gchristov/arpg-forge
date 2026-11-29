@@ -1,9 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, normalize, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /** The rules layers run headless, so they can be tested, replayed and run at a fixed rate. */
-const PURE_LAYERS = ['engine/core', 'engine/world', 'engine/sim'];
+const PURE_LAYERS = ['engine/core', 'engine/world', 'engine/sim', 'games/unrecalled/rules'];
+/** Games that own all their gameplay and so use none of the engine's old shared rules. */
+const OWN_RULES = ['games/unrecalled'];
 const FORBIDDEN = [
   { pattern: /from ['"]three/, what: 'Three.js' },
   { pattern: /\b(window|document|navigator|localStorage|requestAnimationFrame)\b/, what: 'browser APIs' },
@@ -25,6 +27,16 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
+/** Every source file, tests included. */
+function codeFiles(dir: string): string[] {
+  return readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts')).map((f) => join(dir, f));
+}
+
+/** Where a file's relative imports point, from the repo's root. */
+function importsOf(file: string): string[] {
+  return [...readFileSync(file, 'utf8').matchAll(/from ['"](\.{1,2}\/[^'"]+)['"]/g)].map((m) => normalize(join(dirname(file), m[1]!)));
+}
+
 describe('architecture', () => {
   it('keeps browser storage behind the Platform interface', () => {
     const problems = ['engine', 'games'].flatMap(sourceFiles)
@@ -40,6 +52,22 @@ describe('architecture', () => {
       .map((file) => `${file} imports a game`);
     expect(problems).toEqual([]);
   });
+
+  it('keeps each game out of every other game', () => {
+    const problems = codeFiles('games').flatMap((file) => {
+      const game = file.split(sep)[1];
+      return importsOf(file).filter((to) => to.startsWith(`games${sep}`) && to.split(sep)[1] !== game).map((to) => `${file} imports ${to}`);
+    });
+    expect(problems).toEqual([]);
+  });
+
+  for (const game of OWN_RULES) {
+    it(`keeps ${game} on its own rules`, () => {
+      const problems = codeFiles(game).flatMap((file) =>
+        importsOf(file).filter((to) => to.startsWith(join('engine', 'sim'))).map((to) => `${file} uses the engine's shared rules in ${to}`));
+      expect(problems).toEqual([]);
+    });
+  }
 
   for (const layer of PURE_LAYERS) {
     it(`keeps ${layer} free of the browser, Three.js, the clock and outer layers`, () => {
