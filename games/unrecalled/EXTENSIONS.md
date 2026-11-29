@@ -8,7 +8,7 @@ wants it.
 | `assemblyWakes` (`extensions/assembly-wakes.ts`) | The Assembly upriver lighting a storey at a time and coming awake, in the last scene | a story action the game names, `{ run: 'assemblyWakes' }` |
 | `withholdEmp`, `showEmp` (`main.ts`) | Keeping the EMP's button hidden until it has burst out after the override, so it's seen before it's explained | story actions the game names |
 | `endCard` (`main.ts`) | The closing card | a story action the game names |
-| `calm` (`extensions/calm-machines.ts`) | The machines take U-7 for one of their own, looking it over once, until one is hit; that sounds the floor's alarm, on every floor of its building, and from then on they come for U-7 on sight. Fighting the raider at the crates sounds no alarm. In the practice arena the machines come for U-7 from the start. | an enemy ability (`idle`, `hurt`), listed on the machines' kinds as `abilities: { calm: {} }`; the alarm sounds in `soundAlarms`, a system in Unrecalled's step (`step.ts`), and is a mark in each floor's memory |
+| `calm` (`extensions/calm-machines.ts`) | The machines take U-7 for one of their own, looking it over once, until one is hit; that sounds the floor's alarm, on every floor of its building, and from then on they come for U-7 on sight. Fighting the raider at the crates sounds no alarm. In the practice arena the machines come for U-7 from the start. | an enemy brain, built from the engine's brain blocks (`keepTime`, `sense`, `wander`, `notice`, `goHome`, `fight`) with its own `hurt`, named on the machines' kinds as `brain: { calm: {} }`; the alarm sounds in `soundAlarms`, a system in Unrecalled's step (`step.ts`), and is a mark in each floor's memory |
 | `alarmEverything`, `calmEverything` (`extensions/calm-machines.ts`) | Sounding the alarm on every floor, and calming every machine everywhere | step actions, named in a quest step's `does` |
 | `alarm`, `recognised` signals (`extensions/calm-machines.ts`) | An alarm sounding, and a machine first looking U-7 over, for the story, sounds and labels | signals, heard by the story as `on: { signal: 'alarm' }` |
 | Scanning beams (`extensions/machine-scans.ts`, `scan-beams.ts`) | The beam from a machine's eye looking U-7 over | the game's `draw` hook; which machines have an eye, and its height, are `SCANNER_EYES` in `art/look.ts` |
@@ -30,7 +30,7 @@ A game adds its own story action by naming it in `extensions/actions.ts` (so the
 `actions` it gives `StoryRunner` in `main.ts`, and using it from its rules or scenes as `{ run: 'name' }`; a scene
 waits for it if it returns a promise.
 
-A new enemy ability goes in `content/world.ts`'s `abilities`, a new step action in its `stepActions`, a new weapon
+A new enemy brain goes in `content/world.ts`'s `brains`, a new enemy ability in its `abilities`, a new step action in its `stepActions`, a new weapon
 attack in its `weaponAttacks` and a new hero move in its `heroMoves`, by the name the enemy kinds, quest steps, weapons
 or `move` commands use; a new signal goes in its extension's `SIGNALS`, so the story checks know it. Something that
 runs once a step, such as the waves, goes in `step.ts`, Unrecalled's step, among the engine's systems where it belongs.
