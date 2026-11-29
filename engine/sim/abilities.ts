@@ -14,7 +14,7 @@ export interface AbilityContext<Settings> {
   memory: Record<string, number>;
 }
 
-/** What an ability gets each step an enemy that has it is idle or fighting the hero. */
+/** What an ability gets each step an enemy that has it is fighting the hero. */
 export interface AbilityTurn<Settings> extends AbilityContext<Settings> {
   /** How far the enemy is from the hero. */
   distance: number;
@@ -22,12 +22,6 @@ export interface AbilityTurn<Settings> extends AbilityContext<Settings> {
   sees: boolean;
   dt: number;
 }
-
-/**
- * How an idle enemy goes on this step, as an ability decides: as usual (coming for the hero if it sees them, wandering
- * if not), `unseeing` (wandering, paying the hero no mind), or `busy` (the ability has it doing something else).
- */
-export type IdleChoice = 'asUsual' | 'unseeing' | 'busy';
 
 /**
  * Something an enemy can do or be beyond chasing and attacking, such as a boss's slam, or machines that take the hero
@@ -38,8 +32,6 @@ export type IdleChoice = 'asUsual' | 'unseeing' | 'busy';
 export interface EnemyAbility<Settings = never> {
   /** Each step the enemy is fighting the hero. */
   fight?(turn: AbilityTurn<Settings>): void;
-  /** Each step the enemy is idle: how it goes on. The busiest choice of its abilities wins. */
-  idle?(turn: AbilityTurn<Settings>): IdleChoice;
   /** Each time the enemy is hurt. */
   hurt?(hit: AbilityContext<Settings>): void;
   /** The kinds of enemy it can bring into the world, so content checks know they appear. */
@@ -59,18 +51,6 @@ function eachAbility(state: GameState, type: EnemyType, run: (ability: EnemyAbil
 /** Runs each of the enemy's abilities for one step of its fight. */
 export function fightWithAbilities(state: GameState, level: LevelState, enemy: Enemy, type: EnemyType, distance: number, sees: boolean, dt: number, events: SimEvent[]): void {
   eachAbility(state, type, (a, settings) => a.fight?.({ state, level, enemy, type, distance, sees, dt, events, settings, memory: enemy.memory }));
-}
-
-const BUSYNESS: Record<IdleChoice, number> = { asUsual: 0, unseeing: 1, busy: 2 };
-
-/** How an idle enemy goes on this step, by the busiest choice of its abilities. */
-export function idleWithAbilities(state: GameState, level: LevelState, enemy: Enemy, type: EnemyType, distance: number, sees: boolean, dt: number, events: SimEvent[]): IdleChoice {
-  let choice: IdleChoice = 'asUsual';
-  eachAbility(state, type, (a, settings) => {
-    const own = a.idle?.({ state, level, enemy, type, distance, sees, dt, events, settings, memory: enemy.memory }) ?? 'asUsual';
-    if (BUSYNESS[own] > BUSYNESS[choice]) choice = own;
-  });
-  return choice;
 }
 
 /** Tells each of the enemy's abilities it was hurt. */

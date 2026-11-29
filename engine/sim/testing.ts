@@ -59,7 +59,7 @@ export function arena(rows: string[], start: { x: number; y: number }, enemies: 
 /** Gives a test's state code of a game's own, by name, as a game hands it over in its content. */
 export function withBehaviours(
   state: GameState,
-  named: Pick<GameContent, 'abilities' | 'weaponAttacks' | 'heroMoves' | 'stepActions'>,
+  named: Pick<GameContent, 'abilities' | 'brains' | 'weaponAttacks' | 'heroMoves' | 'stepActions'>,
 ): GameState {
   const more = behavioursOf(named);
   for (const key of Object.keys(more) as (keyof Behaviours)[]) Object.assign(state.behaviours[key], more[key]);

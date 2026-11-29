@@ -44,6 +44,16 @@ export function checkContent(content: GameContent): string[] {
       }
       problems.push(...(ability?.check?.(settings, content) ?? []).map((p) => `enemy "${kind}"'s ${name}: ${p}`));
     }
+    const brains = Object.entries(type.brain ?? {});
+    if (brains.length > 1) problems.push(`enemy "${kind}" has more than one brain`);
+    for (const [name, settings] of brains) {
+      const brain = behavioursOf(content).brains[name];
+      if (!brain) problems.push(`enemy "${kind}" has unknown brain "${name}"`);
+      for (const brought of brain?.bringsIn?.(settings) ?? []) {
+        if (!content.enemies[brought]) problems.push(`enemy "${kind}"'s ${name} brings in unknown kind "${brought}"`);
+      }
+      problems.push(...(brain?.check?.(settings, content) ?? []).map((p) => `enemy "${kind}"'s ${name}: ${p}`));
+    }
   }
   for (const lc of content.levels) {
     for (const c of lc.containers ?? []) {
@@ -198,6 +208,9 @@ function checkQuest(content: GameContent, levels: Map<string, LevelContent>): st
   for (const type of Object.values(content.enemies)) {
     for (const [name, settings] of Object.entries(type.abilities ?? {})) {
       for (const brought of behavioursOf(content).abilities[name]?.bringsIn?.(settings) ?? []) enemyKinds.add(brought);
+    }
+    for (const [name, settings] of Object.entries(type.brain ?? {})) {
+      for (const brought of behavioursOf(content).brains[name]?.bringsIn?.(settings) ?? []) enemyKinds.add(brought);
     }
   }
   const tags = new Set(content.levels.flatMap((l) => l.spawns.flatMap((s) => (s.tag ? [s.tag] : []))));

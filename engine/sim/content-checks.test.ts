@@ -114,6 +114,16 @@ describe('checkContent', () => {
     ]));
   });
 
+  it('finds an enemy kind with a brain no game has made available, or more than one brain', () => {
+    const c = rooms();
+    c.brains = { calm: { update: () => {} } };
+    c.enemies = { ...c.enemies, brute: { ...c.enemies.brute!, brain: { dreamy: {} } }, shooter: { ...c.enemies.shooter!, brain: { calm: {}, dreamy: {} } } };
+    expect(checkContent(c)).toEqual(expect.arrayContaining([
+      'enemy "brute" has unknown brain "dreamy"',
+      'enemy "shooter" has more than one brain',
+    ]));
+  });
+
   it('finds a weapon with an attack no game has made available, or more than one attack', () => {
     const c = rooms();
     c.weaponAttacks = { press: { act: () => {} } };

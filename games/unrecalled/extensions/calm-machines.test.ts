@@ -12,8 +12,8 @@ const WIDE = Array.from({ length: 6 }, () => '.'.repeat(40));
 
 /** An arena whose brutes are calm machines, with the calm machines' step actions available. */
 function calmArena(...args: Parameters<typeof arena>): GameState {
-  const state = withBehaviours(arena(...args), { abilities: { calm: CALM }, stepActions: STEP_ACTIONS });
-  state.rules.enemies = { ...state.rules.enemies, brute: { ...state.rules.enemies.brute!, abilities: { calm: {} } } };
+  const state = withBehaviours(arena(...args), { brains: { calm: CALM }, stepActions: STEP_ACTIONS });
+  state.rules.enemies = { ...state.rules.enemies, brute: { ...state.rules.enemies.brute!, brain: { calm: {} } } };
   return state;
 }
 

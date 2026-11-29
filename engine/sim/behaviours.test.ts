@@ -1,21 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { EnemyAbility } from './abilities';
+import type { EnemyBrain } from './enemy-brain';
 import { arena, OPEN_ROOM, run, withBehaviours } from './testing';
 
 describe('behaviours', () => {
   it("belong to each game's state, so two games using the same name each run their own", () => {
     const heard: string[] = [];
-    const shout = (word: string): EnemyAbility => ({
-      idle: () => {
-        heard.push(word);
-        return 'asUsual';
-      },
-    });
+    const shout = (word: string): EnemyBrain => ({ update: () => void heard.push(word) });
     const game = (word: string) => {
       const state = withBehaviours(arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'dummy', x: 9.5, y: 5.5 }]), {
-        abilities: { shout: shout(word) },
+        brains: { shout: shout(word) },
       });
-      state.rules.enemies = { ...state.rules.enemies, dummy: { ...state.rules.enemies.dummy!, abilities: { shout: {} } } };
+      state.rules.enemies = { ...state.rules.enemies, dummy: { ...state.rules.enemies.dummy!, brain: { shout: {} } } };
       return state;
     };
     const first = game('first');

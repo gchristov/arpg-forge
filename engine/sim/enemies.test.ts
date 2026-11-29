@@ -1,4 +1,5 @@
-import type { AbilityTurn, IdleChoice } from './abilities';
+import type { AbilityTurn } from './abilities';
+import { keepTime, sense, wander, type EnemyBrain } from './enemy-brain';
 import { describe, expect, it } from 'vitest';
 import { dist } from '../core/math';
 import { currentLevel } from './state';
@@ -91,17 +92,26 @@ describe('abilities', () => {
     expect(turns.at(-1)!.turn).toBe(turns.length);
   });
 
-  it('can keep an idle enemy busy, where it stands, or unseeing, wandering past the hero, or let it go on as usual', () => {
-    const choices: Record<string, IdleChoice> = { busy: 'busy', unseeing: 'unseeing', usual: 'asUsual' };
-    const choose = { idle: ({ settings }: AbilityTurn<IdleChoice>) => settings };
-    const modes = Object.values(choices).map((choice) => {
-      const state = withBehaviours(arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'brute', x: 7.5, y: 5.5 }]), { abilities: { choose } });
-      state.rules.enemies = { ...state.rules.enemies, brute: { ...state.rules.enemies.brute!, abilities: { choose: choice } } };
+  it("are run by their kind's own brain in place of the standard one, built from the same blocks, with its settings", () => {
+    const given: unknown[] = [];
+    // Never notices the hero: it only keeps time and wanders.
+    const unseeing: EnemyBrain<{ calm: boolean }> = {
+      update(turn) {
+        given.push(turn.settings);
+        if (!keepTime(turn)) return;
+        sense(turn);
+        wander(turn);
+      },
+    };
+    const modes = [false, true].map((own) => {
+      const state = withBehaviours(arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'brute', x: 7.5, y: 5.5 }]), { brains: { unseeing } });
+      if (own) state.rules.enemies = { ...state.rules.enemies, brute: { ...state.rules.enemies.brute!, brain: { unseeing: { calm: true } } } };
       run(state, 3);
       const brute = enemiesOf(state)[0]!;
-      return { mode: brute.mode, stayed: brute.x === 7.5 && brute.y === 5.5 };
+      return { mode: brute.mode, moved: brute.x !== 7.5 || brute.y !== 5.5 };
     });
-    expect(modes).toEqual([{ mode: 'idle', stayed: true }, { mode: 'idle', stayed: false }, { mode: 'chase', stayed: false }]);
+    expect(modes).toEqual([{ mode: 'chase', moved: true }, { mode: 'idle', moved: true }]);
+    expect(given[0]).toEqual({ calm: true });
   });
 
   it('hear when an enemy that lists them is hurt', () => {
