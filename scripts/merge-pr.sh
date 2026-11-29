@@ -16,7 +16,8 @@ REQUIRED=$(gh api "repos/$REPO/branches/$BASE/protection/required_status_checks"
 
 echo "Waiting for required checks on #$PR: $REQUIRED"
 for attempt in $(seq 1 120); do
-  STATES=$(gh pr checks "$PR" --json name,bucket --jq "[.[] | select(.name as \$n | \"$REQUIRED\" | split(\" \") | index(\$n))]")
+  # Right after a push GitHub lists no checks yet, which gh reports as an error; keep waiting.
+  STATES=$(gh pr checks "$PR" --json name,bucket --jq "[.[] | select(.name as \$n | \"$REQUIRED\" | split(\" \") | index(\$n))]" 2>/dev/null || echo '[]')
   SEEN=$(jq 'length' <<< "$STATES")
   if jq -e 'any(.bucket == "fail" or .bucket == "cancel")' <<< "$STATES" > /dev/null; then
     echo "❌ A required check failed:"
