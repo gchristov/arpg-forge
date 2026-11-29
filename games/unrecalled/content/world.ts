@@ -32,7 +32,8 @@ export function unrecalledContent(): GameContent {
     // Machines keep pace with U-7, so a level gained makes fights easier without making them trivial.
     enemyGrowthPerHeroLevel: 0.05,
     watch: watchFor(RULES),
-    abilities: { calm: CALM, wreck: WRECK },
+    brains: { calm: CALM },
+    abilities: { wreck: WRECK },
     stepActions: STEP_ACTIONS,
     weaponAttacks: { cut: CUT, blast: BLAST },
     heroMoves: { link: LINK, salvage: SALVAGE },

@@ -4,6 +4,7 @@ import { hasLineOfSight } from '../world/line-of-sight';
 import { isSolidAt } from '../world/tile-map';
 import { regrowEnemies } from './enemy-strength';
 import { hurtWithAbilities } from './abilities';
+import { brainOf } from './enemy-brain';
 import { heroUnharmed } from './hero-moves';
 import { advanceQuest } from './interaction';
 import { knockBack } from './knockback';
@@ -59,7 +60,10 @@ export function hurtEnemy(state: GameState, e: Enemy, amount: number, kx: number
   e.hp -= amount;
   if (e.mode === 'idle' || e.mode === 'return') e.mode = 'chase';
   const type = state.rules.enemies[e.kind]!;
-  hurtWithAbilities(state, currentLevel(state), e, type, events);
+  const level = currentLevel(state);
+  const { brain, settings } = brainOf(state, type);
+  brain.hurt?.({ state, level, enemy: e, type, events, settings, memory: e.memory });
+  hurtWithAbilities(state, level, e, type, events);
   if (!type.boss && knockback > 0) knockBack(e, kx, ky, knockback);
   if (e.hp <= 0) killEnemy(state, e, events);
 }

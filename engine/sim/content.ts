@@ -1,4 +1,5 @@
 import type { EnemyAbility } from './abilities';
+import type { EnemyBrain } from './enemy-brain';
 import type { HeroMove } from './hero-moves';
 import type { StepAction } from './step-actions';
 import type { WeaponAttack } from './weapon-attacks';
@@ -165,6 +166,11 @@ export interface EnemyType {
    * in its extensions and hands over in its content's `abilities`.
    */
   abilities?: Record<string, unknown>;
+  /**
+   * What runs it, by brain name, with its settings: one a game defines in its extensions and hands over in its
+   * content's `brains`. The engine's standard brain if not given.
+   */
+  brain?: Record<string, unknown>;
   /** What it drops on death: gold, a chance of a healing item, and extra healing items for certain. */
   drops: { gold: Range; healingChance: number; extraHealingItems?: number };
 }
@@ -284,6 +290,8 @@ export interface GameContent {
   watch?: Watch[];
   /** The game's own enemy abilities, by the names its enemies list them under. */
   abilities?: Record<string, EnemyAbility<never>>;
+  /** The game's own enemy brains, by the names its enemy kinds give in `brain`. */
+  brains?: Record<string, EnemyBrain<never>>;
   /** The game's own step actions, by the names its quest steps list them under in `does`. */
   stepActions?: Record<string, StepAction>;
   /** The game's own weapon attacks, by the names its weapons list them under in `attack`. */

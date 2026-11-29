@@ -1,5 +1,5 @@
 import { dist, lerp } from '../../../engine/core/math';
-import type { EnemyAbility } from '../../../engine/sim/abilities';
+import { fight, goHome, keepTime, notice, sense, wander, type EnemyBrain, type EnemyTurn } from '../../../engine/sim/enemy-brain';
 import { currentLevel, type GameState, type LevelState, type SimEvent } from '../../../engine/sim/state';
 import type { StepAction } from '../../../engine/sim/step-actions';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
@@ -38,28 +38,15 @@ const isAlarmed = (level: LevelState): boolean => Boolean(level.memory[ALARM_MAR
  * called by one hit nearby, or seeing U-7 during an alarm) so it no longer takes U-7 for one of its own, and its
  * `scan`, the progress through looking U-7 over from 0 to 1, while it's doing so.
  */
-export const CALM: EnemyAbility = {
-  idle({ state, level, enemy, sees, distance, dt, events, memory }) {
-    if (sees && !memory.provoked && !isAlarmed(level)) {
-      if (!memory.recognised) {
-        events.push({ type: 'Signal', name: 'recognised', enemyId: enemy.id, x: enemy.x, y: enemy.y });
-        memory.scan = 0;
-      }
-      memory.recognised = 1;
-    } else if (sees) {
-      delete memory.scan;
-      memory.provoked = 1;
-      return 'asUsual';
-    }
-    if (memory.scan !== undefined) {
-      memory.scan += dt / SCAN_SECONDS;
-      if (memory.scan >= 1) delete memory.scan;
-      const { hero } = state;
-      enemy.facingX = lerp(enemy.facingX, (hero.x - enemy.x) / (distance || 1), 0.2);
-      enemy.facingY = lerp(enemy.facingY, (hero.y - enemy.y) / (distance || 1), 0.2);
-      return 'busy';
-    }
-    return sees ? 'unseeing' : 'asUsual';
+export const CALM: EnemyBrain = {
+  update(turn) {
+    if (!keepTime(turn)) return;
+    sense(turn);
+    const { enemy, state } = turn;
+    if (enemy.mode === 'idle' && enemy.hunting && !state.hero.dead) enemy.mode = 'chase';
+    if (enemy.mode === 'idle') return goAboutWork(turn);
+    if (enemy.mode === 'return') return goHome(turn);
+    fight(turn);
   },
 
   hurt({ state, level, enemy, events, memory }) {
@@ -92,7 +79,35 @@ export function soundAlarms(state: GameState, events: SimEvent[]): void {
   signalAlarm(state, events);
 }
 
-const isCalm = (state: GameState, kind: string): boolean => Boolean(state.rules.enemies[kind]?.abilities?.calm);
+/**
+ * Idle, a calm machine that sees U-7 for the first time stops and looks it over, then wanders on paying it no mind;
+ * once provoked, or seeing U-7 during an alarm, it comes for it as any machine would.
+ */
+function goAboutWork(turn: EnemyTurn<unknown>): void {
+  const { state, level, enemy, sees, distance, dt, events, memory } = turn;
+  if (sees && !memory.provoked && !isAlarmed(level)) {
+    if (!memory.recognised) {
+      events.push({ type: 'Signal', name: 'recognised', enemyId: enemy.id, x: enemy.x, y: enemy.y });
+      memory.scan = 0;
+    }
+    memory.recognised = 1;
+  } else if (sees) {
+    delete memory.scan;
+    memory.provoked = 1;
+    return notice(turn);
+  }
+  if (memory.scan !== undefined) {
+    memory.scan += dt / SCAN_SECONDS;
+    if (memory.scan >= 1) delete memory.scan;
+    const { hero } = state;
+    enemy.facingX = lerp(enemy.facingX, (hero.x - enemy.x) / (distance || 1), 0.2);
+    enemy.facingY = lerp(enemy.facingY, (hero.y - enemy.y) / (distance || 1), 0.2);
+    return;
+  }
+  wander(turn);
+}
+
+const isCalm = (state: GameState, kind: string): boolean => Boolean(state.rules.enemies[kind]?.brain?.calm);
 
 function signalAlarm(state: GameState, events: SimEvent[]): void {
   events.push({ type: 'Signal', name: 'alarm', x: state.hero.x, y: state.hero.y });
