@@ -8,6 +8,7 @@ import { buildUpriver } from '../levels/upriver';
 import { CALM, STEP_ACTIONS } from '../extensions/calm-machines';
 import { BLAST } from '../extensions/blaster';
 import { CUT } from '../extensions/cutting';
+import { LINK } from '../extensions/link';
 import { waves } from '../extensions/waves';
 import { ENEMIES } from './enemies';
 import { HERO } from './hero';
@@ -34,5 +35,6 @@ export function unrecalledContent(): GameContent {
     abilities: { calm: CALM, waves: waves({ [ARENA]: ARENA_WAVES }) },
     stepActions: STEP_ACTIONS,
     weaponAttacks: { cut: CUT, blast: BLAST },
+    heroMoves: { link: LINK },
   };
 }

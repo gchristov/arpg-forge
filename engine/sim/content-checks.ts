@@ -1,4 +1,5 @@
 import { abilityNamed, useAbilities } from './abilities';
+import { useHeroMoves } from './hero-moves';
 import { useStepActions } from './step-actions';
 import { useWeaponAttacks, weaponAttackNamed } from './weapon-attacks';
 import type { Vec2 } from '../core/math';
@@ -15,6 +16,7 @@ export function checkContent(content: GameContent): string[] {
   useAbilities(content.abilities);
   useStepActions(content.stepActions);
   useWeaponAttacks(content.weaponAttacks);
+  useHeroMoves(content.heroMoves);
   const problems: string[] = [];
   const levels = new Map(content.levels.map((l) => [l.level.id, l]));
   if (levels.size !== content.levels.length) problems.push('two levels share an id');
@@ -34,6 +36,9 @@ export function checkContent(content: GameContent): string[] {
     for (const name of step.does ?? []) {
       if (!content.stepActions?.[name]) problems.push(`quest step "${step.id ?? content.quest.indexOf(step)}" does "${name}", which the game has no step action for`);
     }
+  }
+  for (const name of Object.keys(content.hero.moves ?? {})) {
+    if (!content.heroMoves?.[name]) problems.push(`the hero has settings for the move "${name}", which the game has no hero move for`);
   }
   const skillIds = content.hero.skills.map((s) => s.id);
   if (new Set(skillIds).size !== skillIds.length) problems.push('two hero skills share an id');

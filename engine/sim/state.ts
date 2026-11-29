@@ -56,6 +56,11 @@ export interface Hero extends Actor {
   interact: { type: 'npc'; npcId: number } | { type: 'container' | 'readable'; index: number } | null;
   /** Melee upgrades bought so far; each one costs more than the last. */
   meleeUpgrades: number;
+  /**
+   * The move the hero is committed to, by its name in the game's `heroMoves`, on the enemy `targetId` if it was started
+   * on one, with what it keeps between steps; null when they're free to walk and attack.
+   */
+  move: { name: string; targetId: number | null; memory: Record<string, number> } | null;
 }
 
 export interface Npc extends Actor {
@@ -219,6 +224,8 @@ export type Command =
   | { type: 'heal' }
   /** Takes the next weapon the hero carries in hand. */
   | { type: 'swapWeapon' }
+  /** Starts one of the game's hero moves by name, on an enemy if it's given. */
+  | { type: 'move'; name: string; enemyId?: number }
   | { type: 'respawn' }
   | { type: 'talk'; npcId: number }
   | { type: 'open'; index: number }

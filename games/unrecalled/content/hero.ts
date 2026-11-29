@@ -1,6 +1,7 @@
 import type { AreaSkill, HeroRules, ProjectileSkill } from '../../../engine/sim/content';
 import type { BlastSettings } from '../extensions/blaster';
 import type { CutSettings } from '../extensions/cutting';
+import type { LinkSettings } from '../extensions/link';
 
 /**
  * Hits every machine around U-7 at once, throws them back and knocks them down, for U-7's blaster to finish them:
@@ -75,6 +76,11 @@ export const HERO: HeroRules = {
   heal: { amount: 60, maxItems: 9 },
   attackAssistRange: 7,
   deathGoldLoss: 0.5,
+  // Link, the finisher: a machine at a quarter of its health or less can be finished from a few tiles off, in a
+  // lunge and just over half a second with U-7's hand in its core.
+  moves: {
+    link: { brokenBelow: 0.25, range: 3, lunge: 3.5, reach: 0.15, lungeSeconds: 0.8, seconds: 0.6, heal: 6 } satisfies LinkSettings,
+  },
   // The Foundry is four floors deep; getting back up at the floor's entrance keeps a death from costing the walk down.
   respawnAt: 'sameLevel',
 };

@@ -15,6 +15,8 @@ const colour = new THREE.Color();
 
 /** The colour of U-7's core, and of the nodes in its brain: the blue glow of a reactor. */
 export const CORE_COLOUR = 0x3ac8ff;
+/** The sparks a broken machine throws off its core. */
+export const BROKEN_SPARK_COLOUR = 0xffa040;
 
 /**
  * Plain, even light, like a model viewer's, on every level. The only light of the game's own is U-7's core, carried

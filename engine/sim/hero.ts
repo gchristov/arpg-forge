@@ -6,6 +6,7 @@ import { tileIndex } from '../world/tile-map';
 import { burst, damageEnemy, findEnemy, nearestEnemy } from './combat';
 import { approachSpeed, attackNothingNear, attacksItsOwnWay, attackWithWeapon, stopWeaponAttack, tellWeaponOfSkill } from './weapon-attacks';
 import { meleeOf, swapWeapon } from './weapons';
+import { commandReachesHero, endMove, startMove, updateMove } from './hero-moves';
 import { reached } from './story-steps';
 import { reply, updateInteraction, useService, walkToContainer, walkToNpc, walkToReadable } from './interaction';
 import { placeAt } from './setup';
@@ -30,7 +31,7 @@ export function applyCommand(state: GameState, command: Command, events: SimEven
     if (hero.dead) respawn(state, events);
     return;
   }
-  if (hero.dead) return;
+  if (hero.dead || !commandReachesHero(state, command, events)) return;
   const { level } = currentLevel(state);
   if (command.type !== 'useSkill' && command.type !== 'heal' && command.type !== 'useService' && command.type !== 'swapWeapon') hero.interact = null;
   switch (command.type) {
@@ -86,6 +87,9 @@ export function applyCommand(state: GameState, command: Command, events: SimEven
       break;
     case 'swapWeapon':
       swapWeapon(state, events);
+      break;
+    case 'move':
+      startMove(state, command.name, command.enemyId ?? null, events);
       break;
     case 'talk':
       walkToNpc(state, command.npcId);
@@ -215,6 +219,7 @@ function respawn(state: GameState, events: SimEvent[]): void {
     e.hp = e.maxHp;
   }
   hero.dead = false;
+  hero.move = null;
   hero.hp = hero.maxHp;
   hero.resource = hero.maxResource;
   const goldLost = Math.floor(hero.gold * state.rules.hero.deathGoldLoss);
@@ -260,8 +265,10 @@ export function updateHeroMovement(state: GameState, held: { x: number; y: numbe
   const { hero } = state;
   if (hero.dead) {
     stopWeaponAttack(state, events);
+    endMove(state, events);
     return;
   }
+  if (updateMove(state, dt, events)) return;
   const { map } = currentLevel(state).level;
   if (held && hero.targetId === null) {
     state.holdTimer -= dt;

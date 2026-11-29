@@ -81,6 +81,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #bPatch b{display:inline-block;min-width:1.2em;margin-left:4px;color:#7ae08a}
 #bPatch.off{opacity:.45}
 #bSwap{border-color:#e8c870}
+#bLink{border-color:#3ac8ff;color:#8ae8ff;box-shadow:0 0 12px #3ac8ff66}
 #bSwap .swapIcon{color:#e8c870}
 #bEmp{position:relative;overflow:hidden;border-color:#8ae8ff}
 #bEmp.off{opacity:.45}

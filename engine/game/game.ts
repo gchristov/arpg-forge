@@ -54,6 +54,8 @@ export interface GameHooks {
    * drops the tap, for example while something is open that only its own button closes.
    */
   onWorldTap?(): boolean | void;
+  /** Called with the command a tap on the world became, for the game to send its own instead, such as a move on a tapped enemy. */
+  commandForTap?(command: Command): Command;
 }
 
 /**
@@ -218,7 +220,8 @@ export class Game {
     if (this.state.transition) return null;
     if (this.state.hero.dead) return { type: 'respawn' };
     if (this.hooks?.onWorldTap?.() === false) return null;
-    return tapCommand(this.state, this.renderer, (kind) => this.view.scaleOf(kind), x, y, (id) => this.view.sight.of(id) > 0.5, this.buildingsEnterOnTap);
+    const command = tapCommand(this.state, this.renderer, (kind) => this.view.scaleOf(kind), x, y, (id) => this.view.sight.of(id) > 0.5, this.buildingsEnterOnTap);
+    return command && this.hooks?.commandForTap ? this.hooks.commandForTap(command) : command;
   }
 
   private heldGroundPoint(): Vec2 | null {
