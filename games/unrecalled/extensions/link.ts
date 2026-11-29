@@ -4,13 +4,12 @@ import type { HeroMove } from '../../../engine/sim/hero-moves';
 import { currentLevel, type Command, type Enemy, type GameState } from '../../../engine/sim/state';
 import { steerTowards } from '../../../engine/sim/walking';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
-import { takePartAsItDies } from './salvage';
 
 /**
  * Link, the finisher: U-7's left hand punching into the core of a broken machine, one at or below `brokenBelow` of
  * its health, within `range` tiles of U-7 (past both their edges). U-7 lunges in at `lunge` times its speed until it's
  * within `reach`, or for at most `lungeSeconds`, then holds its hand in the core for `seconds` and the machine dies,
- * giving U-7 back `heal` health and the part it carries, if any. Nothing interrupts it once started and nothing hurts U-7 while it lasts; the machine
+ * giving U-7 back `heal` health; any part it carries stays in its wreck, for the player to take or leave. Nothing interrupts it once started and nothing hurts U-7 while it lasts; the machine
  * is held where it is. Bosses can't be finished this way.
  */
 export interface LinkSettings {
@@ -104,7 +103,6 @@ export const LINK: HeroMove<LinkSettings> = {
     if (memory.inCore! < settings.seconds) return false;
     events.push({ type: 'Signal', name: LINK_SIGNALS.finished, x: target.x, y: target.y, enemyId: target.id });
     damageEnemy(state, target, Math.ceil(target.hp), false, hero.facingX, hero.facingY, 0, events);
-    takePartAsItDies(state, target, events);
     const healed = Math.min(settings.heal, hero.maxHp - hero.hp);
     hero.hp += healed;
     if (healed > 0) events.push({ type: 'Healed', amount: healed, x: hero.x, y: hero.y });

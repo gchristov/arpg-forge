@@ -82,15 +82,15 @@ describe('salvage', () => {
     expect(carriesPart(brute)).toBe(true);
   });
 
-  it('takes the part there and then when Link finishes the machine, leaving an empty wreck', () => {
+  it('leaves the part in the wreck of a machine Link finished, for the player to take or leave', () => {
     const state = salvageArena([{ kind: 'brute', x: 7, y: 5.5 }]);
     const brute = currentLevel(state).enemies[0]!;
     brute.hp = 1;
     const events = run(state, 1.5, [linkCommand(brute.id)]);
     expect(brute.dead).toBe(true);
-    expect(ofType(events, 'Signal').filter((s) => s.name === SALVAGE_SIGNALS.taken)).toHaveLength(1);
-    expect(carriesPart(brute)).toBe(false);
-    expect(salvageTarget(state)).toBeNull();
+    expect(ofType(events, 'Signal').some((s) => s.name === SALVAGE_SIGNALS.taken)).toBe(false);
+    expect(carriesPart(brute)).toBe(true);
+    expect(salvageTarget(state)).toBe(brute);
   });
 
   it('finishes a broken machine before salvaging a wreck', () => {

@@ -2,7 +2,7 @@ import { chance } from '../../../engine/core/rng';
 import { dist } from '../../../engine/core/math';
 import type { EnemyAbility } from '../../../engine/sim/abilities';
 import type { HeroMove } from '../../../engine/sim/hero-moves';
-import { currentLevel, type Command, type Enemy, type GameState, type SimEvent } from '../../../engine/sim/state';
+import { currentLevel, type Command, type Enemy, type GameState } from '../../../engine/sim/state';
 import { steerTowards } from '../../../engine/sim/walking';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 
@@ -37,10 +37,7 @@ export interface SalvageSettings {
 /** The move's name, as U-7's rules and the `move` command call it. */
 export const SALVAGE_MOVE = 'salvage';
 
-/**
- * The signals sent as U-7's hand goes into a wreck, and as it comes out with a part, from a wreck or from a machine
- * it finished, for the look and sound.
- */
+/** The signals sent as U-7's hand goes into a wreck and as it comes out with the part, for the look and sound. */
 export const SALVAGE_SIGNALS = { started: 'salvageStarted', taken: 'partTaken' } as const;
 
 /** What a wreck keeps in its memory: 1 once it has been made a wreck, and 1 while it still carries its part. */
@@ -111,16 +108,6 @@ function wreck(state: GameState, e: Enemy): boolean {
   e.memory[WRECKED] = 1;
   const settings = state.rules.enemies[e.kind]?.abilities?.wreck as WreckSettings | undefined;
   return settings !== undefined && chance(state.rng, settings.chance);
-}
-
-/**
- * For a machine U-7 has just finished with its hand in it: U-7 takes the part it carries, if it carries one, there and
- * then, so its wreck is left with nothing.
- */
-export function takePartAsItDies(state: GameState, e: Enemy, events: SimEvent[]): void {
-  if (e.memory[WRECKED] === 1) return;
-  if (wreck(state, e)) events.push({ type: 'Signal', name: SALVAGE_SIGNALS.taken, x: e.x, y: e.y, enemyId: e.id });
-  e.memory[CARRIES] = 0;
 }
 
 function oldestWreck(enemies: Enemy[]): Enemy | null {
