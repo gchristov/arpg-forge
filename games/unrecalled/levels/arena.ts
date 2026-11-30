@@ -56,12 +56,12 @@ const WAVE_POINTS = ROWS.flatMap((row, ty) => [...row].flatMap((ch, tx) => (ch =
 
 /** The arena's waves (`extensions/waves.ts`): one group first, one more each wave, each a tenth tougher. */
 export const ARENA_WAVES: WaveSettings = {
-  pause: 3, groups: 1, moreEachWave: 1, strengthEachWave: 0.1, kinds: KINDS, points: WAVE_POINTS, minHeroDistance: 6,
+  pause: 5, groups: 1, moreEachWave: 1, strengthEachWave: 0.1, kinds: KINDS, points: WAVE_POINTS, minHeroDistance: 6,
 };
 
 /**
  * The parts the arena's machines leave in their wrecks, one of a kind's at random, so all four of U-7's slots can be
- * filled within a few waves: crawlers, which come in fours, carry thrusters for its back or plating for its chest;
+ * filled within a few waves: crawlers, which come in twos, carry thrusters for its back or plating for its chest;
  * loaders the chainsaw for its arm or the EMP for its shoulders; and sentries the blaster or the EMP.
  */
 export const ARENA_WRECKS: LevelWrecks = {
