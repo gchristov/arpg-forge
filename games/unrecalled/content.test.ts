@@ -42,7 +42,7 @@ describe('Unrecalled content', () => {
     const kinds = ['hero', ...Object.keys(content.enemies)];
     const missing = kinds.filter((kind) => {
       const model = unrecalledLook.actor(kind).model;
-      const held = typeof model?.held === 'string' ? model.held : model?.held?.name;
+      const held = model?.held?.name;
       return !model || !MODEL_URLS[model.name] || (held !== undefined && !MODEL_URLS[held]);
     });
     expect(missing).toEqual([]);
@@ -52,7 +52,7 @@ describe('Unrecalled content', () => {
     const holding = unrecalledLook.actor('hero').model?.holding ?? {};
     const missing = Object.keys(content.hero.weapons ?? {}).filter((id) => {
       const held = holding[id]?.held;
-      const name = typeof held === 'string' ? held : held?.name;
+      const name = held?.name;
       return !holding[id] || (name !== undefined && !MODEL_URLS[name]);
     });
     expect(missing).toEqual([]);

@@ -169,10 +169,11 @@ export class ActorFigure {
     this.root.scale.set(1, this.mixer ? 1 : 0.3 + 0.7 * fade, 1);
   }
 
-  private holdProp(model: THREE.Object3D, held: string | HeldProp, library: ModelLibrary): void {
-    const name = typeof held === 'string' ? held : held.name;
+  private holdProp(model: THREE.Object3D, held: HeldProp, library: ModelLibrary): void {
+    const { name } = held;
     const prop = library.instantiate(name);
-    const hand = model.getObjectByName(typeof held === 'string' ? 'handslot.r' : THREE.PropertyBinding.sanitizeNodeName(held.bone));
+    // Loading makes bone names safe for animation tracks, such as `hand.r` becoming `handr`.
+    const hand = model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(held.bone));
     if (!prop || !hand) return;
     prop.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
@@ -184,10 +185,10 @@ export class ActorFigure {
     // Sizes in tiles undo the scale the hand's bones and the model already carry.
     model.updateMatrixWorld(true);
     const handScale = hand.getWorldScale(new THREE.Vector3()).x;
-    if (typeof held !== 'string') {
+    if (held.length !== undefined) {
       const size = modelSize(library.get(name)!);
       prop.scale.setScalar(held.length / Math.max(size.x, size.y, size.z) / handScale);
-      prop.rotation.set(...held.turn);
+      prop.rotation.set(...(held.turn ?? [0, 0, 0]));
       const [ox, oy, oz] = held.offset ?? [0, 0, 0];
       prop.position.set(ox / handScale, oy / handScale, oz / handScale);
     }

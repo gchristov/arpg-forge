@@ -45,7 +45,7 @@ export class LightMap {
     shadeMap: { value: fullyLit() as THREE.Texture },
     shadeBounds: { value: new THREE.Vector4(0, 0, 1, 1) },
     /** Where the viewer stands, and the radii between which walls cut away round them turn from see-through to solid. */
-    heroAt: { value: new THREE.Vector2() },
+    viewerAt: { value: new THREE.Vector2() },
     /** Inner and outer radii of the cutaway round the viewer, and how solid walls stay at its middle. */
     cutaway: { value: new THREE.Vector3(0, 0, 0) },
     /** Along the ground, towards the camera: only what lies that way of the viewer can hide them, so only that cuts away. */
@@ -117,8 +117,8 @@ export class LightMap {
     this.uniforms.cutawayToward.value.set(toward.x, toward.y).normalize();
   }
 
-  setHero(x: number, y: number): void {
-    this.uniforms.heroAt.value.set(x, y);
+  setViewer(x: number, y: number): void {
+    this.uniforms.viewerAt.value.set(x, y);
   }
 
   /** Starts a frame's glows. Call `add` for each light, then `render`. */
@@ -180,7 +180,7 @@ export class LightMap {
           vShadeUv = vec2((lightMapWorld.x - shadeBounds.x) * shadeBounds.z, (lightMapWorld.z - shadeBounds.y) * shadeBounds.w);`,
         );
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vLightMapUv;\nvarying vec2 vShadeUv;\nvarying vec2 vWorldXZ;\nvarying float vLightMapHeight;\nuniform sampler2D lightMap;\nuniform sampler2D shadeMap;\nuniform vec2 heroAt;\nuniform vec3 cutaway;\nuniform vec2 cutawayToward;')
+        .replace('#include <common>', '#include <common>\nvarying vec2 vLightMapUv;\nvarying vec2 vShadeUv;\nvarying vec2 vWorldXZ;\nvarying float vLightMapHeight;\nuniform sampler2D lightMap;\nuniform sampler2D shadeMap;\nuniform vec2 viewerAt;\nuniform vec3 cutaway;\nuniform vec2 cutawayToward;')
         .replace(
           '#include <opaque_fragment>',
           `float lightMapReach = clamp(1.0 - (vLightMapHeight - ${FULL_HEIGHT.toFixed(2)}) / ${FADE_HEIGHT.toFixed(2)}, 0.0, 1.0);
@@ -210,8 +210,8 @@ const CUTAWAY_CLEAR_SHARE = 0.55;
  * tile behind it, so nothing behind the viewer ever turns see-through.
  */
 const CUTAWAY_GLSL = `if (cutaway.y > 0.0) {
-            float nearer = smoothstep(-1.0, 0.0, dot(vWorldXZ - heroAt, cutawayToward));
-            diffuseColor.a *= mix(1.0, max(cutaway.z, smoothstep(cutaway.x, cutaway.y, distance(vWorldXZ, heroAt))), nearer);
+            float nearer = smoothstep(-1.0, 0.0, dot(vWorldXZ - viewerAt, cutawayToward));
+            diffuseColor.a *= mix(1.0, max(cutaway.z, smoothstep(cutaway.x, cutaway.y, distance(vWorldXZ, viewerAt))), nearer);
           }`;
 
 /** One white texel: everything fully lit. */

@@ -80,16 +80,16 @@ export interface ActorAnimations {
   death?: string;
 }
 
-/** A model fitted into a hand it wasn't made for, such as something carried. */
+/** A model held on one of an actor's bones, such as something carried in a hand. */
 export interface HeldProp {
   /** A model from the game's model library. */
   name: string;
   /** The bone that holds it, by its name in the model file. */
   bone: string;
-  /** Its longest side, in tiles. */
-  length: number;
+  /** Its longest side, in tiles, for a model not made for this bone; without it, the model sits on the bone as it is. */
+  length?: number;
   /** Turns about the bone's x, y and z, in radians, to point it the way the hand holds it. */
-  turn: [number, number, number];
+  turn?: [number, number, number];
   /** How far it sits from the bone, in tiles along the bone's own axes, so the grip lands in the hand. */
   offset?: [number, number, number];
 }
@@ -119,15 +119,13 @@ export interface ActorLook {
      */
     dress?: (model: THREE.Object3D, keep: (material: THREE.Material) => void) => void;
     /**
-     * A separate model held in the right hand: by name, one made to sit on a `handslot.r` bone as it is, or a
-     * `HeldProp` fitted to another bone.
-     */
-    held?: string | HeldProp;
+    /** A separate model it holds on one of its bones. */
+    held?: HeldProp;
     /**
      * How it looks holding each thing the game can put in its hand, by the game's name for it: the model in hand, in
      * place of `held`, and the animations that change.
      */
-    holding?: Record<string, { held?: string | HeldProp; animations?: Partial<ActorAnimations> }>;
+    holding?: Record<string, { held?: HeldProp; animations?: Partial<ActorAnimations> }>;
     /**
      * Plays the move animation faster or slower to match how fast the actor moves, so its feet stay planted. Leave
      * it off for animations meant to play at their own pace whatever the speed.

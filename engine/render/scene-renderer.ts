@@ -21,7 +21,7 @@ import { viewerLightOf, LANTERN } from './viewer-light';
 /** On-screen width of one tile at zoom 1. */
 const TILE_PIXELS = 64;
 /** The viewer sits a little below the centre of the screen, so more of what's ahead is visible. */
-const HERO_SCREEN_OFFSET_PX = 24;
+const VIEWER_SCREEN_OFFSET_PX = 24;
 const CAMERA_FOLLOW_RATE = 7;
 const ORTHOGRAPHIC_DISTANCE = 60;
 /** Forward rendering pays for every light on every pixel, so only the closest few level lights are lit. */
@@ -382,7 +382,7 @@ export class SceneRenderer {
   /** Moves the light the viewer carries to where they stand. */
   lightViewer(x: number, y: number): void {
     this.viewerLight.position.set(x, this.viewerLightHeight, y);
-    this.lightMap.setHero(x, y);
+    this.lightMap.setViewer(x, y);
   }
 
   render(seconds: number, frameSeconds: number): void {
@@ -451,7 +451,7 @@ export class SceneRenderer {
     this.camera.lookAt(this.target);
     this.camera.updateMatrixWorld();
     this.cameraUp.setFromMatrixColumn(this.camera.matrixWorld, 1);
-    this.camera.position.addScaledVector(this.cameraUp, HERO_SCREEN_OFFSET_PX / this.pixelsPerUnit);
+    this.camera.position.addScaledVector(this.cameraUp, VIEWER_SCREEN_OFFSET_PX / this.pixelsPerUnit);
     this.camera.updateMatrixWorld();
     this.moon.position.set(this.target.x - 8, 18, this.target.z + 4);
     this.moon.target.position.copy(this.target);

@@ -54,7 +54,9 @@ describe('architecture', () => {
 
   it('keeps gameplay words out of the engine, which knows nothing about what a game is about', () => {
     const words = /\b(hero|heroes|enemy|enemies|boss|bosses|quest|quests|weapon|weapons|skill|skills|loot|npc|npcs|telegraph|telegraphs)\b/i;
-    const problems = codeFiles('engine').flatMap((file) => readFileSync(file, 'utf8').split('\n')
+    // Names are split into words first, so `setHero` and `HERO_OFFSET` are caught as well as `hero`.
+    const split = (line: string) => line.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ');
+    const problems = codeFiles('engine').flatMap((file) => readFileSync(file, 'utf8').split('\n').map(split)
       .flatMap((line, i) => (words.test(line) ? [`${file}:${i + 1} says "${line.match(words)![0]}"`] : [])));
     expect(problems).toEqual([]);
   });
