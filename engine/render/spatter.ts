@@ -1,15 +1,10 @@
 import * as THREE from 'three';
 import { GROUND_MARK_ORDER } from './effects';
+import type { Range, SpatterLook } from './look';
 
 /** Droplets and splats in flight or on the ground at once; the oldest give way to new ones. */
 const DROPLETS = 96;
 const SPLATS = 192;
-/** Tiles a second squared that droplets fall at. */
-const GRAVITY = 9.8;
-/** A splat spreads to its size over this long, lies this long, then dries away over this long. */
-const SPREAD_SECONDS = 0.15;
-const LIE_SECONDS = 25;
-const DRY_SECONDS = 6;
 /** Splats lie just above the ground and its marks, so they show over them. */
 const SPLAT_HEIGHT = 0.015;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -60,11 +55,11 @@ export class Spatter {
   private readonly flat: Droplet = { x: 0, y: 0, z: 0, vx: 1, vy: 0, vz: 0, size: 0, colour: new THREE.Color(), flying: false };
 
   /** `lit` makes a material take the light falling on it, so a spill under a light shows lit. */
-  constructor(scene: THREE.Scene, lit: (material: THREE.Material) => void) {
+  constructor(scene: THREE.Scene, private readonly look: SpatterLook, lit: (material: THREE.Material) => void) {
     this.dropletMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial(), DROPLETS);
     this.splatMesh = new THREE.InstancedMesh(
       new THREE.CircleGeometry(1, 10),
-      new THREE.MeshPhysicalMaterial({ transparent: true, opacity: 0.88, depthWrite: false, roughness: 1, reflectivity: 0.5 }),
+      new THREE.MeshPhysicalMaterial({ transparent: true, opacity: look.splat.opacity, depthWrite: false, roughness: 1, reflectivity: 0.5 }),
       SPLATS,
     );
     lit(this.splatMesh.material as THREE.Material);
@@ -96,20 +91,20 @@ export class Spatter {
    * ground (a unit vector), spread wider by `spread`.
    */
   spray(x: number, y: number, height: number, dirX: number, dirY: number, colour: number, count: number, spread = 0.6): void {
+    const { droplet, fat } = this.look;
     for (let k = 0; k < count; k++) {
       const d = this.droplets[this.nextDroplet]!;
       this.nextDroplet = (this.nextDroplet + 1) % DROPLETS;
-      // Mostly a fine spray, now and then a fat drop thrown further.
-      const fat = Math.random() < 0.15;
-      const speed = 0.5 + Math.random() * (fat ? 3.2 : 2.2);
+      const kind = Math.random() < fat.share ? fat : droplet;
+      const speed = between(kind.speed);
       const sideways = (Math.random() * 2 - 1) * spread;
       d.x = x;
       d.y = y;
       d.z = height;
       d.vx = (dirX - dirY * sideways) * speed;
       d.vy = (dirY + dirX * sideways) * speed;
-      d.vz = 0.4 + Math.random() * 2.4;
-      d.size = fat ? 0.035 + Math.random() * 0.02 : 0.01 + Math.random() * 0.02;
+      d.vz = between(droplet.rise);
+      d.size = between(kind.size);
       d.colour.set(colour);
       d.flying = true;
     }
@@ -117,22 +112,24 @@ export class Spatter {
 
   /** Leaves an uneven puddle of `colour` about `radius` tiles across, as of liquid leaked from something broken. */
   puddle(x: number, y: number, radius: number, colour: number): void {
+    const { puddle } = this.look;
     this.flat.colour.set(colour);
-    const blobs = 4 + Math.floor(Math.random() * 3);
+    const blobs = wholeBetween(puddle.blobs);
     for (let k = 0; k < blobs; k++) {
       const a = Math.random() * Math.PI * 2;
       const r = Math.random() * radius * 0.5;
       this.flat.vx = Math.cos(a);
       this.flat.vy = Math.sin(a);
-      this.splat(this.flat, x + Math.cos(a) * r, y + Math.sin(a) * r, radius * (0.35 + Math.random() * 0.3), 1 + Math.random() * 0.5);
+      this.splat(this.flat, x + Math.cos(a) * r, y + Math.sin(a) * r, radius * between(puddle.size), between(puddle.stretch));
     }
   }
 
   update(frameSeconds: number): void {
+    const { gravity, splat } = this.look;
     let flying = 0;
     for (const d of this.droplets) {
       if (!d.flying) continue;
-      d.vz -= GRAVITY * frameSeconds;
+      d.vz -= gravity * frameSeconds;
       d.x += d.vx * frameSeconds;
       d.y += d.vy * frameSeconds;
       d.z += d.vz * frameSeconds;
@@ -154,12 +151,12 @@ export class Spatter {
     for (const s of this.splats) {
       if (!s.lying) continue;
       s.age += frameSeconds;
-      const drying = s.age - SPREAD_SECONDS - LIE_SECONDS;
-      if (drying >= DRY_SECONDS) {
+      const drying = s.age - splat.spreadSeconds - splat.lieSeconds;
+      if (drying >= splat.drySeconds) {
         s.lying = false;
         continue;
       }
-      const grown = Math.min(1, s.age / SPREAD_SECONDS) * (drying > 0 ? 1 - drying / DRY_SECONDS : 1);
+      const grown = Math.min(1, s.age / splat.spreadSeconds) * (drying > 0 ? 1 - drying / splat.drySeconds : 1);
       const size = s.size * grown;
       this.matrix.compose(this.position.set(s.x, SPLAT_HEIGHT, s.y), s.facing, this.scale.set(size * s.stretch, size, 1));
       this.splatMesh.setMatrixAt(lying, this.matrix);
@@ -191,16 +188,16 @@ export class Spatter {
 
   /** A droplet splats where it lands, and a fast one scatters a few tiny drops on ahead of it. */
   private land(d: Droplet): void {
+    const { splat, splash } = this.look;
     const speed = Math.hypot(d.vx, d.vy);
-    // Faster droplets smear further.
-    this.splat(d, d.x, d.y, d.size * (1.4 + Math.random() * 2), 1 + Math.min(1.8, speed * (0.25 + Math.random() * 0.3)));
-    const satellites = speed > 1.5 ? Math.floor(Math.random() * 3) : 0;
+    this.splat(d, d.x, d.y, d.size * between(splat.size), 1 + Math.min(splat.smear.most, speed * between(splat.smear.perSpeed)));
+    const satellites = speed > splash.speed ? wholeBetween(splash.count) : 0;
     for (let k = 0; k < satellites; k++) {
-      const ahead = 0.06 + Math.random() * 0.16;
-      const aside = (Math.random() * 2 - 1) * 0.06;
+      const ahead = between(splash.ahead);
+      const aside = (Math.random() * 2 - 1) * splash.aside;
       const x = d.x + (d.vx * ahead - d.vy * aside) / speed;
       const y = d.y + (d.vy * ahead + d.vx * aside) / speed;
-      this.splat(d, x, y, d.size * (0.4 + Math.random() * 0.5), 1 + Math.random() * 0.6);
+      this.splat(d, x, y, d.size * between(splash.size), between(splash.stretch));
     }
   }
 
@@ -219,3 +216,8 @@ export class Spatter {
     s.lying = true;
   }
 }
+
+const between = ([low, high]: Range): number => low + Math.random() * (high - low);
+
+/** A whole number from `low` to `high`, both included. */
+const wholeBetween = ([low, high]: Range): number => low + Math.floor(Math.random() * (high - low + 1));

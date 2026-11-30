@@ -1,9 +1,7 @@
 import * as THREE from 'three';
 import { GoalArrow } from './goal-arrow';
-import type { EffectsLook } from './look';
+import type { EffectsLook, ProjectileLook } from './look';
 
-/** Heights above the ground, in tiles. */
-const PROJECTILE_HEIGHT = 0.52;
 const POOL_SIZE = 24;
 
 export interface ProjectileView {
@@ -48,8 +46,6 @@ interface Puff {
   vz: number;
 }
 
-/** Marks on the ground fade over their last few seconds. */
-const DECAL_FADE_SECONDS = 3;
 const DECAL_POOL = 48;
 /**
  * Marks and spills on the ground are drawn before every other see-through thing, so glows, beams and flying shots
@@ -83,19 +79,19 @@ export class Effects {
   private readonly puffs: Puff[] = [];
 
   /** `lit` makes a material take the light falling on it, for the marks on the ground. */
-  constructor(scene: THREE.Scene, colours: EffectsLook, cameraElevation: number, lit: (material: THREE.Material) => void) {
-    const shapes = {
-      orb: new THREE.SphereGeometry(0.15, 12, 8),
-      bolt: new THREE.CylinderGeometry(0.025, 0.025, 0.55, 6).rotateX(Math.PI / 2),
-    };
-    const projectileKinds = Object.entries(colours.projectiles).map(([kind, look]) => {
+  constructor(
+    scene: THREE.Scene,
+    private readonly look: EffectsLook,
+    cameraElevation: number,
+    lit: (material: THREE.Material) => void,
+  ) {
+    const projectileKinds = Object.entries(look.projectiles).map(([kind, projectile]) => {
       const pool: THREE.Mesh[] = [];
       this.projectiles.set(kind, pool);
-      return { pool, geometry: shapes[look.shape], material: new THREE.MeshBasicMaterial({ color: look.colour }) };
+      return { pool, geometry: projectileGeometry(projectile), material: new THREE.MeshBasicMaterial({ color: projectile.colour }) };
     });
     const circleGeometry = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
     const flashGeometry = new THREE.SphereGeometry(1, 16, 10);
-    const itemGeometry = new THREE.CylinderGeometry(0.12, 0.12, 0.06, 14);
     for (let i = 0; i < DECAL_POOL; i++) {
       const material = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false });
       lit(material);
@@ -104,25 +100,26 @@ export class Effects {
       this.decals.push({ mesh, age: 0, life: 0 });
     }
     const puffGeometry = new THREE.SphereGeometry(1, 10, 8);
-    for (let i = 0; i < PUFF_POOL; i++) {
+    for (let i = 0; i < (look.smoke ? PUFF_POOL : 0); i++) {
       this.puffs.push({
         mesh: hidden(scene, new THREE.Mesh(puffGeometry, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }))),
         age: 0, life: 0, vx: 0, vy: 0, vz: 0,
       });
     }
-    for (const [kind, colour] of Object.entries(colours.items)) {
-      const material = new THREE.MeshLambertMaterial({ color: colour, emissive: colour, emissiveIntensity: 0.35 });
+    for (const [kind, item] of Object.entries(look.items)) {
+      const geometry = new THREE.CylinderGeometry(item.coin.radius, item.coin.radius, item.coin.thickness, 14);
+      const material = new THREE.MeshLambertMaterial({ color: item.colour, emissive: item.colour, emissiveIntensity: item.glow });
       const pool: THREE.Mesh[] = [];
-      for (let i = 0; i < POOL_SIZE; i++) pool.push(hidden(scene, new THREE.Mesh(itemGeometry, material)));
+      for (let i = 0; i < POOL_SIZE; i++) pool.push(hidden(scene, new THREE.Mesh(geometry, material)));
       this.items.set(kind, pool);
     }
-    this.goalArrow = colours.arrow === undefined ? null : new GoalArrow(scene, colours.arrow, cameraElevation);
+    this.goalArrow = look.arrow === undefined ? null : new GoalArrow(scene, look.arrow, cameraElevation);
     for (let i = 0; i < POOL_SIZE; i++) {
       for (const { pool, geometry, material } of projectileKinds) pool.push(hidden(scene, new THREE.Mesh(geometry, material)));
-      if (colours.groundCircle !== undefined) {
+      if (look.groundCircle !== undefined) {
         this.circles.push(
           hidden(scene, new THREE.Mesh(circleGeometry, new THREE.MeshBasicMaterial({
-            color: colours.groundCircle, transparent: true, depthWrite: false,
+            color: look.groundCircle, transparent: true, depthWrite: false,
           }))),
         );
       }
@@ -144,7 +141,7 @@ export class Effects {
       if (!mesh) continue;
       used.set(p.kind, n + 1);
       mesh.visible = true;
-      mesh.position.set(p.prevX + (p.x - p.prevX) * alpha, PROJECTILE_HEIGHT, p.prevY + (p.y - p.prevY) * alpha);
+      mesh.position.set(p.prevX + (p.x - p.prevX) * alpha, this.look.projectiles[p.kind]!.height, p.prevY + (p.y - p.prevY) * alpha);
       mesh.rotation.y = Math.atan2(p.vx, p.vy);
     }
     for (const [kind, pool] of this.projectiles) {
@@ -163,9 +160,11 @@ export class Effects {
       if (!mesh) continue;
       used.set(item.kind, n + 1);
       mesh.visible = true;
-      const bob = item.z > 0 ? 0 : Math.sin(seconds * 3 + item.x * 7) * 0.03;
-      mesh.position.set(item.x, 0.08 + item.z + bob, item.y);
-      mesh.rotation.y = seconds * 1.5 + item.y;
+      const look = this.look.items[item.kind]!;
+      // Each item's place on the ground shifts its bob and turn, so items lying together don't move in step.
+      const bob = item.z > 0 ? 0 : Math.sin(seconds * look.bob.rate + item.x * 7) * look.bob.height;
+      mesh.position.set(item.x, look.height + item.z + bob, item.y);
+      mesh.rotation.y = seconds * look.spin + item.y;
     }
     for (const [kind, pool] of this.items) {
       for (let i = used.get(kind) ?? 0; i < POOL_SIZE; i++) pool[i]!.visible = false;
@@ -191,7 +190,7 @@ export class Effects {
     f.life = seconds;
     f.radius = radius;
     f.mesh.material.color.set(colour);
-    f.mesh.position.set(x, 0.4, y);
+    f.mesh.position.set(x, this.look.flash.height, y);
     f.mesh.visible = true;
   }
 
@@ -218,7 +217,8 @@ export class Effects {
 
   /** A puff of smoke rising from a point `height` tiles up, drifting with the given velocity in tiles a second. */
   smoke(x: number, y: number, height: number, vx: number, vy: number, vz: number, colour: number, seconds: number): void {
-    const p = this.puffs.find((candidate) => candidate.age >= candidate.life) ?? this.puffs[0]!;
+    const p = this.puffs.find((candidate) => candidate.age >= candidate.life) ?? this.puffs[0];
+    if (!p) return;
     p.age = 0;
     p.life = seconds;
     p.vx = vx;
@@ -240,11 +240,12 @@ export class Effects {
   }
 
   update(frameSeconds: number): void {
+    const { decal, smoke, flash } = this.look;
     for (const d of this.decals) {
       if (d.age >= d.life) continue;
       d.age += frameSeconds;
       if (d.age >= d.life) d.mesh.visible = false;
-      else d.mesh.material.opacity = (d.mesh.material.userData.opacity as number) * Math.min(1, (d.life - d.age) / DECAL_FADE_SECONDS);
+      else d.mesh.material.opacity = (d.mesh.material.userData.opacity as number) * Math.min(1, (d.life - d.age) / decal.fadeSeconds);
     }
     for (const p of this.puffs) {
       if (p.age >= p.life) continue;
@@ -257,8 +258,8 @@ export class Effects {
       p.mesh.position.x += p.vx * frameSeconds;
       p.mesh.position.z += p.vy * frameSeconds;
       p.mesh.position.y += p.vz * frameSeconds;
-      p.mesh.scale.setScalar(0.12 + 0.3 * k);
-      p.mesh.material.opacity = 0.35 * (1 - k);
+      p.mesh.scale.setScalar(smoke!.size[0] + (smoke!.size[1] - smoke!.size[0]) * k);
+      p.mesh.material.opacity = smoke!.opacity * (1 - k);
     }
     for (const f of this.flashes) {
       if (f.age >= f.life) {
@@ -267,10 +268,15 @@ export class Effects {
       }
       f.age += frameSeconds;
       const k = Math.min(1, f.age / f.life);
-      f.mesh.scale.setScalar(f.radius * (0.4 + 0.6 * k));
-      f.mesh.material.opacity = 0.6 * (1 - k);
+      f.mesh.scale.setScalar(f.radius * (flash.start + (1 - flash.start) * k));
+      f.mesh.material.opacity = flash.opacity * (1 - k);
     }
   }
+}
+
+function projectileGeometry(look: ProjectileLook): THREE.BufferGeometry {
+  if (look.shape === 'orb') return new THREE.SphereGeometry(look.radius, 12, 8);
+  return new THREE.CylinderGeometry(look.radius, look.radius, look.length, 6).rotateX(Math.PI / 2);
 }
 
 function hidden<T extends THREE.Object3D>(scene: THREE.Scene, object: T): T {

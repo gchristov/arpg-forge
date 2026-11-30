@@ -112,7 +112,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 @keyframes pulse{50%{opacity:.4}}
 @media (prefers-reduced-motion:reduce){#title .go{animation:none}}
 .world-text{font-family:var(--body)}
-.world-bar{background:rgba(0,0,0,.7);border:1px solid rgba(0,0,0,.8);border-radius:2px;overflow:hidden}
+.world-text,.world-tag{font-weight:700;text-shadow:0 0 3px #000,0 1px 3px #000}
+.world-bar{height:4px;background:rgba(0,0,0,.7);border:1px solid rgba(0,0,0,.8);border-radius:2px;overflow:hidden}
 .world-bar i{background:linear-gradient(#ffb070,#a04a1a)}
 
 /* The ending plays as a scene: the HUD steps away, letterbox bars close in, and the picture comes up from black. */
