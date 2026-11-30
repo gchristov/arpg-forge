@@ -1,5 +1,6 @@
 import type { Synth } from '../../../engine/audio/synth';
 import { currentLevel, type GameState } from '../rules/state';
+import { createDrone } from './drone';
 
 /**
  * The chainsaw's engine, running while it's in U-7's hand: a low putter at rest, a little higher on the move, revving
@@ -7,7 +8,7 @@ import { currentLevel, type GameState } from '../rules/state';
  * swaps to the blaster, whose beam hums instead.
  */
 export function chainsawEngine(s: Synth) {
-  const drone = s.drone('sawtooth', 0.55);
+  const drone = createDrone(s, 'sawtooth', 0.55);
   return {
     /** Sets the engine for this frame; `running` is false before play starts. */
     update(state: GameState, running: boolean): void {

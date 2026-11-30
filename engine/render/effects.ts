@@ -1,7 +1,5 @@
 import * as THREE from 'three';
-import { EnergyDomes } from './energy-domes';
 import { GoalArrow } from './goal-arrow';
-import { Lightning } from './lightning';
 import type { EffectsLook } from './look';
 
 /** Heights above the ground, in tiles. */
@@ -77,8 +75,6 @@ export class Effects {
   private readonly projectilesUsed = new Map<string, number>();
   private readonly circles: Array<THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>> = [];
   private readonly flashes: Flash[] = [];
-  private readonly lightning: Lightning;
-  private readonly domes: EnergyDomes;
   /** An arrow on the ground pointing the way somewhere, if the look has one. */
   readonly goalArrow: GoalArrow | null;
   private readonly items = new Map<string, THREE.Mesh[]>();
@@ -120,16 +116,16 @@ export class Effects {
       for (let i = 0; i < POOL_SIZE; i++) pool.push(hidden(scene, new THREE.Mesh(itemGeometry, material)));
       this.items.set(kind, pool);
     }
-    this.lightning = new Lightning(scene);
-    this.domes = new EnergyDomes(scene);
     this.goalArrow = colours.arrow === undefined ? null : new GoalArrow(scene, colours.arrow, cameraElevation);
     for (let i = 0; i < POOL_SIZE; i++) {
       for (const { pool, geometry, material } of projectileKinds) pool.push(hidden(scene, new THREE.Mesh(geometry, material)));
-      this.circles.push(
-        hidden(scene, new THREE.Mesh(circleGeometry, new THREE.MeshBasicMaterial({
-          color: colours.groundCircle, transparent: true, depthWrite: false,
-        }))),
-      );
+      if (colours.groundCircle !== undefined) {
+        this.circles.push(
+          hidden(scene, new THREE.Mesh(circleGeometry, new THREE.MeshBasicMaterial({
+            color: colours.groundCircle, transparent: true, depthWrite: false,
+          }))),
+        );
+      }
       this.flashes.push({
         mesh: hidden(scene, new THREE.Mesh(flashGeometry, new THREE.MeshBasicMaterial({
           transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -176,8 +172,9 @@ export class Effects {
     }
   }
 
+  /** Circles on the ground, in the look's colour; none if the look has no colour for them. */
   showGroundCircles(circles: readonly GroundCircleView[]): void {
-    for (let i = 0; i < POOL_SIZE; i++) {
+    for (let i = 0; i < this.circles.length; i++) {
       const circle = this.circles[i]!;
       const c = circles[i];
       circle.visible = Boolean(c);
@@ -188,17 +185,6 @@ export class Effects {
     }
   }
 
-  /**
-   * A lightning stroke from one point to another, `fromHeight` and `toHeight` tiles above the ground, crackling for
-   * `seconds` after waiting `delay` seconds; `width` scales it, for thinner branches.
-   */
-  arc(
-    fromX: number, fromY: number, fromHeight: number, toX: number, toY: number, toHeight: number,
-    colour: number, seconds: number, delay = 0, width = 1,
-  ): void {
-    this.lightning.strike(fromX, fromY, fromHeight, toX, toY, toHeight, colour, seconds, delay, width);
-  }
-
   flash(x: number, y: number, radius: number, colour: number, seconds: number): void {
     const f = this.flashes.find((candidate) => candidate.age >= candidate.life) ?? this.flashes[0]!;
     f.age = 0;
@@ -207,11 +193,6 @@ export class Effects {
     f.mesh.material.color.set(colour);
     f.mesh.position.set(x, 0.4, y);
     f.mesh.visible = true;
-  }
-
-  /** A dome of energy `radius` tiles across, standing in glowing mist, for a burst of lightning. */
-  dome(x: number, y: number, radius: number, colour: number, seconds: number): void {
-    this.domes.show(x, y, 0.4, radius, colour, seconds);
   }
 
   /** A mark on the ground, such as blood or a scorch, that lasts `seconds`. */
@@ -252,7 +233,6 @@ export class Effects {
   setAllVisible(visible: boolean): void {
     for (const list of [...this.projectiles.values(), this.circles]) for (const m of list) m.visible = visible;
     for (const f of this.flashes) f.mesh.visible = visible;
-    this.domes.setAllVisible(visible);
     this.goalArrow?.setVisible(visible);
     for (const d of this.decals) d.mesh.visible = visible;
     for (const p of this.puffs) p.mesh.visible = visible;
@@ -260,8 +240,6 @@ export class Effects {
   }
 
   update(frameSeconds: number): void {
-    this.lightning.update(frameSeconds);
-    this.domes.update(frameSeconds);
     for (const d of this.decals) {
       if (d.age >= d.life) continue;
       d.age += frameSeconds;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { currentLevel, type GameState } from '../rules/state';
 import { arena, ofType, OPEN_ROOM, run, withBehaviours } from '../rules/testing';
 import { TAG } from '../story/quest';
-import { ALARM_MARK, alarmMarks, alarmSounding, CALM, STEP_ACTIONS } from './calm-machines';
+import { alarmSounding, CALM, STEP_ACTIONS } from './calm-machines';
 import { newUnrecalledData } from './unrecalled-state';
 import { unrecalledStep } from '../step';
 
@@ -98,13 +98,13 @@ describe('calm machines', () => {
 });
 
 describe('the alarm lights', () => {
-  it("are switched on by the alarm's mark on U-7's floor while it sounds, and off when it's put out", () => {
+  it("are switched on while the alarm sounds on U-7's floor, and off when it's put out", () => {
     const state = calmArena(OPEN_ROOM, { x: 2.5, y: 2.5 });
-    expect(alarmMarks(state)[ALARM_MARK]).toBeFalsy();
+    expect(alarmSounding(state, state.levelId)).toBe(false);
     STEP_ACTIONS.alarmEverything(state, []);
-    expect(alarmMarks(state)[ALARM_MARK]).toBeTruthy();
+    expect(alarmSounding(state, state.levelId)).toBe(true);
     STEP_ACTIONS.calmEverything(state, []);
-    expect(alarmMarks(state)[ALARM_MARK]).toBeFalsy();
+    expect(alarmSounding(state, state.levelId)).toBe(false);
   });
 });
 

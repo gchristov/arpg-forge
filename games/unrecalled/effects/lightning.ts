@@ -36,7 +36,8 @@ export class Lightning {
   private readonly colours: THREE.BufferAttribute;
   private busy = false;
 
-  constructor(scene: THREE.Scene) {
+  /** `world` is what it's drawn in, such as the game's renderer. */
+  constructor(world: { add(object: THREE.Object3D): void }) {
     const geometry = new THREE.BufferGeometry();
     this.positions = new THREE.BufferAttribute(new Float32Array(CAPACITY * VERTICES * 3), 3);
     this.colours = new THREE.BufferAttribute(new Float32Array(CAPACITY * VERTICES * 4), 4);
@@ -50,7 +51,7 @@ export class Lightning {
     });
     const mesh = new THREE.Mesh(geometry, material);
     mesh.frustumCulled = false;
-    scene.add(mesh);
+    world.add(mesh);
     for (let i = 0; i < CAPACITY; i++) {
       this.strokes.push({
         from: new THREE.Vector3(), to: new THREE.Vector3(), age: 0, life: 0, wander: 0, width: 1, colour: new THREE.Color(), drawn: false,

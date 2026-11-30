@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { NOISE_GLSL } from './shader-noise';
+import { NOISE_GLSL } from '../../../engine/render/shader-noise';
 
 const POOL = 4;
+/** A dome's middle stands this many tiles above the ground. */
+const MIDDLE_HEIGHT = 0.4;
 /** How long a dome takes to swell to full size, and the share of its life it spends fading at the end. */
 const GROW_SECONDS = 0.12;
 const FADE_SHARE = 0.45;
@@ -23,7 +25,8 @@ interface Dome {
 export class EnergyDomes {
   private readonly domes: Dome[] = [];
 
-  constructor(scene: THREE.Scene) {
+  /** `world` is what they're drawn in, such as the game's renderer. */
+  constructor(world: { add(object: THREE.Object3D): void }) {
     const sphere = new THREE.SphereGeometry(1, 32, 20);
     const plane = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     for (let i = 0; i < POOL; i++) {
@@ -31,13 +34,14 @@ export class EnergyDomes {
       const mist = new THREE.Mesh(plane, material(MIST_VERTEX, MIST_FRAGMENT, THREE.FrontSide));
       shell.visible = false;
       mist.visible = false;
-      scene.add(shell, mist);
+      world.add(shell);
+      world.add(mist);
       this.domes.push({ shell, mist, age: 0, life: 0, radius: 0 });
     }
   }
 
-  /** A dome of `radius` tiles, its middle `height` tiles up, lasting `seconds`. */
-  show(x: number, y: number, height: number, radius: number, colour: number, seconds: number): void {
+  /** A dome of `radius` tiles, lasting `seconds`. */
+  show(x: number, y: number, radius: number, colour: number, seconds: number): void {
     const d = this.domes.find((candidate) => candidate.age >= candidate.life)
       ?? this.domes.reduce((a, b) => (a.age / a.life > b.age / b.life ? a : b));
     d.age = 0;
@@ -49,7 +53,7 @@ export class EnergyDomes {
       mesh.material.uniforms.seed!.value = seed;
       mesh.visible = true;
     }
-    d.shell.position.set(x, height, y);
+    d.shell.position.set(x, MIDDLE_HEIGHT, y);
     d.mist.position.set(x, 0.03, y);
   }
 

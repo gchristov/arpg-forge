@@ -44,8 +44,8 @@ export class BlastEffects {
   private readonly lightning: ForkedLightning;
 
   constructor(private readonly game: Game<UnrecalledPlay>, private readonly colour: number) {
-    const { effects } = game.renderer;
-    this.lightning = new ForkedLightning(effects.arc.bind(effects));
+    const { lightning } = game.play.view;
+    this.lightning = new ForkedLightning(lightning.strike.bind(lightning));
   }
 
   react(events: SimEvent[]): void {
@@ -67,11 +67,11 @@ export class BlastEffects {
     this.untilSpark -= frameSeconds;
     if (this.untilSpark > 0) return;
     this.untilSpark = SPARK_SECONDS;
-    const { effects } = this.game.renderer;
+    const { lightning } = this.game.play.view;
     for (const e of currentLevel(this.game.state).enemies) {
       if (e.dead || e.stunnedFor <= 0) continue;
       const a = Math.random() * Math.PI * 2;
-      effects.arc(e.x, e.y, 0.7, e.x + Math.cos(a) * 0.5, e.y + Math.sin(a) * 0.5, 0.2 + Math.random() * 0.5, this.colour, 0.1, 0, 0.4);
+      lightning.strike(e.x, e.y, 0.7, e.x + Math.cos(a) * 0.5, e.y + Math.sin(a) * 0.5, 0.2 + Math.random() * 0.5, this.colour, 0.1, 0, 0.4);
     }
   }
 

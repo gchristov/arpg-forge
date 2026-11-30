@@ -1,6 +1,8 @@
+import * as THREE from 'three';
 import type { Game } from '../../../engine/game/game';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
 import { ASSEMBLY_LIGHTS } from '../levels/upriver';
+import { ASSEMBLY_WINDOWS } from '../art/look';
 
 /**
  * The Assembly upriver waking for the last scene: its windows come on a storey at a time from the ground up, each
@@ -13,6 +15,7 @@ const LIGHT_RISE = 0.6;
 const GROUND_LIGHT = { radius: 3.2, intensity: 1.8, colour: 0xffb050 };
 /** The Assembly is the only building upriver. */
 const ASSEMBLY = 0;
+const LIT = new THREE.Color(ASSEMBLY_WINDOWS);
 
 export interface WakingSounds {
   /** A storey catches. */
@@ -45,7 +48,8 @@ export class AssemblyWakes {
     if (this.startedAt === null) return;
     const seconds = (now - this.startedAt) / 1000;
     const { renderer } = this.game;
-    const storeys = renderer.darkStoreys(ASSEMBLY);
+    const glass = renderer.windowGlass(ASSEMBLY);
+    const storeys = glass.length;
     const since = seconds - TIMING.lightsFrom;
     for (let storey = 0; storey < storeys; storey++) {
       const t = (since - storey * TIMING.storeyEvery) / LIGHT_RISE;
@@ -55,7 +59,8 @@ export class AssemblyWakes {
         this.sounds.light(storey);
       }
       const amount = catching(t);
-      renderer.lightWindows(ASSEMBLY, storey, amount);
+      const windows = glass.find((w) => w.storey === storey);
+      if (windows) for (const pane of windows.glass) pane.color.copy(LIT).multiplyScalar(amount);
       if (storey === 0) {
         for (const light of ASSEMBLY_LIGHTS) renderer.glow(light.x, light.y, GROUND_LIGHT.radius, GROUND_LIGHT.colour, GROUND_LIGHT.intensity * amount);
       }

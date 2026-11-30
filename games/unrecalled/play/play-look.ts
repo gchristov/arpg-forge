@@ -1,4 +1,4 @@
-import type { ActorLook, Look } from '../../../engine/render/look';
+import type { ActorLook, Look, PropLook } from '../../../engine/render/look';
 
 /** A burst: the flash it makes, and the scorch it leaves on the ground, if any. */
 export interface BurstLook {
@@ -49,5 +49,15 @@ export interface PlayActorLook extends ActorLook {
   channelPose?: { lean: number; buzz: number };
 }
 
+/** What the game's play draws of a prop on top of the engine's look of it. */
+export interface PlayPropLook extends PropLook {
+  /** Flames burning on top, such as a fire in a barrel: `height` tiles up, about `size` tiles tall. */
+  flame?: { height: number; size: number; colour: number };
+}
+
 /** The game's look: the engine's, and what its play draws. */
-export type GameLook = Omit<Look, 'actor'> & { play: PlayLook; actor(kind: string): PlayActorLook };
+export type GameLook = Omit<Look, 'actor' | 'prop'> & {
+  play: PlayLook;
+  actor(kind: string): PlayActorLook;
+  prop(kind: number, levelId: string): PlayPropLook | null;
+};

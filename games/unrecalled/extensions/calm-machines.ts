@@ -28,18 +28,8 @@ const ALARM_CALL_RADIUS = 8;
  */
 const QUIET_TAGS: readonly string[] = [TAG.raider];
 
-/** The mark on a floor while its alarm sounds, which its alarm lights and air wait for (`levelMarks`). */
-export const ALARM_MARK = 'alarmed';
-
 /** Whether a floor's machines come for U-7 on sight: while its alarm sounds, and always in the practice arena. */
 const isAlarmed = (state: GameState, level: LevelState): boolean => alarmSounding(state, level.level.id) || level.level.id === ARENA;
-
-const ALARM_MARKS: Readonly<Record<string, unknown>> = { [ALARM_MARK]: 1 };
-const NO_MARKS: Readonly<Record<string, unknown>> = {};
-
-/** The marks on U-7's floor for its lights and air: the alarm's, while it sounds. */
-export const alarmMarks = (state: GameState): Readonly<Record<string, unknown>> =>
-  (alarmSounding(state, state.levelId) ? ALARM_MARKS : NO_MARKS);
 
 /** Whether the alarm is sounding on this floor. */
 export const alarmSounding = (state: GameState, levelId: string): boolean => unrecalled(state).alarmed[levelId] === true;

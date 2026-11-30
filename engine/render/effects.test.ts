@@ -34,4 +34,14 @@ describe('Effects', () => {
     expect([circle!.position.x, circle!.position.z, circle!.scale.x]).toEqual([2, 3, 1.5]);
     expect((circle!.material as THREE.MeshBasicMaterial).opacity).toBe(0.4);
   });
+
+  it('makes no circles for a look without a colour for them', () => {
+    const withCircles = new THREE.Scene();
+    new Effects(withCircles, LOOK, 0.5, () => {});
+    const scene = new THREE.Scene();
+    const effects = new Effects(scene, { ...LOOK, groundCircle: undefined }, 0.5, () => {});
+    expect(withCircles.children.length - scene.children.length).toBe(24);
+    effects.showGroundCircles([{ x: 2, y: 3, radius: 1.5, opacity: 0.4 }]);
+    expect(scene.children.filter((o) => o.visible)).toEqual([]);
+  });
 });

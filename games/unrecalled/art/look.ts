@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { hash2, valueNoise } from '../../../engine/core/math';
 import type { ActorLook, BuildingKit, Mood, PropLook, StructureLook } from '../../../engine/render/look';
-import type { GameLook, PlayActorLook } from '../play/play-look';
+import type { GameLook, PlayActorLook, PlayPropLook } from '../play/play-look';
 import { WEAPON_NAMES } from '../content/hero';
 import { Ground, Prop } from '../content/tiles';
 import { coreGlow } from '../extensions/core-glow';
@@ -61,7 +61,7 @@ const tall = (name: string, height: number, turn: number | 'random' = 0): PropLo
   names: [name], fit: { type: 'height', height }, turn,
 });
 
-const PROPS: Partial<Record<number, PropLook>> = {
+const PROPS: Partial<Record<number, PlayPropLook>> = {
   [Prop.Wall]: { shape: 'box', width: 1, height: 1.2, colour: 0x3a3936 },
   [Prop.WallLow]: { shape: 'box', width: 1, height: 0.35, colour: 0x3a3936 },
   [Prop.WallLight]: { shape: 'box', width: 1, height: 1.2, colour: 0x3a3936, emissive: 0x1a1a14 },
@@ -143,9 +143,13 @@ const STRUCTURES: Record<string, StructureLook> = {
   assembly: building(0x34383e, {
     wall: ['town-wall-band', 'town-wall-astra'], window: 'town-window-astra',
     roofProps: [{ name: 'tank', width: 1.1 }, { name: 'cargo-roof', width: 1.8 }, 'roof-fan'],
-    inside: 0x050608, glass: { material: 'M_Glass', colour: 0xffc070, light: 'amber', dark: true }, sign: undefined,
+    // Dark until the game lights them (`extensions/assembly-wakes.ts`), and casting no light of their own.
+    inside: 0x050608, glass: { material: 'M_Glass', colour: 0x000000, byStorey: true }, sign: undefined,
   }),
 };
+
+/** The colour the Assembly's windows glow once lit. */
+export const ASSEMBLY_WINDOWS = 0xffc070;
 
 const robot = (
   name: string,
@@ -234,7 +238,7 @@ export const unrecalledLook: GameLook = {
   camera: { pitch: 50, fieldOfView: 32, closeness: 2.2, portrait: { closeness: 1.65 } },
   effects: {
     projectiles: { skill: { shape: 'orb', colour: 0x8ae8ff }, shot: { shape: 'bolt', colour: 0xffd070 } },
-    groundCircle: 0xff7a3a, items: { gold: 0xd8c070, healingItem: 0x50d070, weapon: 0xe0782a }, arrow: 0xffb050,
+    items: { gold: 0xd8c070, healingItem: 0x50d070, weapon: 0xe0782a }, arrow: 0xffb050,
   },
   play: {
     walkMarker: 0x9ad8e8, targetMarker: 0xff7a3a,

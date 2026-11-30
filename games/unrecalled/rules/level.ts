@@ -12,7 +12,21 @@ export interface Portal extends Doorway {
   lockedUntilStep?: string;
 }
 
-/** A level as this game plays it: the engine's map of it, with doorways that lead somewhere. */
+/**
+ * An alarm beacon on the wall, dark until its floor's alarm sounds: a glow reaching `radius` tiles, `intensity` bright at
+ * its strongest, in the look's light colour named `colour`; `seed` sets where it is in its sweep.
+ */
+export interface Beacon {
+  x: number;
+  y: number;
+  radius: number;
+  intensity: number;
+  colour: string;
+  seed: number;
+}
+
+/** A level as this game plays it: the engine's map of it, with doorways that lead somewhere, and its alarm beacons. */
 export interface Level extends MapLevel {
   portals: Portal[];
+  beacons?: Beacon[];
 }

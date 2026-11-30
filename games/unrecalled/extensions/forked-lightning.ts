@@ -5,7 +5,7 @@ export interface Point {
   h: number;
 }
 
-/** What draws a single lightning stroke: the engine's `Effects.arc`. */
+/** What draws a single lightning stroke: the game's `Lightning.strike` (`effects/lightning.ts`). */
 export type Stroke = (
   fromX: number, fromY: number, fromHeight: number, toX: number, toY: number, toHeight: number,
   colour: number, seconds: number, delay?: number, width?: number,

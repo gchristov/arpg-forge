@@ -39,6 +39,15 @@ describe('roomFromRows', () => {
     expect(room.level.lights.map((l) => [l.x, l.y])).toEqual([[1.5, 1.2], [1.2, 1.5]]);
   });
 
+  it('places alarm beacons apart from the lights, pulled into the room as they are', () => {
+    const rows = ['#B#', '#.#', '###'];
+    const beacons = roomFromRows({
+      ...spec(rows), key: { ...spec(rows).key, B: { prop: WALL, solid: true, beacon: { radius: 9, intensity: 1.5, colour: 'alarm', lean: 0.7 } } },
+    }).level;
+    expect(beacons.lights).toEqual([]);
+    expect(beacons.beacons).toEqual([{ radius: 9, intensity: 1.5, colour: 'alarm', x: 1.5, y: 1.2, seed: 1 }]);
+  });
+
   it('places portals, the start in front of them, spawns, NPCs and containers', () => {
     expect(room.level.portals).toEqual([{ tx: 2, ty: 3, to: 'outside', stepOut: { x: 0, y: -1 } }]);
     expect(room.level.start).toEqual({ x: 2.5, y: 2.6 });
