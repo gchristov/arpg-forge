@@ -19,7 +19,8 @@ import { UPRIVER } from './story/quest';
 import { RULES } from './story/rules';
 import { THINGS } from './story/things';
 import { VOICES } from './story/voices';
-import { PART_NAMES, WEAPON_NAMES } from './content/hero';
+import { WEAPON_NAMES } from './content/hero';
+import { PART_NAMES } from './content/parts';
 import { placeOf, type Place } from './content/places';
 import { unrecalledContent } from './content/world';
 import { drawPortraits } from './ui/portrait-drawing';
@@ -32,6 +33,8 @@ import { canLink, linkCommand, LINK_SIGNALS } from './extensions/link';
 import { linkAction } from './extensions/link-target';
 import { partOf, salvageCommand, SALVAGE_SIGNALS, wreckAt } from './extensions/salvage';
 import { LinkEffects } from './extensions/link-effects';
+import { DASH_SIGNAL } from './extensions/dash';
+import { SLOT_SIGNALS } from './extensions/slots';
 import { WAVE_SIGNAL, waveOn } from './extensions/waves';
 import { CutSpray } from './extensions/cut-spray';
 import { MachineScans } from './extensions/machine-scans';
@@ -291,6 +294,8 @@ function playSounds(events: SimEvent[]): void {
         if (isBlow(e.name) || e.name === LINK_SIGNALS.finished) sfx.slam();
         if (e.name === LINK_SIGNALS.handIn || e.name === SALVAGE_SIGNALS.started) sfx.crackle();
         if (e.name === SALVAGE_SIGNALS.taken) sfx.cache();
+        if (e.name === SLOT_SIGNALS.worn) sfx.swap();
+        if (e.name === DASH_SIGNAL) sfx.zap();
         if (e.name === 'recognised' && scans(e.enemyId)) sfx.scan();
         break;
       case 'EnemyAlerted':
@@ -337,10 +342,12 @@ function react(events: SimEvent[]): void {
       case 'Signal': {
         const kind = kindOf(e.enemyId);
         if (e.name === 'recognised' && kind && scans(e.enemyId)) labels.text(e.x, e.y, 70 * PX * view.scaleOf(kind), MACHINE_SCANS, '#ff8a6a', 15);
-        if (e.name === SALVAGE_SIGNALS.taken && kind) {
-          const part = partOf(state, kind);
-          labels.text(e.x, e.y, 60 * PX * view.scaleOf(kind), `+ ${PART_NAMES[part ?? ''] ?? part}`, '#8ae8ff', 16);
+        const wreck = e.name === SALVAGE_SIGNALS.taken ? currentLevel(state).enemies.find((w) => w.id === e.enemyId) : undefined;
+        if (wreck) {
+          const part = partOf(state, wreck);
+          labels.text(e.x, e.y, 60 * PX * view.scaleOf(wreck.kind), `+ ${PART_NAMES[part ?? ''] ?? part}`, '#8ae8ff', 16);
         }
+        if (e.name === SLOT_SIGNALS.left) labels.text(e.x, e.y, 60 * PX, 'Left behind', '#8a98a6', 13);
         if (e.name === WAVE_SIGNAL) {
           const { title, subtitle } = waveArrived(waveOn(state, state.levelId) || 1);
           hud.banner(title, subtitle, 1.5);

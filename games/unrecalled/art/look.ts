@@ -231,6 +231,13 @@ const ACTORS: Record<string, PlayActorLook> = {
           animations: { idle: 'IdleLoop', attack: 'PunchCross', channel: 'PistolIdle' },
         },
       },
+      // The parts it wears in the practice arena (`extensions/slots.ts`), by their ids; its arm's are what it's holding.
+      // Kit props stand in until parts are split off the machines' own models.
+      worn: {
+        emp: { name: 'beacon', bone: 'clavicle_r', length: 0.18, turn: [Math.PI / 2, 0, 0], offset: [0, 0.09, 0.07] },
+        thrusters: { name: 'tank', bone: 'spine_03', length: 0.26, turn: [0, 0, 0], offset: [0, -0.04, -0.12] },
+        plating: { name: 'floor-plates', bone: 'spine_02', length: 0.24, turn: [Math.PI / 2, 0, 0], offset: [0, 0.03, 0.1] },
+      },
       matchPace: 'move',
       dress: dressHero,
     },

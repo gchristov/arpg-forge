@@ -36,17 +36,24 @@
 </div>
 <div id="fallen" hidden><div class="t">You went down</div><div class="s">Tap to try again</div></div>
 <div id="bossbar" hidden><div class="n" id="bossName"></div><div class="bar"><i id="bossFill"></i></div></div>
+<div id="partCard" hidden>
+  <div class="t"><span id="cardSlot"></span> slot full</div>
+  <div class="pick"><div><b>Worn</b><span id="cardWorn"></span></div><div class="offered"><b>Offered</b><span id="cardOffered"></span></div></div>
+  <div class="choices"><button id="cardKeep">Keep</button><button id="cardSwap">Swap</button></div>
+</div>
 <div id="hud">
   <div class="bars">
     <div class="bar hp"><i id="hpFill"></i><span id="hpTxt"></span></div>
     <div class="bar charge"><i id="chargeFill"></i><span id="chargeTxt"></span></div>
     <div class="xp"><i id="xpFill"></i></div>
+    <div id="slots" hidden></div>
   </div>
   <div class="buttons">
     <button id="bAttack" aria-label="Attack the nearest machine">Blast</button>
     <button id="bLink" hidden aria-label="Link with the marked machine: finish it, or take the part from its wreck">Link</button>
     <button id="bSwap" hidden aria-label="Swap weapons"><span class="swapIcon">⇄</span> <span id="swapTo"></span></button>
     <button id="bEmp" aria-label="Set off an EMP around you, throwing back and knocking down the machines near you">EMP<i class="cooldown" id="empCd"></i></button>
+    <button id="bDash" hidden aria-label="Dash on your thrusters at the nearest machine, or ahead">Dash</button>
     <button id="bPatch" aria-label="Use a patch kit">Patch <b id="patchN"></b></button>
   </div>
 </div>

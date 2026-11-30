@@ -6,7 +6,12 @@ import { type FeedOptions, MessageFeed, type Speaker } from './message-feed';
 import { ShownValues } from '../../../engine/ui/shown-values';
 import { ENEMIES } from '../content/enemies';
 import { WEAPON_NAMES } from '../content/hero';
+import { BODY_PARTS } from '../content/parts';
+import { DASH_MOVE, dashCommand, type DashSettings } from '../extensions/dash';
 import { linkAction, linkActionCommand, type LinkAction } from '../extensions/link-target';
+import { hasFromParts, slotsOf } from '../extensions/slots';
+import { PartCard } from './part-card';
+import { SlotStrip } from './slot-strip';
 import { QUEST } from '../story/quest';
 
 /** The EMP's skill slot. */
@@ -18,12 +23,16 @@ const $ = (id: string): HTMLElement => document.getElementById(id)!;
  * Unrecalled's HUD: the objective at the top left, scrap, level and sound at the top right, the story's lines one at a
  * time above the buttons (where dialogue opens too, so the lines wait for it), health, charge and XP with the buttons
  * along the bottom (attack, named for the weapon in hand, Link while there's a broken machine to finish or a wreck to
- * salvage, a swap to the next weapon U-7 carries, the EMP and patch kits), the boss bar, and banners for places.
+ * salvage, a swap to the next weapon U-7 carries, the EMP, the dash and patch kits), the boss bar, and banners for
+ * places. In the practice arena, where U-7 wears parts, the EMP and the dash show only while the parts that give them
+ * are worn, with a label for each slot and the keep-or-swap card for a part offered for a full one.
  */
 export class Hud {
   private readonly shown = new ShownValues();
   private readonly bannerBox = new Banner({ root: $('banner'), title: $('bannerT'), subtitle: $('bannerS') });
   private readonly feed: MessageFeed;
+  private readonly slotStrip = new SlotStrip($('slots'));
+  private readonly partCard: PartCard;
   /** Keeps the EMP's button hidden even once U-7 has it, while the scene that gives it plays. */
   empWithheld = false;
   /** Whether the objective shows at the top left: not in the practice arena, where no story runs. */
@@ -35,6 +44,10 @@ export class Hud {
 
   constructor(send: (command: Command) => void, feed: FeedOptions) {
     this.feed = new MessageFeed($('feed'), feed);
+    this.partCard = new PartCard(
+      { root: $('partCard'), slot: $('cardSlot'), worn: $('cardWorn'), offered: $('cardOffered'), keep: $('cardKeep'), swap: $('cardSwap') },
+      send,
+    );
     // The log lists every line and page so far, for one missed or closed too soon.
     $('logOpen').addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -54,6 +67,7 @@ export class Hud {
     });
     onHudPress($('bSwap'), () => send({ type: 'swapWeapon' }));
     onHudPress($('bEmp'), () => send({ type: 'useSkill', slot: EMP }));
+    onHudPress($('bDash'), () => send(dashCommand()));
     onHudPress($('bPatch'), () => send({ type: 'heal' }));
   }
 
@@ -87,7 +101,8 @@ export class Hud {
       $('swapTo').textContent = WEAPON_NAMES[v]?.name ?? v;
     });
     const skill = state.rules.hero.skills[EMP];
-    const emp = skill && (skill.fromStep === undefined || reached(state, skill.fromStep)) && !this.empWithheld ? skill : undefined;
+    const emp = skill && (skill.fromStep === undefined || reached(state, skill.fromStep)) && !this.empWithheld &&
+      hasFromParts(state, BODY_PARTS, { skill: skill.id }) ? skill : undefined;
     shown.set('hasEmp', Boolean(emp), (v) => ($('bEmp').hidden = !v));
     if (emp) {
       const recharging = hero.skillCooldowns[EMP]! / emp.cooldown;
@@ -95,6 +110,12 @@ export class Hud {
       // The bar along the button's foot fills back up as the EMP recharges.
       shown.set('empCharge', Math.round((1 - recharging) * 20), (v) => ($('empCd').style.transform = `scaleX(${v / 20})`));
     }
+    const dash = state.rules.hero.moves?.[DASH_MOVE] as DashSettings | undefined;
+    const dashes = dash !== undefined && slotsOf(state) !== undefined && hasFromParts(state, BODY_PARTS, { move: DASH_MOVE });
+    shown.set('hasDash', dashes, (v) => ($('bDash').hidden = !v));
+    if (dash && dashes) shown.set('dashOff', hero.resource < dash.cost || hero.move !== null, (v) => $('bDash').classList.toggle('off', v));
+    this.slotStrip.update(state);
+    this.partCard.update(state);
     shown.set('quest', QUEST[state.quest]?.text ?? '', (v) => {
       $('quest').textContent = v;
       // A new objective lights up for a moment, so it's noticed without a banner.

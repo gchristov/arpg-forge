@@ -17,6 +17,7 @@ import { GoalArrow } from '../effects/goal-arrow';
 import { GroundItems } from '../effects/ground-items';
 import { Lightning } from '../effects/lightning';
 import { drawBeacons } from './alarm-beacons';
+import { slotsOf, SLOTS } from '../extensions/slots';
 import { doorSigns } from './door-signs';
 
 const HIT_FLASH_SECONDS = 0.12;
@@ -82,6 +83,8 @@ export class WorldView {
   /** The goal as last worked out, kept until the quest or level changes; an actor goal follows the actor. */
   private goal: { quest: number; levelId: string; at: QuestGoal | null } | null = null;
   private readonly guideColours: { arrow: string; name: string } | null;
+  /** The parts the hero wears this frame, by id, kept to save making a list each frame. */
+  private readonly heroWears: string[] = [];
 
   constructor(
     private readonly state: GameState,
@@ -338,9 +341,22 @@ export class WorldView {
       {
         ...actorPose(look, holding, actor.moving, Boolean(actor.dead), speed, channelling),
         flash: (this.flashes.get(actor.id) ?? 0) > 0 ? HIT_GLOW : 0, fade, holding,
+        ...(hero ? { wearing: this.partsWorn() } : {}),
       },
     );
     if (light && fade > 0) this.renderer.glow(x, y, light.radius, light.colour, light.intensity * fade);
+  }
+
+  /** The parts the hero wears in its slots, if it wears any; its arm's weapon is drawn as what it holds. */
+  private partsWorn(): readonly string[] {
+    const { heroWears } = this;
+    heroWears.length = 0;
+    const slots = slotsOf(this.state);
+    for (const slot of SLOTS) {
+      const part = slots?.worn[slot];
+      if (part !== undefined) heroWears.push(part);
+    }
+    return heroWears;
   }
 
   /**
