@@ -24,7 +24,7 @@ describe('Ashen Hollow content', () => {
     const kinds = ['hero', ...Object.keys(content.enemies), ...content.levels.flatMap((l) => l.npcs.map((n) => n.kind))];
     const missing = kinds.filter((kind) => {
       const model = ashenHollowLook.actor(kind).model;
-      const held = typeof model?.held === 'string' ? model.held : model?.held?.name;
+      const held = model?.held?.name;
       return !model || !MODEL_URLS[model.name] || (held !== undefined && !MODEL_URLS[held]);
     });
     expect(missing).toEqual([]);

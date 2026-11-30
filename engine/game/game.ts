@@ -206,8 +206,10 @@ export class Game<P extends AnyPlay> {
   /** Scatters extra flickering lights over the start level, to check lighting cost stays flat. */
   private scatterLights(count: number): void {
     const { map, lights } = this.play.level();
+    const colours = [...new Set(lights.map((l) => l.colour))];
+    if (!colours.length) return;
     for (let i = 0; i < count; i++) {
-      const colour = ['warm', 'purple', 'cold'][i % 3]!;
+      const colour = colours[i % colours.length]!;
       lights.push({ x: Math.random() * map.width, y: Math.random() * map.height, radius: 2.5, intensity: 0.8, colour, flicker: 1, seed: i });
     }
   }
