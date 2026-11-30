@@ -100,7 +100,7 @@ export class Effects {
       this.decals.push({ mesh, age: 0, life: 0 });
     }
     const puffGeometry = new THREE.SphereGeometry(1, 10, 8);
-    for (let i = 0; i < PUFF_POOL; i++) {
+    for (let i = 0; i < (look.smoke ? PUFF_POOL : 0); i++) {
       this.puffs.push({
         mesh: hidden(scene, new THREE.Mesh(puffGeometry, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }))),
         age: 0, life: 0, vx: 0, vy: 0, vz: 0,
@@ -217,7 +217,8 @@ export class Effects {
 
   /** A puff of smoke rising from a point `height` tiles up, drifting with the given velocity in tiles a second. */
   smoke(x: number, y: number, height: number, vx: number, vy: number, vz: number, colour: number, seconds: number): void {
-    const p = this.puffs.find((candidate) => candidate.age >= candidate.life) ?? this.puffs[0]!;
+    const p = this.puffs.find((candidate) => candidate.age >= candidate.life) ?? this.puffs[0];
+    if (!p) return;
     p.age = 0;
     p.life = seconds;
     p.vx = vx;
@@ -257,8 +258,8 @@ export class Effects {
       p.mesh.position.x += p.vx * frameSeconds;
       p.mesh.position.z += p.vy * frameSeconds;
       p.mesh.position.y += p.vz * frameSeconds;
-      p.mesh.scale.setScalar(smoke.size[0] + (smoke.size[1] - smoke.size[0]) * k);
-      p.mesh.material.opacity = smoke.opacity * (1 - k);
+      p.mesh.scale.setScalar(smoke!.size[0] + (smoke!.size[1] - smoke!.size[0]) * k);
+      p.mesh.material.opacity = smoke!.opacity * (1 - k);
     }
     for (const f of this.flashes) {
       if (f.age >= f.life) {

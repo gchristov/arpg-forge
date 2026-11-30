@@ -267,7 +267,7 @@ export const unrecalledLook: GameLook = {
       shot: { shape: 'bolt', colour: 0xffd070, radius: 0.025, length: 0.55, height: 0.52 },
     },
     items: { gold: coin(0xd8c070), healingItem: coin(0x50d070), weapon: coin(0xe0782a) },
-    decal: { fadeSeconds: 3 }, flash: { height: 0.4, start: 0.4, opacity: 0.6 }, smoke: { size: [0.12, 0.42], opacity: 0.35 },
+    decal: { fadeSeconds: 3 }, flash: { height: 0.4, start: 0.4, opacity: 0.6 },
     spatter: SPATTER,
     marker: { inner: 0.22, outer: 0.3, seconds: 0.6, growth: 1.6 },
     arrow: {

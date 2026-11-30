@@ -309,8 +309,11 @@ export interface EffectsLook {
    * fading from `opacity` to nothing.
    */
   flash: { height: number; start: number; opacity: number };
-  /** A puff of smoke grows from the first radius to the second, in tiles, over its life, fading from `opacity` to nothing. */
-  smoke: { size: Range; opacity: number };
+  /**
+   * A puff of smoke grows from the first radius to the second, in tiles, over its life, fading from `opacity` to
+   * nothing; no smoke if not given.
+   */
+  smoke?: { size: Range; opacity: number };
   spatter: SpatterLook;
   /** The ring shown on the ground where the player taps, in the colour the game shows it in. */
   marker: MarkerLook;
