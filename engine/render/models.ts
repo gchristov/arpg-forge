@@ -22,7 +22,6 @@ export class ModelLibrary {
   private readonly templates = new Map<string, ModelTemplate>();
   private readonly loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   private readonly sharedTextures = new SharedTextures();
-  private readonly failures = new Set<string>();
   private readonly reported = new Set<string>();
   private finished = false;
 
@@ -35,7 +34,6 @@ export class ModelLibrary {
           await this.sharedTextures.share(gltf);
           this.templates.set(name, toTemplate(gltf));
         } catch (error) {
-          this.failures.add(name);
           this.reported.add(name);
           console.error(`Model ${name} failed to load`, error);
         }
@@ -47,11 +45,6 @@ export class ModelLibrary {
   /** Whether loading has finished, so a model not here now never will be. */
   get loaded(): boolean {
     return this.finished;
-  }
-
-  /** The names of models that failed to load. */
-  get failed(): ReadonlySet<string> {
-    return this.failures;
   }
 
   /** Every texture the loaded models use, to send to the GPU before play. */

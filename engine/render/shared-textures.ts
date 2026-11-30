@@ -31,11 +31,6 @@ export class SharedTextures {
     return false;
   }
 
-  /** Every distinct texture kept so far. */
-  get count(): number {
-    return this.kept.size;
-  }
-
   swap(material: THREE.Material, keys: Map<THREE.Texture, string>): void {
     const fields = material as unknown as Record<string, unknown>;
     for (const [field, value] of Object.entries(fields)) {

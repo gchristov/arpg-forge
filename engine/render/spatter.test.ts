@@ -9,7 +9,7 @@ const LOOK: SpatterLook = {
   fat: { share: 0.15, speed: [0.5, 3.7], size: [0.035, 0.055] },
   splat: { size: [1.4, 3.4], smear: { perSpeed: [0.25, 0.55], most: 1.8 }, spreadSeconds: 0.15, lieSeconds: 25, drySeconds: 6, opacity: 0.88 },
   splash: { speed: 1.5, count: [0, 2], ahead: [0.06, 0.22], aside: 0.06, size: [0.4, 0.9], stretch: [1, 1.6] },
-  puddle: { blobs: [4, 6], size: [0.35, 0.65], stretch: [1, 1.5] },
+  puddle: { blobs: [4, 6], spread: 0.5, size: [0.35, 0.65], stretch: [1, 1.5] },
 };
 
 /** How many droplets are in the air and splats on the ground. */
@@ -89,6 +89,23 @@ describe('Spatter', () => {
     expect(counts(scene)[1]).toBe(10);
     play(spatter, 0.3);
     expect(counts(scene)[1]).toBe(0);
+  });
+
+  it("spreads a puddle's blobs no further from its middle than the look's spread", () => {
+    for (const spread of [0.2, 1]) {
+      const scene = new THREE.Scene();
+      const spatter = new Spatter(scene, { ...LOOK, puddle: { ...LOOK.puddle, blobs: [40, 40], spread } }, () => {});
+      spatter.puddle(5, 5, 2, 0x111111);
+      spatter.update(1 / 60);
+      const splats = scene.children[1] as THREE.InstancedMesh;
+      let furthest = 0;
+      for (let i = 0; i < splats.count; i++) {
+        const at = new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(splats.instanceMatrix.array, i * 16));
+        furthest = Math.max(furthest, Math.hypot(at.x - 5, at.z - 5));
+      }
+      expect(furthest).toBeLessThanOrEqual(2 * spread + 1e-6);
+      expect(furthest).toBeGreaterThan(2 * spread * 0.7);
+    }
   });
 
   it('leaves a puddle of as many blobs as the look says', () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cameraFromQuery, framing, screenZoom } from './camera-angle';
 import type { CameraLook } from './look';
 
-const FEEL = { screenOffset: 24, follow: 7, zoom: { screen: 430, range: [0.78, 1.3] }, shake: { pixels: 10, decay: 1.6 } } satisfies Partial<CameraLook>;
+const FEEL = { screenOffset: 24, follow: 7, zoom: { screen: 430, range: [0.78, 1.3] }, shake: { pixels: 10, decay: 1.6, rate: 60 } } satisfies Partial<CameraLook>;
 
 describe('cameraFromQuery', () => {
   const game: CameraLook = { ...FEEL, pitch: 40, fieldOfView: 20 };

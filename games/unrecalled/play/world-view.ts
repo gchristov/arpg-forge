@@ -144,11 +144,11 @@ export class WorldView {
           renderer.showMarker(e.x, e.y, play.targetMarker);
           break;
         case 'TransitionStarted':
-          this.fade.toBlack();
+          this.fade.fadeOut();
           break;
         case 'EnteredLevel':
           this.showCurrentLevel();
-          this.fade.fromBlack();
+          this.fade.fadeIn();
           break;
         case 'Swung':
           if (e.actorId === state.hero.id) renderer.playActor(String(e.actorId), 'attack', meleeOf(state).swingSeconds * 1.6);

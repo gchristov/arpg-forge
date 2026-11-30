@@ -16,7 +16,7 @@ const LOOK: EffectsLook = {
     fat: { share: 0.15, speed: [0.5, 3.7], size: [0.035, 0.055] },
     splat: { size: [1.4, 3.4], smear: { perSpeed: [0.25, 0.55], most: 1.8 }, spreadSeconds: 0.15, lieSeconds: 25, drySeconds: 6, opacity: 0.88 },
     splash: { speed: 1.5, count: [0, 2], ahead: [0.06, 0.22], aside: 0.06, size: [0.4, 0.9], stretch: [1, 1.6] },
-    puddle: { blobs: [4, 6], size: [0.35, 0.65], stretch: [1, 1.5] },
+    puddle: { blobs: [4, 6], spread: 0.5, size: [0.35, 0.65], stretch: [1, 1.5] },
   },
   marker: { inner: 0.22, outer: 0.3, seconds: 0.6, growth: 1.6 },
 };

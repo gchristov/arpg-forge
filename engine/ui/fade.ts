@@ -9,11 +9,13 @@ export class ScreenFade {
     parent.appendChild(this.element);
   }
 
-  toBlack(): void {
+  /** Covers the screen in the colour. */
+  fadeOut(): void {
     this.element.style.opacity = '1';
   }
 
-  fromBlack(): void {
+  /** Uncovers the screen again. */
+  fadeIn(): void {
     this.element.style.opacity = '0';
   }
 }

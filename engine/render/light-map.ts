@@ -31,12 +31,14 @@ export class LightMap {
     lightMapBounds: { value: new THREE.Vector4(0, 0, 1, 1) },
     shadeMap: { value: fullyLit() as THREE.Texture },
     shadeBounds: { value: new THREE.Vector4(0, 0, 1, 1) },
-    /** Where the viewer stands, and the radii between which walls cut away round them turn from see-through to solid. */
+    /** Where the viewer stands on the ground, the middle of the cutaway. */
     viewerAt: { value: new THREE.Vector2() },
     /** Inner and outer radii of the cutaway round the viewer, and how solid walls stay at its middle. */
     cutaway: { value: new THREE.Vector3(0, 0, 0) },
     /** Along the ground, towards the camera: only what lies that way of the viewer can hide them, so only that cuts away. */
     cutawayToward: { value: new THREE.Vector2(0, 0) },
+    /** Tiles behind the viewer, away from the camera, over which the cutaway turns solid. */
+    cutawayBehind: { value: 1 },
   };
 
   /**
@@ -101,13 +103,16 @@ export class LightMap {
 
   /**
    * Cuts walls away round the viewer within `radius` tiles, as see-through as they get within `clear` of it and down to
-   * `opacity` there, where they lie on the camera's side of the viewer, `toward` along the ground; null cuts nothing.
+   * `opacity` there, where they lie on the camera's side of the viewer, `toward` along the ground, turning solid over
+   * `behind` tiles past the viewer; null cuts nothing.
    */
   setCutaway(
-    cutaway: { radius: number; clear: number; opacity?: number } | null, toward: { x: number; y: number } = { x: 0, y: 0 },
+    cutaway: { radius: number; clear: number; behind: number; opacity?: number } | null,
+    toward: { x: number; y: number } = { x: 0, y: 0 },
   ): void {
     this.uniforms.cutaway.value.set(cutaway ? cutaway.radius * cutaway.clear : 0, cutaway?.radius ?? 0, cutaway?.opacity ?? 0);
     this.uniforms.cutawayToward.value.set(toward.x, toward.y).normalize();
+    if (cutaway) this.uniforms.cutawayBehind.value = cutaway.behind;
   }
 
   setViewer(x: number, y: number): void {
@@ -173,7 +178,7 @@ export class LightMap {
           vShadeUv = vec2((lightMapWorld.x - shadeBounds.x) * shadeBounds.z, (lightMapWorld.z - shadeBounds.y) * shadeBounds.w);`,
         );
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vLightMapUv;\nvarying vec2 vShadeUv;\nvarying vec2 vWorldXZ;\nvarying float vLightMapHeight;\nuniform sampler2D lightMap;\nuniform sampler2D shadeMap;\nuniform vec2 viewerAt;\nuniform vec3 cutaway;\nuniform vec2 cutawayToward;')
+        .replace('#include <common>', '#include <common>\nvarying vec2 vLightMapUv;\nvarying vec2 vShadeUv;\nvarying vec2 vWorldXZ;\nvarying float vLightMapHeight;\nuniform sampler2D lightMap;\nuniform sampler2D shadeMap;\nuniform vec2 viewerAt;\nuniform vec3 cutaway;\nuniform vec2 cutawayToward;\nuniform float cutawayBehind;')
         .replace(
           '#include <opaque_fragment>',
           `float lightMapReach = clamp(1.0 - (vLightMapHeight - ${this.height.full.toFixed(4)}) / ${this.height.fade.toFixed(4)}, 0.0, 1.0);
@@ -186,22 +191,17 @@ export class LightMap {
     material.customProgramCacheKey = () => `light-map-${fade}`;
     material.needsUpdate = true;
   }
-
-  dispose(): void {
-    this.target.dispose();
-    this.uniforms.shadeMap.value.dispose();
-  }
 }
 
 /** How a lit surface fades: not at all, or see-through round the viewer. */
 export type SurfaceFade = 'none' | 'cutaway';
 
 /**
- * See-through round the viewer, down to the cutaway's opacity, but only on the camera's side of them, turning solid over a
- * tile behind it, so nothing behind the viewer ever turns see-through.
+ * See-through round the viewer, down to the cutaway's opacity, but only on the camera's side of them, turning solid over
+ * the cutaway's `behind` tiles past the viewer, so nothing further behind ever turns see-through.
  */
 const CUTAWAY_GLSL = `if (cutaway.y > 0.0) {
-            float nearer = smoothstep(-1.0, 0.0, dot(vWorldXZ - viewerAt, cutawayToward));
+            float nearer = smoothstep(-cutawayBehind, 0.0, dot(vWorldXZ - viewerAt, cutawayToward));
             diffuseColor.a *= mix(1.0, max(cutaway.z, smoothstep(cutaway.x, cutaway.y, distance(vWorldXZ, viewerAt))), nearer);
           }`;
 

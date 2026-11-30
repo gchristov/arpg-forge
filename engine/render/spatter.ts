@@ -34,7 +34,7 @@ interface Splat {
 }
 
 /**
- * Liquid thrown off an actor, such as oil from a machine being cut: droplets fly out, fall and splat where they land,
+ * Liquid thrown off an actor, such as one being cut into: droplets fly out, fall and splat where they land,
  * and the splats lie a while before drying away. Drawn as two instanced meshes, so a whole spill costs two draw calls,
  * and made up front, so nothing is allocated while it plays.
  */
@@ -117,7 +117,7 @@ export class Spatter {
     const blobs = wholeBetween(puddle.blobs);
     for (let k = 0; k < blobs; k++) {
       const a = Math.random() * Math.PI * 2;
-      const r = Math.random() * radius * 0.5;
+      const r = Math.random() * radius * puddle.spread;
       this.flat.vx = Math.cos(a);
       this.flat.vy = Math.sin(a);
       this.splat(this.flat, x + Math.cos(a) * r, y + Math.sin(a) * r, radius * between(puddle.size), between(puddle.stretch));

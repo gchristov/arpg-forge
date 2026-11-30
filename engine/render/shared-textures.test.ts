@@ -27,7 +27,6 @@ describe('SharedTextures', () => {
     shared.swap(first, new Map([[first.map!, 'same picture']]));
     shared.swap(second, new Map([[second.map!, 'same picture']]));
     expect(second.map).toBe(first.map);
-    expect(shared.count).toBe(1);
   });
 
   it('keeps different pictures apart', () => {

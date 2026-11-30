@@ -133,7 +133,7 @@ export function kitBuilding(
     const fit = typeof prop === 'string' ? new THREE.Matrix4().makeScale(k, k, k) : fitMatrix(template, { type: 'width', width: prop.width });
     add(instancedModel(template, fit, spots.map((p) => new THREE.Matrix4()
       .makeTranslation(p.x, blockHeight(p.floors), p.y)
-      .multiply(new THREE.Matrix4().makeRotationY(Math.floor(hash2(p.x * 2, p.y * 2, 9) * 4) * (Math.PI / 2))))));
+      .multiply(new THREE.Matrix4().makeRotationY(roofPropTurn(kit.roofProps?.turn, hash2(p.x * 2, p.y * 2, 9)))))));
   });
 
   // The lit inside fills each block, so the doorway shows light rather than the empty shell.
@@ -154,6 +154,13 @@ export function kitBuilding(
     }))
     : [];
   return { group, lights, windowGlass };
+}
+
+/** How far a roof prop turns, in radians, with `chance` from 0 to 1 picking it where the turn is random. */
+function roofPropTurn(turn: number | 'random' | 'quarters' = 0, chance: number): number {
+  if (turn === 'random') return chance * Math.PI * 2;
+  if (turn === 'quarters') return Math.floor(chance * 4) * (Math.PI / 2);
+  return turn;
 }
 
 /** The glass of a building's windows on one storey, counted from the ground up. */

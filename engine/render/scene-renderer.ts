@@ -425,7 +425,7 @@ export class SceneRenderer {
     for (const figure of this.actors.values()) figure.setLookOf(0, 0.5);
     this.renderer.compile(this.scene, this.camera);
     // Textures are sent to the GPU the first time they're drawn; a level's and every model's go now, so a big one
-    // doesn't stall the frame it first comes into view, such as a machine arriving mid-fight.
+    // doesn't stall the frame it first comes into view, such as an actor arriving mid-fight.
     const textures = new Set(this.models.textures());
     this.scene.traverse((o) => texturesOf(o, textures));
     for (const texture of textures) this.renderer.initTexture(texture);
@@ -573,14 +573,15 @@ export class SceneRenderer {
 
   /**
    * Walls from a modular kit, each piece in the kit's own frame: a straight panel's face stands on the edge of its
-   * 4-unit cell, and a corner piece is an L across one cell, so the pieces meet as the kit was made to. Walls between the
-   * room and the camera face the room like the rest; with a cutaway they turn see-through round the viewer.
+   * cell, `kit.cell` units long, and a corner piece is an L across one cell, so the pieces meet as the kit was made to.
+   * Walls between the room and the camera face the room like the rest; with a cutaway they turn see-through round the
+   * viewer.
    */
   private buildKitWalls(level: Level, look: WallLook, panel: ModelTemplate, kinds: ReadonlySet<number>): THREE.InstancedMesh[] {
     const { map } = level;
     const { kit } = look;
     const isWall = isWallTile(map, kinds);
-    // Openings in a wall's line, between wall tiles: doorways, and anything solid set into it, such as a cradle.
+    // Openings in a wall's line, between wall tiles: doorways, and anything solid set into it, such as a statue or a pillar.
     const isOpening = (tx: number, ty: number) => {
       if (isWall(tx, ty)) return false;
       const doorway = level.portals.some((p) => p.tx === tx && p.ty === ty);
