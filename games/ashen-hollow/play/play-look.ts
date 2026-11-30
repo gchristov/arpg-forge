@@ -15,14 +15,6 @@ export interface PlayLook {
   skillLight: number;
   telegraphLight: number;
   bossLight: number;
-  /** Light over a door sealed until its level is cleared. Without it, sealed doors look like any other. */
-  sealedLight?: number;
-  /**
-   * Lightning of this colour for the hero's skills: bursts arc to every enemy they hit and fork outwards, and skill
-   * projectiles crackle as they fly, and bursts swell into a dome of energy in place of their flash. Without it, skills
-   * show only their flash.
-   */
-  lightning?: number;
   /**
    * Guidance to the quest's next goal: the look's `arrow` on the ground by the hero pointing the way, with a "!" of the
    * same colour over the townsperson to talk to, and townspeople's names in `name` when the hero is near. Without it,

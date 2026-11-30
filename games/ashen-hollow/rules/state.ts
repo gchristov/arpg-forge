@@ -198,9 +198,6 @@ export type SimEvent =
   | { type: 'EnemyDamaged'; enemyId: number; amount: number; crit: boolean; x: number; y: number }
   | { type: 'EnemyKilled'; enemyId: number; kind: string; x: number; y: number; boss: boolean }
   | { type: 'EnemyAlerted'; enemyId: number; boss: boolean }
-  /** The last enemy on the level fell. */
-  | { type: 'LevelCleared'; levelId: string }
-  | { type: 'PortalSealed'; x: number; y: number }
   | { type: 'EnemyGaveUp'; enemyId: number; boss: boolean }
   | { type: 'HeroHurt'; amount: number; x: number; y: number }
   | { type: 'HeroDied' }

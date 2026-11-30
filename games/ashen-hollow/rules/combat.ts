@@ -63,7 +63,6 @@ function killEnemy(state: GameState, e: Enemy, events: SimEvent[]): void {
   dropEnemyLoot(state, e.kind, e.x, e.y);
   events.push({ type: 'EnemyKilled', enemyId: e.id, kind: e.kind, x: e.x, y: e.y, boss: Boolean(type.boss) });
   advanceQuest(state, { type: 'kill', enemyKind: e.kind }, events);
-  if (currentLevel(state).enemies.every((other) => other.dead)) events.push({ type: 'LevelCleared', levelId: state.levelId });
 }
 
 export function gainXp(state: GameState, amount: number, events: SimEvent[]): void {

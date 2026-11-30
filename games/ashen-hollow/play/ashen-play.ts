@@ -127,6 +127,6 @@ export class AshenPlay implements Play<Command, SimEvent, GameHooks> {
     if (state.transition) return null;
     if (state.hero.dead) return { type: 'respawn' };
     this.hooks?.onWorldTap?.();
-    return tapCommand(state, this.stage.renderer, (kind) => view.scaleOf(kind), x, y, (id) => view.sight.of(id) > 0.5);
+    return tapCommand(state, this.stage.renderer, (kind) => view.scaleOf(kind), x, y);
   }
 }
