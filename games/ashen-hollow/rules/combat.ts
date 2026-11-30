@@ -79,14 +79,6 @@ export function gainXp(state: GameState, amount: number, events: SimEvent[]): vo
     hero.hp = hero.maxHp;
     hero.resource = hero.maxResource;
     events.push({ type: 'LevelUp', level: hero.level });
-    roundEnemyHealth(state);
-  }
-}
-
-/** Every enemy still standing, on every level, has its health rounded to whole points, and at least 1. */
-function roundEnemyHealth(state: GameState): void {
-  for (const ls of Object.values(state.levels)) {
-    for (const e of ls.enemies) if (!e.dead) e.hp = Math.max(1, Math.round(e.hp));
   }
 }
 

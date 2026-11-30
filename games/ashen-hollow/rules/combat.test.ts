@@ -188,6 +188,14 @@ describe('levelling and regeneration', () => {
     expect(ofType(events, 'LevelUp').map((e) => e.level)).toEqual([2, 3, 4]);
   });
 
+  it('leaves enemies as they are when the hero levels up', () => {
+    const state = arena(OPEN_ROOM, { x: 3.5, y: 5.5 }, [{ kind: 'dummy', x: 6.5, y: 5.5 }]);
+    const enemy = enemiesOf(state)[0]!;
+    enemy.hp = 7.4;
+    gainXp(state, 60, []);
+    expect(enemy.hp).toBe(7.4);
+  });
+
   it('regains resource steadily and health only after a while unhurt', () => {
     const state = arena(OPEN_ROOM, { x: 3.5, y: 5.5 });
     state.hero.resource = 0;
