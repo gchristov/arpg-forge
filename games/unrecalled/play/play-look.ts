@@ -26,8 +26,6 @@ export interface PlayLook {
    * the game gives no guidance in the world.
    */
   guide?: { name: number };
-  /** Chimney smoke. */
-  smoke: number;
   explosion: BurstLook;
   /** What a weapon lying on the ground is called, shown over it; its id if not given. */
   weaponName?(weapon: string): string;

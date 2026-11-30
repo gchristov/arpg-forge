@@ -49,7 +49,7 @@ export function roomFromRows(spec: RoomSpec): LevelContent {
   const map = createTileMap(width, height);
   map.ground.fill(spec.floor);
   const level: Level = {
-    id: spec.id, name: spec.name, subtitle: spec.subtitle, outdoor: false, map,
+    id: spec.id, name: spec.name, subtitle: spec.subtitle, map,
     start: { x: 0, y: 0 }, portals: [], lights: [], structures: [],
   };
   const room: LevelContent = { level, spawns: [], camps: [], npcs: [], containers: [] };

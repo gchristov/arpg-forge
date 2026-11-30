@@ -20,7 +20,6 @@ export interface Structure extends MapStructure {
 export interface Level extends MapLevel {
   name: string;
   subtitle: string;
-  outdoor: boolean;
   portals: Portal[];
   structures: Structure[];
 }

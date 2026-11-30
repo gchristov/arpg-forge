@@ -244,7 +244,6 @@ export const unrecalledLook: GameLook = {
     walkMarker: 0x9ad8e8, targetMarker: 0xff7a3a,
     guide: { name: 0xd8e4e8 },
     skillLight: 0x6ad8ff, bossLight: 0xff9a50, lightning: 0x5ac8ff,
-    smoke: 0x5a5e66,
     explosion: { flash: 0x8ae8ff },
     },
   mood: (levelId) => (FLOOR_STYLES[levelId]?.plate ? ON_METAL : PLAIN_LIGHT),

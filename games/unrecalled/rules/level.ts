@@ -25,10 +25,9 @@ export interface Beacon {
   seed: number;
 }
 
-/** A building as this game shows it: the engine's block on the map, with its name and where its smoke rises, if anywhere. */
+/** A building as this game shows it: the engine's block on the map, with its name. */
 export interface Structure extends MapStructure {
   name: string;
-  chimney?: { tx: number; ty: number };
 }
 
 /**

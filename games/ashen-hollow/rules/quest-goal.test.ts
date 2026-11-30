@@ -10,7 +10,7 @@ const ROWS = ['......', '......', '......', '......'];
 
 function place(id: string, portals: Portal[], extra: Partial<LevelContent> = {}): LevelContent {
   const level: Level = {
-    id, name: id, subtitle: '', outdoor: false, map: mapFromRows(ROWS), start: { x: 2.5, y: 2.5 }, portals, lights: [], structures: [],
+    id, name: id, subtitle: '', map: mapFromRows(ROWS), start: { x: 2.5, y: 2.5 }, portals, lights: [], structures: [],
   };
   return { level, spawns: [], camps: [], npcs: [], ...extra };
 }

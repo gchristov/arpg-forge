@@ -76,7 +76,6 @@ export function generateVillage(): Village {
     id: 'town',
     name: 'Ashen Hollow',
     subtitle: '',
-    outdoor: true,
     map,
     start: { x: 16.5, y: 22.5 },
     portals: [],
