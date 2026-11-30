@@ -1228,14 +1228,6 @@
       }
     },
     {
-      "name": "wall-front",
-      "pack": "megakit",
-      "path": "Modular SciFi MegaKit[Standard]/glTF/Walls/ShortWall_MetalPlates_Straight.gltf",
-      "textures": {
-        "maxSize": 1024
-      }
-    },
-    {
       "name": "lamp",
       "pack": "megakit",
       "path": "Modular SciFi MegaKit[Standard]/glTF/Props/Prop_Light_Wide.gltf",
