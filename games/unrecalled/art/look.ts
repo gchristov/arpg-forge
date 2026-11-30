@@ -142,8 +142,9 @@ const TOWN_KIT: BuildingKit = {
 /** A lit sign over the door of the town's buildings. */
 const SIGN: NonNullable<PlayStructureLook['sign']> = { colour: 0xffb050, width: 1.3, height: 0.26, above: 0.2 };
 
-const building = (wall: number, kit: Partial<BuildingKit>, sign: PlayStructureLook['sign'] = SIGN): PlayStructureLook => ({
-  wall, roof: 0x3a3028, wallHeight: 2.5, roofHeight: 0.2, kit: { ...TOWN_KIT, ...kit }, sign,
+/** A building of the town's kit, with the town's sign over its door unless given another, or null for none. */
+const building = (wall: number, kit: Partial<BuildingKit>, sign: PlayStructureLook['sign'] | null = SIGN): PlayStructureLook => ({
+  wall, roof: 0x3a3028, wallHeight: 2.5, roofHeight: 0.2, kit: { ...TOWN_KIT, ...kit }, ...(sign && { sign }),
 });
 
 // Each building has its own clutter on the roof, so the town doesn't read as one building three times.
@@ -161,7 +162,7 @@ const STRUCTURES: Record<string, PlayStructureLook> = {
     window: windowOf('town-window'),
     inside: inside(0x2a3a40),
     glass: { material: 'M_Glass', colour: 0x7ab8c8, light: windowLight('cyan') },
-  }, undefined),
+  }, null),
   // The Assembly, upriver, where the Foundry's machines are made, U-7 among them: dark windows and no sign, since its
   // lights only come on, storey by storey, as the story ends.
   assembly: building(0x34383e, {
@@ -169,7 +170,7 @@ const STRUCTURES: Record<string, PlayStructureLook> = {
     roofProps: roofProps({ name: 'tank', width: 1.1 }, { name: 'cargo-roof', width: 1.8 }, 'roof-fan'),
     // Dark until the game lights them (`extensions/assembly-wakes.ts`), and casting no light of their own.
     inside: inside(0x050608), glass: { material: 'M_Glass', colour: 0x000000 },
-  }, undefined),
+  }, null),
 };
 
 /** The colour the Assembly's windows glow once lit. */

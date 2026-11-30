@@ -5,6 +5,7 @@ import type { Level, Structure } from '../../../engine/world/level';
 import { createTileMap } from '../../../engine/world/tile-map';
 import { doorSigns } from './door-signs';
 import type { PlayStructureLook } from './play-look';
+import { unrecalledLook } from '../art/look';
 
 const LOT: Structure = { kind: 'shed', x: 10, y: 20, width: 6, depth: 4, door: { tx: 12, ty: 23 } };
 const KIT: BuildingKit = { span: 2, wall: ['wall'], door: { name: 'door', width: 1, height: 1.5 }, roof: 'roof', inside: { colour: 0, inset: 0.3 } };
@@ -31,5 +32,10 @@ describe('doorSigns', () => {
   it('hangs none for a building without a sign, or before its kit is drawn', () => {
     expect(boards(doorSigns(level([LOT]), () => look(), () => true))).toEqual([]);
     expect(boards(doorSigns(level([LOT]), () => look(SIGN), () => false))).toEqual([]);
+  });
+
+  it("hangs the town's signs over the workshop and trading post only: the pumphouse and the Assembly have none", () => {
+    const signOf = (kind: string) => unrecalledLook.structure(kind).sign?.colour;
+    expect([signOf('workshop'), signOf('tradingPost'), signOf('pumphouse'), signOf('assembly')]).toEqual([0x6ad8ff, 0xffb050, undefined, undefined]);
   });
 });
