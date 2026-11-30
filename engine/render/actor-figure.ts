@@ -3,6 +3,7 @@ import { errorMarker } from './error-marker';
 import type { ActorAnimator, ActorLook, HeldProp, HoverLook } from './look';
 import { modelSize } from './model-instancing';
 import type { ModelLibrary } from './models';
+import { ShakeClock } from './shake-clock';
 import { walkPace } from './walk-pace';
 
 /** What the game has an actor do each frame, by the game's names for its clips. */
@@ -64,6 +65,9 @@ export class ActorFigure {
   /** How far it leans in, in radians, and how far what it holds shakes each way, in tiles. */
   private lean = 0;
   private shake = 0;
+  /** What it holds shakes to this offset, each axis from -1 to 1 of the shake, and holds it until `shakeClock` says. */
+  private readonly shakeOffset = new THREE.Vector3();
+  private readonly shakeClock: ShakeClock;
   /** The last pose's rules for one-offs. */
   private busy = false;
   private holdsLast = false;
@@ -78,6 +82,7 @@ export class ActorFigure {
     private readonly look: ActorLook,
     private readonly library: ModelLibrary,
   ) {
+    this.shakeClock = new ShakeClock(look.model.animator.shakeRate);
     const model = library.instantiate(look.model.name);
     const template = library.get(look.model.name);
     if (look.seenThrough) this.seenThrough = seenThroughMaterial(look.seenThrough.colour, look.seenThrough.opacity);
@@ -94,7 +99,7 @@ export class ActorFigure {
       // Indoors nothing casts shadows, so without its own a floating actor looks like it stands further back.
       const shadow = new THREE.Mesh(
         new THREE.CircleGeometry(look.radius * hover.shadow.size, 20).rotateX(-Math.PI / 2),
-        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: hover.shadow.opacity, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: hover.shadow.colour, transparent: true, opacity: hover.shadow.opacity, depthWrite: false }),
       );
       shadow.position.y = 0.02;
       this.root.add(shadow);
@@ -267,11 +272,11 @@ export class ActorFigure {
       const { prop, rest, tilesToBone } = this.held;
       prop.position.copy(rest);
       if (this.shake > 0) {
-        const buzz = this.shake * tilesToBone;
-        prop.position.x += (Math.random() * 2 - 1) * buzz;
-        prop.position.y += (Math.random() * 2 - 1) * buzz;
-        prop.position.z += (Math.random() * 2 - 1) * buzz;
-      }
+        if (this.shakeClock.tick(frameSeconds)) {
+          this.shakeOffset.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1);
+        }
+        prop.position.addScaledVector(this.shakeOffset, this.shake * tilesToBone);
+      } else this.shakeClock.reset();
     }
     if (this.hovering) {
       const h = this.hovering;

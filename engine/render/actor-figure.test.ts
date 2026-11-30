@@ -5,8 +5,8 @@ import { ERROR_COLOUR } from './error-marker';
 import type { ActorAnimator, ActorLook } from './look';
 import type { ModelLibrary, ModelTemplate } from './models';
 
-const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08, leanRate: 10, paceRange: [0.4, 5] };
-const HOVER = { height: 0.8, bob: { height: 0.07, rate: 0.35 }, shadow: { size: 1.4, opacity: 0.45 } };
+const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08, leanRate: 10, paceRange: [0.4, 5], shakeRate: 60 };
+const HOVER = { height: 0.8, bob: { height: 0.07, rate: 0.35 }, shadow: { size: 1.4, colour: 0x000000, opacity: 0.45 } };
 /** Poses as an action game sets them: walking and dying cut one-offs short, and a flinch waits while walking or channelling. */
 const IDLE: ActorPose = { base: 'idle' };
 const MOVING: ActorPose = { base: 'move', interrupt: true, busy: true };
@@ -310,7 +310,7 @@ describe('ActorFigure hovering', () => {
   });
 
   it("floats, bobs and casts its shadow as the look's hover says", () => {
-    const f = figure({ hover: { height: 2, bob: { height: 0.25, rate: 1 }, shadow: { size: 3, opacity: 0.2 } } });
+    const f = figure({ hover: { height: 2, bob: { height: 0.25, rate: 1 }, shadow: { size: 3, colour: 0x203040, opacity: 0.2 } } });
     const { model, shadow } = parts(f);
     const heights: number[] = [];
     for (let t = 0; t < 2; t += 1 / 240) {
@@ -322,6 +322,7 @@ describe('ActorFigure hovering', () => {
     shadow.geometry.computeBoundingSphere();
     expect(shadow.geometry.boundingSphere!.radius).toBeCloseTo(0.3 * 3);
     expect(shadow.material.opacity).toBe(0.2);
+    expect(shadow.material.color.getHex()).toBe(0x203040);
   });
 
   it('fades its shadow as it fades out', () => {
@@ -453,6 +454,54 @@ describe('ActorFigure seen through', () => {
   });
 });
 
+describe('ActorFigure held prop shaking', () => {
+  /** An actor holding a prop in its one bone, its animator shaking what it holds at `shakeRate`. */
+  function holder(shakeRate: number): { f: ActorFigure; prop: THREE.Object3D } {
+    const scene = new THREE.Group();
+    const hand = new THREE.Object3D();
+    hand.name = 'hand';
+    scene.add(hand, new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)));
+    const actor: ModelTemplate = { scene, animations: [new THREE.AnimationClip('Idle', 1, [])], height: 1 };
+    const tool = new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)));
+    const prop: ModelTemplate = { scene: tool, animations: [], height: 1 };
+    const library = {
+      get: (name: string) => (name === 'tool' ? prop : actor),
+      instantiate: (name: string) => (name === 'tool' ? tool.clone() : scene.clone()),
+    } as unknown as ModelLibrary;
+    const f = new ActorFigure({
+      height: 1, radius: 0.3,
+      model: { name: 'actor', animator: { ...ANIMATOR, shakeRate }, animations: { idle: 'Idle' }, held: { name: 'tool', bone: 'hand' } },
+    }, library);
+    return { f, prop: f.root.getObjectByName('hand')!.children[0]! };
+  }
+
+  it("moves what it holds to a new place at the animator's shake rate, whatever the frame rate", () => {
+    for (const fps of [30, 60, 144]) {
+      const { f, prop } = holder(10);
+      f.pose({ base: 'idle', shake: 0.01 });
+      let moves = 0;
+      let last = prop.position.clone();
+      for (let frame = 0; frame < 2 * fps; frame++) {
+        f.update(1 / fps);
+        if (!prop.position.equals(last)) moves++;
+        last = prop.position.clone();
+      }
+      expect(Math.abs(moves - 20)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('puts it back at rest once the pose no longer shakes it', () => {
+    const { f, prop } = holder(60);
+    const rest = prop.position.clone();
+    f.pose({ base: 'idle', shake: 0.01 });
+    f.update(1 / 60);
+    expect(prop.position.equals(rest)).toBe(false);
+    f.pose({ base: 'idle' });
+    f.update(1 / 60);
+    expect(prop.position.equals(rest)).toBe(true);
+  });
+});
+
 describe('ActorFigure channelling', () => {
   it('loops the channel animation while the actor keeps up a continuous attack, through hits, and walks when it moves off', () => {
     const f = figure();
@@ -515,6 +564,54 @@ describe('ActorFigure held prop', () => {
     const held = f.root.getObjectByName('FistR')!.children[0]!;
     const size = new THREE.Box3().setFromObject(held).getSize(new THREE.Vector3());
     expect(size.x).toBeCloseTo(0.6);
+  });
+});
+
+describe('ActorFigure held prop shaking', () => {
+  /** An actor holding a prop in its one bone, its animator shaking what it holds at `shakeRate`. */
+  function holder(shakeRate: number): { f: ActorFigure; prop: THREE.Object3D } {
+    const scene = new THREE.Group();
+    const hand = new THREE.Object3D();
+    hand.name = 'hand';
+    scene.add(hand, new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)));
+    const actor: ModelTemplate = { scene, animations: [new THREE.AnimationClip('Idle', 1, [])], height: 1 };
+    const tool = new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)));
+    const prop: ModelTemplate = { scene: tool, animations: [], height: 1 };
+    const library = {
+      get: (name: string) => (name === 'tool' ? prop : actor),
+      instantiate: (name: string) => (name === 'tool' ? tool.clone() : scene.clone()),
+    } as unknown as ModelLibrary;
+    const f = new ActorFigure({
+      height: 1, radius: 0.3,
+      model: { name: 'actor', animator: { ...ANIMATOR, shakeRate }, animations: { idle: 'Idle' }, held: { name: 'tool', bone: 'hand' } },
+    }, library);
+    return { f, prop: f.root.getObjectByName('hand')!.children[0]! };
+  }
+
+  it("moves what it holds to a new place at the animator's shake rate, whatever the frame rate", () => {
+    for (const fps of [30, 60, 144]) {
+      const { f, prop } = holder(10);
+      f.pose({ base: 'idle', shake: 0.01 });
+      let moves = 0;
+      let last = prop.position.clone();
+      for (let frame = 0; frame < 2 * fps; frame++) {
+        f.update(1 / fps);
+        if (!prop.position.equals(last)) moves++;
+        last = prop.position.clone();
+      }
+      expect(Math.abs(moves - 20)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('puts it back at rest once the pose no longer shakes it', () => {
+    const { f, prop } = holder(60);
+    const rest = prop.position.clone();
+    f.pose({ base: 'idle', shake: 0.01 });
+    f.update(1 / 60);
+    expect(prop.position.equals(rest)).toBe(false);
+    f.pose({ base: 'idle' });
+    f.update(1 / 60);
+    expect(prop.position.equals(rest)).toBe(true);
   });
 });
 

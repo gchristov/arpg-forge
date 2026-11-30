@@ -3,7 +3,7 @@ import { actorPose } from './actor-pose';
 import type { ActorAnimator } from '../../../engine/render/look';
 import type { PlayActorLook } from './play-look';
 
-const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08, leanRate: 10, paceRange: [0.4, 5] };
+const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08, leanRate: 10, paceRange: [0.4, 5], shakeRate: 60 };
 const hero: PlayActorLook = {
   height: 1, radius: 0.3, channelPose: { lean: 0.18, buzz: 0.012 },
   model: {

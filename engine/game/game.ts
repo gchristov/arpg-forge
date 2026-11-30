@@ -16,7 +16,6 @@ export interface Stage<C> {
   readonly renderer: SceneRenderer;
   readonly labels: WorldLabels;
   readonly project: Project;
-  readonly look: Look;
   /** The game's models, each there once it has loaded. */
   readonly models: ModelLibrary;
   /** The page address's query, for a game's own shortcuts such as `?step=`. */
@@ -114,7 +113,7 @@ export class Game<P extends AnyPlay> {
     this.debug = debugMode ? new DebugOverlay(document.body) : null;
     this.project = (x, y, height, out) => this.renderer.screenPosition(x, y, height, out);
     this.play = setup.play({
-      renderer: this.renderer, labels: this.labels, project: this.project, look: setup.look, models: this.models, params,
+      renderer: this.renderer, labels: this.labels, project: this.project, models: this.models, params,
       send: (command) => this.send(command),
     });
 

@@ -106,7 +106,7 @@ const body = (kind: string, remains: { radius: number; colour: number; opacity: 
  * How every character's clips blend: quickly from one loop to the next, and more quickly still into a one-off, so a
  * swing lands when it's struck.
  */
-const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08, leanRate: 10, paceRange: [0.4, 5] };
+const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08, leanRate: 10, paceRange: [0.4, 5], shakeRate: 60 };
 
 /** KayKit characters (CC0, see CREDITS.md); `models.json` lists which parts and animations each keeps. */
 const ACTORS: Record<string, PlayActorLook> = {
@@ -158,7 +158,7 @@ const SPATTER: SpatterLook = {
   fat: { share: 0.15, speed: [0.5, 3.7], size: [0.035, 0.055] },
   splat: { size: [1.4, 3.4], smear: { perSpeed: [0.25, 0.55], most: 1.8 }, spreadSeconds: 0.15, lieSeconds: 25, drySeconds: 6, opacity: 0.88 },
   splash: { speed: 1.5, count: [0, 2], ahead: [0.06, 0.22], aside: 0.06, size: [0.4, 0.9], stretch: [1, 1.6] },
-  puddle: { blobs: [4, 6], size: [0.35, 0.65], stretch: [1, 1.5] },
+  puddle: { blobs: [4, 6], spread: 0.5, size: [0.35, 0.65], stretch: [1, 1.5] },
 };
 
 /** Things lying on the ground are coins of their colour, glowing a little, bobbing and turning to catch the eye. */
@@ -176,7 +176,7 @@ export const ashenHollowLook: GameLook = {
   // The classic 2:1 isometric look: 30° above the ground without perspective, a tile twice as wide as it is tall on screen.
   camera: {
     pitch: 30,
-    screenOffset: 24, follow: 7, zoom: { screen: 430, range: [0.78, 1.3] }, shake: { pixels: 10, decay: 1.6 },
+    screenOffset: 24, follow: 7, zoom: { screen: 430, range: [0.78, 1.3] }, shake: { pixels: 10, decay: 1.6, rate: 60 },
   },
   effects: {
     projectiles: {

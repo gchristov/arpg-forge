@@ -116,7 +116,7 @@ const PROPS: Partial<Record<number, PlayPropLook>> = {
 const WINDOWS = { ground: 2, upper: 1 };
 const windowOf = (name: string): BuildingKit['window'] => ({ name, every: WINDOWS });
 /** Things stand on about half the roof plates, so roofs look used without being crowded. */
-const roofProps = (...pieces: NonNullable<BuildingKit['roofProps']>['pieces']): BuildingKit['roofProps'] => ({ pieces, share: 0.45 });
+const roofProps = (...pieces: NonNullable<BuildingKit['roofProps']>['pieces']): BuildingKit['roofProps'] => ({ pieces, share: 0.45, turn: 'quarters' });
 /** Lit windows cast a soft pool of their light on the ground just outside, flickering a little. */
 const windowLight = (colour: string) => ({ colour, out: 0.6, radius: 1.3, intensity: 0.45, flicker: 0.3 });
 /** The light inside fills each block from just inside its walls. */
@@ -177,7 +177,7 @@ export const ASSEMBLY_WINDOWS = 0xffc070;
  * How every character's clips blend: quickly from one loop to the next, and more quickly still into a one-off, so a
  * blow lands when it's struck.
  */
-const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08, leanRate: 10, paceRange: [0.4, 5] };
+const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08, leanRate: 10, paceRange: [0.4, 5], shakeRate: 60 };
 
 const robot = (
   name: string,
@@ -239,7 +239,7 @@ const ACTORS: Record<string, PlayActorLook> = {
   loader: { ...robot('loader', 1.0, { idle: 'Idle', move: 'Walk', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 1.3) },
   sentry: {
     ...robot('sentry', 0.75, { idle: 'Idle', attack: 'Attack', hit: 'Hit' }),
-    hover: { height: 0.8, bob: { height: 0.07, rate: 0.35 }, shadow: { size: 1.4, opacity: 0.45 } },
+    hover: { height: 0.8, bob: { height: 0.07, rate: 0.35 }, shadow: { size: 1.4, colour: 0x000000, opacity: 0.45 } },
   },
   foreman: { height: 1.25, radius: 0.26, model: { name: 'foreman', animator: ANIMATOR, animations: { idle: 'Idle' } } },
   trader: { height: 1.15, radius: 0.24, model: { name: 'trader', animator: ANIMATOR, animations: { idle: 'Idle' } } },
@@ -257,7 +257,7 @@ const SPATTER: SpatterLook = {
   fat: { share: 0.15, speed: [0.5, 3.7], size: [0.035, 0.055] },
   splat: { size: [1.4, 3.4], smear: { perSpeed: [0.25, 0.55], most: 1.8 }, spreadSeconds: 0.15, lieSeconds: 25, drySeconds: 6, opacity: 0.88 },
   splash: { speed: 1.5, count: [0, 2], ahead: [0.06, 0.22], aside: 0.06, size: [0.4, 0.9], stretch: [1, 1.6] },
-  puddle: { blobs: [4, 6], size: [0.35, 0.65], stretch: [1, 1.5] },
+  puddle: { blobs: [4, 6], spread: 0.5, size: [0.35, 0.65], stretch: [1, 1.5] },
 };
 
 /** Things lying on the ground are coins of their colour, glowing a little, bobbing and turning to catch the eye. */
@@ -281,7 +281,7 @@ export const unrecalledLook: GameLook = {
   // Held upright, a phone is narrow, so the camera stands further back to show what U-7 can shoot either side of it.
   camera: {
     pitch: 50, fieldOfView: 32, closeness: 2.2, portrait: { closeness: 1.65 },
-    screenOffset: 24, follow: 7, zoom: { screen: 430, range: [0.78, 1.3] }, shake: { pixels: 10, decay: 1.6 },
+    screenOffset: 24, follow: 7, zoom: { screen: 430, range: [0.78, 1.3] }, shake: { pixels: 10, decay: 1.6, rate: 60 },
   },
   effects: {
     projectiles: {
@@ -348,7 +348,7 @@ export const unrecalledLook: GameLook = {
     kit: { ...KIT_CORNERS[styleOf(levelId).panel]!, cell: WALL_KIT.cell, door: { name: 'door', height: WALL_KIT.doorHeight } },
     // Walls on the camera's side stand full height, cut away round U-7 so they never hide it, though still
     // faintly there, so they and the doorways in them show.
-    cutaway: { radius: 4.5, clear: 0.55, opacity: 0.4 },
+    cutaway: { radius: 4.5, clear: 0.55, behind: 1, opacity: 0.4 },
     partitions: [Prop.Partition],
     // Now and then, cables hang down a wall into the room from the works past its top.
     crown: ['hanging-cables', null, null, null, null, null, null, null, null],

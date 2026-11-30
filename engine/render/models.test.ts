@@ -19,7 +19,7 @@ describe('ModelLibrary', () => {
     vi.unstubAllGlobals();
   });
 
-  it('knows when loading has finished and which models failed', async () => {
+  it('knows when loading has finished, with only the models that loaded', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const library = new ModelLibrary();
     const loading = library.load({ fine: EMPTY_SCENE, broken: BROKEN });
@@ -27,7 +27,7 @@ describe('ModelLibrary', () => {
     await loading;
     expect(library.loaded).toBe(true);
     expect(library.get('fine')).toBeDefined();
-    expect([...library.failed]).toEqual(['broken']);
+    expect(library.get('broken')).toBeUndefined();
   });
 
   it('logs nothing while loading, then an error once for each model that failed or was never listed', async () => {

@@ -54,6 +54,39 @@ describe('kitBuilding', () => {
     expect([boxes[0]!.geometry.parameters.width, boxes[0]!.geometry.parameters.depth]).toEqual([5, 3]);
   });
 
+  describe('roof props', () => {
+    const models = library({
+      wall: piece(4, 3, 0.2, 'wall'), door: piece(2, 3, 0.2, 'door'), roof: piece(4, 0, 4, 'roof'), vent: piece(1, 1, 2, 'vent'),
+    });
+    const kit = { span: 2, wall: ['wall'], door: { name: 'door', width: 1, height: 1.5 }, roof: 'roof', inside: INSIDE };
+    /** How far each roof prop turns about the vertical, in radians from 0 to 2π. */
+    const turnsOf = (turn?: number | 'random' | 'quarters') => {
+      const turns: number[] = [];
+      kitBuilding(LOT, { ...kit, roofProps: { pieces: ['vent'], share: 1, ...(turn === undefined ? {} : { turn }) } }, models)!.group.traverse((o) => {
+        if (!(o instanceof THREE.InstancedMesh) || (o.material as THREE.Material).name !== 'vent') return;
+        for (let i = 0; i < o.count; i++) {
+          const matrix = new THREE.Matrix4().fromArray(o.instanceMatrix.array, i * 16);
+          const x = new THREE.Vector3(1, 0, 0).transformDirection(matrix);
+          turns.push((Math.atan2(-x.z, x.x) + Math.PI * 2) % (Math.PI * 2));
+        }
+      });
+      return turns;
+    };
+
+    it('stand unturned unless the kit says, or all turned as far as it says', () => {
+      for (const t of turnsOf()) expect(Math.min(t, Math.PI * 2 - t)).toBeCloseTo(0);
+      for (const t of turnsOf(0.5)) expect(t).toBeCloseTo(0.5);
+    });
+
+    it('turn a random number of quarter turns each, or at random', () => {
+      const quarters = turnsOf('quarters');
+      expect(quarters.length).toBeGreaterThan(1);
+      for (const t of quarters) expect(Math.abs(t / (Math.PI / 2) - Math.round(t / (Math.PI / 2)))).toBeCloseTo(0);
+      expect(new Set(quarters.map((t) => Math.round(t / (Math.PI / 2)) % 4)).size).toBeGreaterThan(1);
+      expect(turnsOf('random').some((t) => Math.abs(t / (Math.PI / 2) - Math.round(t / (Math.PI / 2))) > 0.01)).toBe(true);
+    });
+  });
+
   describe('windows', () => {
     const TALL: Structure = { ...LOT, parts: [{ x: 10, y: 20, width: 6, depth: 4, floors: 2 }] };
     const models = library({

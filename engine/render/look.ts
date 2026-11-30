@@ -65,10 +65,10 @@ export interface BuildingKit {
   /**
    * Plates laid over the roof, and things standing on it, such as vents and fans: scaled like the kit's pieces, or
    * fitted `width` tiles across, for models from elsewhere. Things stand on about `share` of the plates, and always on
-   * the first.
+   * the first, each turned by `turn` radians, at random, or a random number of quarter turns.
    */
   roof: string;
-  roofProps?: { pieces: Array<string | { name: string; width: number }>; share: number };
+  roofProps?: { pieces: Array<string | { name: string; width: number }>; share: number; turn?: number | 'random' | 'quarters' };
   /** The light inside, seen through the door, filling each block from `inset` tiles inside its walls. */
   inside: { colour: number; inset: number };
   /**
@@ -107,6 +107,8 @@ export interface ActorAnimator {
   leanRate: number;
   /** The slowest and fastest the `matchPace` clip plays, as times its own pace, so a badly measured clip still looks like walking. */
   paceRange: [number, number];
+  /** How many times a second what it holds jumps to a new place while the pose shakes it. */
+  shakeRate: number;
 }
 
 /** A model held on one of an actor's bones, such as something carried in a hand. */
@@ -129,8 +131,8 @@ export interface HoverLook {
   height: number;
   /** It bobs this many tiles up and down, this many times a second. */
   bob: { height: number; rate: number };
-  /** Its shadow's radius, as times the actor's, and how dark it is. */
-  shadow: { size: number; opacity: number };
+  /** Its shadow's radius, as times the actor's, its colour and how dark it is. */
+  shadow: { size: number; colour: number; opacity: number };
 }
 
 export interface ActorLook {
@@ -139,7 +141,7 @@ export interface ActorLook {
   /** How tall it stands and how far it reaches round, in tiles. */
   height: number;
   radius: number;
-  /** For flying machines and spirits: how the model floats and the shadow that shows it's off the ground. */
+  /** For flying things: how the model floats and the shadow that shows it's off the ground. */
   hover?: HoverLook;
   /** A model from the game's model library, scaled to `height`. */
   model: {
@@ -147,7 +149,7 @@ export interface ActorLook {
     /** The model's clips, by the game's own name for each, such as `idle` or `attack`. */
     animations: Record<string, string>;
     animator: ActorAnimator;
-    /** Multiplies the model's colours, for example to turn a rogue into a goblin. */
+    /** Multiplies the model's colours, for example to make one model serve as several kinds. */
     tint?: number;
     /**
      * Adds the game's own pieces to the model once it's built, such as lines drawn over one of its parts. Materials
@@ -224,6 +226,8 @@ export interface WallLook {
     radius: number;
     /** Within this share of the radius, walls are as see-through as they get. */
     clear: number;
+    /** Tiles past the viewer, away from the camera, over which walls turn back to solid; nothing further behind is cut. */
+    behind: number;
     /** How solid walls stay where they're cut away most, from 0 to 1, so what's set in them, like doorways, still shows. */
     opacity?: number;
   };
@@ -306,10 +310,10 @@ export interface SpatterLook {
    */
   splash: { speed: number; count: Range; ahead: Range; aside: number; size: Range; stretch: Range };
   /**
-   * A puddle is `blobs` splats within half its radius of its middle, each `size` times its radius and stretched
-   * `stretch` times.
+   * A puddle is `blobs` splats within `spread` times its radius of its middle, each `size` times its radius and
+   * stretched `stretch` times.
    */
-  puddle: { blobs: Range; size: Range; stretch: Range };
+  puddle: { blobs: Range; spread: number; size: Range; stretch: Range };
 }
 
 /** What the engine's pooled effects look like. */
@@ -357,8 +361,11 @@ export interface CameraLook {
   follow: number;
   /** How the view zooms with the screen: 1 on a screen whose shorter side is `screen` pixels, kept within `range`. */
   zoom: { screen: number; range: [number, number] };
-  /** At full strength, shake moves the view up to `pixels` each way; it dies down by `decay` a second. */
-  shake: { pixels: number; decay: number };
+  /**
+   * At full strength, shake moves the view up to `pixels` each way, to a new random place `rate` times a second; it
+   * dies down by `decay` a second.
+   */
+  shake: { pixels: number; decay: number; rate: number };
 }
 
 /** How the light map's glows light the world (`LightMap`). */

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CameraRig } from './camera-rig';
 import type { CameraLook } from './look';
 
-const LOOK: CameraLook = { pitch: 30, screenOffset: 24, follow: 7, zoom: { screen: 430, range: [0.78, 1.3] }, shake: { pixels: 10, decay: 1.6 } };
+const LOOK: CameraLook = { pitch: 30, screenOffset: 24, follow: 7, zoom: { screen: 430, range: [0.78, 1.3] }, shake: { pixels: 10, decay: 1.6, rate: 60 } };
 const WIDTH = 800;
 const HEIGHT = 600;
 const PIXELS_PER_UNIT = 40;
@@ -61,5 +61,20 @@ describe('CameraRig', () => {
     expect(moved).toBeGreaterThan(0);
     rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
     expect(camera.position.distanceTo(still)).toBeCloseTo(0, 9);
+  });
+
+  it("moves the shaken view to a new place at the look's rate, whatever the frame rate", () => {
+    for (const fps of [30, 60, 144]) {
+      const { rig, camera } = setUp({ ...LOOK, shake: { ...LOOK.shake, decay: 0, rate: 10 } });
+      rig.shake(1);
+      let moves = 0;
+      let last = new THREE.Vector3();
+      for (let frame = 0; frame < 2 * fps; frame++) {
+        rig.place(camera, 60, PIXELS_PER_UNIT, 1 / fps);
+        if (!camera.position.equals(last)) moves++;
+        last = camera.position.clone();
+      }
+      expect(Math.abs(moves - 20)).toBeLessThanOrEqual(1);
+    }
   });
 });
