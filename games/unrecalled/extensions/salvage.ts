@@ -1,16 +1,23 @@
-import { chance } from '../../../engine/core/rng';
+import { chance, pick } from '../../../engine/core/rng';
 import { dist } from '../../../engine/core/math';
 import type { EnemyAbility } from '../rules/abilities';
 import type { HeroMove } from '../rules/hero-moves';
 import { currentLevel, type Command, type Enemy, type GameState } from '../rules/state';
 import { steerTowards } from '../rules/walking';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
+import { unrecalled } from './unrecalled-state';
 
-/** What a kind of machine leaves in its wreck: the part, by its id, and the chance its wreck has one. */
+/**
+ * What a kind of machine leaves in its wreck: the chance its wreck has a part, and the part, by its id, or one of
+ * several at random.
+ */
 export interface WreckSettings {
-  part: string;
+  parts: readonly string[];
   chance: number;
 }
+
+/** Wreck settings by machine kind, for a level whose machines leave other parts than they do elsewhere. */
+export type LevelWrecks = Record<string, WreckSettings>;
 
 /**
  * How wrecks last: one carrying a part stays where it fell for `seconds` before it crumbles, at most `most` of them
@@ -44,9 +51,8 @@ export const SALVAGE_SIGNALS = { started: 'salvageStarted', taken: 'partTaken' }
 const WRECKED = 'wrecked';
 const CARRIES = 'carriesPart';
 
-/** The part this kind of machine leaves, by its id, if any. */
-export const partOf = (state: GameState, kind: string): string | undefined =>
-  (state.rules.enemies[kind]?.abilities?.wreck as WreckSettings | undefined)?.part;
+/** The part this machine's wreck carries or carried, by its id, while its body lasts; undefined if none. */
+export const partOf = (state: GameState, e: Enemy): string | undefined => unrecalled(state).wreckParts[e.id];
 
 /** Whether this is a wreck that still carries its part, before it crumbles. */
 export const carriesPart = (e: Enemy): boolean => e.dead && e.memory[CARRIES] === 1 && e.deadFor < e.remainsFor;
@@ -88,18 +94,20 @@ export const salvageCommand = (enemyId: number): Command => ({ type: 'move', nam
 export const WRECK: EnemyAbility<WreckSettings> = {};
 
 /**
- * Turns the fallen into wrecks, each kind by its `wreck` settings: once a step, after the machines have moved, any
- * machine that has just died on U-7's level becomes a wreck that carries its part or not, by chance, and lasts by the
- * `rules`. See EXTENSIONS.md.
+ * Turns the fallen into wrecks, each kind by its `wreck` settings, or by `byLevel`'s on a level it has its own for, by
+ * the level's id: once a step, after the machines have moved, any machine that has just died on U-7's level becomes a
+ * wreck that carries a part or not, by chance, and lasts by the `rules`. See EXTENSIONS.md.
  */
-export function wrecks(rules: WreckRules): (state: GameState) => void {
+export function wrecks(rules: WreckRules, byLevel: Record<string, LevelWrecks> = {}): (state: GameState) => void {
   return (state) => {
     const level = currentLevel(state);
+    const own = byLevel[level.level.id];
     let standing = 0;
     for (const e of level.enemies) {
       if (!e.dead) continue;
       if (e.memory[WRECKED] !== 1) {
-        const carries = wreck(state, e);
+        const settings = own ? own[e.kind] : (state.rules.enemies[e.kind]?.abilities?.wreck as WreckSettings | undefined);
+        const carries = wreck(state, e, settings);
         e.memory[CARRIES] = carries ? 1 : 0;
         e.remainsFor = carries ? rules.seconds : 0;
       }
@@ -109,11 +117,23 @@ export function wrecks(rules: WreckRules): (state: GameState) => void {
   };
 }
 
-/** Makes `e` a wreck, once: whether, by its kind's chance, it carries a part. */
-function wreck(state: GameState, e: Enemy): boolean {
+/** Makes `e` a wreck, once: whether, by the `settings`' chance, it carries a part, and which. */
+function wreck(state: GameState, e: Enemy, settings: WreckSettings | undefined): boolean {
   e.memory[WRECKED] = 1;
-  const settings = state.rules.enemies[e.kind]?.abilities?.wreck as WreckSettings | undefined;
-  return settings !== undefined && chance(state.rng, settings.chance);
+  if (settings === undefined || settings.parts.length === 0 || !chance(state.rng, settings.chance)) return false;
+  const { wreckParts } = unrecalled(state);
+  forgetGone(state, wreckParts);
+  // A single part needs no pick, so a kind with one draws no more from the random generator than it ever did.
+  wreckParts[e.id] = settings.parts.length === 1 ? settings.parts[0]! : pick(state.rng, settings.parts);
+  return true;
+}
+
+/** Forgets the parts of wrecks whose bodies are gone from every level. */
+function forgetGone(state: GameState, wreckParts: Record<number, string>): void {
+  for (const id of Object.keys(wreckParts)) {
+    const there = Object.values(state.levels).some((ls) => ls.enemies.some((e) => e.id === Number(id)));
+    if (!there) delete wreckParts[Number(id)];
+  }
 }
 
 function oldestWreck(enemies: Enemy[]): Enemy | null {

@@ -1,6 +1,7 @@
 import type { AreaSkill, HeroRules, ProjectileSkill } from '../rules/content';
 import type { BlastSettings } from '../extensions/blaster';
 import type { CutSettings } from '../extensions/cutting';
+import type { DashSettings } from '../extensions/dash';
 import type { LinkSettings } from '../extensions/link';
 import type { SalvageSettings } from '../extensions/salvage';
 
@@ -27,13 +28,6 @@ export const BOLT: ProjectileSkill = {
  * resource is charge, for the EMP, and healing items are patch kits.
  */
 /** What U-7's weapons are called, and what attacking with each is called, on the HUD and over a dropped one. */
-/** What the parts machines leave in their wrecks are called, by id, when one is taken. */
-export const PART_NAMES: Record<string, string> = {
-  plating: 'Crawler plating',
-  claw: 'Loader claw',
-  optics: 'Sentry optics',
-};
-
 export const WEAPON_NAMES: Record<string, { name: string; attack: string }> = {
   blaster: { name: 'Blaster', attack: 'Blast' },
   chainsaw: { name: 'Chainsaw', attack: 'Cut' },
@@ -90,6 +84,8 @@ export const HERO: HeroRules = {
     link: { brokenBelow: 0.25, range: 3, lunge: 3.5, reach: 0.15, lungeSeconds: 0.8, seconds: 0.6, heal: 6 } satisfies LinkSettings,
     // Salvage: U-7 dashes to a wreck a few tiles off, and its part comes out as quickly as a finisher's.
     salvage: { range: 3, reach: 0.2, dash: 2.5, approachSeconds: 1, seconds: 0.6 } satisfies SalvageSettings,
+    // The dash on the thrusters worn on U-7's back, in the practice arena: a few tiles in a fifth of a second.
+    dash: { cost: 20, range: 4.5, distance: 3, speed: 4, reach: 0.3, seconds: 0.35 } satisfies DashSettings,
   },
   // The Foundry is four floors deep; getting back up at the floor's entrance keeps a death from costing the walk down.
   respawnAt: 'sameLevel',

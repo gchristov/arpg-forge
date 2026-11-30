@@ -219,6 +219,8 @@ export type Command =
   | { type: 'swapWeapon' }
   /** Starts one of the game's hero moves by name, on an enemy if it's given. */
   | { type: 'move'; name: string; enemyId?: number }
+  /** Keeps the part worn in a full slot (`swap` false) or swaps in the one offered for it (`extensions/slots.ts`). */
+  | { type: 'choosePart'; swap: boolean }
   | { type: 'respawn' }
   | { type: 'talk'; npcId: number }
   | { type: 'open'; index: number }

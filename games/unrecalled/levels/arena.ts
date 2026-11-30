@@ -3,14 +3,17 @@ import { roomFromRows, type RoomKey } from '../rules/rooms';
 import { jumpToStep } from '../rules/shortcuts';
 import type { GameState } from '../rules/state';
 import { stepIndex } from '../rules/story-steps';
-import { carry } from '../rules/weapons';
+import { BODY_PARTS } from '../content/parts';
 import { Ground, Prop } from '../content/tiles';
+import type { LevelWrecks } from '../extensions/salvage';
+import { wear, wearNothing } from '../extensions/slots';
 import type { WaveSettings } from '../extensions/waves';
 
 /**
  * A practice arena for trying combat out, reached only at `#arena`: an open hall on the wall kit's grid, U-7 in the
- * middle with the blaster and the EMP, and a cache (S) of patch kits and Pell's chainsaw, to swap to. Machines come in waves from the places marked C,
- * each wave bigger and tougher than the last, and hunt U-7 down. No story runs here.
+ * middle with nothing but its own hands and Link, and a cache (S) of patch kits. Machines come in waves from the places
+ * marked C, each wave bigger and tougher than the last, and hunt U-7 down; U-7 wears the parts it takes from their
+ * wrecks (`extensions/slots.ts`). No story runs here.
  */
 const ROWS = [
   '#################################',
@@ -39,7 +42,7 @@ const KEY: Record<string, RoomKey> = {
   '.': {},
   C: {},
   '@': { heroStart: true },
-  S: { prop: Prop.Cache, solid: true, container: { gold: 0, healingItems: 3, weapon: 'chainsaw' } },
+  S: { prop: Prop.Cache, solid: true, container: { gold: 0, healingItems: 3 } },
   '#': { prop: Prop.Wall, frontProp: Prop.WallLow, solid: true },
   L: { prop: Prop.WallLight, solid: true, light: { radius: 3.6, intensity: 0.9, colour: 'cyan', flicker: 0.3, lean: 0.7 } },
 };
@@ -56,6 +59,17 @@ export const ARENA_WAVES: WaveSettings = {
   pause: 3, groups: 2, moreEachWave: 1, strengthEachWave: 0.1, kinds: KINDS, points: WAVE_POINTS, minHeroDistance: 6,
 };
 
+/**
+ * The parts the arena's machines leave in their wrecks, one of a kind's at random, so all four of U-7's slots can be
+ * filled within a few waves: crawlers, which come in fours, carry thrusters for its back or plating for its chest;
+ * loaders the chainsaw for its arm or the EMP for its shoulders; and sentries the blaster or the EMP.
+ */
+export const ARENA_WRECKS: LevelWrecks = {
+  crawler: { parts: ['thrusters', 'plating'], chance: 0.35 },
+  loader: { parts: ['chainsaw', 'emp'], chance: 0.7 },
+  sentry: { parts: ['blaster', 'emp'], chance: 0.6 },
+};
+
 export function buildArena(): LevelContent {
   const arena = roomFromRows({ id: ARENA, name: 'Practice Arena', subtitle: 'Machines come in waves', floor: Ground.Plate, rows: ROWS, key: KEY });
   arena.practice = true;
@@ -66,17 +80,13 @@ export function buildArena(): LevelContent {
 const ARMED = 'charged';
 
 /**
- * Readies U-7 for the arena: as far on as the story gives it the EMP, unless a step was asked for, with only the
- * weapon it starts with, whatever the story gave it on the way, and `weapon` too, in hand, if given (such as the
- * chainsaw, which is otherwise in the arena's cache).
+ * Readies U-7 for the arena: as far on as the story gives it the EMP, unless a step was asked for, so the EMP works
+ * once it's worn, and wearing parts from then on, starting bare, whatever the story gave it on the way; with the arm
+ * part `weapon` already on, if given (such as the chainsaw).
  */
 export function readyForPractice(state: GameState, weapon: string | null): void {
   if (state.quest < stepIndex(state.rules.quest, ARMED)) jumpToStep(state, stepIndex(state.rules.quest, ARMED));
-  const { hero } = state;
-  const start = state.rules.hero.startingWeapon ?? null;
-  hero.weapon = start;
-  hero.weapons = start === null ? [] : [start];
-  if (weapon === null || !state.rules.hero.weapons?.[weapon]) return;
-  carry(state, weapon);
-  for (const ls of Object.values(state.levels)) for (const c of ls.containers) if (c.weapon === weapon) delete c.weapon;
+  wearNothing(state);
+  const part = Object.keys(BODY_PARTS).find((id) => BODY_PARTS[id]!.slot === 'arm' && BODY_PARTS[id]!.weapon === weapon);
+  if (part) wear(state, BODY_PARTS, part, []);
 }

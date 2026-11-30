@@ -8,6 +8,7 @@ import { buildUpriver } from '../levels/upriver';
 import { CALM, STEP_ACTIONS } from '../extensions/calm-machines';
 import { BLAST } from '../extensions/blaster';
 import { CUT } from '../extensions/cutting';
+import { DASH } from '../extensions/dash';
 import { LINK } from '../extensions/link';
 import { SALVAGE, WRECK } from '../extensions/salvage';
 import { newUnrecalledData } from '../extensions/unrecalled-state';
@@ -38,6 +39,6 @@ export function unrecalledContent(): GameContent {
     newGame: newUnrecalledData,
     stepActions: STEP_ACTIONS,
     weaponAttacks: { cut: CUT, blast: BLAST },
-    heroMoves: { link: LINK, salvage: SALVAGE },
+    heroMoves: { link: LINK, salvage: SALVAGE, dash: DASH },
   };
 }

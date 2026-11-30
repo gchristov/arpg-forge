@@ -4,7 +4,7 @@ import { currentLevel, type GameState } from '../rules/state';
 import { arena, DT, ofType, OPEN_ROOM, run, TEST_ENEMIES, TEST_HERO, withBehaviours } from '../rules/testing';
 import { LINK, linkCommand, type LinkSettings } from './link';
 import { linkAction } from './link-target';
-import { carriesPart, SALVAGE, SALVAGE_SIGNALS, salvageCommand, salvageTarget, WRECK, type SalvageSettings } from './salvage';
+import { carriesPart, partOf, SALVAGE, SALVAGE_SIGNALS, salvageCommand, salvageTarget, WRECK, wrecks, type SalvageSettings } from './salvage';
 import { unrecalledStep, unrecalledStepWith } from '../step';
 import { newUnrecalledData } from './unrecalled-state';
 
@@ -22,8 +22,8 @@ function salvageArena(enemies: Array<{ kind: string; x: number; y: number }>): G
   );
   state.rules.enemies = {
     ...TEST_ENEMIES,
-    brute: { ...TEST_ENEMIES.brute!, speed: 0, abilities: { wreck: { part: 'claw', chance: 1 } } },
-    dummy: { ...TEST_ENEMIES.dummy!, abilities: { wreck: { part: 'claw', chance: 0 } } },
+    brute: { ...TEST_ENEMIES.brute!, speed: 0, abilities: { wreck: { parts: ['claw'], chance: 1 } } },
+    dummy: { ...TEST_ENEMIES.dummy!, abilities: { wreck: { parts: ['claw'], chance: 0 } } },
   };
   state.game = newUnrecalledData();
   return state;
@@ -97,6 +97,21 @@ describe('salvage', () => {
     expect(ofType(events, 'Signal').some((s) => s.name === SALVAGE_SIGNALS.taken)).toBe(false);
     expect(carriesPart(brute)).toBe(true);
     expect(salvageTarget(state)).toBe(brute);
+  });
+
+  it("gives the wreck's part: its kind's, or one of a level's own parts for it", () => {
+    const state = salvageArena([{ kind: 'brute', x: 8, y: 5.5 }, { kind: 'brute', x: 8, y: 7.5 }]);
+    const [first, second] = currentLevel(state).enemies;
+    kill(state, 0);
+    play(state, DT);
+    expect(partOf(state, first!)).toBe('claw');
+    kill(state, 1);
+    wrecks({ seconds: 30, most: 15 }, { testRoom: { brute: { parts: ['saw', 'thrusters'], chance: 1 } } })(state);
+    expect(['saw', 'thrusters']).toContain(partOf(state, second!));
+    const taken = play(state, 2, [salvageCommand(second!.id)]);
+    const signal = ofType(taken, 'Signal').find((s) => s.name === SALVAGE_SIGNALS.taken);
+    expect(signal?.enemyId).toBe(second!.id);
+    expect(['saw', 'thrusters']).toContain(partOf(state, second!));
   });
 
   it('finishes a broken machine before salvaging a wreck', () => {
