@@ -303,7 +303,7 @@ export class SceneRenderer {
     y: number,
     facingX: number,
     facingY: number,
-    pose: { moving: boolean; dead: boolean; flash: number; fade: number; speed?: number; channelling?: boolean; holding?: string | null },
+    pose: { moving: boolean; dead: boolean; flash: number; fade: number; speed?: number; channelling?: boolean; lean?: number; shake?: number; holding?: string | null },
   ): void {
     let figure = this.actors.get(id);
     if (!figure) {
@@ -316,7 +316,7 @@ export class SceneRenderer {
     figure.root.position.set(x, 0, y);
     if (facingX || facingY) figure.root.rotation.y = Math.atan2(facingX, facingY);
     figure.hold(pose.holding ?? null);
-    figure.pose(pose.moving, pose.dead, pose.speed, pose.channelling);
+    figure.pose(pose.moving, pose.dead, pose.speed, pose.channelling, pose.lean, pose.shake);
     figure.setLookOf(pose.flash, pose.fade);
   }
 

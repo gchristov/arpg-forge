@@ -105,20 +105,8 @@ export interface ActorLook {
   scale?: number;
   /** Tiles above the ground the model floats, for flying machines and spirits. */
   hover?: number;
-  /**
-   * How it keeps up a continuous attack, such as cutting with a chainsaw, besides its `channel` animation: how far, in
-   * radians, it leans in, and how far, in tiles, what it holds shakes each way. Neither if not given.
-   */
-  channelPose?: { lean: number; buzz: number };
   /** A light the actor carries, such as a lantern or a glowing eye, which fades as it dies. */
   light?: { colour: number; radius: number; intensity: number };
-  /**
-   * What spurts out of it while it's cut into, and gushes and puddles under it when it's killed: oil from a machine,
-   * blood from a beast.
-   */
-  spatter?: { colour: number };
-  /** The mark it leaves on the ground when it dies, such as blood or bone dust. */
-  remains?: { radius: number; colour: number; opacity: number };
   /** A model from the game's model library, scaled to `height`. */
   model?: {
     name: string;

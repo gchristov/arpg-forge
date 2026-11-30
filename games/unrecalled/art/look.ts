@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { hash2, valueNoise } from '../../../engine/core/math';
-import type { ActorLook, BuildingKit, Look, Mood, PropLook, StructureLook } from '../../../engine/render/look';
-import type { GameLook } from '../play/play-look';
+import type { ActorLook, BuildingKit, Mood, PropLook, StructureLook } from '../../../engine/render/look';
+import type { GameLook, PlayActorLook } from '../play/play-look';
 import { WEAPON_NAMES } from '../content/hero';
 import { Ground, Prop } from '../content/tiles';
 import { coreGlow } from '../extensions/core-glow';
@@ -152,7 +152,7 @@ const robot = (
   height: number,
   animations: NonNullable<ActorLook['model']>['animations'],
   scale = 1,
-): ActorLook => ({
+): PlayActorLook => ({
   colour: 0x8a8a8a, height, radius: 0.3 * scale, scale,
   // Machines bleed oil when cut into, and leave a puddle of it where they fall.
   spatter: { colour: 0x070605 },
@@ -177,7 +177,7 @@ export const dressHero = (model: THREE.Object3D, keep: (material: THREE.Material
   heroGlow.dress(model, keep);
 };
 
-const ACTORS: Record<string, ActorLook> = {
+const ACTORS: Record<string, PlayActorLook> = {
   hero: {
     colour: 0x9a8a70, height: 1.2, radius: 0.24, seenThrough: 0x8ae8ff,
     // Leaning into a cut, the chainsaw buzzing in its hands.

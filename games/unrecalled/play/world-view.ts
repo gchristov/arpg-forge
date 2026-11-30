@@ -308,15 +308,16 @@ export class WorldView {
     const y = lerp(actor.prevY, actor.y, alpha);
     // How fast it actually moved in the last step: wandering, backing away and chasing all differ.
     const speed = Math.hypot(actor.x - actor.prevX, actor.y - actor.prevY) / this.stepSeconds;
+    const { light, channelPose } = this.look.actor(actor.kind);
+    const channelling = actor === this.state.hero && this.state.hero.engagedId !== null;
     this.renderer.setActor(
       String(actor.id), actor.kind, x, y, actor.facingX, actor.facingY,
       {
         moving: actor.moving, dead: Boolean(actor.dead), flash: (this.flashes.get(actor.id) ?? 0) > 0 ? 1 : 0, fade, speed,
-        channelling: actor === this.state.hero && this.state.hero.engagedId !== null,
+        channelling, lean: channelPose?.lean ?? 0, shake: channelPose?.buzz ?? 0,
         holding: actor === this.state.hero ? this.state.hero.weapon : null,
       },
     );
-    const light = this.look.actor(actor.kind).light;
     if (light && fade > 0) this.renderer.glow(x, y, light.radius, light.colour, light.intensity * fade);
   }
 

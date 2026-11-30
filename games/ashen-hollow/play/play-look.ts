@@ -1,4 +1,4 @@
-import type { Look } from '../../../engine/render/look';
+import type { ActorLook, Look } from '../../../engine/render/look';
 
 /** A burst: the flash it makes, and the scorch it leaves on the ground, if any. */
 export interface BurstLook {
@@ -27,5 +27,21 @@ export interface PlayLook {
   slam: BurstLook;
 }
 
+/** What the game's play draws of an actor on top of the engine's look of it. */
+export interface PlayActorLook extends ActorLook {
+  /**
+   * What spurts out of it while it's cut into, and gushes and puddles under it when it's killed: oil from a machine,
+   * blood from a beast.
+   */
+  spatter?: { colour: number };
+  /** The mark it leaves on the ground when it dies, such as blood or bone dust. */
+  remains?: { radius: number; colour: number; opacity: number };
+  /**
+   * How it keeps up a continuous attack, such as cutting with a chainsaw, besides its `channel` animation: how far, in
+   * radians, it leans in, and how far, in tiles, what it holds shakes each way. Neither if not given.
+   */
+  channelPose?: { lean: number; buzz: number };
+}
+
 /** The game's look: the engine's, and what its play draws. */
-export type GameLook = Look & { play: PlayLook };
+export type GameLook = Omit<Look, 'actor'> & { play: PlayLook; actor(kind: string): PlayActorLook };
