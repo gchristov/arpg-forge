@@ -19,11 +19,11 @@ import { playDistances, shadeArea, shadeAt } from './shade-map';
 import { Spatter } from './spatter';
 import { WaterSurface } from './water';
 import { isWallTile, kitPartitions, kitWalls, wallFaces, wallPanels, type KitCorner, type KitOpening } from './wall-panels';
-import { heroLightOf, LANTERN } from './hero-light';
+import { viewerLightOf, LANTERN } from './viewer-light';
 
 /** On-screen width of one tile at zoom 1. */
 const TILE_PIXELS = 64;
-/** The hero sits a little below the centre of the screen, so more of what's ahead is visible. */
+/** The viewer sits a little below the centre of the screen, so more of what's ahead is visible. */
 const HERO_SCREEN_OFFSET_PX = 24;
 const CAMERA_FOLLOW_RATE = 7;
 const ORTHOGRAPHIC_DISTANCE = 60;
@@ -58,10 +58,10 @@ export class SceneRenderer {
   private readonly ambient = new THREE.AmbientLight();
   private readonly fill = new THREE.HemisphereLight();
   private readonly moon = new THREE.DirectionalLight();
-  private readonly heroLight = new THREE.PointLight(LANTERN.colour, LANTERN.intensity, 6, 1);
-  private heroLightHeight = LANTERN.height;
-  private heroLightIntensity = LANTERN.intensity;
-  private heroLightShare = 1;
+  private readonly viewerLight = new THREE.PointLight(LANTERN.colour, LANTERN.intensity, 6, 1);
+  private viewerLightHeight = LANTERN.height;
+  private viewerLightIntensity = LANTERN.intensity;
+  private viewerLightShare = 1;
   private readonly lightMap = new LightMap();
   private readonly glowColour = new THREE.Color();
   /** Kit corner pieces split into their arms, by model name, split once and kept for every level. */
@@ -97,7 +97,7 @@ export class SceneRenderer {
   private mood: Mood | null = null;
   private mist: Mist | null = null;
   private water: WaterSurface | null = null;
-  /** The level's darkness: by distance from the playable world (`base`), times what the hero has found. */
+  /** The level's darkness: by distance from the playable world (`base`), times what the viewer has found. */
   private shade: {
     values: Float32Array; base: Float32Array | null; x0: number; y0: number; width: number; depth: number; mapWidth: number; mapHeight: number;
   } | null = null;
@@ -124,7 +124,7 @@ export class SceneRenderer {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.scene.add(this.ambient, this.fill, this.moon, this.moon.target, this.heroLight, this.levelGroup);
+    this.scene.add(this.ambient, this.fill, this.moon, this.moon.target, this.viewerLight, this.levelGroup);
     this.moon.castShadow = true;
     this.moon.shadow.mapSize.set(2048, 2048);
     const s = this.moon.shadow.camera;
@@ -205,12 +205,12 @@ export class SceneRenderer {
       this.moon.color.set(mood.moon.colour);
       this.moon.intensity = mood.moon.intensity;
     }
-    const heroLight = heroLightOf(mood);
-    this.heroLight.color.set(heroLight.colour);
-    this.heroLightIntensity = heroLight.intensity;
-    this.heroLight.intensity = heroLight.intensity * this.heroLightShare;
-    this.heroLight.distance = heroLight.distance;
-    this.heroLightHeight = heroLight.height;
+    const viewerLight = viewerLightOf(mood);
+    this.viewerLight.color.set(viewerLight.colour);
+    this.viewerLightIntensity = viewerLight.intensity;
+    this.viewerLight.intensity = viewerLight.intensity * this.viewerLightShare;
+    this.viewerLight.distance = viewerLight.distance;
+    this.viewerLightHeight = viewerLight.height;
     this.fill.visible = Boolean(mood.fill);
     if (mood.fill) {
       this.fill.color.set(mood.fill.sky);
@@ -303,7 +303,7 @@ export class SceneRenderer {
     y: number,
     facingX: number,
     facingY: number,
-    pose: { moving: boolean; dead: boolean; flash: number; fade: number; speed?: number; channelling?: boolean; armed?: string | null },
+    pose: { moving: boolean; dead: boolean; flash: number; fade: number; speed?: number; channelling?: boolean; holding?: string | null },
   ): void {
     let figure = this.actors.get(id);
     if (!figure) {
@@ -315,7 +315,7 @@ export class SceneRenderer {
     figure.seen = this.frame;
     figure.root.position.set(x, 0, y);
     if (facingX || facingY) figure.root.rotation.y = Math.atan2(facingX, facingY);
-    figure.arm(pose.armed ?? null);
+    figure.hold(pose.holding ?? null);
     figure.pose(pose.moving, pose.dead, pose.speed, pose.channelling);
     figure.setLookOf(pose.flash, pose.fade);
   }
@@ -400,17 +400,17 @@ export class SceneRenderer {
   }
 
   /**
-   * Dims the light the hero carries to `share` (0, out, to 1) of the mood's brightness, for a game whose hero's light
+   * Dims the light the viewer carries to `share` (0, out, to 1) of the mood's brightness, for a game whose viewer's light
    * changes with them, such as one that goes out when they fall.
    */
-  dimHeroLight(share: number): void {
-    this.heroLightShare = share;
-    this.heroLight.intensity = this.heroLightIntensity * share;
+  dimViewerLight(share: number): void {
+    this.viewerLightShare = share;
+    this.viewerLight.intensity = this.viewerLightIntensity * share;
   }
 
-  /** Moves the light the hero carries to where they stand. */
-  lightHero(x: number, y: number): void {
-    this.heroLight.position.set(x, this.heroLightHeight, y);
+  /** Moves the light the viewer carries to where they stand. */
+  lightViewer(x: number, y: number): void {
+    this.viewerLight.position.set(x, this.viewerLightHeight, y);
     this.lightMap.setHero(x, y);
   }
 
@@ -545,7 +545,7 @@ export class SceneRenderer {
   }
 
   /**
-   * Darkens what the hero hasn't found yet: `shown` says how far each of the level's tiles has been revealed, from 0
+   * Darkens what the viewer hasn't found yet: `shown` says how far each of the level's tiles has been revealed, from 0
    * to 1. Past the map's edges, the surroundings' own darkness holds.
    */
   setExplored(shown: Float32Array): void {
@@ -620,7 +620,7 @@ export class SceneRenderer {
     if (!look || !panel) return null;
     const kinds = new Set(look.props);
     if (look.kit) return { meshes: this.buildKitWalls(level, look, look.kit, panel, kinds), kinds };
-    // Cut away round the hero, front walls stand full height like back walls; otherwise they're drawn low.
+    // Cut away round the viewer, front walls stand full height like back walls; otherwise they're drawn low.
     const front = look.cutaway ? panel : look.front && this.models.get(look.front.name);
     this.lightMap.setCutaway(look.cutaway?.radius ?? null, { x: this.viewDirection.x, y: this.viewDirection.z }, look.cutaway?.opacity);
     const backs: THREE.Matrix4[] = [];
@@ -648,7 +648,7 @@ export class SceneRenderer {
     return { meshes, kinds };
   }
 
-  /** Walls between the room and the camera: full panels cut away round the hero, or the look's low piece. */
+  /** Walls between the room and the camera: full panels cut away round the viewer, or the look's low piece. */
   private frontWalls(look: WallLook, front: ModelTemplate, fronts: THREE.Matrix4[]): THREE.InstancedMesh[] {
     if (!look.cutaway) return instancedModel(front, panelFit(front, look.span, look.front!.height), fronts);
     const meshes = instancedModel(front, panelFit(front, look.span), fronts);
@@ -672,7 +672,7 @@ export class SceneRenderer {
   /**
    * Walls from a modular kit, each piece in the kit's own frame: a straight panel's face stands on the edge of its
    * 4-unit cell, and a corner piece is an L across one cell, so the pieces meet as the kit was made to. Walls between the
-   * room and the camera face the room like the rest; with a cutaway they turn see-through round the hero.
+   * room and the camera face the room like the rest; with a cutaway they turn see-through round the viewer.
    */
   private buildKitWalls(level: Level, look: WallLook, kit: NonNullable<WallLook['kit']>, panel: ModelTemplate, kinds: ReadonlySet<number>): THREE.InstancedMesh[] {
     const { map } = level;
@@ -731,7 +731,7 @@ export class SceneRenderer {
     const isPartition = (tx: number, ty: number) => partitionKinds.has(map.prop[tileIndex(map, tx, ty)]!);
     const inner = kitPartitions(map, isPartition, isWall, look.span);
     const doorways = openings.filter((o) => level.portals.some((p) => p.tx === o.tx && p.ty === o.ty));
-    // A doorway in a front wall cuts away with it, rather than standing alone round the hero.
+    // A doorway in a front wall cuts away with it, rather than standing alone round the viewer.
     const inFront = (o: KitOpening) => o.facing.x < 0 || o.facing.y < 0;
     return [
       ...meshes,

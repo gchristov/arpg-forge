@@ -1,6 +1,6 @@
 import { clamp, hash2 } from '../../../engine/core/math';
 import type { Surroundings } from '../../../engine/render/look';
-import type { Level } from '../../../engine/world/level';
+import type { Level } from '../rules/level';
 import { Ground, Prop } from '../content/tiles';
 import { FOUNDRY_SIDE } from '../levels/rustbelt';
 

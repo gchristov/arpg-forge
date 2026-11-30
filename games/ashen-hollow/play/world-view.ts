@@ -1,6 +1,7 @@
 import { lerp } from '../../../engine/core/math';
-import type { Look } from '../../../engine/render/look';
+import type { GameLook } from './play-look';
 import { PX } from '../../../engine/render/pixel';
+import type { GroundCircleView } from '../../../engine/render/effects';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { questGoal, type QuestGoal } from '../rules/quest-goal';
 import { currentLevel, type Actor, type GameState, type SimEvent } from '../rules/state';
@@ -75,19 +76,21 @@ export class WorldView {
   private readonly goalPoint = { x: 0, y: 0 };
   /** The goal as last worked out, kept until the quest or level changes; an actor goal follows the actor. */
   private goal: { quest: number; levelId: string; at: QuestGoal | null } | null = null;
+  private readonly circles: GroundCircleView[] = [];
   private readonly guideColours: { arrow: string; name: string } | null;
 
   constructor(
     private readonly state: GameState,
     private readonly renderer: SceneRenderer,
-    private readonly look: Look,
+    private readonly look: GameLook,
     private readonly labels: WorldLabels,
     private readonly fade: ScreenFade,
     private readonly project: Project,
     private readonly marksOf: LevelMarks,
   ) {
-    const { guide } = look.effects;
-    this.guideColours = guide ? { arrow: cssColour(guide.arrow), name: cssColour(guide.name) } : null;
+    const { guide } = look.play;
+    const { arrow } = look.effects;
+    this.guideColours = guide && arrow !== undefined ? { arrow: cssColour(arrow), name: cssColour(guide.name) } : null;
   }
 
   /** Body size of an actor kind relative to an ordinary one. */
@@ -104,21 +107,21 @@ export class WorldView {
     const walls = this.blocksSight();
     renderer.spatter.clear((tx, ty) => !walls(tx, ty));
     renderer.follow(state.hero.x, state.hero.y, 0, true);
-    renderer.lightHero(state.hero.x, state.hero.y);
+    renderer.lightViewer(state.hero.x, state.hero.y);
     // Drawn afresh, the level shows everything until it's told again what's been found.
     this.exploredLevel = '';
   }
 
   react(events: SimEvent[]): void {
     const { renderer, state, look } = this;
-    const { effects } = look;
+    const { play } = look;
     for (const e of events) {
       switch (e.type) {
         case 'WalkTargetSet':
-          renderer.showMarker(e.x, e.y, effects.walkMarker);
+          renderer.showMarker(e.x, e.y, play.walkMarker);
           break;
         case 'TargetSet':
-          renderer.showMarker(e.x, e.y, effects.targetMarker);
+          renderer.showMarker(e.x, e.y, play.targetMarker);
           break;
         case 'TransitionStarted':
           this.fade.toBlack();
@@ -153,20 +156,20 @@ export class WorldView {
           break;
         }
         case 'Exploded':
-          if (effects.explosion.scorch !== undefined) renderer.effects.decal(e.x, e.y, 0.8, effects.explosion.scorch, 0.7, 12);
+          if (play.explosion.scorch !== undefined) renderer.effects.decal(e.x, e.y, 0.8, play.explosion.scorch, 0.7, 12);
           renderer.shake(0.22);
-          if (effects.lightning === undefined) renderer.effects.flash(e.x, e.y, e.radius, effects.explosion.flash, 0.35);
+          if (play.lightning === undefined) renderer.effects.flash(e.x, e.y, e.radius, play.explosion.flash, 0.35);
           else {
-            renderer.effects.dome(e.x, e.y, e.radius, effects.lightning, DOME_SECONDS);
-            this.lightningBurst(e.x, e.y, e.radius, events, effects.lightning);
+            renderer.effects.dome(e.x, e.y, e.radius, play.lightning, DOME_SECONDS);
+            this.lightningBurst(e.x, e.y, e.radius, events, play.lightning);
           }
           break;
         case 'SlamWarned':
           renderer.playActor(String(e.enemyId), 'cast', 1.0);
           break;
         case 'SlamLanded':
-          if (effects.slam.scorch !== undefined) renderer.effects.decal(e.x, e.y, e.radius, effects.slam.scorch, 0.7, 8);
-          renderer.effects.flash(e.x, e.y, e.radius, effects.slam.flash, 0.5);
+          if (play.slam.scorch !== undefined) renderer.effects.decal(e.x, e.y, e.radius, play.slam.scorch, 0.7, 8);
+          renderer.effects.flash(e.x, e.y, e.radius, play.slam.flash, 0.5);
           renderer.shake(0.45);
           break;
       }
@@ -212,22 +215,22 @@ export class WorldView {
     }
     labels.endBars();
     for (const p of state.projectiles) {
-      if (p.kind === 'skill') renderer.glow(lerp(p.prevX, p.x, alpha), lerp(p.prevY, p.y, alpha), 2.6, look.effects.skillLight, 0.9);
+      if (p.kind === 'skill') renderer.glow(lerp(p.prevX, p.x, alpha), lerp(p.prevY, p.y, alpha), 2.6, look.play.skillLight, 0.9);
     }
-    for (const t of state.telegraphs) renderer.glow(t.x, t.y, t.radius + 0.6, look.effects.telegraphLight, 0.6);
-    const { sealedLight } = look.effects;
+    for (const t of state.telegraphs) renderer.glow(t.x, t.y, t.radius + 0.6, look.play.telegraphLight, 0.6);
+    const { sealedLight } = look.play;
     if (sealedLight !== undefined && ls.enemies.some((e) => !e.dead)) {
       for (const p of ls.level.portals) if (p.sealed) renderer.glow(p.tx + 0.5, p.ty + 0.5, 2.4, sealedLight, 1);
     }
     for (const e of ls.enemies) {
       if (!e.dead && state.rules.enemies[e.kind]?.boss) {
-        renderer.glow(lerp(e.prevX, e.x, alpha), lerp(e.prevY, e.y, alpha), 2.2, look.effects.bossLight, 0.6 * this.sight.of(e.id));
+        renderer.glow(lerp(e.prevX, e.x, alpha), lerp(e.prevY, e.y, alpha), 2.2, look.play.bossLight, 0.6 * this.sight.of(e.id));
       }
     }
     renderer.showLevelMarks(this.marksOf(state));
-    if (look.effects.lightning !== undefined) this.crackleProjectiles(alpha, look.effects.lightning);
+    if (look.play.lightning !== undefined) this.crackleProjectiles(alpha, look.play.lightning);
     renderer.effects.showProjectiles(state.projectiles, alpha);
-    renderer.effects.showTelegraphs(state.telegraphs);
+    renderer.effects.showGroundCircles(this.warningCircles());
     renderer.effects.showItems(ls.items, performance.now() / 1000);
     this.showGuide(alpha, frameSeconds);
   }
@@ -273,7 +276,7 @@ export class WorldView {
     for (const item of ls.items) {
       if (item.kind !== 'weapon') continue;
       mark(item.x, item.y, WEAPON_MARK_HEIGHT, goal?.actorId === undefined && goal?.x === item.x && goal?.y === item.y);
-      labels.tag(this.project, item.x, item.y, WEAPON_NAME_HEIGHT, look.weaponName?.(item.weapon!) ?? item.weapon!, colours.name, 13);
+      labels.tag(this.project, item.x, item.y, WEAPON_NAME_HEIGHT, look.play.weaponName?.(item.weapon!) ?? item.weapon!, colours.name, 13);
     }
     labels.endTags();
     const enemy = goal?.actorId === undefined ? undefined : ls.enemies.find((e) => e.id === goal.actorId);
@@ -326,7 +329,7 @@ export class WorldView {
       {
         moving: actor.moving, dead: Boolean(actor.dead), flash: (this.flashes.get(actor.id) ?? 0) > 0 ? 1 : 0, fade, speed,
         channelling: actor === this.state.hero && this.state.hero.engagedId !== null,
-        armed: actor === this.state.hero ? this.state.hero.weapon : null,
+        holding: actor === this.state.hero ? this.state.hero.weapon : null,
       },
     );
     const light = this.look.actor(actor.kind).light;
@@ -433,6 +436,23 @@ export class WorldView {
     }
   }
 
+  /** The warning circles of attacks about to land, darkening as the moment they land gets closer. */
+  private warningCircles(): readonly GroundCircleView[] {
+    const { telegraphs } = this.state;
+    const circles = this.circles;
+    while (circles.length < telegraphs.length) circles.push({ x: 0, y: 0, radius: 0, opacity: 0 });
+    circles.length = telegraphs.length;
+    for (let i = 0; i < telegraphs.length; i++) {
+      const t = telegraphs[i]!;
+      const c = circles[i]!;
+      c.x = t.x;
+      c.y = t.y;
+      c.radius = t.radius;
+      c.opacity = 0.15 + 0.4 * Math.min(1, t.elapsed / t.delay);
+    }
+    return circles;
+  }
+
   /** Starts an enemy's attack animation as its wind-up begins, timed so the blow lands as the attack does. */
   private animateWindUps(): void {
     const { state } = this;
@@ -455,7 +475,7 @@ export class WorldView {
       const height = look.wallHeight + look.roofHeight + 22 * PX;
       const vx = (0.05 + Math.random() * 0.2) * 0.7;
       const vy = -(0.05 + Math.random() * 0.2) * 0.7;
-      this.renderer.effects.smoke(s.chimney.tx + 0.5, s.chimney.ty + 0.5, height, vx, vy, (10 + Math.random() * 8) * PX, this.look.effects.smoke, 3.5);
+      this.renderer.effects.smoke(s.chimney.tx + 0.5, s.chimney.ty + 0.5, height, vx, vy, (10 + Math.random() * 8) * PX, this.look.play.smoke, 3.5);
     }
   }
 }

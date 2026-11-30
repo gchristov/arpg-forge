@@ -279,7 +279,7 @@ describe('ActorFigure seen through', () => {
     expect(meshesOf(boxFigure())).toHaveLength(1);
   });
 
-  it('draws no outline where the weapon it picks up hides it, as the weapon is its own', () => {
+  it('draws no outline where a prop it picks up hides it, as the prop is its own', () => {
     const scene = new THREE.Group();
     const hand = new THREE.Object3D();
     hand.name = 'hand';
@@ -297,10 +297,10 @@ describe('ActorFigure seen through', () => {
       colour: 0, height: 1, radius: 0.3, seenThrough: 0x88ccff,
       model: {
         name: 'actor', animations: { idle: 'Idle' },
-        armed: { saw: { weapon: { name: 'saw', bone: 'hand', length: 0.6, turn: [0, 0, 0] } } },
+        holding: { saw: { held: { name: 'saw', bone: 'hand', length: 0.6, turn: [0, 0, 0] } } },
       },
     }, library);
-    f.arm('saw');
+    f.hold('saw');
     const held = f.root.getObjectByName('hand')!.children[0]!;
     const materials: THREE.Material[] = [];
     held.traverse((o) => o instanceof THREE.Mesh && materials.push(o.material as THREE.Material));
@@ -327,29 +327,29 @@ describe('ActorFigure channelling', () => {
   });
 });
 
-describe('ActorFigure armed', () => {
-  it('swaps to a weapon\'s own animations when armed with it, and back when disarmed', () => {
+describe('ActorFigure holding', () => {
+  it('swaps to the animations for what it holds, and back when it lets go', () => {
     const f = figure({
       colour: 0, height: 1, radius: 0.3,
       model: {
         name: 'm', animations: { idle: 'Idle', move: 'Run', attack: 'Attack', hit: 'Hit', death: 'Death' },
-        armed: { saw: { animations: { idle: 'Cut' } } },
+        holding: { saw: { animations: { idle: 'Cut' } } },
       },
     });
     f.pose(false, false);
     run(f, 0.5);
     expect(f.activeAnimations()).toEqual(['Idle']);
-    f.arm('saw');
+    f.hold('saw');
     run(f, 0.5);
     expect(f.activeAnimations()).toEqual(['Cut']);
-    f.arm(null);
+    f.hold(null);
     run(f, 0.5);
     expect(f.activeAnimations()).toEqual(['Idle']);
   });
 });
 
-describe('ActorFigure weapon', () => {
-  it('fits a weapon made for another hand into the named bone, sized in tiles whatever the bones\' scale', () => {
+describe('ActorFigure held prop', () => {
+  it('fits a prop made for another hand into the named bone, sized in tiles whatever the bones\' scale', () => {
     // An actor model twice its height in its own units, with a hand bone scaled up a hundredfold, as converted models are.
     const scene = new THREE.Group();
     const hand = new THREE.Object3D();
@@ -358,14 +358,14 @@ describe('ActorFigure weapon', () => {
     scene.add(hand, new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1).translate(0, 1, 0)));
     const actor: ModelTemplate = { scene, animations: [new THREE.AnimationClip('Idle', 1, [])], height: 2 };
     const saw = new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(4, 1, 1)));
-    const weapon: ModelTemplate = { scene: saw, animations: [], height: 1 };
+    const prop: ModelTemplate = { scene: saw, animations: [], height: 1 };
     const library = {
-      get: (name: string) => (name === 'saw' ? weapon : actor),
+      get: (name: string) => (name === 'saw' ? prop : actor),
       instantiate: (name: string) => (name === 'saw' ? saw.clone() : scene.clone()),
     } as unknown as ModelLibrary;
     const f = new ActorFigure({
       colour: 0, height: 1, radius: 0.3,
-      model: { name: 'actor', animations: { idle: 'Idle' }, weapon: { name: 'saw', bone: 'Fist.R', length: 0.6, turn: [0, Math.PI, 0] } },
+      model: { name: 'actor', animations: { idle: 'Idle' }, held: { name: 'saw', bone: 'Fist.R', length: 0.6, turn: [0, Math.PI, 0] } },
     }, library);
     f.root.updateMatrixWorld(true);
     const held = f.root.getObjectByName('FistR')!.children[0]!;

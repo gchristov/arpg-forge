@@ -17,19 +17,10 @@ export interface LevelLight {
   pulse?: boolean;
 }
 
-/**
- * Stepping onto the tile leads to another level. Arriving the other way, through this portal, puts you at the
- * tile's centre plus `stepOut`, just clear of the doorway.
- */
-export interface Portal {
+/** A doorway on the map, drawn as an opening; where it leads and when it opens are the game's. */
+export interface Doorway {
   tx: number;
   ty: number;
-  to: string;
-  stepOut: Vec2;
-  /** Shut while any enemy on its level is still standing, so the way on has to be fought for. */
-  sealed?: boolean;
-  /** Locked until the quest reaches this step, by name, so the way on waits for the story. */
-  lockedUntilStep?: string;
 }
 
 /** A block of a building, `floors` storeys tall, over `width` by `depth` tiles from `x`, `y`. */
@@ -65,7 +56,7 @@ export interface Level {
   outdoor: boolean;
   map: TileMap;
   start: Vec2;
-  portals: Portal[];
+  portals: Doorway[];
   lights: LevelLight[];
   structures: Structure[];
   /** The building it's a floor of, by name, for what a building's floors share, such as a game's alarm. */

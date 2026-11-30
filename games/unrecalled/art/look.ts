@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { hash2, valueNoise } from '../../../engine/core/math';
 import type { ActorLook, BuildingKit, Look, Mood, PropLook, StructureLook } from '../../../engine/render/look';
+import type { GameLook } from '../play/play-look';
 import { WEAPON_NAMES } from '../content/hero';
 import { Ground, Prop } from '../content/tiles';
 import { coreGlow } from '../extensions/core-glow';
@@ -24,7 +25,7 @@ export const BROKEN_SPARK_COLOUR = 0xffa040;
  */
 const PLAIN_LIGHT: Mood = {
   background: 0x22262c, ambient: 0x000000, ambientIntensity: 0, reflections: 1,
-  heroLightRadius: 1.6, heroLight: { colour: CORE_COLOUR, height: 0.8, intensity: 1 },
+  viewerLightRadius: 1.6, viewerLight: { colour: CORE_COLOUR, height: 0.8, intensity: 1 },
   moon: { colour: 0xffffff, intensity: 2.2 },
   fill: { sky: 0xdfe7ee, ground: 0x3a3f46, intensity: 0.8 },
 };
@@ -184,14 +185,14 @@ const ACTORS: Record<string, ActorLook> = {
     model: {
       name: 'hero',
       animations: { idle: 'Idle', move: 'Run', attack: 'Punch', cast: 'Shoot_OneHanded', hit: 'RecieveHit', death: 'Death' },
-      armed: {
+      holding: {
         // Built into its hand: it holds one arm out at the machine while it shoots, and strikes bare-handed (`blast-effects.ts`).
         blaster: { animations: { channel: 'AimOneHanded' } },
         // At rest the chainsaw hangs at U-7's side; it's held out ahead in both hands while cutting, and
         // revved with a jab at thin air.
         chainsaw: {
           // Moved so its rear handle, not the middle of its body, sits in the palm.
-          weapon: {
+          held: {
             name: 'chainsaw', bone: 'hand_r', length: 0.65, turn: [0, Math.PI / 2, Math.PI / 2], offset: [0, 0.17, -0.026],
           },
           animations: { idle: 'IdleLoop', attack: 'PunchCross', channel: 'PistolIdle' },
@@ -227,19 +228,22 @@ export const SCANNER_EYES: Readonly<Record<string, number>> = { loader: 0.75, se
 /** The colour of their scanning beams. */
 export const SCAN_COLOUR = 0xff3a2a;
 
-export const unrecalledLook: Look = {
+export const unrecalledLook: GameLook = {
   // Close to the action, looking steeply down so the ground fills the screen, with mild perspective for depth.
   // Held upright, a phone is narrow, so the camera stands further back to show what U-7 can shoot either side of it.
   camera: { pitch: 50, fieldOfView: 32, closeness: 2.2, portrait: { closeness: 1.65 } },
   effects: {
-    skill: 0x8ae8ff, shot: 0xffd070, telegraph: 0xff7a3a, items: { gold: 0xd8c070, healingItem: 0x50d070, weapon: 0xe0782a },
+    projectiles: { skill: { shape: 'orb', colour: 0x8ae8ff }, shot: { shape: 'bolt', colour: 0xffd070 } },
+    groundCircle: 0xff7a3a, items: { gold: 0xd8c070, healingItem: 0x50d070, weapon: 0xe0782a }, arrow: 0xffb050,
+  },
+  play: {
     walkMarker: 0x9ad8e8, targetMarker: 0xff7a3a,
-    guide: { arrow: 0xffb050, name: 0xd8e4e8 },
+    guide: { name: 0xd8e4e8 },
     skillLight: 0x6ad8ff, telegraphLight: 0xff7a3a, bossLight: 0xff9a50, lightning: 0x5ac8ff,
     smoke: 0x5a5e66,
     explosion: { flash: 0x8ae8ff },
     slam: { flash: 0xffa050, scorch: 0x201008 },
-  },
+    },
   mood: (levelId) => (FLOOR_STYLES[levelId]?.plate ? ON_METAL : PLAIN_LIGHT),
   groundColour(kind, tx, ty) {
     const n = valueNoise(tx * 0.25, ty * 0.25);
@@ -270,7 +274,6 @@ export const unrecalledLook: Look = {
   },
   floorModel: (kind, levelId) => (kind === Ground.Plate ? styleOf(levelId).plate : null),
   prop: (kind) => PROPS[kind] ?? null,
-  weaponName: (weapon) => WEAPON_NAMES[weapon]?.name ?? weapon,
   walls: (levelId) => ({
     props: [Prop.Wall, Prop.WallLow, Prop.WallLight, Prop.WallAlarm], panel: styleOf(levelId).panel, span: 3, front: { name: 'wall-front', height: 0.3 },
     // Every doorway gets the kit's frame, so the ways in and out are clear.

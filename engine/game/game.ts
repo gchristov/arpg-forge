@@ -52,7 +52,7 @@ export interface Play<C, E extends { type: string }, H> {
   tap(x: number, y: number): C | null;
   /** The ground point a pointer held at this screen point keeps the player going to, or null. */
   held(screen: Vec2 | null): Vec2 | null;
-  /** A line for the `?debug` overlay, such as how many enemies are about. */
+  /** A line for the `?debug` overlay, such as how many of something there are. */
   debugNote?(): string;
 }
 
@@ -187,7 +187,7 @@ export class Game<P extends AnyPlay> {
     const viewer = play.viewer(alpha, this.viewerAt);
     renderer.follow(this.cameraFocus?.x ?? viewer.x, this.cameraFocus?.y ?? viewer.y, frameSeconds, this.cutting);
     this.cutting = false;
-    renderer.lightHero(viewer.x, viewer.y);
+    renderer.lightViewer(viewer.x, viewer.y);
     renderer.render(now / 1000, frameSeconds);
     this.labels.update(this.project, frameSeconds);
     play.afterFrame();

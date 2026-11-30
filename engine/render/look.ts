@@ -80,8 +80,8 @@ export interface ActorAnimations {
   death?: string;
 }
 
-/** A weapon fitted into a hand it wasn't made for. */
-export interface HeldWeapon {
+/** A model fitted into a hand it wasn't made for, such as something carried. */
+export interface HeldProp {
   /** A model from the game's model library. */
   name: string;
   /** The bone that holds it, by its name in the model file. */
@@ -107,7 +107,7 @@ export interface ActorLook {
   hover?: number;
   /**
    * How it keeps up a continuous attack, such as cutting with a chainsaw, besides its `channel` animation: how far, in
-   * radians, it leans in, and how far, in tiles, a held weapon shakes each way. Neither if not given.
+   * radians, it leans in, and how far, in tiles, what it holds shakes each way. Neither if not given.
    */
   channelPose?: { lean: number; buzz: number };
   /** A light the actor carries, such as a lantern or a glowing eye, which fades as it dies. */
@@ -117,7 +117,7 @@ export interface ActorLook {
    * blood from a beast.
    */
   spatter?: { colour: number };
-  /** The mark a killed enemy leaves on the ground, such as blood or bone dust. */
+  /** The mark it leaves on the ground when it dies, such as blood or bone dust. */
   remains?: { radius: number; colour: number; opacity: number };
   /** A model from the game's model library, scaled to `height`. */
   model?: {
@@ -131,15 +131,15 @@ export interface ActorLook {
      */
     dress?: (model: THREE.Object3D, keep: (material: THREE.Material) => void) => void;
     /**
-     * A separate weapon model held in the right hand: by name, one made to sit on a `handslot.r` bone as it is, or a
-     * `HeldWeapon` fitted to another bone.
+     * A separate model held in the right hand: by name, one made to sit on a `handslot.r` bone as it is, or a
+     * `HeldProp` fitted to another bone.
      */
-    weapon?: string | HeldWeapon;
+    held?: string | HeldProp;
     /**
-     * How it looks holding each weapon the rules can give it, by weapon id: the model in hand, in place of `weapon`,
-     * and the animations that change.
+     * How it looks holding each thing the game can put in its hand, by the game's name for it: the model in hand, in
+     * place of `held`, and the animations that change.
      */
-    armed?: Record<string, { weapon?: string | HeldWeapon; animations?: Partial<ActorAnimations> }>;
+    holding?: Record<string, { held?: string | HeldProp; animations?: Partial<ActorAnimations> }>;
     /**
      * Plays the move animation faster or slower to match how fast the actor moves, so its feet stay planted. Leave
      * it off for animations meant to play at their own pace whatever the speed.
@@ -167,13 +167,13 @@ export interface Mood {
   spills?: { roughness: number; reflectivity: number };
   /** A directional light that casts shadows, for outdoor levels. */
   moon?: { colour: number; intensity: number };
-  /** The light the hero carries, so the area around them is always visible. */
-  heroLightRadius: number;
+  /** The light the viewer carries, so the area around them is always visible. */
+  viewerLightRadius: number;
   /**
-   * What the hero's light is like: its colour, how high above the ground it's carried, in tiles, and how bright. A warm
+   * What the viewer's light is like: its colour, how high above the ground it's carried, in tiles, and how bright. A warm
    * white lantern at head height if not given.
    */
-  heroLight?: { colour: number; height: number; intensity: number };
+  viewerLight?: { colour: number; height: number; intensity: number };
   /** Soft light from above and below that keeps figures readable in the dark without lighting the ground much. */
   fill?: { sky: number; ground: number; intensity: number };
   /**
@@ -184,8 +184,8 @@ export interface Mood {
   /** Mist drifting low over the ground, for weather outdoors. */
   mist?: MistLook;
   /**
-   * How far the hero sees, in tiles, when nothing stands between them. With it, the level stays dark until the hero
-   * finds it, and an enemy shows only while it stands on ground the hero has found. Without it, everything shows.
+   * How far the viewer sees, in tiles, when nothing stands between them. With it, the level stays dark until the viewer
+   * finds it, and the game can hide what stands on ground not yet found. Without it, everything shows.
    */
   sightRange?: number;
   /** Moving water drawn over the ground of one kind, such as a river. */
@@ -237,8 +237,8 @@ export interface WallLook {
    */
   fixtures?: WallFixture[];
   /**
-   * Walls between the room and the camera stand full height, like back walls, and turn see-through round the hero
-   * within `radius` tiles, instead of being drawn low; the hero is never hidden behind one.
+   * Walls between the room and the camera stand full height, like back walls, and turn see-through round the viewer
+   * within `radius` tiles, instead of being drawn low; the viewer is never hidden behind one.
    */
   cutaway?: {
     radius: number;
@@ -277,44 +277,22 @@ export interface WallFixture {
   tilt?: number;
 }
 
-/** A burst: the flash it makes, and the scorch it leaves on the ground, if any. */
-export interface BurstLook {
-  flash: number;
-  scorch?: number;
+/** How a kind of projectile is drawn: a glowing `orb`, or a thin `bolt` along the way it flies. */
+export interface ProjectileLook {
+  shape: 'orb' | 'bolt';
+  colour: number;
 }
 
-/** Colours of combat effects and markers. */
+/** What the engine's pooled effects look like. */
 export interface EffectsLook {
-  /** The hero's skill projectiles, and enemies' shots. */
-  skill: number;
-  shot: number;
-  telegraph: number;
+  /** Each kind of projectile the game shows, by its own name for the kind. */
+  projectiles: Record<string, ProjectileLook>;
+  /** Circles on the ground, such as warnings of where something will land. */
+  groundCircle: number;
+  /** Things lying on the ground, by the game's name for their kind. */
   items: Record<string, number>;
-  /** Rings where the hero was sent to walk, and under an enemy picked to attack. */
-  walkMarker: number;
-  targetMarker: number;
-  /** Light cast by a flying skill projectile, by a warning circle and around a boss. */
-  skillLight: number;
-  telegraphLight: number;
-  bossLight: number;
-  /** Light over a door sealed until its level is cleared. Without it, sealed doors look like any other. */
-  sealedLight?: number;
-  /**
-   * Lightning of this colour for the hero's skills: bursts arc to every enemy they hit and fork outwards, and skill
-   * projectiles crackle as they fly, and bursts swell into a dome of energy in place of their flash. Without it, skills
-   * show only their flash.
-   */
-  lightning?: number;
-  /**
-   * Guidance to the quest's next goal: an `arrow` on the ground by the hero pointing the way, with a "!" of the same
-   * colour over the townsperson to talk to, and townspeople's names in `name` when the hero is near. Without it, the
-   * game gives no guidance in the world.
-   */
-  guide?: { arrow: number; name: number };
-  /** Chimney smoke. */
-  smoke: number;
-  explosion: BurstLook;
-  slam: BurstLook;
+  /** An arrow on the ground pointing the way somewhere; none if not given. */
+  arrow?: number;
 }
 
 /** How the camera looks at the world. */
@@ -327,7 +305,7 @@ export interface CameraLook {
   closeness?: number;
   /**
    * In place of `closeness` and `fieldOfView` while the screen is taller than it is wide, such as a phone held upright,
-   * whose narrow width would otherwise show little either side of the hero. The same as on a wide screen if not given.
+   * whose narrow width would otherwise show little either side of the viewer. The same as on a wide screen if not given.
    */
   portrait?: { closeness?: number; fieldOfView?: number };
 }
@@ -342,8 +320,6 @@ export interface Look {
   floorModel?(kind: number, levelId: string): string | null;
   /** Null for prop kinds that aren't drawn as a prop, such as building tiles. */
   prop(kind: number, levelId: string): PropLook | null;
-  /** What a weapon lying on the ground is called, shown over it; its id if not given. */
-  weaponName?(weapon: string): string;
   structure(kind: string): StructureLook;
   /** How walls are drawn on a level; without it, or if the models don't load, wall props are drawn as props. */
   walls?(levelId: string): WallLook | null;

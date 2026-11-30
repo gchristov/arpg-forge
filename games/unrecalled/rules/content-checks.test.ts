@@ -1,6 +1,6 @@
 import type { EnemyAbility } from './abilities';
 import { describe, expect, it } from 'vitest';
-import type { Level } from '../../../engine/world/level';
+import type { Level } from './level';
 import { mapFromRows } from '../../../engine/world/testing';
 import type { GameContent, LevelContent } from './content';
 import { checkContent } from './content-checks';

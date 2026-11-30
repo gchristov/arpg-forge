@@ -52,6 +52,13 @@ describe('architecture', () => {
     expect(problems).toEqual([]);
   });
 
+  it('keeps gameplay words out of the engine, which knows nothing about what a game is about', () => {
+    const words = /\b(hero|heroes|enemy|enemies|boss|bosses|quest|quests|weapon|weapons|skill|skills|loot|npc|npcs|telegraph|telegraphs)\b/i;
+    const problems = codeFiles('engine').flatMap((file) => readFileSync(file, 'utf8').split('\n')
+      .flatMap((line, i) => (words.test(line) ? [`${file}:${i + 1} says "${line.match(words)![0]}"`] : [])));
+    expect(problems).toEqual([]);
+  });
+
   it('keeps each game out of every other game', () => {
     const problems = codeFiles('games').flatMap((file) => {
       const game = file.split(sep)[1];

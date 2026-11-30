@@ -1,4 +1,4 @@
-import type { Level } from '../../../engine/world/level';
+import type { Level } from './level';
 import { mapFromRows } from '../../../engine/world/testing';
 import { behavioursOf, type Behaviours } from './behaviours';
 import type { EnemyType, GameContent, HeroRules, SpawnPoint } from './content';

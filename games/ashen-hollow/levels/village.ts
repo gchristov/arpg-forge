@@ -1,5 +1,6 @@
 import { dist, hash2, lerp, valueNoise } from '../../../engine/core/math';
-import type { Level, Structure } from '../../../engine/world/level';
+import type { Structure } from '../../../engine/world/level';
+import type { Level } from '../rules/level';
 import { createTileMap, inBounds, setProp, setSolid, tileIndex, type TileMap } from '../../../engine/world/tile-map';
 import { Ground, Prop } from '../content/tiles';
 

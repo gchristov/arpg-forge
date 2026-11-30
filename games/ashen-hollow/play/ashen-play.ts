@@ -6,10 +6,11 @@ import { jumpToStep, removeEnemies } from '../rules/shortcuts';
 import { currentLevel, type Command, type GameState, type SimEvent } from '../rules/state';
 import { step } from '../rules/step';
 import { ScreenFade } from '../../../engine/ui/fade';
-import type { Level } from '../../../engine/world/level';
+import type { Level } from '../rules/level';
 import type { Play, Stage } from '../../../engine/game/game';
 import { tapCommand } from './tap-command';
 import { noMarks, WorldView } from './world-view';
+import { ashenHollowLook } from '../art/look';
 
 /** How long the screen takes to fade to black or back, moving between levels. */
 const FADE_SECONDS = 0.3;
@@ -64,7 +65,7 @@ export class AshenPlay implements Play<Command, SimEvent, GameHooks> {
       jumpToStep(this.state, named >= 0 ? named : Number(startStep));
     }
     if (params.has('noEnemies')) removeEnemies(this.state);
-    this.view = new WorldView(this.state, stage.renderer, stage.look, stage.labels, fade, stage.project, noMarks);
+    this.view = new WorldView(this.state, stage.renderer, ashenHollowLook, stage.labels, fade, stage.project, noMarks);
     const { send } = stage;
     // 1 heals, 2 and space attack, 3 onwards use the skills in order, and Q swaps weapons.
     bindKeys({

@@ -1,6 +1,7 @@
 import { valueNoise } from '../../../engine/core/math';
 import type { LevelContent } from '../rules/content';
-import type { BuildingPart, Level } from '../../../engine/world/level';
+import type { BuildingPart } from '../../../engine/world/level';
+import type { Level } from '../rules/level';
 import { createTileMap, setProp, setSolid, tileIndex } from '../../../engine/world/tile-map';
 import { UPRIVER } from '../story/quest';
 import { Ground, Prop } from '../content/tiles';

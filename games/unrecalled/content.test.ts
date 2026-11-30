@@ -42,18 +42,18 @@ describe('Unrecalled content', () => {
     const kinds = ['hero', ...Object.keys(content.enemies)];
     const missing = kinds.filter((kind) => {
       const model = unrecalledLook.actor(kind).model;
-      const weapon = typeof model?.weapon === 'string' ? model.weapon : model?.weapon?.name;
-      return !model || !MODEL_URLS[model.name] || (weapon !== undefined && !MODEL_URLS[weapon]);
+      const held = typeof model?.held === 'string' ? model.held : model?.held?.name;
+      return !model || !MODEL_URLS[model.name] || (held !== undefined && !MODEL_URLS[held]);
     });
     expect(missing).toEqual([]);
   });
 
   it('draws U-7 with every weapon it can come to hold, and any it holds in a hand with a model that was built', () => {
-    const armed = unrecalledLook.actor('hero').model?.armed ?? {};
+    const holding = unrecalledLook.actor('hero').model?.holding ?? {};
     const missing = Object.keys(content.hero.weapons ?? {}).filter((id) => {
-      const held = armed[id]?.weapon;
+      const held = holding[id]?.held;
       const name = typeof held === 'string' ? held : held?.name;
-      return !armed[id] || (name !== undefined && !MODEL_URLS[name]);
+      return !holding[id] || (name !== undefined && !MODEL_URLS[name]);
     });
     expect(missing).toEqual([]);
   });

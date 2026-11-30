@@ -1,6 +1,6 @@
 import { behavioursOf } from './behaviours';
 import type { Vec2 } from '../../../engine/core/math';
-import type { Level } from '../../../engine/world/level';
+import type { Level } from './level';
 import { inBounds, tileIndex, type TileMap } from '../../../engine/world/tile-map';
 import type { GameContent, LevelContent } from './content';
 
