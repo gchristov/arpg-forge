@@ -1,15 +1,27 @@
 import * as THREE from 'three';
-import type { ActorLook, HeldProp } from './look';
+import type { ActorAnimator, ActorLook, HeldProp } from './look';
 import { modelSize } from './model-instancing';
 import type { ModelLibrary } from './models';
 import { walkPace } from './walk-pace';
 
-/** One-off animations that play over the actor's idle, moving or dying pose. */
-export type ActorMoment = 'attack' | 'cast' | 'hit';
-type BaseName = 'idle' | 'move' | 'channel' | 'death';
+/** What the game has an actor do each frame, by the game's names for its clips. */
+export interface ActorPose {
+  /** The looping clip it shows under any one-off, such as idling, walking or keeping up an attack. */
+  base: string;
+  /** Plays `base` once and holds its last frame, such as a death. No one-off plays over it. */
+  holdLast?: boolean;
+  /** Cuts a one-off short, blending from it into `base`, such as walking off in the middle of a swing. */
+  interrupt?: boolean;
+  /** One-offs that yield (`play`'s `yields`) are skipped while it's busy, such as a flinch while it walks. */
+  busy?: boolean;
+  /** How fast it moves, in tiles a second, for the look's `matchPace` clip to keep up with. */
+  speed?: number;
+  /** How far it leans forward, in radians, and how far what it holds shakes each way, in tiles. */
+  lean?: number;
+  shake?: number;
+}
 
-const BLEND_SECONDS = 0.15;
-/** How quickly an actor leans in while channelling and back. */
+/** How quickly an actor leans in and back. */
 const LEAN_RATE = 10;
 /** Hovering actors bob this many tiles up and down, this many times a second. */
 const BOB_HEIGHT = 0.07;
@@ -24,7 +36,7 @@ const PACES = new WeakMap<ActorLook, number | null>();
 
 /**
  * How one actor is drawn: an animated model from the library, or a simple capsule when there's none. It blends
- * between idle, moving and dying, plays one-off moments such as an attack, and lights up when hit.
+ * between the looping clips the game picks, plays one-off clips over them, and lights up as the game says.
  */
 export class ActorFigure {
   readonly root = new THREE.Group();
@@ -43,20 +55,24 @@ export class ActorFigure {
   private hovering: { model: THREE.Object3D; shadow: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>; age: number } | null = null;
   private readonly actions = new Map<string, THREE.AnimationAction>();
   private base: THREE.AnimationAction | null = null;
+  /** The one-off clip playing over the base, if any. */
   private moment: THREE.AnimationAction | null = null;
   /** Tiles a second the move animation carries the actor at its normal speed, or null if it couldn't be measured. */
   private readonly movePace: number | null = null;
   /** What's in its hand, where it rests in the hand, and how many of the hand's own units make a tile. */
   private held: { prop: THREE.Object3D; rest: THREE.Vector3; tilesToBone: number } | null = null;
-  /** Whether the actor is keeping up a continuous attack. */
-  private channelling = false;
-  /** While channelling: how far it leans in, in radians, and how far what it holds shakes each way, in tiles. */
+  private readonly animator: ActorAnimator | null = null;
+  /** How far it leans in, in radians, and how far what it holds shakes each way, in tiles. */
   private lean = 0;
   private shake = 0;
+  /** The last pose's rules for one-offs. */
+  private busy = false;
+  private holdsLast = false;
+  private interrupts = false;
   /** What it's drawn holding, by the game's name for it, or null for what it holds of its own. */
   private holding: string | null = null;
   private readonly bones = new Map<string, THREE.Object3D | null>();
-  private baseName: BaseName = 'idle';
+  private baseName = '';
   private model: THREE.Object3D | null = null;
 
   constructor(
@@ -97,50 +113,51 @@ export class ActorFigure {
       // quaternions dozens of times a frame per character, and nothing reads a bone's angles, so skip that work.
       if (o instanceof THREE.Bone) o.quaternion._onChange(() => {});
     });
-    const moveClip = template.animations.find((c) => c.name === look.model!.animations.move);
-    if (moveClip && look.model.matchPace) {
+    const { matchPace, animations, animator } = look.model;
+    const moveClip = matchPace === undefined ? undefined : template.animations.find((c) => c.name === animations[matchPace]);
+    if (moveClip) {
       if (!PACES.has(look)) PACES.set(look, walkPace(model, moveClip));
       this.movePace = PACES.get(look)!;
     }
+    this.animator = animator;
     this.mixer = new THREE.AnimationMixer(model);
     for (const clip of template.animations) this.actions.set(clip.name, this.mixer.clipAction(clip));
     this.mixer.addEventListener('finished', (e) => {
       if (e.action !== this.moment) return;
       this.moment = null;
-      if (this.base) this.base.reset().play().crossFadeFrom(e.action, BLEND_SECONDS, false);
+      if (this.base) this.base.reset().play().crossFadeFrom(e.action, animator.blend, false);
     });
-    this.setBase('idle');
+    this.setBase(animator.rest, false, false);
     this.addSeenThrough();
     look.model.dress?.(model, (material) => this.keep(material));
   }
 
   /**
-   * Sets the ongoing pose: dying wins over moving, which wins over channelling (its `channel` animation), which wins
-   * over idling. While channelling, the actor leans in by `lean` radians and what it holds shakes by `shake` tiles each
-   * way. For looks that match their pace, the move animation plays faster or slower to match `speed`, in tiles a
-   * second, so its feet don't slide over the ground.
+   * Sets the ongoing pose. A one-off already playing carries on over the new base clip unless the pose interrupts it.
+   * With the look's `matchPace`, that clip plays faster or slower to match `speed`, so its feet don't slide over the
+   * ground.
    */
-  pose(moving: boolean, dead: boolean, speed?: number, channelling = false, lean = 0, shake = 0): void {
-    this.channelling = channelling && !dead && !moving;
-    this.lean = this.channelling ? lean : 0;
-    this.shake = this.channelling ? shake : 0;
-    this.setBase(dead ? 'death' : moving ? 'move' : this.channelling ? 'channel' : 'idle');
-    // Already on the move, as when casting while walking: the legs keep going rather than sliding along in the moment.
-    if (moving && !dead && this.moment && this.base === this.action('move')) this.runOutOf(this.moment);
-    const move = this.action('move');
-    if (move && speed && this.movePace) move.timeScale = THREE.MathUtils.clamp(speed / this.movePace, ...PACE_RANGE);
+  pose(pose: ActorPose): void {
+    this.lean = pose.lean ?? 0;
+    this.shake = pose.shake ?? 0;
+    this.busy = Boolean(pose.busy);
+    this.setBase(pose.base, Boolean(pose.holdLast), Boolean(pose.interrupt));
+    // Already in this base clip, as when casting while walking: it takes over rather than the one-off sliding along.
+    if (pose.interrupt && this.moment && this.base) this.runOutOf(this.moment);
+    const paced = this.look.model?.matchPace;
+    const clip = paced === undefined ? undefined : this.action(paced);
+    if (clip && pose.speed && this.movePace) clip.timeScale = THREE.MathUtils.clamp(pose.speed / this.movePace, ...PACE_RANGE);
   }
 
   /**
-   * Plays a one-off moment, stretched to last `seconds` if given, such as an attack timed to its wind-up, as the
-   * model's animation named `clip` if given, in place of its own for the moment, such as the next blow of a combo. A flinch
-   * stops the legs, so it's skipped while moving rather than sliding along, and while keeping up a continuous attack
-   * rather than breaking it off; the hit flash still shows.
+   * Plays a one-off clip by the game's name for it, stretched to last `seconds` if given, such as an attack timed to
+   * its wind-up. `clip` plays the model's clip of that name in its place, such as the next blow of a combo. A one-off
+   * that `yields` is skipped while another plays or the actor is busy.
    */
-  play(moment: ActorMoment, seconds?: number, clip?: string): void {
-    if (moment === 'hit' && (this.moment || this.channelling || this.base === this.action('move'))) return;
-    const action = clip === undefined ? this.action(moment) : this.actions.get(clip);
-    if (!action || this.base === this.action('death')) return;
+  play(name: string, seconds?: number, options: { clip?: string; yields?: boolean } = {}): void {
+    if (options.yields && (this.moment || this.busy)) return;
+    const action = options.clip === undefined ? this.action(name) : this.actions.get(options.clip);
+    if (!action || !this.animator || this.holdsLast) return;
     const from = this.moment ?? this.base;
     this.moment = action;
     action.reset();
@@ -149,17 +166,17 @@ export class ActorFigure {
     action.clampWhenFinished = true;
     action.timeScale = seconds ? action.getClip().duration / seconds : 1;
     action.play();
-    if (from && from !== action) action.crossFadeFrom(from, 0.08, false);
+    if (from && from !== action) action.crossFadeFrom(from, this.animator.oneOffBlend, false);
   }
 
-  /** `flash` from 0 to 1 lights the actor up; `fade` from 1 to 0 fades it out. */
+  /** `flash` is light added to the actor's colours, such as when it's hit; `fade` from 1 to 0 fades it out. */
   setLookOf(flash: number, fade: number): void {
     for (const m of this.materials) {
       const own = this.ownLooks.get(m);
       if (m.emissive) {
         if (own?.emissive) m.emissive.copy(own.emissive);
         else m.emissive.setScalar(0);
-        m.emissive.addScalar(flash * 0.8);
+        m.emissive.addScalar(flash);
       }
       m.opacity = (own?.opacity ?? 1) * fade;
       m.transparent = Boolean(own?.transparent) || fade < 1;
@@ -198,7 +215,7 @@ export class ActorFigure {
 
   /**
    * Draws it holding something the game put in its hand, by the game's name for it, or what it holds of its own for
-   * null: the look's model in hand, and its animations for that thing, blending in from the ones before.
+   * null: the look's model in hand, and its clips for that thing, blending in from the ones before.
    */
   hold(thing: string | null): void {
     if (thing === this.holding || !this.model || !this.look.model) return;
@@ -207,7 +224,7 @@ export class ActorFigure {
     this.held = null;
     const held = (thing === null ? undefined : this.look.model.holding?.[thing]?.held) ?? this.look.model.held;
     if (held) this.holdProp(this.model, held, this.library);
-    this.setBase(this.baseName);
+    this.setBase(this.baseName, this.holdsLast, this.interrupts);
   }
 
   /**
@@ -274,44 +291,44 @@ export class ActorFigure {
     }
   }
 
-  private action(name: keyof NonNullable<ActorLook['model']>['animations']): THREE.AnimationAction | undefined {
+  /** The clip the game names `name`, for what the actor holds if that changes it. */
+  private action(name: string): THREE.AnimationAction | undefined {
     const holding = this.holding === null ? undefined : this.look.model?.holding?.[this.holding]?.animations;
     const clip = holding?.[name] ?? this.look.model?.animations[name];
     return clip ? this.actions.get(clip) : undefined;
   }
 
   /**
-   * Switches the ongoing pose. While a moment is showing, the new pose waits for it to end (see the 'finished'
-   * handler) and the old one stops, so no pose is left running underneath. Dying cuts a moment short, and so does
-   * moving off during a flinch.
+   * Switches the base clip. While a one-off is showing, the new base waits for it to end (see the 'finished' handler)
+   * and the old one stops, so no base is left running underneath, unless the pose interrupts the one-off.
    */
-  private setBase(name: BaseName): void {
+  private setBase(name: string, holdLast: boolean, interrupt: boolean): void {
     this.baseName = name;
-    const next = this.action(name) ?? this.action('idle');
+    this.holdsLast = holdLast;
+    this.interrupts = interrupt;
+    if (!this.animator) return;
+    const next = this.action(name) ?? this.action(this.animator.rest);
     if (!next || next === this.base) return;
     const previous = this.base;
     this.base = next;
-    const dying = name === 'death';
-    next.setLoop(dying ? THREE.LoopOnce : THREE.LoopRepeat, dying ? 1 : Infinity);
-    next.clampWhenFinished = dying;
+    next.setLoop(holdLast ? THREE.LoopOnce : THREE.LoopRepeat, holdLast ? 1 : Infinity);
+    next.clampWhenFinished = holdLast;
     const moment = this.moment;
-    // Every moment stops the legs, so starting to move cuts it short rather than sliding along in it.
-    const cutShort = dying || name === 'move';
-    // The pose before is already fading out under the moment, and stops once it's gone; cut off now, the model would
-    // sag towards its rest pose while the moment is still fading in.
-    if (moment && !cutShort) return;
+    // The base before is already fading out under the one-off, and stops once it's gone; cut off now, the model would
+    // sag towards its rest pose while the one-off is still fading in.
+    if (moment && !interrupt) return;
     this.moment = null;
     next.reset().play();
     if (moment) {
-      next.crossFadeFrom(moment, BLEND_SECONDS, false);
+      next.crossFadeFrom(moment, this.animator.blend, false);
       previous?.stop();
-    } else if (previous) next.crossFadeFrom(previous, BLEND_SECONDS, false);
+    } else if (previous) next.crossFadeFrom(previous, this.animator.blend, false);
   }
 
-  /** Cuts `moment` short, blending from it into the move animation. */
+  /** Cuts `moment` short, blending from it into the base clip. */
   private runOutOf(moment: THREE.AnimationAction): void {
     this.moment = null;
-    this.base!.reset().play().crossFadeFrom(moment, BLEND_SECONDS, false);
+    this.base!.reset().play().crossFadeFrom(moment, this.animator!.blend, false);
   }
 
   /**

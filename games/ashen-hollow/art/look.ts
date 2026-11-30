@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { hash2, valueNoise } from '../../../engine/core/math';
-import type { Mood, PropLook, StructureLook } from '../../../engine/render/look';
+import type { ActorAnimator, Mood, PropLook, StructureLook } from '../../../engine/render/look';
 import type { GameLook, PlayActorLook } from '../play/play-look';
 import { ENEMIES } from '../content/enemies';
 import { Ground, Prop } from '../content/tiles';
@@ -97,46 +97,52 @@ const body = (kind: string, remains: { radius: number; colour: number; opacity: 
   return { scale, remains: { ...remains, radius: remains.radius * scale } };
 };
 
+/**
+ * How every character's clips blend: quickly from one loop to the next, and more quickly still into a one-off, so a
+ * swing lands when it's struck.
+ */
+const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08 };
+
 /** KayKit characters (CC0, see CREDITS.md); `models.json` lists which parts and animations each keeps. */
 const ACTORS: Record<string, PlayActorLook> = {
   hero: {
     colour: 0x9a8a70, height: 1.15, radius: 0.24,
     model: {
       name: 'hero',
-      animations: { idle: 'Idle', move: 'Running_A', attack: '1H_Melee_Attack_Slice_Diagonal', cast: 'Spellcast_Shoot', hit: 'Hit_A', death: 'Death_A' },
+      animator: ANIMATOR, animations: { idle: 'Idle', move: 'Running_A', attack: '1H_Melee_Attack_Slice_Diagonal', cast: 'Spellcast_Shoot', hit: 'Hit_A', death: 'Death_A' },
     },
   },
   goblin: {
     colour: 0x5d7a3a, height: 0.95, radius: 0.25, ...body('goblin', BLOOD),
     model: {
       name: 'goblin', tint: 0x9fd07a,
-      animations: { idle: 'Idle', move: 'Running_A', attack: '1H_Melee_Attack_Stab', hit: 'Hit_A', death: 'Death_A' },
+      animator: ANIMATOR, animations: { idle: 'Idle', move: 'Running_A', attack: '1H_Melee_Attack_Stab', hit: 'Hit_A', death: 'Death_A' },
     },
   },
   skeleton: {
     colour: 0xd8d0b8, height: 1.15, radius: 0.26, ...body('skeleton', BONE_DUST),
     model: {
       name: 'skeleton',
-      animations: { idle: 'Idle', move: 'Walking_A', attack: '1H_Melee_Attack_Chop', hit: 'Hit_A', death: 'Death_A' },
+      animator: ANIMATOR, animations: { idle: 'Idle', move: 'Walking_A', attack: '1H_Melee_Attack_Chop', hit: 'Hit_A', death: 'Death_A' },
     },
   },
   archer: {
     colour: 0xb8b090, height: 1.15, radius: 0.26, ...body('archer', BONE_DUST),
     model: {
       name: 'archer',
-      animations: { idle: 'Idle', move: 'Walking_A', attack: '1H_Ranged_Shoot', hit: 'Hit_A', death: 'Death_A' },
+      animator: ANIMATOR, animations: { idle: 'Idle', move: 'Walking_A', attack: '1H_Ranged_Shoot', hit: 'Hit_A', death: 'Death_A' },
     },
   },
   boss: {
     colour: 0x8a7ab0, height: 1.8, radius: 0.42, ...body('boss', BONE_DUST),
     model: {
       name: 'boss', tint: 0xcbb8e8,
-      animations: { idle: 'Idle', move: 'Walking_A', attack: '2H_Melee_Attack_Chop', cast: 'Spellcast_Shoot', hit: 'Hit_A', death: 'Death_A' },
+      animator: ANIMATOR, animations: { idle: 'Idle', move: 'Walking_A', attack: '2H_Melee_Attack_Chop', cast: 'Spellcast_Shoot', hit: 'Hit_A', death: 'Death_A' },
     },
   },
-  elder: { colour: 0x7a6a9a, height: 1.1, radius: 0.26, model: { name: 'elder', animations: { idle: 'Idle' } } },
-  innkeeper: { colour: 0x8a5a3a, height: 1.15, radius: 0.28, model: { name: 'innkeeper', animations: { idle: 'Idle' } } },
-  smith: { colour: 0x5a5a6a, height: 1.1, radius: 0.28, model: { name: 'smith', animations: { idle: 'Idle' } } },
+  elder: { colour: 0x7a6a9a, height: 1.1, radius: 0.26, model: { name: 'elder', animator: ANIMATOR, animations: { idle: 'Idle' } } },
+  innkeeper: { colour: 0x8a5a3a, height: 1.15, radius: 0.28, model: { name: 'innkeeper', animator: ANIMATOR, animations: { idle: 'Idle' } } },
+  smith: { colour: 0x5a5a6a, height: 1.1, radius: 0.28, model: { name: 'smith', animator: ANIMATOR, animations: { idle: 'Idle' } } },
 };
 
 /** URLs of the built models, by name, for the model library to load. */

@@ -66,16 +66,17 @@ export interface BuildingKit {
   tint?: number;
 }
 
-/** Names of a model's animations for each thing an actor does. Missing ones fall back to `idle`. */
-export interface ActorAnimations {
-  idle: string;
-  move?: string;
-  attack?: string;
-  /** Looped while the actor keeps up a continuous attack, such as cutting with a chainsaw. */
-  channel?: string;
-  cast?: string;
-  hit?: string;
-  death?: string;
+/**
+ * How an actor's model plays its clips, by the game's own feel: the clip it starts in, and how long it takes to blend
+ * from one looping clip to the next, and into a one-off.
+ */
+export interface ActorAnimator {
+  /** The game's name for the clip it starts in, and shows in place of a looping clip its model lacks. */
+  rest: string;
+  /** Seconds to blend from one looping clip to the next, and from a one-off back to the looping clip. */
+  blend: number;
+  /** Seconds to blend into a one-off. */
+  oneOffBlend: number;
 }
 
 /** A model held on one of an actor's bones, such as something carried in a hand. */
@@ -104,7 +105,9 @@ export interface ActorLook {
   /** A model from the game's model library, scaled to `height`. */
   model?: {
     name: string;
-    animations: ActorAnimations;
+    /** The model's clips, by the game's own name for each, such as `idle` or `attack`. */
+    animations: Record<string, string>;
+    animator: ActorAnimator;
     /** Multiplies the model's colours, for example to turn a rogue into a goblin. */
     tint?: number;
     /**
@@ -112,19 +115,18 @@ export interface ActorLook {
      * handed to `keep` flash when the actor is hit and fade with it.
      */
     dress?: (model: THREE.Object3D, keep: (material: THREE.Material) => void) => void;
-    /**
     /** A separate model it holds on one of its bones. */
     held?: HeldProp;
     /**
      * How it looks holding each thing the game can put in its hand, by the game's name for it: the model in hand, in
-     * place of `held`, and the animations that change.
+     * place of `held`, and the clips that change, by the game's names for them.
      */
-    holding?: Record<string, { held?: HeldProp; animations?: Partial<ActorAnimations> }>;
+    holding?: Record<string, { held?: HeldProp; animations?: Record<string, string> }>;
     /**
-     * Plays the move animation faster or slower to match how fast the actor moves, so its feet stay planted. Leave
-     * it off for animations meant to play at their own pace whatever the speed.
+     * The game's name for the clip played faster or slower to match how fast the actor moves, such as a walk, so its
+     * feet stay planted. Leave it off for clips meant to play at their own pace whatever the speed.
      */
-    matchPace?: boolean;
+    matchPace?: string;
   };
 }
 

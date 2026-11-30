@@ -3,7 +3,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { clamp, hash2, type Vec2 } from '../core/math';
 import type { Level, LevelLight } from '../world/level';
 import { inBounds, tileIndex } from '../world/tile-map';
-import { ActorFigure, type ActorMoment } from './actor-figure';
+import { ActorFigure, type ActorPose } from './actor-figure';
 import { cornerArms } from './corner-arms';
 import { Effects } from './effects';
 import { kitBuilding, type StoreyGlass } from './kit-building';
@@ -268,8 +268,9 @@ export class SceneRenderer {
   }
 
   /**
-   * Places an actor and sets its pose; creates its figure the first time an id is seen. `flash` (0 to 1) lights it
-   * up when hit, and `fade` (1 to 0) fades it out after death. Figures not placed in a frame are removed at render.
+   * Places an actor and sets its pose; creates its figure the first time an id is seen. `flash` is light added to its
+   * colours, such as when it's hit, `fade` (1 to 0) fades it out, and `holding` is what the game put in its hand, by
+   * the game's name for it. Figures not placed in a frame are removed at render.
    */
   setActor(
     id: string,
@@ -278,7 +279,7 @@ export class SceneRenderer {
     y: number,
     facingX: number,
     facingY: number,
-    pose: { moving: boolean; dead: boolean; flash: number; fade: number; speed?: number; channelling?: boolean; lean?: number; shake?: number; holding?: string | null },
+    pose: ActorPose & { flash: number; fade: number; holding?: string | null },
   ): void {
     let figure = this.actors.get(id);
     if (!figure) {
@@ -291,7 +292,7 @@ export class SceneRenderer {
     figure.root.position.set(x, 0, y);
     if (facingX || facingY) figure.root.rotation.y = Math.atan2(facingX, facingY);
     figure.hold(pose.holding ?? null);
-    figure.pose(pose.moving, pose.dead, pose.speed, pose.channelling, pose.lean, pose.shake);
+    figure.pose(pose);
     figure.setLookOf(pose.flash, pose.fade);
   }
 
@@ -308,12 +309,9 @@ export class SceneRenderer {
     return true;
   }
 
-  /**
-   * Plays a one-off moment on an actor, such as an attack, stretched to `seconds` if given, as the model's animation
-   * named `clip` if given rather than its own for the moment.
-   */
-  playActor(id: string, moment: ActorMoment, seconds?: number, clip?: string): void {
-    this.actors.get(id)?.play(moment, seconds, clip);
+  /** Plays a one-off clip on an actor, by the game's name for it (`ActorFigure.play`). */
+  playActor(id: string, name: string, seconds?: number, options?: { clip?: string; yields?: boolean }): void {
+    this.actors.get(id)?.play(name, seconds, options);
   }
 
   /** Removes every actor's figure, for example when a different level is shown. */

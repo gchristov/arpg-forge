@@ -1,5 +1,6 @@
 import { lerp } from '../../../engine/core/math';
 import type { GameLook } from './play-look';
+import { actorPose } from './actor-pose';
 import { PX } from '../../../engine/render/pixel';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { questGoal, type QuestGoal } from '../rules/quest-goal';
@@ -16,6 +17,8 @@ import { drawBeacons } from './alarm-beacons';
 
 const HIT_FLASH_SECONDS = 0.12;
 const HERO_FLASH_SECONDS = 0.15;
+/** How much light a hit adds to an actor's colours while it flashes. */
+const HIT_GLOW = 0.8;
 /** Lightning: where a burst's arcs start and where they reach an enemy, in tiles above the ground. */
 const BURST_HEIGHT = 0.6;
 const BODY_HEIGHT = 0.5;
@@ -138,12 +141,12 @@ export class WorldView {
           renderer.playActor(String(state.hero.id), 'cast', 0.45);
           break;
         case 'EnemyDamaged':
-          renderer.playActor(String(e.enemyId), 'hit');
+          renderer.playActor(String(e.enemyId), 'hit', undefined, { yields: true });
           this.flashes.set(e.enemyId, HIT_FLASH_SECONDS);
           renderer.shake(e.crit ? 0.18 : 0.08);
           break;
         case 'HeroHurt':
-          renderer.playActor(String(state.hero.id), 'hit');
+          renderer.playActor(String(state.hero.id), 'hit', undefined, { yields: true });
           this.flashes.set(state.hero.id, HERO_FLASH_SECONDS);
           renderer.shake(0.25);
           break;
@@ -310,14 +313,16 @@ export class WorldView {
     const y = lerp(actor.prevY, actor.y, alpha);
     // How fast it actually moved in the last step: wandering, backing away and chasing all differ.
     const speed = Math.hypot(actor.x - actor.prevX, actor.y - actor.prevY) / this.stepSeconds;
-    const { light, channelPose } = this.look.actor(actor.kind);
-    const channelling = actor === this.state.hero && this.state.hero.engagedId !== null;
+    const look = this.look.actor(actor.kind);
+    const { light } = look;
+    const hero = actor === this.state.hero;
+    const channelling = hero && this.state.hero.engagedId !== null;
+    const holding = hero ? this.state.hero.weapon : null;
     this.renderer.setActor(
       String(actor.id), actor.kind, x, y, actor.facingX, actor.facingY,
       {
-        moving: actor.moving, dead: Boolean(actor.dead), flash: (this.flashes.get(actor.id) ?? 0) > 0 ? 1 : 0, fade, speed,
-        channelling, lean: channelPose?.lean ?? 0, shake: channelPose?.buzz ?? 0,
-        holding: actor === this.state.hero ? this.state.hero.weapon : null,
+        ...actorPose(look, holding, actor.moving, Boolean(actor.dead), speed, channelling),
+        flash: (this.flashes.get(actor.id) ?? 0) > 0 ? HIT_GLOW : 0, fade, holding,
       },
     );
     if (light && fade > 0) this.renderer.glow(x, y, light.radius, light.colour, light.intensity * fade);

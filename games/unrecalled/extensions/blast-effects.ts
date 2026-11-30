@@ -57,7 +57,7 @@ export class BlastEffects {
       renderer.effects.flash(e.x, e.y, blow.flash, this.colour, 0.25);
       this.lightning.burst({ x: e.x, y: e.y, h: HIT_HEIGHT }, this.colour, 0.2, blow.forks, blow === BLOWS[2] ? 1.3 : 1);
       renderer.shake(blow.shake);
-      renderer.playActor(String(state.hero.id), 'attack', blow.seconds, blow.clip);
+      renderer.playActor(String(state.hero.id), 'attack', blow.seconds, { clip: blow.clip });
       if (blow.discharge > 0 && e.enemyId !== undefined) this.discharge = { enemyId: e.enemyId, seconds: blow.discharge };
     }
   }

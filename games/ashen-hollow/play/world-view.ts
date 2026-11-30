@@ -1,5 +1,6 @@
 import { lerp } from '../../../engine/core/math';
 import type { GameLook } from './play-look';
+import { actorPose } from './actor-pose';
 import { PX } from '../../../engine/render/pixel';
 import type { GroundCircleView } from '../../../engine/render/effects';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
@@ -12,6 +13,8 @@ import { GoalGuide } from '../../../engine/world/goal-guide';
 
 const HIT_FLASH_SECONDS = 0.12;
 const HERO_FLASH_SECONDS = 0.15;
+/** How much light a hit adds to an actor's colours while it flashes. */
+const HIT_GLOW = 0.8;
 /** A kill throws this many droplets at once, from this share of its height, if what was killed spatters. */
 const GUSH_DROPLETS = 13;
 const SPRAY_HEIGHT = 0.45;
@@ -105,12 +108,12 @@ export class WorldView {
           renderer.playActor(String(state.hero.id), 'cast', 0.45);
           break;
         case 'EnemyDamaged':
-          renderer.playActor(String(e.enemyId), 'hit');
+          renderer.playActor(String(e.enemyId), 'hit', undefined, { yields: true });
           this.flashes.set(e.enemyId, HIT_FLASH_SECONDS);
           renderer.shake(e.crit ? 0.18 : 0.08);
           break;
         case 'HeroHurt':
-          renderer.playActor(String(state.hero.id), 'hit');
+          renderer.playActor(String(state.hero.id), 'hit', undefined, { yields: true });
           this.flashes.set(state.hero.id, HERO_FLASH_SECONDS);
           renderer.shake(0.25);
           break;
@@ -264,13 +267,15 @@ export class WorldView {
     const y = lerp(actor.prevY, actor.y, alpha);
     // How fast it actually moved in the last step: wandering, backing away and chasing all differ.
     const speed = Math.hypot(actor.x - actor.prevX, actor.y - actor.prevY) / this.stepSeconds;
+    const look = this.look.actor(actor.kind);
     this.renderer.setActor(
       String(actor.id), actor.kind, x, y, actor.facingX, actor.facingY,
       {
-        moving: actor.moving, dead: Boolean(actor.dead), flash: (this.flashes.get(actor.id) ?? 0) > 0 ? 1 : 0, fade, speed,
+        ...actorPose(look, actor.moving, Boolean(actor.dead), speed),
+        flash: (this.flashes.get(actor.id) ?? 0) > 0 ? HIT_GLOW : 0, fade,
       },
     );
-    const light = this.look.actor(actor.kind).light;
+    const { light } = look;
     if (light && fade > 0) this.renderer.glow(x, y, light.radius, light.colour, light.intensity * fade);
   }
 
