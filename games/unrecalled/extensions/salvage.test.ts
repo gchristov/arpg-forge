@@ -47,6 +47,19 @@ describe('salvage', () => {
     expect(carriesPart(brute!)).toBe(false);
   });
 
+  it('gives every wreck a part while U-7 wears nothing, as at the start of the arena', () => {
+    const state = salvageArena([{ kind: 'dummy', x: 5.5, y: 8 }, { kind: 'dummy', x: 8, y: 5.5 }]);
+    state.game = { ...newUnrecalledData(), slots: { worn: {}, offered: null } };
+    const [bare, armed] = currentLevel(state).enemies;
+    kill(state, 0);
+    play(state, DT);
+    expect(carriesPart(bare!)).toBe(true);
+    (state.game as ReturnType<typeof newUnrecalledData>).slots!.worn.arm = 'claw';
+    kill(state, 1);
+    play(state, DT);
+    expect(carriesPart(armed!)).toBe(false);
+  });
+
   it('keeps at most so many wrecks with parts, the oldest crumbling first', () => {
     const state = salvageArena([{ kind: 'brute', x: 8, y: 5.5 }, { kind: 'brute', x: 8, y: 7.5 }, { kind: 'brute', x: 8, y: 9.5 }]);
     const keepingTwo = unrecalledStepWith({ seconds: 30, most: 2 });
