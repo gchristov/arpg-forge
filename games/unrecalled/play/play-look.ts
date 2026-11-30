@@ -56,19 +56,21 @@ export interface PlayActorLook extends ActorLook {
 }
 
 /** What the game's play draws of a prop on top of the engine's look of it. */
-export interface PlayPropLook extends PropLook {
+export type PlayPropLook = PropLook & {
+  /** How tall it stands, in tiles, for the mark shown over it. */
+  height?: number;
   /** Flames burning on top, such as a fire in a barrel: `height` tiles up, about `size` tiles tall. */
   flame?: { height: number; size: number; colour: number };
-}
+};
 
 /** What the game's play draws of a building on top of the engine's look of it. */
-export interface PlayStructureLook extends StructureLook {
+export type PlayStructureLook = StructureLook & {
   /**
    * A lit sign over the door of a building put together from a kit, `width` by `height` tiles, its middle `above` tiles
    * over the top of the door.
    */
   sign?: { colour: number; width: number; height: number; above: number };
-}
+};
 
 /** The game's look: the engine's, and what its play draws. */
 export type GameLook = Omit<Look, 'actor' | 'prop' | 'structure'> & {

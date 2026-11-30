@@ -3,7 +3,7 @@ import type { ActorLook } from '../../../engine/render/look';
 import { actorPose } from './actor-pose';
 
 const look = (animations: Record<string, string>): ActorLook => ({
-  colour: 0, height: 1, radius: 0.3,
+  height: 1, radius: 0.3,
   model: { name: 'm', animator: { rest: 'idle', blend: 0.15, oneOffBlend: 0.08, leanRate: 10, paceRange: [0.4, 5] }, animations },
 });
 const fighter = look({ idle: 'Idle', move: 'Run', death: 'Death' });

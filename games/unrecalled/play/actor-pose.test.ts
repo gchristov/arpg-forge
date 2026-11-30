@@ -5,7 +5,7 @@ import type { PlayActorLook } from './play-look';
 
 const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08, leanRate: 10, paceRange: [0.4, 5] };
 const hero: PlayActorLook = {
-  colour: 0, height: 1, radius: 0.3, channelPose: { lean: 0.18, buzz: 0.012 },
+  height: 1, radius: 0.3, channelPose: { lean: 0.18, buzz: 0.012 },
   model: {
     name: 'hero', animator: ANIMATOR, animations: { idle: 'Idle', move: 'Run', death: 'Death' },
     holding: { saw: { animations: { idle: 'IdleLoop', channel: 'Cut' } } },
@@ -30,7 +30,7 @@ describe('actorPose', () => {
   });
 
   it('idles as it is, moving or dead, without the clip for it, as a hovering machine does', () => {
-    const sentry: PlayActorLook = { colour: 0, height: 1, radius: 0.3, model: { name: 's', animator: ANIMATOR, animations: { idle: 'Idle' } } };
+    const sentry: PlayActorLook = { height: 1, radius: 0.3, model: { name: 's', animator: ANIMATOR, animations: { idle: 'Idle' } } };
     expect(actorPose(sentry, null, true, false, 1, false)).toEqual({ base: 'idle', speed: 1 });
     expect(actorPose(sentry, null, false, true, 0, false)).toEqual({ base: 'idle', speed: 0 });
   });

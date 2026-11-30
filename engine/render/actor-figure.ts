@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { errorMarker } from './error-marker';
 import type { ActorAnimator, ActorLook, HeldProp, HoverLook } from './look';
 import { modelSize } from './model-instancing';
 import type { ModelLibrary } from './models';
@@ -27,8 +28,9 @@ type FlashableMaterial = THREE.Material & { emissive?: THREE.Color };
 const PACES = new WeakMap<ActorLook, number | null>();
 
 /**
- * How one actor is drawn: an animated model from the library, or a simple capsule when there's none. It blends
- * between the looping clips the game picks, plays one-off clips over them, and lights up as the game says.
+ * How one actor is drawn: an animated model from the library. It blends between the looping clips the game picks,
+ * plays one-off clips over them, and lights up as the game says. While the library is still loading it draws nothing;
+ * once loading has finished without its model, it's an error marker of its size.
  */
 export class ActorFigure {
   readonly root = new THREE.Group();
@@ -76,11 +78,11 @@ export class ActorFigure {
     private readonly look: ActorLook,
     private readonly library: ModelLibrary,
   ) {
-    const model = look.model && library.instantiate(look.model.name);
-    const template = look.model && library.get(look.model.name);
+    const model = library.instantiate(look.model.name);
+    const template = library.get(look.model.name);
     if (look.seenThrough) this.seenThrough = seenThroughMaterial(look.seenThrough.colour, look.seenThrough.opacity);
-    if (!model || !template || !look.model) {
-      this.buildCapsule();
+    if (!model || !template) {
+      if (library.loaded) this.buildErrorMarker();
       this.addSeenThrough();
       return;
     }
@@ -142,7 +144,7 @@ export class ActorFigure {
     this.setBase(pose.base, Boolean(pose.holdLast), Boolean(pose.interrupt));
     // Already in this base clip, as when casting while walking: it takes over rather than the one-off sliding along.
     if (pose.interrupt && this.moment && this.base) this.runOutOf(this.moment);
-    const paced = this.look.model?.matchPace;
+    const paced = this.look.model.matchPace;
     const clip = paced === undefined ? undefined : this.action(paced);
     if (clip && pose.speed && this.movePace && this.animator) {
       clip.timeScale = THREE.MathUtils.clamp(pose.speed / this.movePace, ...this.animator.paceRange);
@@ -184,7 +186,6 @@ export class ActorFigure {
     if (this.hovering) this.hovering.shadow.material.opacity = this.hovering.look.shadow.opacity * fade;
     const { seenThrough } = this.look;
     if (this.seenThrough && seenThrough) this.seenThrough.opacity = seenThrough.opacity * fade;
-    this.root.scale.set(1, this.mixer ? 1 : 0.3 + 0.7 * fade, 1);
   }
 
   private holdProp(model: THREE.Object3D, held: HeldProp, library: ModelLibrary): void {
@@ -219,7 +220,7 @@ export class ActorFigure {
    * null: the look's model in hand, and its clips for that thing, blending in from the ones before.
    */
   hold(thing: string | null): void {
-    if (thing === this.holding || !this.model || !this.look.model) return;
+    if (thing === this.holding || !this.model) return;
     this.holding = thing;
     this.held?.prop.removeFromParent();
     this.held = null;
@@ -230,7 +231,7 @@ export class ActorFigure {
 
   /**
    * Where the model's bone named `bone` is in the world, as of the last frame drawn, into `out`; false if the model
-   * has no such bone, as when it's still a stand-in shape.
+   * has no such bone, as when its model isn't there.
    */
   bonePosition(bone: string, out: THREE.Vector3): boolean {
     if (!this.bones.has(bone)) this.bones.set(bone, this.model?.getObjectByName(bone) ?? null);
@@ -294,8 +295,8 @@ export class ActorFigure {
 
   /** The clip the game names `name`, for what the actor holds if that changes it. */
   private action(name: string): THREE.AnimationAction | undefined {
-    const holding = this.holding === null ? undefined : this.look.model?.holding?.[this.holding]?.animations;
-    const clip = holding?.[name] ?? this.look.model?.animations[name];
+    const holding = this.holding === null ? undefined : this.look.model.holding?.[this.holding]?.animations;
+    const clip = holding?.[name] ?? this.look.model.animations[name];
     return clip ? this.actions.get(clip) : undefined;
   }
 
@@ -378,16 +379,11 @@ export class ActorFigure {
     });
   }
 
-  private buildCapsule(): void {
-    const { look } = this;
-    const material = new THREE.MeshLambertMaterial({ color: look.colour });
-    this.keep(material);
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(look.radius, look.height - look.radius * 2, 4, 12), material);
-    body.position.y = look.height / 2;
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(look.radius * 0.35, look.radius * 0.9, 8).rotateX(Math.PI / 2), material);
-    nose.position.set(0, look.height * 0.62, look.radius * 0.95);
-    this.root.add(body, nose);
-    this.root.traverse((o) => (o.castShadow = true));
+  private buildErrorMarker(): void {
+    const { height, radius } = this.look;
+    const marker = errorMarker({ width: radius * 2, height, depth: radius * 2 });
+    this.keep(marker.material as THREE.Material);
+    this.root.add(marker);
   }
 }
 

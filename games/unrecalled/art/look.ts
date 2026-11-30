@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { hash2, valueNoise } from '../../../engine/core/math';
 import type {
-  ActorAnimator, ActorLook, BuildingKit, EnvironmentLook, Mood, PropLook, SpatterLook,
+  ActorAnimator, ActorLook, BuildingKit, EnvironmentLook, ModelledProp, Mood, SpatterLook,
 } from '../../../engine/render/look';
 import type { ItemLook } from '../effects/ground-items';
 import type { GameLook, PlayActorLook, PlayPropLook, PlayStructureLook } from '../play/play-look';
@@ -69,50 +69,47 @@ const styleOf = (levelId: string) => FLOOR_STYLES[levelId] ?? FLOOR_STYLES.intak
  */
 const WALL_KIT = { cell: 4, doorHeight: 3 * 1.15 };
 
-const tall = (name: string, height: number, turn: number | 'random' = 0): PropLook['model'] => ({
+const tall = (name: string, height: number, turn: number | 'random' = 0): ModelledProp['model'] => ({
   names: [name], fit: { type: 'height', height }, turn,
 });
 
 const PROPS: Partial<Record<number, PlayPropLook>> = {
-  [Prop.Wall]: { shape: 'box', width: 1, height: 1.2, colour: 0x3a3936 },
-  [Prop.WallLow]: { shape: 'box', width: 1, height: 0.35, colour: 0x3a3936 },
-  [Prop.WallLight]: { shape: 'box', width: 1, height: 1.2, colour: 0x3a3936, emissive: 0x1a1a14 },
   // Smelting tanks, lit from inside by their molten light.
-  [Prop.Furnace]: { shape: 'box', width: 1, height: 0.9, colour: 0x2a2420, emissive: 0x7a2a08, model: tall('tank', 1.5, 'random') },
-  [Prop.Crate]: { shape: 'box', width: 0.8, height: 0.7, colour: 0x6a5a3a, model: tall('crate', 0.75, 'random') },
-  [Prop.Barrel]: { shape: 'cylinder', width: 0.6, height: 0.8, colour: 0x8a3a2a, model: tall('barrel', 0.85, 'random') },
-  [Prop.Locker]: { shape: 'box', width: 0.6, height: 1.3, colour: 0x4a5a6a, model: tall('locker', 1.3) },
-  [Prop.Shelves]: { shape: 'box', width: 0.9, height: 1.3, colour: 0x4a4a4a, model: tall('shelves', 1.3, Math.PI / 2) },
-  [Prop.Desk]: { shape: 'box', width: 0.9, height: 0.6, colour: 0x4a4a52, model: tall('desk', 0.65) },
-  [Prop.Column]: { shape: 'cylinder', width: 0.6, height: 1.8, colour: 0x3a3e46, model: tall('column', 1.9) },
-  [Prop.Chair]: { shape: 'box', width: 0.5, height: 0.8, colour: 0x4a4a52, model: tall('chair', 0.8, 'random') },
+  [Prop.Furnace]: { height: 0.9, model: tall('tank', 1.5, 'random') },
+  [Prop.Crate]: { height: 0.7, model: tall('crate', 0.75, 'random') },
+  [Prop.Barrel]: { height: 0.8, model: tall('barrel', 0.85, 'random') },
+  [Prop.Locker]: { height: 1.3, model: tall('locker', 1.3) },
+  [Prop.Shelves]: { height: 1.3, model: tall('shelves', 1.3, Math.PI / 2) },
+  [Prop.Desk]: { height: 0.6, model: tall('desk', 0.65) },
+  [Prop.Column]: { height: 1.8, model: tall('column', 1.9) },
+  [Prop.Chair]: { height: 0.8, model: tall('chair', 0.8, 'random') },
   // A rack a delivery unit stands in while it charges; this one's empty.
-  [Prop.Cradle]: { shape: 'box', width: 0.9, height: 2.2, colour: 0x3a3e46, model: tall('cradle', 2.3) },
-  [Prop.Stairs]: { shape: 'box', width: 1, height: 1, colour: 0x4a4e56, model: { names: ['stairs'], fit: { type: 'box', width: 0.95, height: 1.1, depth: 1.6 }, turn: Math.PI } },
-  [Prop.Cache]: { shape: 'box', width: 0.7, height: 0.5, colour: 0x5a5030, emissive: 0x1a1400, model: tall('cache', 0.6) },
+  [Prop.Cradle]: { height: 2.2, model: tall('cradle', 2.3) },
+  [Prop.Stairs]: { height: 1, model: { names: ['stairs'], fit: { type: 'box', width: 0.95, height: 1.1, depth: 1.6 }, turn: Math.PI } },
+  [Prop.Cache]: { height: 0.5, model: tall('cache', 0.6) },
   // The dead power pylon the camp grew up under.
-  [Prop.Pylon]: { shape: 'cylinder', width: 1, height: 5, colour: 0x3a3e46, model: tall('turbine', 5.5) },
+  [Prop.Pylon]: { height: 5, model: tall('turbine', 5.5) },
   // Old shipping containers and cargo, stacked where they were dropped.
-  [Prop.Containers]: { shape: 'box', width: 1, height: 1, colour: 0x5a4a3a, model: { names: ['containers-1', 'containers-2', 'containers-3'], fit: { type: 'footprint', width: 1.1, depth: 1.1 }, turn: 'random' } },
-  [Prop.Cargo]: { shape: 'box', width: 0.9, height: 0.9, colour: 0x5a4a3a, model: { names: ['cargo'], fit: { type: 'footprint', width: 1, depth: 1 }, turn: 'random' } },
-  [Prop.Scaffold]: { shape: 'box', width: 1, height: 3, colour: 0x4a4038, model: { names: ['scaffold'], fit: { type: 'footprint', width: 1.5, depth: 1.5 } } },
-  [Prop.Truck]: { shape: 'box', width: 1, height: 1, colour: 0x5a4a3a, model: { names: ['truck'], fit: { type: 'footprint', width: 1.3, depth: 2.6 } } },
-  [Prop.Crane]: { shape: 'box', width: 1.5, height: 2, colour: 0x5a4a3a, model: { names: ['crane'], fit: { type: 'footprint', width: 2.4, depth: 2.4 } } },
-  [Prop.PumpRig]: { shape: 'box', width: 1.5, height: 3, colour: 0x3a4048, model: { names: ['drill'], fit: { type: 'footprint', width: 2.4, depth: 2.4 } } },
-  [Prop.Tank]: { shape: 'cylinder', width: 0.9, height: 1.5, colour: 0x3a4048, model: tall('tank', 1.6) },
+  [Prop.Containers]: { height: 1, model: { names: ['containers-1', 'containers-2', 'containers-3'], fit: { type: 'footprint', width: 1.1, depth: 1.1 }, turn: 'random' } },
+  [Prop.Cargo]: { height: 0.9, model: { names: ['cargo'], fit: { type: 'footprint', width: 1, depth: 1 }, turn: 'random' } },
+  [Prop.Scaffold]: { height: 3, model: { names: ['scaffold'], fit: { type: 'footprint', width: 1.5, depth: 1.5 } } },
+  [Prop.Truck]: { height: 1, model: { names: ['truck'], fit: { type: 'footprint', width: 1.3, depth: 2.6 } } },
+  [Prop.Crane]: { height: 2, model: { names: ['crane'], fit: { type: 'footprint', width: 2.4, depth: 2.4 } } },
+  [Prop.PumpRig]: { height: 3, model: { names: ['drill'], fit: { type: 'footprint', width: 2.4, depth: 2.4 } } },
+  [Prop.Tank]: { height: 1.5, model: tall('tank', 1.6) },
   [Prop.FireBarrel]: {
-    shape: 'cylinder', width: 0.6, height: 0.8, colour: 0x5a3020, emissive: 0x5a2008, model: tall('fire-barrel', 0.8),
+    height: 0.8, model: tall('fire-barrel', 0.8),
     flame: { height: 0.7, size: 0.45, colour: 0xff6a18 },
   },
   // Big crates of salvage the camp is sorting.
   // The wild edge of the camp: dead trees and rocks block the way, weeds and pebbles don't.
-  [Prop.DeadTree]: { shape: 'cone', width: 0.9, height: 2.6, colour: 0x3a3028, model: { names: ['dead-tree-1', 'dead-tree-2', 'dead-tree-3'], fit: { type: 'height', height: 2.8 }, turn: 'random' } },
-  [Prop.Rock]: { shape: 'sphere', width: 0.9, height: 0.7, colour: 0x4a4a48, model: { names: ['rock-1', 'rock-2', 'rock-3'], fit: { type: 'width', width: 1.1 }, turn: 'random' } },
-  [Prop.GrassTall]: { shape: 'cone', width: 0.4, height: 0.5, colour: 0x4a5a2a, model: { names: ['grass-tall'], fit: { type: 'height', height: 0.55 }, turn: 'random' } },
-  [Prop.GrassShort]: { shape: 'cone', width: 0.4, height: 0.3, colour: 0x4a5a2a, model: { names: ['grass-short'], fit: { type: 'height', height: 0.3 }, turn: 'random' } },
-  [Prop.Pebbles]: { shape: 'sphere', width: 0.3, height: 0.1, colour: 0x5a5a58, model: { names: ['pebbles'], fit: { type: 'width', width: 0.45 }, turn: 'random' } },
-  [Prop.Post]: { shape: 'cylinder', width: 0.3, height: 1.2, colour: 0x5a5048, model: tall('post', 1.2) },
-  [Prop.Computer]: { shape: 'box', width: 0.6, height: 0.9, colour: 0x2a3a4a, emissive: 0x0a4050, model: tall('computer', 0.95) },
+  [Prop.DeadTree]: { height: 2.6, model: { names: ['dead-tree-1', 'dead-tree-2', 'dead-tree-3'], fit: { type: 'height', height: 2.8 }, turn: 'random' } },
+  [Prop.Rock]: { height: 0.7, model: { names: ['rock-1', 'rock-2', 'rock-3'], fit: { type: 'width', width: 1.1 }, turn: 'random' } },
+  [Prop.GrassTall]: { height: 0.5, model: { names: ['grass-tall'], fit: { type: 'height', height: 0.55 }, turn: 'random' } },
+  [Prop.GrassShort]: { height: 0.3, model: { names: ['grass-short'], fit: { type: 'height', height: 0.3 }, turn: 'random' } },
+  [Prop.Pebbles]: { height: 0.1, model: { names: ['pebbles'], fit: { type: 'width', width: 0.45 }, turn: 'random' } },
+  [Prop.Post]: { height: 1.2, model: tall('post', 1.2) },
+  [Prop.Computer]: { height: 0.9, model: tall('computer', 0.95) },
 };
 
 /** Windows in every other piece on the ground, and every piece above, on the sides the camera sees. */
@@ -143,20 +140,20 @@ const TOWN_KIT: BuildingKit = {
 const SIGN: NonNullable<PlayStructureLook['sign']> = { colour: 0xffb050, width: 1.3, height: 0.26, above: 0.2 };
 
 /** A building of the town's kit, with the town's sign over its door unless given another, or null for none. */
-const building = (wall: number, kit: Partial<BuildingKit>, sign: PlayStructureLook['sign'] | null = SIGN): PlayStructureLook => ({
-  wall, roof: 0x3a3028, wallHeight: 2.5, roofHeight: 0.2, kit: { ...TOWN_KIT, ...kit }, ...(sign && { sign }),
+const building = (kit: Partial<BuildingKit>, sign: PlayStructureLook['sign'] | null = SIGN): PlayStructureLook => ({
+  kit: { ...TOWN_KIT, ...kit }, ...(sign && { sign }),
 });
 
 // Each building has its own clutter on the roof, so the town doesn't read as one building three times.
 const STRUCTURES: Record<string, PlayStructureLook> = {
-  workshop: building(0x4a4038, {
+  workshop: building({
     roofProps: roofProps({ name: 'solar-roof', width: 1.8 }, 'roof-vent'),
   }, { ...SIGN, colour: 0x6ad8ff }),
-  tradingPost: building(0x4a4038, {
+  tradingPost: building({
     wall: ['town-wall-band', 'town-wall-band-broken'], window: windowOf('town-window'),
     roofProps: roofProps({ name: 'cargo-roof', width: 1.8 }, 'roof-fan'),
   }),
-  pumphouse: building(0x3a4048, {
+  pumphouse: building({
     roofProps: roofProps({ name: 'tank', width: 1.1 }, 'roof-vent'),
     wall: ['town-wall-band-broken'],
     window: windowOf('town-window'),
@@ -165,7 +162,7 @@ const STRUCTURES: Record<string, PlayStructureLook> = {
   }, null),
   // The Assembly, upriver, where the Foundry's machines are made, U-7 among them: dark windows and no sign, since its
   // lights only come on, storey by storey, as the story ends.
-  assembly: building(0x34383e, {
+  assembly: building({
     wall: ['town-wall-band', 'town-wall-astra'], window: windowOf('town-window-astra'),
     roofProps: roofProps({ name: 'tank', width: 1.1 }, { name: 'cargo-roof', width: 1.8 }, 'roof-fan'),
     // Dark until the game lights them (`extensions/assembly-wakes.ts`), and casting no light of their own.
@@ -188,7 +185,7 @@ const robot = (
   animations: NonNullable<ActorLook['model']>['animations'],
   scale = 1,
 ): PlayActorLook => ({
-  colour: 0x8a8a8a, height, radius: 0.3 * scale, scale,
+  height, radius: 0.3 * scale, scale,
   // Machines bleed oil when cut into, and leave a puddle of it where they fall.
   spatter: { colour: 0x070605 },
   model: { name, animator: ANIMATOR, animations, matchPace: 'move' },
@@ -214,7 +211,7 @@ export const dressHero = (model: THREE.Object3D, keep: (material: THREE.Material
 
 const ACTORS: Record<string, PlayActorLook> = {
   hero: {
-    colour: 0x9a8a70, height: 1.2, radius: 0.24, seenThrough: { colour: 0x8ae8ff, opacity: 0.5 },
+    height: 1.2, radius: 0.24, seenThrough: { colour: 0x8ae8ff, opacity: 0.5 },
     // Leaning into a cut, the chainsaw buzzing in its hands.
     channelPose: { lean: 0.18, buzz: 0.012 },
     model: {
@@ -244,9 +241,9 @@ const ACTORS: Record<string, PlayActorLook> = {
     ...robot('sentry', 0.75, { idle: 'Idle', attack: 'Attack', hit: 'Hit' }),
     hover: { height: 0.8, bob: { height: 0.07, rate: 0.35 }, shadow: { size: 1.4, opacity: 0.45 } },
   },
-  foreman: { colour: 0x8a7a60, height: 1.25, radius: 0.26, model: { name: 'foreman', animator: ANIMATOR, animations: { idle: 'Idle' } } },
-  trader: { colour: 0x7a6a8a, height: 1.15, radius: 0.24, model: { name: 'trader', animator: ANIMATOR, animations: { idle: 'Idle' } } },
-  tinker: { colour: 0x6a7a8a, height: 1.15, radius: 0.24, model: { name: 'tinker', animator: ANIMATOR, animations: { idle: 'Idle' } } },
+  foreman: { height: 1.25, radius: 0.26, model: { name: 'foreman', animator: ANIMATOR, animations: { idle: 'Idle' } } },
+  trader: { height: 1.15, radius: 0.24, model: { name: 'trader', animator: ANIMATOR, animations: { idle: 'Idle' } } },
+  tinker: { height: 1.15, radius: 0.24, model: { name: 'tinker', animator: ANIMATOR, animations: { idle: 'Idle' } } },
   orderEngine: {
     ...robot('order-engine', 2.1, { idle: 'Idle', move: 'Walk', attack: 'Punch', cast: 'Jump', hit: 'HitRecieve_1', death: 'Death' }, 2.0),
   },

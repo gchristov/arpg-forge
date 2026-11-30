@@ -5,12 +5,13 @@ import { inBounds, tileIndex } from '../world/tile-map';
 import { ActorFigure, type ActorPose } from './actor-figure';
 import { cornerArms } from './corner-arms';
 import { Effects } from './effects';
+import { errorMarker, errorMarkers, type MarkerSize } from './error-marker';
 import { kitBuilding, type StoreyGlass } from './kit-building';
 import { elevationOf, framing, screenZoom } from './camera-angle';
 import { CameraRig } from './camera-rig';
 import { flickerOf } from './glow-flicker';
 import { LightMap } from './light-map';
-import type { CameraLook, Look, PropLook, Surroundings, WallFixture, WallLook } from './look';
+import type { CameraLook, Look, ModelledProp, PrimitiveProp, Surroundings, WallFixture, WallLook } from './look';
 import { fitMatrix, instancedModel, modelSize } from './model-instancing';
 import { ModelLibrary, texturesOf, type ModelTemplate } from './models';
 import { playDistances, shadeArea, shadeAt } from './shade-map';
@@ -24,6 +25,9 @@ const ORTHOGRAPHIC_DISTANCE = 60;
 const MOON_DISTANCE = Math.hypot(8, 18, 4);
 /** The turn about the vertical that points a kit corner's two arms, +x and +z, along the given map directions. */
 const KIT_CORNER_TURN: Record<string, number> = { '1,1': 0, '1,-1': Math.PI / 2, '-1,-1': Math.PI, '-1,1': (3 * Math.PI) / 2 };
+/** The error markers standing where a prop's or a wall's model is missing: most of a tile, and a whole one. */
+const PROP_MARKER: MarkerSize = { width: 0.8, height: 0.8, depth: 0.8 };
+const WALL_MARKER: MarkerSize = { width: 1, height: 1, depth: 1 };
 
 /** Something a game draws itself and moves every frame, such as its own effects (`SceneRenderer.animate`). */
 export interface Animated {
@@ -532,15 +536,26 @@ export class SceneRenderer {
   }
 
   /**
-   * Walls from the look's kit along the edges where wall tiles meet the floor, if the look draws walls and its panel
-   * loaded. Returns the walls and the prop kinds they stand in for.
+   * Walls from the look's kit along the edges where wall tiles meet the floor, if the look draws walls. Returns the
+   * walls and the prop kinds they stand in for. Until the panel has loaded there are none, and if it never does, each
+   * wall tile facing the floor is an error marker.
    */
   private buildWalls(level: Level): { meshes: THREE.InstancedMesh[]; kinds: ReadonlySet<number> } | null {
     const look = this.look.walls?.(level.id);
-    const panel = look && this.models.get(look.panel);
-    if (!look || !panel) return null;
+    if (!look) return null;
     const kinds = new Set(look.props);
-    return { meshes: this.buildKitWalls(level, look, panel, kinds), kinds };
+    const panel = this.models.get(look.panel);
+    if (panel) return { meshes: this.buildKitWalls(level, look, panel, kinds), kinds };
+    if (!this.models.loaded) return { meshes: [], kinds };
+    const { map } = level;
+    const isWall = isWallTile(map, kinds);
+    const tiles: Vec2[] = [];
+    for (let ty = 0; ty < map.height; ty++) {
+      for (let tx = 0; tx < map.width; tx++) {
+        if (isWall(tx, ty) && wallFaces(map, isWall, tx, ty).length) tiles.push({ x: tx + 0.5, y: ty + 0.5 });
+      }
+    }
+    return { meshes: tiles.length ? [errorMarkers(tiles, WALL_MARKER)] : [], kinds };
   }
 
   /** The crown along the top of the back walls: each piece picks a model and shares its wall panel's placement and fit. */
@@ -691,7 +706,7 @@ export class SceneRenderer {
     }
     return [...byKind].flatMap(([kind, points]) => {
       const model = this.look.prop(kind, level.id)?.model;
-      return (model && this.modelledProps(points, model, kind)) ?? [];
+      return model ? this.modelledProps(points, model, kind) : [];
     });
   }
 
@@ -705,48 +720,37 @@ export class SceneRenderer {
       if (!list) tilesByKind.set(kind, (list = []));
       list.push(i);
     }
-    const matrix = new THREE.Matrix4();
     const meshes: THREE.InstancedMesh[] = [];
     for (const [kind, tiles] of tilesByKind) {
       const look = this.look.prop(kind, level.id)!;
       const points = tiles.map((i) => ({ x: (i % map.width) + 0.5, y: Math.floor(i / map.width) + 0.5 }));
-      const fromModels = look.model && this.modelledProps(points, look.model, kind);
-      if (fromModels) {
-        meshes.push(...fromModels);
-        continue;
-      }
-      const material = new THREE.MeshLambertMaterial({ color: look.colour, emissive: look.emissive ?? 0 });
-      const mesh = new THREE.InstancedMesh(propGeometry(look), material, tiles.length);
-      tiles.forEach((i, n) => {
-        matrix.makeTranslation((i % map.width) + 0.5, look.height / 2, Math.floor(i / map.width) + 0.5);
-        mesh.setMatrixAt(n, matrix);
-      });
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      meshes.push(mesh);
+      meshes.push(...(look.model ? this.modelledProps(points, look.model, kind) : [primitiveProps(points, look)]));
     }
     return meshes;
   }
 
   /**
    * Props drawn from models at `points`, each picking one of the variants and a turn from the map's stable hash of its
-   * tile, so a level looks the same on every visit. Null if none of the models loaded.
+   * tile, so a level looks the same on every visit. A variant not loaded yet draws nothing, and one that never will is
+   * an error marker.
    */
-  private modelledProps(points: readonly Vec2[], model: NonNullable<PropLook['model']>, salt: number): THREE.InstancedMesh[] | null {
+  private modelledProps(points: readonly Vec2[], model: ModelledProp['model'], salt: number): THREE.InstancedMesh[] {
     const variants = model.names.map((name) => this.models.get(name));
-    if (variants.every((v) => !v)) return null;
+    const picked = variants.map(() => [] as Vec2[]);
     const placements = variants.map(() => [] as THREE.Matrix4[]);
     for (const p of points) {
       const tx = Math.floor(p.x);
       const ty = Math.floor(p.y);
-      let v = Math.floor(hash2(tx, ty, 31 + salt) * variants.length);
-      if (!variants[v]) v = variants.findIndex(Boolean);
+      const v = Math.floor(hash2(tx, ty, 31 + salt) * variants.length);
       const turn = model.turn === 'random' ? hash2(tx, ty, 37 + salt) * Math.PI * 2 : (model.turn ?? 0);
+      picked[v]!.push(p);
       placements[v]!.push(new THREE.Matrix4().makeTranslation(p.x, 0, p.y).multiply(new THREE.Matrix4().makeRotationY(turn)));
     }
-    return variants.flatMap((template, v) =>
-      template && placements[v]!.length ? instancedModel(template, fitMatrix(template, model.fit), placements[v]!) : [],
-    );
+    return variants.flatMap((template, v) => {
+      if (!placements[v]!.length) return [];
+      if (template) return instancedModel(template, fitMatrix(template, model.fit), placements[v]!);
+      return this.models.loaded ? [errorMarkers(picked[v]!, PROP_MARKER)] : [];
+    });
   }
 
   /** Tiles of the level's doorways set into a wall's line, between wall tiles, as indexes. */
@@ -778,6 +782,10 @@ export class SceneRenderer {
     });
   }
 
+  /**
+   * Each structure from its kit or its model. Until they have loaded it draws nothing, and if they never do, it's an
+   * error marker over its lot.
+   */
   private buildStructures(level: Level): THREE.Object3D[] {
     return level.structures.map((s, index) => {
       const look = this.look.structure(s.kind);
@@ -789,44 +797,33 @@ export class SceneRenderer {
         return built.group;
       }
       const group = new THREE.Group();
+      group.position.set(s.x + s.width / 2, 0, s.y + s.depth / 2);
+      group.userData.structureIndex = index;
       const template = look.model && this.models.get(look.model.name);
       if (template && look.model) {
         const { margin } = look.model;
         const fit = fitMatrix(template, { type: 'footprint', width: s.width + margin, depth: s.depth + margin }, look.model.rotation);
         for (const mesh of instancedModel(template, fit, [new THREE.Matrix4()])) group.add(mesh);
-        group.position.set(s.x + s.width / 2, 0, s.y + s.depth / 2);
-        group.userData.structureIndex = index;
-        return group;
+      } else if (this.models.loaded) {
+        group.add(errorMarker({ width: s.width, height: Math.min(s.width, s.depth), depth: s.depth }));
       }
-      const walls = new THREE.Mesh(
-        new THREE.BoxGeometry(s.width, look.wallHeight, s.depth),
-        new THREE.MeshLambertMaterial({ color: look.wall }),
-      );
-      walls.position.y = look.wallHeight / 2;
-      const roof = new THREE.Mesh(
-        new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4),
-        new THREE.MeshLambertMaterial({ color: look.roof }),
-      );
-      roof.scale.set(s.width * 1.12, look.roofHeight, s.depth * 1.12);
-      roof.position.y = look.wallHeight + look.roofHeight / 2;
-      const door = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.6, Math.min(0.9, look.wallHeight * 0.75)),
-        new THREE.MeshLambertMaterial({ color: 0x1a120c }),
-      );
-      door.position.set(s.door.tx + 0.5 - (s.x + s.width / 2), door.geometry.parameters.height / 2, s.depth / 2 + 0.01);
-      group.add(walls, roof, door);
-      group.position.set(s.x + s.width / 2, 0, s.y + s.depth / 2);
-      group.userData.structureIndex = index;
-      group.traverse((o) => {
-        o.castShadow = true;
-        o.receiveShadow = true;
-      });
       return group;
     });
   }
 }
 
-function propGeometry(look: PropLook): THREE.BufferGeometry {
+/** Props of a primitive shape the game chose, one at each of `points`. */
+function primitiveProps(points: readonly Vec2[], look: PrimitiveProp): THREE.InstancedMesh {
+  const material = new THREE.MeshLambertMaterial({ color: look.colour, emissive: look.emissive ?? 0 });
+  const mesh = new THREE.InstancedMesh(propGeometry(look), material, points.length);
+  const matrix = new THREE.Matrix4();
+  points.forEach((p, n) => mesh.setMatrixAt(n, matrix.makeTranslation(p.x, look.height / 2, p.y)));
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function propGeometry(look: PrimitiveProp): THREE.BufferGeometry {
   const { width: w, height: h } = look;
   switch (look.shape) {
     case 'box':
