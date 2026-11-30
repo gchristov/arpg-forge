@@ -11,9 +11,8 @@ export interface PlayLook {
   /** Rings where the hero was sent to walk, and under an enemy picked to attack. */
   walkMarker: number;
   targetMarker: number;
-  /** Light cast by a flying skill projectile, by a warning circle and around a boss. */
+  /** Light cast by a flying skill projectile and around a boss. */
   skillLight: number;
-  telegraphLight: number;
   bossLight: number;
   /**
    * Lightning of this colour for the hero's skills: bursts arc to every enemy they hit and fork outwards, and skill
@@ -30,7 +29,6 @@ export interface PlayLook {
   /** Chimney smoke. */
   smoke: number;
   explosion: BurstLook;
-  slam: BurstLook;
   /** What a weapon lying on the ground is called, shown over it; its id if not given. */
   weaponName?(weapon: string): string;
 }

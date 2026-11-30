@@ -24,7 +24,7 @@ export interface AbilityTurn<Settings> extends AbilityContext<Settings> {
 }
 
 /**
- * Something an enemy can do or be beyond chasing and attacking, such as a boss's slam, or machines that take the hero
+ * Something an enemy can do or be beyond chasing and attacking, such as machines that take the hero
  * for one of their own. The engine runs each ability an enemy kind lists, by name, without knowing what it does; a
  * game that wants one defines it in its extensions and hands it over in its content's `abilities`, which its state
  * carries in its `behaviours`.

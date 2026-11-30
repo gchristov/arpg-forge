@@ -1,7 +1,6 @@
 import { lerp } from '../../../engine/core/math';
 import type { GameLook } from './play-look';
 import { PX } from '../../../engine/render/pixel';
-import type { GroundCircleView } from '../../../engine/render/effects';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { questGoal, type QuestGoal } from '../rules/quest-goal';
 import { currentLevel, type Actor, type GameState, type SimEvent } from '../rules/state';
@@ -76,7 +75,6 @@ export class WorldView {
   private readonly goalPoint = { x: 0, y: 0 };
   /** The goal as last worked out, kept until the quest or level changes; an actor goal follows the actor. */
   private goal: { quest: number; levelId: string; at: QuestGoal | null } | null = null;
-  private readonly circles: GroundCircleView[] = [];
   private readonly guideColours: { arrow: string; name: string } | null;
 
   constructor(
@@ -164,14 +162,6 @@ export class WorldView {
             this.lightningBurst(e.x, e.y, e.radius, events, play.lightning);
           }
           break;
-        case 'SlamWarned':
-          renderer.playActor(String(e.enemyId), 'cast', 1.0);
-          break;
-        case 'SlamLanded':
-          if (play.slam.scorch !== undefined) renderer.effects.decal(e.x, e.y, e.radius, play.slam.scorch, 0.7, 8);
-          renderer.effects.flash(e.x, e.y, e.radius, play.slam.flash, 0.5);
-          renderer.shake(0.45);
-          break;
       }
     }
   }
@@ -217,7 +207,6 @@ export class WorldView {
     for (const p of state.projectiles) {
       if (p.kind === 'skill') renderer.glow(lerp(p.prevX, p.x, alpha), lerp(p.prevY, p.y, alpha), 2.6, look.play.skillLight, 0.9);
     }
-    for (const t of state.telegraphs) renderer.glow(t.x, t.y, t.radius + 0.6, look.play.telegraphLight, 0.6);
     for (const e of ls.enemies) {
       if (!e.dead && state.rules.enemies[e.kind]?.boss) {
         renderer.glow(lerp(e.prevX, e.x, alpha), lerp(e.prevY, e.y, alpha), 2.2, look.play.bossLight, 0.6 * this.sight.of(e.id));
@@ -226,7 +215,6 @@ export class WorldView {
     renderer.showLevelMarks(this.marksOf(state));
     if (look.play.lightning !== undefined) this.crackleProjectiles(alpha, look.play.lightning);
     renderer.effects.showProjectiles(state.projectiles, alpha);
-    renderer.effects.showGroundCircles(this.warningCircles());
     renderer.effects.showItems(ls.items, performance.now() / 1000);
     this.showGuide(alpha, frameSeconds);
   }
@@ -430,23 +418,6 @@ export class WorldView {
         );
       }
     }
-  }
-
-  /** The warning circles of attacks about to land, darkening as the moment they land gets closer. */
-  private warningCircles(): readonly GroundCircleView[] {
-    const { telegraphs } = this.state;
-    const circles = this.circles;
-    while (circles.length < telegraphs.length) circles.push({ x: 0, y: 0, radius: 0, opacity: 0 });
-    circles.length = telegraphs.length;
-    for (let i = 0; i < telegraphs.length; i++) {
-      const t = telegraphs[i]!;
-      const c = circles[i]!;
-      c.x = t.x;
-      c.y = t.y;
-      c.radius = t.radius;
-      c.opacity = 0.15 + 0.4 * Math.min(1, t.elapsed / t.delay);
-    }
-    return circles;
   }
 
   /** Starts an enemy's attack animation as its wind-up begins, timed so the blow lands as the attack does. */

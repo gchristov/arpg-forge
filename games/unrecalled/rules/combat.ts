@@ -159,17 +159,3 @@ export function updateProjectiles(state: GameState, dt: number, events: SimEvent
     if (hit) state.projectiles.splice(k, 1);
   }
 }
-
-export function updateTelegraphs(state: GameState, dt: number, events: SimEvent[]): void {
-  const { hero } = state;
-  for (let k = state.telegraphs.length - 1; k >= 0; k--) {
-    const t = state.telegraphs[k]!;
-    t.elapsed += dt;
-    if (t.elapsed < t.delay) continue;
-    state.telegraphs.splice(k, 1);
-    events.push({ type: 'SlamLanded', x: t.x, y: t.y, radius: t.radius });
-    if (!hero.dead && dist(hero.x, hero.y, t.x, t.y) < t.radius) {
-      hurtHero(state, int(state.rng, t.damage[0], t.damage[1]), events);
-    }
-  }
-}

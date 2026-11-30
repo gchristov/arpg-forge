@@ -232,7 +232,6 @@ function respawn(state: GameState, events: SimEvent[]): void {
   hero.interact = null;
   hero.moving = false;
   state.projectiles.length = 0;
-  state.telegraphs.length = 0;
   state.portalCooldown = 0.7;
   events.push({ type: 'EnteredLevel', levelId: state.levelId });
   events.push({ type: 'HeroRespawned', goldLost });

@@ -123,15 +123,6 @@ export interface Projectile {
   damage: number;
 }
 
-/** A marked circle that lands after a delay, hurting the hero if they're still inside. */
-export interface Telegraph {
-  x: number;
-  y: number;
-  radius: number;
-  elapsed: number;
-  delay: number;
-  damage: [number, number];
-}
 
 /** Gold or a healing item on the ground. Height and fall speed are in tiles. */
 export interface GroundItem {
@@ -207,7 +198,6 @@ export interface GameState {
   startLevelId: string;
   hero: Hero;
   projectiles: Projectile[];
-  telegraphs: Telegraph[];
   /** Counts down while the ground is held; the hero re-targets when it runs out. */
   holdTimer: number;
   /** Portals don't trigger again right after arriving. */
@@ -279,9 +269,6 @@ export type SimEvent =
   | { type: 'SkillUsed'; slot: number; skill: string }
   | { type: 'Exploded'; x: number; y: number; radius: number }
   | { type: 'ShotFired'; enemyId: number }
-  | { type: 'SlamWarned'; enemyId: number; x: number; y: number }
-  | { type: 'SlamLanded'; x: number; y: number; radius: number }
-  | { type: 'Summoned'; enemyId: number; summonedIds: number[] }
   /** `questBefore` is the quest step just before talking, so the game can tell a first meeting from a later one. */
   | { type: 'Talked'; npcId: number; kind: string; name: string; questBefore: number }
   | { type: 'ServiceUsed'; npcId: number; service: number; x: number; y: number }
