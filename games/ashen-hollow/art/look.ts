@@ -128,21 +128,21 @@ const ACTORS: Record<string, PlayActorLook> = {
   skeleton: {
     colour: 0xd8d0b8, height: 1.15, radius: 0.26, ...body('skeleton', BONE_DUST),
     model: {
-      name: 'skeleton',
+      name: 'skeleton', held: { name: 'skeleton-blade', bone: 'handslot.r' },
       animator: ANIMATOR, animations: { idle: 'Idle', move: 'Walking_A', attack: '1H_Melee_Attack_Chop', hit: 'Hit_A', death: 'Death_A' },
     },
   },
   archer: {
     colour: 0xb8b090, height: 1.15, radius: 0.26, ...body('archer', BONE_DUST),
     model: {
-      name: 'archer',
+      name: 'archer', held: { name: 'skeleton-crossbow', bone: 'handslot.r' },
       animator: ANIMATOR, animations: { idle: 'Idle', move: 'Walking_A', attack: '1H_Ranged_Shoot', hit: 'Hit_A', death: 'Death_A' },
     },
   },
   boss: {
     colour: 0x8a7ab0, height: 1.8, radius: 0.42, ...body('boss', BONE_DUST),
     model: {
-      name: 'boss', tint: 0xcbb8e8,
+      name: 'boss', held: { name: 'skeleton-axe', bone: 'handslot.r' }, tint: 0xcbb8e8,
       animator: ANIMATOR, animations: { idle: 'Idle', move: 'Walking_A', attack: '2H_Melee_Attack_Chop', cast: 'Spellcast_Shoot', hit: 'Hit_A', death: 'Death_A' },
     },
   },
