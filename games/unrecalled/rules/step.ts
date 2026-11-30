@@ -1,5 +1,5 @@
-import { updateProjectiles, updateTelegraphs } from './combat';
-import { updateCampRespawns, updateEnemies, updateNpcs } from './enemies';
+import { updateProjectiles } from './combat';
+import { updateEnemies, updateNpcs } from './enemies';
 import { applyCommand, updateHeroMovement, updateHeroTimers } from './hero';
 import { advanceQuest } from './interaction';
 import { updateItems } from './loot';
@@ -11,8 +11,6 @@ import { reached } from './story-steps';
 import { travel } from './travel';
 
 const PORTAL_COOLDOWN_SECONDS = 0.7;
-/** A sealed portal says so again only after this long, rather than every step the hero stands on it. */
-const SEALED_REMINDER_SECONDS = 1.5;
 
 /**
  * How a game advances by one fixed step, returning what happened: the only thing that changes the game state; drawing,
@@ -52,14 +50,12 @@ export function updateHero(state: GameState, input: StepInput, dt: number, event
   }
 }
 
-/** NPCs, bodies pushing apart, projectiles, marked circles landing, things on the ground, then camps refilling. */
+/** NPCs, bodies pushing apart, projectiles, then things on the ground. */
 export function updateWorld(state: GameState, dt: number, events: SimEvent[]): void {
   updateNpcs(state);
   separateBodies(state);
   updateProjectiles(state, dt, events);
-  updateTelegraphs(state, dt, events);
   updateItems(state, dt, events);
-  updateCampRespawns(state, dt);
 }
 
 function rememberPositions(state: GameState): void {
@@ -96,11 +92,6 @@ export function enterPortalUnderHero(state: GameState, events: SimEvent[]): void
     state.inLockedDoor = doorway;
     return;
   }
-  if (portal.sealed && currentLevel(state).enemies.some((e) => !e.dead)) {
-    state.portalCooldown = SEALED_REMINDER_SECONDS;
-    events.push({ type: 'PortalSealed', x: portal.tx + 0.5, y: portal.ty + 0.5 });
-    return;
-  }
   const back = destination.level.portals.find((p) => p.to === level.id);
   const arrival = back
     ? { x: back.tx + 0.5 + back.stepOut.x, y: back.ty + 0.5 + back.stepOut.y }
@@ -122,7 +113,6 @@ export function advanceTransition(state: GameState, dt: number, events: SimEvent
   hero.move = null;
   hero.moving = false;
   state.projectiles.length = 0;
-  state.telegraphs.length = 0;
   state.portalCooldown = PORTAL_COOLDOWN_SECONDS;
   state.transition = null;
   events.push({ type: 'EnteredLevel', levelId: t.to });

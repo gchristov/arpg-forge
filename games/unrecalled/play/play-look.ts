@@ -11,12 +11,9 @@ export interface PlayLook {
   /** Rings where the hero was sent to walk, and under an enemy picked to attack. */
   walkMarker: number;
   targetMarker: number;
-  /** Light cast by a flying skill projectile, by a warning circle and around a boss. */
+  /** Light cast by a flying skill projectile and around a boss. */
   skillLight: number;
-  telegraphLight: number;
   bossLight: number;
-  /** Light over a door sealed until its level is cleared. Without it, sealed doors look like any other. */
-  sealedLight?: number;
   /**
    * Lightning of this colour for the hero's skills: bursts arc to every enemy they hit and fork outwards, and skill
    * projectiles crackle as they fly, and bursts swell into a dome of energy in place of their flash. Without it, skills
@@ -32,7 +29,6 @@ export interface PlayLook {
   /** Chimney smoke. */
   smoke: number;
   explosion: BurstLook;
-  slam: BurstLook;
   /** What a weapon lying on the ground is called, shown over it; its id if not given. */
   weaponName?(weapon: string): string;
 }

@@ -7,7 +7,7 @@ import { checkStory, type Story } from './story-checks';
 const content: GameContent = {
   levels: [{
     level: { id: 'village', name: 'Village', subtitle: '', outdoor: false, map: mapFromRows(OPEN_ROOM), start: { x: 2.5, y: 2.5 }, portals: [], lights: [], structures: [] },
-    spawns: [], camps: [], npcs: [{ kind: 'elder', name: 'Elder', x: 4.5, y: 2.5 }], readables: [{ tx: 6, ty: 6, id: 'sign' }],
+    spawns: [], npcs: [{ kind: 'elder', name: 'Elder', x: 4.5, y: 2.5 }], readables: [{ tx: 6, ty: 6, id: 'sign' }],
   }],
   startLevel: 'village', hero: TEST_HERO, enemies: TEST_ENEMIES, npcRadius: 0.32, npcs: { elder: { services: [] } },
   quest: [{ id: 'start' }, { id: 'asked', reachedBy: { type: 'reply', npcKind: 'elder', id: 'yes' } }],

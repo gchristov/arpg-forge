@@ -292,9 +292,6 @@ function playSounds(events: SimEvent[]): void {
       case 'EnemyAlerted':
         sfx.beep();
         break;
-      case 'SlamLanded':
-        sfx.slam();
-        break;
       case 'ContainerOpened':
         sfx.cache();
         break;

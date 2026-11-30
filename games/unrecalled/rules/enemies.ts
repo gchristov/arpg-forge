@@ -1,7 +1,5 @@
 import { dist, lerp } from '../../../engine/core/math';
-import { pick } from '../../../engine/core/rng';
 import { brainOf } from './enemy-brain';
-import { spawnCamp } from './spawning';
 import { currentLevel, type Enemy, type GameState, type LevelState, type SimEvent } from './state';
 
 /** The dead are removed once their fade is over: this long after they've remained as long as a game keeps them. */
@@ -36,21 +34,6 @@ function updateEnemy(state: GameState, level: LevelState, enemy: Enemy, dt: numb
   const type = state.rules.enemies[enemy.kind]!;
   const { brain, settings } = brainOf(state, type);
   brain.update({ state, level, enemy, type, dt, events, settings, memory: enemy.memory, distance: 0, sees: false, rooted: false });
-}
-
-/** Refills a random camp now and then, if the level is quiet and the hero is far from it. */
-export function updateCampRespawns(state: GameState, dt: number): void {
-  const ls = currentLevel(state);
-  const r = ls.campRespawns;
-  if (!r || ls.camps.length === 0) return;
-  ls.campTimer -= dt;
-  if (ls.campTimer > 0) return;
-  ls.campTimer = r.everySeconds;
-  const alive = ls.enemies.filter((e) => !e.dead).length;
-  if (alive >= r.maxAlive) return;
-  const camp = pick(state.rng, ls.camps);
-  if (dist(state.hero.x, state.hero.y, camp.tx, camp.ty) <= r.minHeroDistance) return;
-  spawnCamp(state, ls, pick(state.rng, r.kinds), camp);
 }
 
 /** NPCs turn to look at the hero when close. */

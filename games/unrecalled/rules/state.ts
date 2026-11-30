@@ -3,7 +3,7 @@ import type { Rng } from '../../../engine/core/rng';
 import type { Level } from './level';
 import type { Behaviours } from './behaviours';
 import type {
-  Camp, CampRespawns, Container, EnemySpawn, EnemyType, HeroRules, NpcPlacement, NpcType, QuestStep, Readable, Watch,
+  Container, EnemySpawn, EnemyType, HeroRules, NpcPlacement, NpcType, QuestStep, Readable, Watch,
 } from './content';
 import type { Walker } from './walking';
 
@@ -123,15 +123,6 @@ export interface Projectile {
   damage: number;
 }
 
-/** A marked circle that lands after a delay, hurting the hero if they're still inside. */
-export interface Telegraph {
-  x: number;
-  y: number;
-  radius: number;
-  elapsed: number;
-  delay: number;
-  damage: [number, number];
-}
 
 /** Gold or a healing item on the ground. Height and fall speed are in tiles. */
 export interface GroundItem {
@@ -162,10 +153,7 @@ export interface LevelState {
   readablePlacements: Readable[];
   /** Enemies the story hasn't brought in yet, each turning up once the quest reaches its `fromStep`. */
   storySpawns: EnemySpawn[];
-  camps: Camp[];
-  campRespawns?: CampRespawns;
-  campTimer: number;
-  /** The strength of enemies that turn up here later, such as a boss's summons or a camp refilling. */
+  /** The strength of enemies that turn up here later, such as a wave's hunters. */
   enemyStrength: number;
 }
 
@@ -210,7 +198,6 @@ export interface GameState {
   startLevelId: string;
   hero: Hero;
   projectiles: Projectile[];
-  telegraphs: Telegraph[];
   /** Counts down while the ground is held; the hero re-targets when it runs out. */
   holdTimer: number;
   /** Portals don't trigger again right after arriving. */
@@ -263,8 +250,6 @@ export type SimEvent =
   /** Something a game's extensions report, by name, for its story, sounds and labels, such as an alarm sounding. */
   | { type: 'Signal'; name: string; x: number; y: number; enemyId?: number }
   /** The last enemy on the level fell. */
-  | { type: 'LevelCleared'; levelId: string }
-  | { type: 'PortalSealed'; x: number; y: number }
   /** The hero stepped onto a door the story hasn't opened yet. */
   /** The hero walked into a doorway the story keeps locked; told once each time. */
   | { type: 'PortalLocked'; to: string; x: number; y: number }
@@ -284,9 +269,6 @@ export type SimEvent =
   | { type: 'SkillUsed'; slot: number; skill: string }
   | { type: 'Exploded'; x: number; y: number; radius: number }
   | { type: 'ShotFired'; enemyId: number }
-  | { type: 'SlamWarned'; enemyId: number; x: number; y: number }
-  | { type: 'SlamLanded'; x: number; y: number; radius: number }
-  | { type: 'Summoned'; enemyId: number; summonedIds: number[] }
   /** `questBefore` is the quest step just before talking, so the game can tell a first meeting from a later one. */
   | { type: 'Talked'; npcId: number; kind: string; name: string; questBefore: number }
   | { type: 'ServiceUsed'; npcId: number; service: number; x: number; y: number }

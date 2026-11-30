@@ -63,5 +63,5 @@ export function buildUpriver(): LevelContent {
     depth: Math.max(...PARTS.map((p) => p.y + p.depth)) - y,
     door: DOOR, parts: PARTS,
   });
-  return { level, spawns: [], camps: [], npcs: [], containers: [], readables: [] };
+  return { level, spawns: [], npcs: [], containers: [], readables: [] };
 }

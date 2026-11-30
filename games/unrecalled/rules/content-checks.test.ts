@@ -13,7 +13,7 @@ function rooms(): GameContent {
       id, name: id, subtitle: '', outdoor: false, map: mapFromRows(rows), start: { x: 1.5, y: 1.5 },
       portals: [{ ...portal, to, stepOut: { x: 0, y: -1 } }], lights: [], structures: [],
     };
-    return { level: l, spawns: [], camps: [], npcs: [] };
+    return { level: l, spawns: [], npcs: [] };
   };
   return {
     levels: [
@@ -39,7 +39,7 @@ describe('checkContent', () => {
   it('finds enemies with no strength, and enemies that weaken as the hero levels up', () => {
     const c = rooms();
     home(c).enemyStrength = 0;
-    c.levels[1]!.camps.push({ tx: 1, ty: 1, kind: 'brute', strength: -1 });
+    c.levels[1]!.enemyStrength = -1;
     c.enemyGrowthPerHeroLevel = -0.1;
     expect(checkContent(c)).toEqual([
       'home: enemies there have a strength that isn\'t above 0',
@@ -102,16 +102,6 @@ describe('checkContent', () => {
       `home: a container at (2, 3) can't be opened: the tile in front of it can't be reached from the start`,
       `home: "notice" at (5, 2) can't be read: the tile in front of it can't be reached from the start`,
     ]);
-  });
-
-  it('accepts a camp around a solid centre, but not one walled off', () => {
-    const c = rooms();
-    home(c).camps.push({ kind: 'brute', tx: 4, ty: 1 });
-    expect(checkContent(c)).toEqual([]);
-    home(c).level.map.solid.fill(1);
-    expect(checkContent(c)).toEqual(expect.arrayContaining([
-      `home: the brute camp at (4, 1) has no open ground around it that can be reached from the start`,
-    ]));
   });
 
   it('finds an enemy kind with a brain no game has made available, or more than one brain', () => {

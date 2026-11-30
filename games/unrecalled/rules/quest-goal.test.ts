@@ -12,7 +12,7 @@ function place(id: string, portals: Portal[], extra: Partial<LevelContent> = {})
   const level: Level = {
     id, name: id, subtitle: '', outdoor: false, map: mapFromRows(ROWS), start: { x: 2.5, y: 2.5 }, portals, lights: [], structures: [],
   };
-  return { level, spawns: [], camps: [], npcs: [], ...extra };
+  return { level, spawns: [], npcs: [], ...extra };
 }
 
 const way = (tx: number, to: string): Portal => ({ tx, ty: 0, to, stepOut: { x: 0, y: 1 } });
@@ -58,18 +58,6 @@ describe('questGoal', () => {
   it('leads through a level\'s first doorway', () => {
     const state = game([{}, { reachedBy: { type: 'enter', levelId: 'shed' } }]);
     expect(questGoal(state)).toEqual({ x: 1.5, y: 0.5 });
-  });
-
-  it('points at the nearest enemy still standing while the doorway on is sealed, then at the doorway', () => {
-    const state = game([{}, { reachedBy: { type: 'enter', levelId: 'crypt' } }]);
-    state.levelId = 'cellar';
-    const cellar = state.levels.cellar!;
-    cellar.level.portals[1]!.sealed = true;
-    cellar.enemies.push(...state.levels.crypt!.enemies.splice(0));
-    const guard = cellar.enemies[0]!;
-    expect(questGoal(state)).toMatchObject({ actorId: guard.id });
-    guard.dead = true;
-    expect(questGoal(state)).toEqual({ x: 3.5, y: 0.5 });
   });
 
   it('points at the enemy to defeat once on its level, and nowhere once it has fallen', () => {

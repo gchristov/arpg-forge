@@ -9,7 +9,7 @@ import { OPEN_ROOM, ofType, run, TEST_ENEMIES, TEST_HERO } from './testing';
 function level(id: string, extra: Partial<LevelContent> = {}): LevelContent {
   return {
     level: { id, name: id, subtitle: '', outdoor: false, map: mapFromRows(OPEN_ROOM), start: { x: 2.5, y: 2.5 }, portals: [], lights: [], structures: [] },
-    spawns: [], camps: [], npcs: [], ...extra,
+    spawns: [], npcs: [], ...extra,
   };
 }
 
@@ -22,12 +22,12 @@ function game(levels: LevelContent[], growth?: number): GameState {
 }
 
 describe('enemy strength', () => {
-  it('makes enemies on a deeper level tougher, a camp tougher or easier than its level, and leaves bosses as they are', () => {
+  it('makes enemies on a deeper level tougher, an enemy placed tougher or easier than its level, and leaves bosses as they are', () => {
     const state = game([
-      level('outside', { camps: [{ tx: 10, ty: 10, kind: 'brute', strength: 0.8 }] }),
+      level('outside', { spawns: [{ kind: 'brute', x: 10.5, y: 10.5, strength: 0.8 }] }),
       level('deep', { enemyStrength: 1.5, spawns: [{ kind: 'brute', x: 10.5, y: 10.5 }, { kind: 'lord', x: 14.5, y: 14.5 }] }),
     ]);
-    expect(state.levels.outside!.enemies.map((e) => e.maxHp)).toEqual([24, 24, 24]);
+    expect(state.levels.outside!.enemies.map((e) => e.maxHp)).toEqual([24]);
     expect(state.levels.deep!.enemies.map((e) => [e.kind, e.maxHp, e.hp])).toEqual([['brute', 45, 45], ['lord', 400, 400]]);
   });
 

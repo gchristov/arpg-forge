@@ -80,7 +80,6 @@ function killEnemy(state: GameState, e: Enemy, events: SimEvent[]): void {
   if (e.carries) dropItem(state, currentLevel(state), e.x, e.y, 'weapon', 1, e.carries);
   advanceQuest(state, { type: 'kill', enemyKind: e.kind }, events);
   if (e.tag) advanceQuest(state, { type: 'defeat', tag: e.tag }, events);
-  if (currentLevel(state).enemies.every((other) => other.dead)) events.push({ type: 'LevelCleared', levelId: state.levelId });
 }
 
 export function gainXp(state: GameState, amount: number, events: SimEvent[]): void {
@@ -158,19 +157,5 @@ export function updateProjectiles(state: GameState, dt: number, events: SimEvent
       hit = true;
     }
     if (hit) state.projectiles.splice(k, 1);
-  }
-}
-
-export function updateTelegraphs(state: GameState, dt: number, events: SimEvent[]): void {
-  const { hero } = state;
-  for (let k = state.telegraphs.length - 1; k >= 0; k--) {
-    const t = state.telegraphs[k]!;
-    t.elapsed += dt;
-    if (t.elapsed < t.delay) continue;
-    state.telegraphs.splice(k, 1);
-    events.push({ type: 'SlamLanded', x: t.x, y: t.y, radius: t.radius });
-    if (!hero.dead && dist(hero.x, hero.y, t.x, t.y) < t.radius) {
-      hurtHero(state, int(state.rng, t.damage[0], t.damage[1]), events);
-    }
   }
 }

@@ -37,25 +37,6 @@ export interface NpcPlacement extends SpawnPoint, StorySpan {
   name: string;
 }
 
-/** A spot where a group of enemies spawns around a tile. */
-export interface Camp {
-  tx: number;
-  ty: number;
-  kind: string;
-  /** The camp's own strength, in place of its level's `enemyStrength`, for a part of a level tougher or easier than the rest. */
-  strength?: number;
-}
-
-/** Camps that refill over time while the hero is far enough away. */
-export interface CampRespawns {
-  everySeconds: number;
-  /** No new group while at least this many enemies are alive on the level. */
-  maxAlive: number;
-  minHeroDistance: number;
-  /** One of these kinds is picked at random for each new group. */
-  kinds: string[];
-}
-
 /** Something on a tile that opens once and spills its contents, such as a chest. */
 export interface Container {
   tx: number;
@@ -79,8 +60,6 @@ export interface Readable extends StorySpan {
 export interface LevelContent {
   level: Level;
   spawns: EnemySpawn[];
-  camps: Camp[];
-  campRespawns?: CampRespawns;
   npcs: NpcPlacement[];
   containers?: Container[];
   readables?: Readable[];
@@ -159,7 +138,7 @@ export interface EnemyType {
   radius: number;
   /** Bosses aren't knocked back and never give up a chase for being far from home. */
   boss?: boolean;
-  /** How many spawn together at a camp. */
+  /** How many spawn together in a group. */
   groupSize: number;
   /**
    * What it can do on top of chasing and attacking, by ability name, each with its settings: abilities a game defines
