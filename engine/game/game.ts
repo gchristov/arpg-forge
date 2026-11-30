@@ -8,7 +8,7 @@ import { DebugOverlay } from '../render/debug-overlay';
 import type { Look } from '../render/look';
 import { ModelLibrary } from '../render/models';
 import { SceneRenderer } from '../render/scene-renderer';
-import { WorldLabels, type Project } from '../ui/world-labels';
+import { WorldLabels, type FloatingTextLook, type Project } from '../ui/world-labels';
 import type { Level } from '../world/level';
 
 /** What the engine gives a game's play to work with: what it draws on, and how it sends the player's commands. */
@@ -68,6 +68,8 @@ export interface GameSetup<P extends AnyPlay> {
   look: Look;
   /** URLs of the game's models, by name. */
   models: Record<string, string>;
+  /** How text floating up from the world, such as damage numbers, rises and fades. */
+  floatingText: FloatingTextLook;
   /** Makes the game's play, once the engine has made what it draws on. */
   play(stage: Stage<CommandOf<P>>): P;
 }
@@ -105,7 +107,7 @@ export class Game<P extends AnyPlay> {
     this.renderer = new SceneRenderer(setup.canvas, setup.look, this.models, camera);
     this.modelsLoaded = this.models.load(setup.models);
     this.pointer = new PointerInput(setup.canvas);
-    this.labels = new WorldLabels(document.body);
+    this.labels = new WorldLabels(document.body, setup.floatingText);
     this.platform = webPlatform(setup.saveKey);
     this.debug = debugMode ? new DebugOverlay(document.body) : null;
     this.project = (x, y, height, out) => this.renderer.screenPosition(x, y, height, out);

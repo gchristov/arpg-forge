@@ -133,7 +133,7 @@ export class SceneRenderer {
     reflections.dispose();
     const lit = (material: THREE.Material): void => this.lightMap.light(material);
     this.effects = new Effects(this.scene, look.effects, this.elevation, lit);
-    this.spatter = new Spatter(this.scene, lit);
+    this.spatter = new Spatter(this.scene, look.effects.spatter, lit);
   }
 
   /** How much the view is zoomed, 1 when a tile is 64 pixels wide. */

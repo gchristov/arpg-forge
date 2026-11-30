@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { hash2, valueNoise } from '../../../engine/core/math';
-import type { ActorAnimator, Mood, PropLook, StructureLook } from '../../../engine/render/look';
+import type { ActorAnimator, ItemLook, Mood, PropLook, SpatterLook, StructureLook } from '../../../engine/render/look';
 import type { GameLook, PlayActorLook } from '../play/play-look';
 import { ENEMIES } from '../content/enemies';
 import { Ground, Prop } from '../content/tiles';
@@ -146,6 +146,21 @@ const ACTORS: Record<string, PlayActorLook> = {
 };
 
 /** URLs of the built models, by name, for the model library to load. */
+/** Liquid thrown off an actor: mostly a fine spray with now and then a fat drop, splatting where it lands and lying a while. */
+const SPATTER: SpatterLook = {
+  gravity: 9.8,
+  droplet: { speed: [0.5, 2.7], rise: [0.4, 2.8], size: [0.01, 0.03] },
+  fat: { share: 0.15, speed: [0.5, 3.7], size: [0.035, 0.055] },
+  splat: { size: [1.4, 3.4], smear: { perSpeed: [0.25, 0.55], most: 1.8 }, spreadSeconds: 0.15, lieSeconds: 25, drySeconds: 6, opacity: 0.88 },
+  splash: { speed: 1.5, count: [0, 2], ahead: [0.06, 0.22], aside: 0.06, size: [0.4, 0.9], stretch: [1, 1.6] },
+  puddle: { blobs: [4, 6], size: [0.35, 0.65], stretch: [1, 1.5] },
+};
+
+/** Things lying on the ground are coins of their colour, glowing a little, bobbing and turning to catch the eye. */
+const coin = (colour: number): ItemLook => ({
+  colour, glow: 0.35, coin: { radius: 0.12, thickness: 0.06 }, height: 0.08, bob: { height: 0.03, rate: 3 }, spin: 1.5,
+});
+
 export const MODEL_URLS: Record<string, string> = Object.fromEntries(
   Object.entries(import.meta.glob<string>('./models/*.glb', { query: '?url', import: 'default', eager: true })).map(
     ([path, url]) => [path.slice('./models/'.length, -'.glb'.length), url],
@@ -159,8 +174,13 @@ export const ashenHollowLook: GameLook = {
     screenOffset: 24, follow: 7, zoom: { screen: 430, range: [0.78, 1.3] }, shake: { pixels: 10, decay: 1.6 },
   },
   effects: {
-    projectiles: { skill: { shape: 'orb', colour: 0xffa040 }, shot: { shape: 'bolt', colour: 0xe8e1cc } },
-    groundCircle: 0xb46bff, items: { gold: 0xe8b84a, healingItem: 0xd2303a },
+    projectiles: {
+      skill: { shape: 'orb', colour: 0xffa040, radius: 0.15, height: 0.52 },
+      shot: { shape: 'bolt', colour: 0xe8e1cc, radius: 0.025, length: 0.55, height: 0.52 },
+    },
+    groundCircle: 0xb46bff, items: { gold: coin(0xe8b84a), healingItem: coin(0xd2303a) },
+    decal: { fadeSeconds: 3 }, flash: { height: 0.4, start: 0.4, opacity: 0.6 }, smoke: { size: [0.12, 0.42], opacity: 0.35 },
+    spatter: SPATTER,
     marker: { inner: 0.22, outer: 0.3, seconds: 0.6, growth: 1.6 },
     arrow: {
       colour: 0xffd25a, ring: 1.3, length: 0.6, chevron: { spread: 0.85, notch: 0.45 },

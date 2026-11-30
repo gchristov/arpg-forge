@@ -231,10 +231,67 @@ export interface WallFixture {
   tilt?: number;
 }
 
-/** How a kind of projectile is drawn: a glowing `orb`, or a thin `bolt` along the way it flies. */
-export interface ProjectileLook {
-  shape: 'orb' | 'bolt';
+/**
+ * How a kind of projectile is drawn, `height` tiles above the ground: a glowing `orb` of `radius` tiles, or a thin
+ * `bolt` that long along the way it flies.
+ */
+export type ProjectileLook = { colour: number; height: number } & (
+  | { shape: 'orb'; radius: number }
+  | { shape: 'bolt'; radius: number; length: number }
+);
+
+/** How a kind of thing lying on the ground is drawn: a coin, glowing a little so it catches the eye. */
+export interface ItemLook {
   colour: number;
+  /** How strongly it glows in its own colour, from 0 to 1. */
+  glow: number;
+  /** Its radius and thickness, in tiles. */
+  coin: { radius: number; thickness: number };
+  /** Tiles its middle sits above the ground. */
+  height: number;
+  /** While it lies still, it bobs `height` tiles up and down, `rate` radians a second. */
+  bob: { height: number; rate: number };
+  /** Radians a second it turns. */
+  spin: number;
+}
+
+/** A range something is picked from at random, from the first value to the second. */
+export type Range = [number, number];
+
+/**
+ * How liquid thrown off an actor flies and lies (`SceneRenderer.spatter`). Speeds are in tiles a second and sizes in
+ * tiles; each droplet picks its own from each range.
+ */
+export interface SpatterLook {
+  /** Tiles a second squared that droplets fall at. */
+  gravity: number;
+  /** Mostly a fine spray: how fast it's thrown along the ground and up, and how big its droplets are. */
+  droplet: { speed: Range; rise: Range; size: Range };
+  /** Now and then a fat drop thrown further: this share of droplets, with their own speed along the ground and size. */
+  fat: { share: number; speed: Range; size: Range };
+  /**
+   * A droplet splats where it lands, `size` times its own, smeared longer along the way it flew by `perSpeed` times its
+   * speed, up to `most` times longer. A splat spreads over `spreadSeconds`, lies `lieSeconds`, then dries away over
+   * `drySeconds`, and shows at `opacity` (0 to 1).
+   */
+  splat: {
+    size: Range;
+    smear: { perSpeed: Range; most: number };
+    spreadSeconds: number;
+    lieSeconds: number;
+    drySeconds: number;
+    opacity: number;
+  };
+  /**
+   * A droplet landing faster than `speed` scatters `count` tiny drops on ahead of it, each `ahead` tiles further on and
+   * up to `aside` tiles to either side, `size` times the droplet's and stretched `stretch` times.
+   */
+  splash: { speed: number; count: Range; ahead: Range; aside: number; size: Range; stretch: Range };
+  /**
+   * A puddle is `blobs` splats within half its radius of its middle, each `size` times its radius and stretched
+   * `stretch` times.
+   */
+  puddle: { blobs: Range; size: Range; stretch: Range };
 }
 
 /** What the engine's pooled effects look like. */
@@ -244,7 +301,17 @@ export interface EffectsLook {
   /** Circles on the ground, such as warnings of where something will land; none if not given. */
   groundCircle?: number;
   /** Things lying on the ground, by the game's name for their kind. */
-  items: Record<string, number>;
+  items: Record<string, ItemLook>;
+  /** Marks on the ground fade out over their last `fadeSeconds`. */
+  decal: { fadeSeconds: number };
+  /**
+   * A flash is a ball `height` tiles up that grows from `start` times its radius to its full radius over its life,
+   * fading from `opacity` to nothing.
+   */
+  flash: { height: number; start: number; opacity: number };
+  /** A puff of smoke grows from the first radius to the second, in tiles, over its life, fading from `opacity` to nothing. */
+  smoke: { size: Range; opacity: number };
+  spatter: SpatterLook;
   /** The ring shown on the ground where the player taps, in the colour the game shows it in. */
   marker: MarkerLook;
   /** An arrow on the ground pointing the way somewhere; none if not given. */

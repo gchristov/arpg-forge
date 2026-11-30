@@ -3,10 +3,19 @@ import type { Vec2 } from '../core/math';
 const TEXT_POOL = 32;
 const BAR_POOL = 24;
 const TAG_POOL = 8;
-/** Floating text rises and fades over this long. */
-const TEXT_SECONDS = 1.1;
-/** Tiles a second. */
-const TEXT_RISE = 0.75;
+
+/**
+ * How floating text moves: it shows for `seconds`, rising `rise` tiles a second. Its opacity starts at `fade.from` and
+ * drops by `fade.perSecond` each second, kept within 0 to 1, so a `from` above 1 holds it solid a while before it fades.
+ */
+export interface FloatingTextLook {
+  seconds: number;
+  rise: number;
+  fade: { from: number; perSecond: number };
+}
+
+export const floatingTextOpacity = (look: FloatingTextLook, age: number): number =>
+  Math.max(0, Math.min(1, look.fade.from - age * look.fade.perSecond));
 
 /**
  * Positions a label centred on a screen point. A transform only moves the element's layer, where changing `left` and
@@ -26,7 +35,8 @@ interface FloatingText {
 
 /**
  * Text and health bars that follow points in the world: damage numbers, pickups, messages. Pooled DOM elements,
- * positioned each frame by projecting world points onto the screen.
+ * positioned each frame by projecting world points onto the screen. The game styles them through their classes,
+ * `world-text`, `world-tag` and `world-bar` (with an `i` inside it for the filled part).
  */
 export class WorldLabels {
   private readonly texts: FloatingText[] = [];
@@ -36,7 +46,7 @@ export class WorldLabels {
   private barsUsed = 0;
   private tagsUsed = 0;
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, private readonly look: FloatingTextLook) {
     const layer = document.createElement('div');
     layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:5';
     parent.appendChild(layer);
@@ -44,15 +54,14 @@ export class WorldLabels {
       const element = document.createElement('div');
       element.className = 'world-text';
       element.style.cssText =
-        'position:absolute;left:0;top:0;white-space:nowrap;font-weight:700;will-change:transform;' +
-        'text-shadow:0 0 3px #000,0 1px 3px #000;display:none';
+        'position:absolute;left:0;top:0;white-space:nowrap;will-change:transform;display:none';
       layer.appendChild(element);
-      this.texts.push({ element, x: 0, y: 0, height: 0, age: TEXT_SECONDS });
+      this.texts.push({ element, x: 0, y: 0, height: 0, age: look.seconds });
     }
     for (let i = 0; i < BAR_POOL; i++) {
       const element = document.createElement('div');
       element.className = 'world-bar';
-      element.style.cssText = 'position:absolute;left:0;top:0;height:4px;will-change:transform;display:none';
+      element.style.cssText = 'position:absolute;left:0;top:0;will-change:transform;display:none';
       const fill = document.createElement('i');
       fill.style.cssText = 'display:block;height:100%';
       element.appendChild(fill);
@@ -63,8 +72,7 @@ export class WorldLabels {
       const element = document.createElement('div');
       element.className = 'world-tag';
       element.style.cssText =
-        'position:absolute;left:0;top:0;white-space:nowrap;font-weight:700;will-change:transform;' +
-        'text-shadow:0 0 3px #000,0 1px 3px #000;display:none';
+        'position:absolute;left:0;top:0;white-space:nowrap;will-change:transform;display:none';
       layer.appendChild(element);
       this.tags.push({ element, text: '', colour: '', size: 0 });
     }
@@ -124,16 +132,17 @@ export class WorldLabels {
   }
 
   update(project: Project, frameSeconds: number): void {
+    const { seconds, rise } = this.look;
     for (const t of this.texts) {
-      if (t.age >= TEXT_SECONDS) continue;
+      if (t.age >= seconds) continue;
       t.age += frameSeconds;
-      if (t.age >= TEXT_SECONDS) {
+      if (t.age >= seconds) {
         t.element.style.display = 'none';
         continue;
       }
-      const p = project(t.x, t.y, t.height + t.age * TEXT_RISE, this.point);
+      const p = project(t.x, t.y, t.height + t.age * rise, this.point);
       t.element.style.transform = place(p);
-      t.element.style.opacity = String(Math.max(0, Math.min(1, 1.4 - t.age * 1.3)));
+      t.element.style.opacity = String(floatingTextOpacity(this.look, t.age));
     }
   }
 }

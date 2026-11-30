@@ -44,6 +44,7 @@ const game = new Game<UnrecalledPlay>({
   saveKey: 'unrecalled',
   look: unrecalledLook,
   models: MODEL_URLS,
+  floatingText: { seconds: 1.1, rise: 0.75, fade: { from: 1.4, perSecond: 1.3 } },
   play: (stage) => new UnrecalledPlay(stage, unrecalledContent()),
 });
 const { state, labels, platform } = game;

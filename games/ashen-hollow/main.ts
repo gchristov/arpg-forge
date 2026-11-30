@@ -24,6 +24,7 @@ const game = new Game<AshenPlay>({
   saveKey: 'ashen-hollow',
   look: ashenHollowLook,
   models: MODEL_URLS,
+  floatingText: { seconds: 1.1, rise: 0.75, fade: { from: 1.4, perSecond: 1.3 } },
   play: (stage) => new AshenPlay(stage, ashenHollowContent()),
 });
 const { state, labels, platform } = game;
