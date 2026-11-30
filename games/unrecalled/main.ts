@@ -102,7 +102,10 @@ $('title').addEventListener('pointerdown', (e) => {
 const goLabel = document.querySelector<HTMLElement>('#title .go')!;
 const ready = goLabel.textContent;
 goLabel.textContent = 'Loading…';
-void game.modelsLoaded.then(() => (goLabel.textContent = ready));
+void game.modelsLoaded.then(() => {
+  goLabel.textContent = ready;
+  $('title').classList.remove('loading');
+});
 
 const REFUSALS: Record<RefusalReason, string> = {
   noResource: 'No charge',
