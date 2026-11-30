@@ -49,6 +49,7 @@ if (goLabel) {
   goLabel.textContent = 'Loading…';
   void game.modelsLoaded.then(() => (goLabel.textContent = ready));
 }
+void game.modelsLoaded.then(() => $('title').classList.remove('loading'));
 $('mute').addEventListener('pointerdown', (e) => {
   e.preventDefault();
   e.stopPropagation();

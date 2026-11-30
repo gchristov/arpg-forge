@@ -106,6 +106,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #fallen .s{font:600 14px/1 var(--body);letter-spacing:.24em;text-transform:uppercase;margin-top:14px;text-shadow:0 1px 4px #000;animation:pulse 2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){#fallen .s{animation:none}}
 #title{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px 16px;background:radial-gradient(ellipse at 50% 40%,rgba(20,40,52,.55),rgba(4,6,8,.95) 70%)}
+/* While the models load, the title hides the world behind it, which is only partly built until then. */
+#title{background-color:transparent;transition:background-color .6s ease}
+#title.loading{background-color:#040608;z-index:6}
 #title h1{margin:0;font:800 clamp(36px,11vw,60px)/1 var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--signal);text-shadow:0 0 28px rgba(106,216,255,.35)}
 #title .sub{font:500 16px/1.4 var(--body);color:var(--muted);margin:12px 0 28px}
 #title .go{font:600 14px/1 var(--body);letter-spacing:.24em;text-transform:uppercase;animation:pulse 2s ease-in-out infinite}
