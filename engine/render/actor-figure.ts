@@ -60,7 +60,9 @@ export class ActorFigure {
   /** Tiles a second the move animation carries the actor at its normal speed, or null if it couldn't be measured. */
   private readonly movePace: number | null = null;
   /** What's in its hand, where it rests in the hand, and how many of the hand's own units make a tile. */
-  private held: { prop: THREE.Object3D; rest: THREE.Vector3; tilesToBone: number } | null = null;
+  private held: AttachedProp | null = null;
+  /** What it wears now, by the game's name for each. */
+  private readonly worn = new Map<string, AttachedProp>();
   private readonly animator: ActorAnimator | null = null;
   /** How far it leans in, in radians, and how far what it holds shakes each way, in tiles. */
   private lean = 0;
@@ -194,11 +196,16 @@ export class ActorFigure {
   }
 
   private holdProp(model: THREE.Object3D, held: HeldProp, library: ModelLibrary): void {
+    this.held = this.attach(model, held, library);
+  }
+
+  /** Puts a prop on its bone, sized and turned as its look says; null if the model or the bone isn't there. */
+  private attach(model: THREE.Object3D, held: HeldProp, library: ModelLibrary): AttachedProp | null {
     const { name } = held;
     const prop = library.instantiate(name);
     // Loading makes bone names safe for animation tracks, such as `hand.r` becoming `handr`.
     const hand = model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(held.bone));
-    if (!prop || !hand) return;
+    if (!prop || !hand) return null;
     prop.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       o.castShadow = true;
@@ -217,7 +224,26 @@ export class ActorFigure {
       prop.position.set(ox / handScale, oy / handScale, oz / handScale);
     }
     hand.add(prop);
-    this.held = { prop, rest: prop.position.clone(), tilesToBone: 1 / handScale };
+    return { prop, rest: prop.position.clone(), tilesToBone: 1 / handScale };
+  }
+
+  /**
+   * Draws it wearing exactly these of its look's `worn` models, by the game's names for them, each on its own bone;
+   * the rest come off.
+   */
+  wear(names: readonly string[]): void {
+    if (!this.model) return;
+    for (const [name, worn] of this.worn) {
+      if (names.includes(name)) continue;
+      worn.prop.removeFromParent();
+      this.worn.delete(name);
+    }
+    for (const name of names) {
+      const look = this.look.model.worn?.[name];
+      if (this.worn.has(name) || !look) continue;
+      const worn = this.attach(this.model, look, this.library);
+      if (worn) this.worn.set(name, worn);
+    }
   }
 
   /**
@@ -390,6 +416,13 @@ export class ActorFigure {
     this.keep(marker.material as THREE.Material);
     this.root.add(marker);
   }
+}
+
+/** A prop on one of the actor's bones: where it rests on the bone, and how many of the bone's own units make a tile. */
+interface AttachedProp {
+  prop: THREE.Object3D;
+  rest: THREE.Vector3;
+  tilesToBone: number;
 }
 
 /** When a hidden actor's outline draws: after everything else that's see-through. */
