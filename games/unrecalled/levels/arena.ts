@@ -54,9 +54,9 @@ const KINDS = ['crawler', 'loader', 'sentry'];
 /** Where waves gather in the arena. */
 const WAVE_POINTS = ROWS.flatMap((row, ty) => [...row].flatMap((ch, tx) => (ch === 'C' ? [{ tx, ty }] : [])));
 
-/** The arena's waves (`extensions/waves.ts`): two groups first, one more each wave, each a tenth tougher. */
+/** The arena's waves (`extensions/waves.ts`): one group first, one more each wave, each a tenth tougher. */
 export const ARENA_WAVES: WaveSettings = {
-  pause: 3, groups: 2, moreEachWave: 1, strengthEachWave: 0.1, kinds: KINDS, points: WAVE_POINTS, minHeroDistance: 6,
+  pause: 3, groups: 1, moreEachWave: 1, strengthEachWave: 0.1, kinds: KINDS, points: WAVE_POINTS, minHeroDistance: 6,
 };
 
 /**
