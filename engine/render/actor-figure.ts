@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ActorAnimator, ActorLook, HeldProp } from './look';
+import type { ActorAnimator, ActorLook, HeldProp, HoverLook } from './look';
 import { modelSize } from './model-instancing';
 import type { ModelLibrary } from './models';
 import { walkPace } from './walk-pace';
@@ -20,14 +20,6 @@ export interface ActorPose {
   lean?: number;
   shake?: number;
 }
-
-/** How quickly an actor leans in and back. */
-const LEAN_RATE = 10;
-/** Hovering actors bob this many tiles up and down, this many times a second. */
-const BOB_HEIGHT = 0.07;
-const BOB_RATE = 0.35;
-/** A walk never plays slower or faster than this, so a badly measured clip still looks like walking. */
-const PACE_RANGE: [number, number] = [0.4, 5];
 
 type FlashableMaterial = THREE.Material & { emissive?: THREE.Color };
 
@@ -52,7 +44,12 @@ export class ActorFigure {
   private readonly seenThrough: THREE.MeshBasicMaterial | null = null;
   private readonly mixer: THREE.AnimationMixer | null = null;
   /** For hovering actors: the model, bobbed each frame, and the shadow that shows it's off the ground. */
-  private hovering: { model: THREE.Object3D; shadow: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>; age: number } | null = null;
+  private hovering: {
+    look: HoverLook;
+    model: THREE.Object3D;
+    shadow: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
+    age: number;
+  } | null = null;
   private readonly actions = new Map<string, THREE.AnimationAction>();
   private base: THREE.AnimationAction | null = null;
   /** The one-off clip playing over the base, if any. */
@@ -81,7 +78,7 @@ export class ActorFigure {
   ) {
     const model = look.model && library.instantiate(look.model.name);
     const template = look.model && library.get(look.model.name);
-    if (look.seenThrough !== undefined) this.seenThrough = seenThroughMaterial(look.seenThrough);
+    if (look.seenThrough) this.seenThrough = seenThroughMaterial(look.seenThrough.colour, look.seenThrough.opacity);
     if (!model || !template || !look.model) {
       this.buildCapsule();
       this.addSeenThrough();
@@ -90,15 +87,16 @@ export class ActorFigure {
     model.scale.setScalar(look.height / template.height);
     this.model = model;
     if (look.hover) {
-      model.position.y = look.hover;
+      const hover = look.hover;
+      model.position.y = hover.height;
       // Indoors nothing casts shadows, so without its own a floating actor looks like it stands further back.
       const shadow = new THREE.Mesh(
-        new THREE.CircleGeometry(look.radius * 1.4, 20).rotateX(-Math.PI / 2),
-        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }),
+        new THREE.CircleGeometry(look.radius * hover.shadow.size, 20).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: hover.shadow.opacity, depthWrite: false }),
       );
       shadow.position.y = 0.02;
       this.root.add(shadow);
-      this.hovering = { model, shadow, age: Math.random() * 10 };
+      this.hovering = { look: hover, model, shadow, age: Math.random() * 10 };
     }
     const tint = look.model.tint === undefined ? null : new THREE.Color(look.model.tint);
     model.traverse((o) => {
@@ -146,7 +144,9 @@ export class ActorFigure {
     if (pose.interrupt && this.moment && this.base) this.runOutOf(this.moment);
     const paced = this.look.model?.matchPace;
     const clip = paced === undefined ? undefined : this.action(paced);
-    if (clip && pose.speed && this.movePace) clip.timeScale = THREE.MathUtils.clamp(pose.speed / this.movePace, ...PACE_RANGE);
+    if (clip && pose.speed && this.movePace && this.animator) {
+      clip.timeScale = THREE.MathUtils.clamp(pose.speed / this.movePace, ...this.animator.paceRange);
+    }
   }
 
   /**
@@ -181,8 +181,9 @@ export class ActorFigure {
       m.opacity = (own?.opacity ?? 1) * fade;
       m.transparent = Boolean(own?.transparent) || fade < 1;
     }
-    if (this.hovering) this.hovering.shadow.material.opacity = 0.45 * fade;
-    if (this.seenThrough) this.seenThrough.opacity = SEEN_THROUGH_OPACITY * fade;
+    if (this.hovering) this.hovering.shadow.material.opacity = this.hovering.look.shadow.opacity * fade;
+    const { seenThrough } = this.look;
+    if (this.seenThrough && seenThrough) this.seenThrough.opacity = seenThrough.opacity * fade;
     this.root.scale.set(1, this.mixer ? 1 : 0.3 + 0.7 * fade, 1);
   }
 
@@ -258,8 +259,8 @@ export class ActorFigure {
 
   update(frameSeconds: number): void {
     this.mixer?.update(frameSeconds);
-    if (this.model) {
-      this.model.rotation.x += (this.lean - this.model.rotation.x) * Math.min(1, frameSeconds * LEAN_RATE);
+    if (this.model && this.animator) {
+      this.model.rotation.x += (this.lean - this.model.rotation.x) * Math.min(1, frameSeconds * this.animator.leanRate);
     }
     if (this.held) {
       const { prop, rest, tilesToBone } = this.held;
@@ -274,7 +275,7 @@ export class ActorFigure {
     if (this.hovering) {
       const h = this.hovering;
       h.age += frameSeconds;
-      h.model.position.y = (this.look.hover ?? 0) + Math.sin(h.age * BOB_RATE * Math.PI * 2) * BOB_HEIGHT;
+      h.model.position.y = h.look.height + Math.sin(h.age * h.look.bob.rate * Math.PI * 2) * h.look.bob.height;
     }
   }
 
@@ -390,8 +391,7 @@ export class ActorFigure {
   }
 }
 
-/** How strongly a hidden actor's outline shows, and when it draws: after everything else that's see-through. */
-const SEEN_THROUGH_OPACITY = 0.5;
+/** When a hidden actor's outline draws: after everything else that's see-through. */
 const SEEN_THROUGH_ORDER = 10;
 const STENCIL_SHOWN = 1;
 
@@ -404,9 +404,9 @@ function markStencil(material: THREE.Material): void {
 }
 
 /** Flat colour drawn only behind something nearer, and only where the actor itself didn't show. */
-function seenThroughMaterial(colour: number): THREE.MeshBasicMaterial {
+function seenThroughMaterial(colour: number, opacity: number): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({
-    color: colour, transparent: true, opacity: SEEN_THROUGH_OPACITY, depthWrite: false, depthFunc: THREE.GreaterDepth,
+    color: colour, transparent: true, opacity, depthWrite: false, depthFunc: THREE.GreaterDepth,
     stencilWrite: true, stencilRef: STENCIL_SHOWN, stencilFunc: THREE.NotEqualStencilFunc,
     stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.KeepStencilOp,
   });

@@ -7,7 +7,8 @@ import { ActorFigure, type ActorPose } from './actor-figure';
 import { cornerArms } from './corner-arms';
 import { Effects } from './effects';
 import { kitBuilding, type StoreyGlass } from './kit-building';
-import { elevationOf, framing } from './camera-angle';
+import { elevationOf, framing, screenZoom } from './camera-angle';
+import { CameraRig } from './camera-rig';
 import { LightMap } from './light-map';
 import type { CameraLook, Look, PropLook, Surroundings, WallFixture, WallLook } from './look';
 import { fitMatrix, instancedModel, modelSize } from './model-instancing';
@@ -19,18 +20,11 @@ import { viewerLightOf, LANTERN } from './viewer-light';
 
 /** On-screen width of one tile at zoom 1. */
 const TILE_PIXELS = 64;
-/** The viewer sits a little below the centre of the screen, so more of what's ahead is visible. */
-const VIEWER_SCREEN_OFFSET_PX = 24;
-const CAMERA_FOLLOW_RATE = 7;
 const ORTHOGRAPHIC_DISTANCE = 60;
 /** Forward rendering pays for every light on every pixel, so only the closest few level lights are lit. */
 /** Glows reach this many times a level light's radius, and shine this many times its intensity. */
 const GLOW_REACH = 1.5;
 const GLOW_STRENGTH = 0.75;
-const MARKER_SECONDS = 0.6;
-/** Screen shake decays this much a second, and moves the view up to this many pixels at full strength. */
-const SHAKE_DECAY = 1.6;
-const SHAKE_PIXELS = 10;
 
 /** A modular wall kit's cell, in its own units: a straight panel is one long, a corner piece one each way. */
 const KIT_CELL = 4;
@@ -76,12 +70,10 @@ export class SceneRenderer {
   private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private readonly ndc = new THREE.Vector2();
   private readonly hit = new THREE.Vector3();
-  private readonly target = new THREE.Vector3();
-  private readonly cameraUp = new THREE.Vector3();
+  private readonly rig: CameraRig;
   private readonly actors = new Map<string, ActorFigure>();
   private readonly boneAt = new THREE.Vector3();
   private readonly projected = new THREE.Vector3();
-  private shakeAmount = 0;
   private frame = 0;
   readonly effects: Effects;
   readonly spatter: Spatter;
@@ -115,6 +107,7 @@ export class SceneRenderer {
       Math.sin(this.elevation),
       Math.cos(this.elevation) / Math.SQRT2,
     );
+    this.rig = new CameraRig(cameraLook, this.viewDirection);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -129,7 +122,7 @@ export class SceneRenderer {
     s.near = 1;
     s.far = 80;
     this.marker = new THREE.Mesh(
-      new THREE.RingGeometry(0.22, 0.3, 32).rotateX(-Math.PI / 2),
+      new THREE.RingGeometry(look.effects.marker.inner, look.effects.marker.outer, 32).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }),
     );
     this.marker.visible = false;
@@ -159,8 +152,8 @@ export class SceneRenderer {
     this.height = height;
     this.renderer.setPixelRatio(Math.min(2, pixelRatio));
     this.renderer.setSize(width, height, false);
-    const { closeness, fieldOfView } = framing(this.cameraLook, width, height);
-    const zoom = clamp(Math.min(width, height) / 430, 0.78, 1.3) * closeness;
+    const { fieldOfView } = framing(this.cameraLook, width, height);
+    const zoom = screenZoom(this.cameraLook, width, height);
     this.pixelsPerUnit = (TILE_PIXELS * zoom) / Math.SQRT2;
     const halfW = width / 2 / this.pixelsPerUnit;
     const halfH = height / 2 / this.pixelsPerUnit;
@@ -338,8 +331,9 @@ export class SceneRenderer {
     return { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles };
   }
 
+  /** Shakes the view, 1 at full strength, as far as the camera look's `shake` allows. */
   shake(amount: number): void {
-    this.shakeAmount = Math.max(this.shakeAmount, amount);
+    this.rig.shake(amount);
   }
 
   /**
@@ -367,9 +361,7 @@ export class SceneRenderer {
 
   /** Moves the camera towards a point, easing in; `snap` jumps straight there, for example on entering a level. */
   follow(x: number, y: number, frameSeconds: number, snap = false): void {
-    const k = snap ? 1 : 1 - Math.exp(-frameSeconds * CAMERA_FOLLOW_RATE);
-    this.target.x += (x - this.target.x) * k;
-    this.target.z += (y - this.target.z) * k;
+    this.rig.follow(x, y, frameSeconds, snap);
   }
 
   /**
@@ -389,8 +381,7 @@ export class SceneRenderer {
 
   render(seconds: number, frameSeconds: number): void {
     if (this.warmUpPending) this.warmUp();
-    this.placeCamera();
-    this.applyShake(frameSeconds);
+    this.placeCamera(frameSeconds);
     for (const thing of this.animated) thing.update(seconds, frameSeconds);
     this.updateLightMap(seconds);
     this.updateMarker(frameSeconds);
@@ -426,15 +417,6 @@ export class SceneRenderer {
     for (const thing of this.animated) thing.setAllVisible?.(false);
   }
 
-  private applyShake(frameSeconds: number): void {
-    if (this.shakeAmount <= 0) return;
-    const reach = (this.shakeAmount * SHAKE_PIXELS) / this.pixelsPerUnit;
-    this.camera.position.x += (Math.random() * 2 - 1) * reach;
-    this.camera.position.y += (Math.random() * 2 - 1) * reach;
-    this.camera.updateMatrixWorld();
-    this.shakeAmount = Math.max(0, this.shakeAmount - frameSeconds * SHAKE_DECAY);
-  }
-
   private removeUnseenActors(): void {
     for (const [id, figure] of this.actors) {
       if (figure.seen === this.frame) continue;
@@ -450,15 +432,11 @@ export class SceneRenderer {
     return this.raycaster.ray.intersectPlane(this.groundPlane, this.hit) ? { x: this.hit.x, y: this.hit.z } : null;
   }
 
-  private placeCamera(): void {
-    this.camera.position.copy(this.target).addScaledVector(this.viewDirection, this.cameraDistance);
-    this.camera.lookAt(this.target);
-    this.camera.updateMatrixWorld();
-    this.cameraUp.setFromMatrixColumn(this.camera.matrixWorld, 1);
-    this.camera.position.addScaledVector(this.cameraUp, VIEWER_SCREEN_OFFSET_PX / this.pixelsPerUnit);
-    this.camera.updateMatrixWorld();
-    this.moon.position.set(this.target.x - 8, 18, this.target.z + 4);
-    this.moon.target.position.copy(this.target);
+  private placeCamera(frameSeconds: number): void {
+    this.rig.place(this.camera, this.cameraDistance, this.pixelsPerUnit, frameSeconds);
+    const { target } = this.rig;
+    this.moon.position.set(target.x - 8, 18, target.z + 4);
+    this.moon.target.position.copy(target);
   }
 
   /** Adds something a game draws itself, such as its own effects, to the scene for good. */
@@ -489,11 +467,12 @@ export class SceneRenderer {
 
   private updateMarker(frameSeconds: number): void {
     this.markerAge += frameSeconds;
-    const t = this.markerAge / MARKER_SECONDS;
+    const { seconds, growth } = this.look.effects.marker;
+    const t = this.markerAge / seconds;
     this.marker.visible = t < 1;
     if (t < 1) {
       this.marker.material.opacity = 1 - t;
-      this.marker.scale.setScalar(1 + t * 0.6);
+      this.marker.scale.setScalar(1 + t * (growth - 1));
     }
   }
 

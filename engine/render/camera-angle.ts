@@ -1,7 +1,5 @@
+import { clamp } from '../core/math';
 import type { CameraLook } from './look';
-
-/** 30° above the ground with no perspective: the classic 2:1 isometric look, a tile twice as wide as it is tall on screen. */
-export const ISOMETRIC_CAMERA: CameraLook = { pitch: 30 };
 
 /** How far above the ground the camera looks down, in radians. */
 export function elevationOf(camera: CameraLook): number {
@@ -20,6 +18,7 @@ export function cameraFromQuery(camera: CameraLook, params: URLSearchParams): Ca
     fieldOfView: fieldOfView ?? camera.portrait.fieldOfView,
   };
   return {
+    ...camera,
     pitch: numberFrom(params, 'pitch', 20, 80) ?? camera.pitch,
     fieldOfView: fieldOfView ?? camera.fieldOfView,
     closeness: closeness ?? camera.closeness,
@@ -34,6 +33,12 @@ export function framing(camera: CameraLook, width: number, height: number): { cl
     closeness: upright?.closeness ?? camera.closeness ?? 1,
     fieldOfView: upright?.fieldOfView ?? camera.fieldOfView ?? 0,
   };
+}
+
+/** How much the view is zoomed on a screen of this size, 1 when a tile is 64 pixels wide: the look's zoom rule, times its closeness. */
+export function screenZoom(camera: CameraLook, width: number, height: number): number {
+  const [min, max] = camera.zoom.range;
+  return clamp(Math.min(width, height) / camera.zoom.screen, min, max) * framing(camera, width, height).closeness;
 }
 
 function numberFrom(params: URLSearchParams, name: string, min: number, max: number): number | null {

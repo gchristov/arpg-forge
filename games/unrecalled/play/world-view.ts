@@ -86,7 +86,7 @@ export class WorldView {
   ) {
     const { guide } = look.play;
     const { arrow } = look.effects;
-    this.guideColours = guide && arrow !== undefined ? { arrow: cssColour(arrow), name: cssColour(guide.name) } : null;
+    this.guideColours = guide && arrow ? { arrow: cssColour(arrow.colour), name: cssColour(guide.name) } : null;
     this.lightning = new Lightning(renderer);
     this.domes = new EnergyDomes(renderer);
     renderer.animate({

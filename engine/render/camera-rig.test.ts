@@ -1,0 +1,65 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { CameraRig } from './camera-rig';
+import type { CameraLook } from './look';
+
+const LOOK: CameraLook = { pitch: 30, screenOffset: 24, follow: 7, zoom: { screen: 430, range: [0.78, 1.3] }, shake: { pixels: 10, decay: 1.6 } };
+const WIDTH = 800;
+const HEIGHT = 600;
+const PIXELS_PER_UNIT = 40;
+
+/** A camera without perspective, `PIXELS_PER_UNIT` screen pixels to a world unit, and a rig looking down at 30°. */
+function setUp(look: CameraLook = LOOK) {
+  const elevation = (look.pitch * Math.PI) / 180;
+  const view = new THREE.Vector3(Math.cos(elevation) / Math.SQRT2, Math.sin(elevation), Math.cos(elevation) / Math.SQRT2);
+  const halfW = WIDTH / 2 / PIXELS_PER_UNIT;
+  const halfH = HEIGHT / 2 / PIXELS_PER_UNIT;
+  const camera = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.1, 200);
+  return { rig: new CameraRig(look, view), camera };
+}
+
+/** Where a world point shows on screen, in pixels from the top left. */
+function onScreen(camera: THREE.Camera, point: THREE.Vector3): { x: number; y: number } {
+  const p = point.clone().project(camera);
+  return { x: ((p.x + 1) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
+}
+
+describe('CameraRig', () => {
+  it("frames what it follows the look's screen offset below the middle of the screen", () => {
+    for (const screenOffset of [0, 24, 60]) {
+      const { rig, camera } = setUp({ ...LOOK, screenOffset });
+      rig.follow(5, 3, 0, true);
+      rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
+      const at = onScreen(camera, new THREE.Vector3(5, 0, 3));
+      expect(at.x).toBeCloseTo(WIDTH / 2, 6);
+      expect(at.y).toBeCloseTo(HEIGHT / 2 + screenOffset, 6);
+    }
+  });
+
+  it("eases after a point at the look's follow rate, and snaps there when asked", () => {
+    const { rig } = setUp();
+    rig.follow(10, 0, 0.1);
+    expect(rig.target.x).toBeCloseTo(10 * (1 - Math.exp(-0.7)));
+    rig.follow(-4, 2, 0.1, true);
+    expect(rig.target.x).toBe(-4);
+    expect(rig.target.z).toBe(2);
+  });
+
+  it("shakes the view no further than the look's pixels, and settles at its decay rate", () => {
+    const { rig, camera } = setUp();
+    rig.place(camera, 60, PIXELS_PER_UNIT, 0);
+    const still = camera.position.clone();
+    rig.shake(1);
+    const reach = LOOK.shake.pixels / PIXELS_PER_UNIT;
+    let moved = 0;
+    for (let frame = 0; frame < Math.ceil(60 / LOOK.shake.decay); frame++) {
+      rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
+      const away = Math.max(Math.abs(camera.position.x - still.x), Math.abs(camera.position.y - still.y));
+      expect(away).toBeLessThanOrEqual(reach + 1e-9);
+      moved = Math.max(moved, away);
+    }
+    expect(moved).toBeGreaterThan(0);
+    rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
+    expect(camera.position.distanceTo(still)).toBeCloseTo(0, 9);
+  });
+});

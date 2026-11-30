@@ -155,7 +155,7 @@ export const ASSEMBLY_WINDOWS = 0xffc070;
  * How every character's clips blend: quickly from one loop to the next, and more quickly still into a one-off, so a
  * blow lands when it's struck.
  */
-const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08 };
+const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08, leanRate: 10, paceRange: [0.4, 5] };
 
 const robot = (
   name: string,
@@ -189,7 +189,7 @@ export const dressHero = (model: THREE.Object3D, keep: (material: THREE.Material
 
 const ACTORS: Record<string, PlayActorLook> = {
   hero: {
-    colour: 0x9a8a70, height: 1.2, radius: 0.24, seenThrough: 0x8ae8ff,
+    colour: 0x9a8a70, height: 1.2, radius: 0.24, seenThrough: { colour: 0x8ae8ff, opacity: 0.5 },
     // Leaning into a cut, the chainsaw buzzing in its hands.
     channelPose: { lean: 0.18, buzz: 0.012 },
     model: {
@@ -217,7 +217,7 @@ const ACTORS: Record<string, PlayActorLook> = {
   loader: { ...robot('loader', 1.0, { idle: 'Idle', move: 'Walk', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 1.3) },
   sentry: {
     ...robot('sentry', 0.75, { idle: 'Idle', attack: 'Attack', hit: 'Hit' }),
-    hover: 0.8,
+    hover: { height: 0.8, bob: { height: 0.07, rate: 0.35 }, shadow: { size: 1.4, opacity: 0.45 } },
   },
   foreman: { colour: 0x8a7a60, height: 1.25, radius: 0.26, model: { name: 'foreman', animator: ANIMATOR, animations: { idle: 'Idle' } } },
   trader: { colour: 0x7a6a8a, height: 1.15, radius: 0.24, model: { name: 'trader', animator: ANIMATOR, animations: { idle: 'Idle' } } },
@@ -242,10 +242,18 @@ export const SCAN_COLOUR = 0xff3a2a;
 export const unrecalledLook: GameLook = {
   // Close to the action, looking steeply down so the ground fills the screen, with mild perspective for depth.
   // Held upright, a phone is narrow, so the camera stands further back to show what U-7 can shoot either side of it.
-  camera: { pitch: 50, fieldOfView: 32, closeness: 2.2, portrait: { closeness: 1.65 } },
+  camera: {
+    pitch: 50, fieldOfView: 32, closeness: 2.2, portrait: { closeness: 1.65 },
+    screenOffset: 24, follow: 7, zoom: { screen: 430, range: [0.78, 1.3] }, shake: { pixels: 10, decay: 1.6 },
+  },
   effects: {
     projectiles: { skill: { shape: 'orb', colour: 0x8ae8ff }, shot: { shape: 'bolt', colour: 0xffd070 } },
-    items: { gold: 0xd8c070, healingItem: 0x50d070, weapon: 0xe0782a }, arrow: 0xffb050,
+    items: { gold: 0xd8c070, healingItem: 0x50d070, weapon: 0xe0782a },
+    marker: { inner: 0.22, outer: 0.3, seconds: 0.6, growth: 1.6 },
+    arrow: {
+      colour: 0xffb050, ring: 1.3, length: 0.6, chevron: { spread: 0.85, notch: 0.45 },
+      opacity: [0.45, 0.85], pulsesPerSecond: 0.7, turnSeconds: 0.3,
+    },
   },
   play: {
     walkMarker: 0x9ad8e8, targetMarker: 0xff7a3a,

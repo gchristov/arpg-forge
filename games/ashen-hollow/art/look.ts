@@ -101,7 +101,7 @@ const body = (kind: string, remains: { radius: number; colour: number; opacity: 
  * How every character's clips blend: quickly from one loop to the next, and more quickly still into a one-off, so a
  * swing lands when it's struck.
  */
-const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08 };
+const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08, leanRate: 10, paceRange: [0.4, 5] };
 
 /** KayKit characters (CC0, see CREDITS.md); `models.json` lists which parts and animations each keeps. */
 const ACTORS: Record<string, PlayActorLook> = {
@@ -153,9 +153,19 @@ export const MODEL_URLS: Record<string, string> = Object.fromEntries(
 );
 
 export const ashenHollowLook: GameLook = {
+  // The classic 2:1 isometric look: 30° above the ground without perspective, a tile twice as wide as it is tall on screen.
+  camera: {
+    pitch: 30,
+    screenOffset: 24, follow: 7, zoom: { screen: 430, range: [0.78, 1.3] }, shake: { pixels: 10, decay: 1.6 },
+  },
   effects: {
     projectiles: { skill: { shape: 'orb', colour: 0xffa040 }, shot: { shape: 'bolt', colour: 0xe8e1cc } },
-    groundCircle: 0xb46bff, items: { gold: 0xe8b84a, healingItem: 0xd2303a }, arrow: 0xffd25a,
+    groundCircle: 0xb46bff, items: { gold: 0xe8b84a, healingItem: 0xd2303a },
+    marker: { inner: 0.22, outer: 0.3, seconds: 0.6, growth: 1.6 },
+    arrow: {
+      colour: 0xffd25a, ring: 1.3, length: 0.6, chevron: { spread: 0.85, notch: 0.45 },
+      opacity: [0.45, 0.85], pulsesPerSecond: 0.7, turnSeconds: 0.3,
+    },
   },
   play: {
     walkMarker: 0xe8d6a6, targetMarker: 0xff5a4a,

@@ -3,7 +3,7 @@ import type { Vec2 } from '../core/math';
 import { PointerInput } from '../input/pointer';
 import type { Platform } from '../platform/platform';
 import { webPlatform } from '../platform/web';
-import { cameraFromQuery, ISOMETRIC_CAMERA } from '../render/camera-angle';
+import { cameraFromQuery } from '../render/camera-angle';
 import { DebugOverlay } from '../render/debug-overlay';
 import type { Look } from '../render/look';
 import { ModelLibrary } from '../render/models';
@@ -101,7 +101,7 @@ export class Game<P extends AnyPlay> {
   constructor(setup: GameSetup<P>) {
     const params = new URLSearchParams(location.search);
     const debugMode = params.has('debug');
-    const camera = cameraFromQuery(setup.look.camera ?? ISOMETRIC_CAMERA, params);
+    const camera = cameraFromQuery(setup.look.camera, params);
     this.renderer = new SceneRenderer(setup.canvas, setup.look, this.models, camera);
     this.modelsLoaded = this.models.load(setup.models);
     this.pointer = new PointerInput(setup.canvas);

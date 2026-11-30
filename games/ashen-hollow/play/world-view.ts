@@ -63,7 +63,7 @@ export class WorldView {
   ) {
     const { guide } = look.play;
     const { arrow } = look.effects;
-    this.guideColours = guide && arrow !== undefined ? { arrow: cssColour(arrow), name: cssColour(guide.name) } : null;
+    this.guideColours = guide && arrow ? { arrow: cssColour(arrow.colour), name: cssColour(guide.name) } : null;
   }
 
   /** Body size of an actor kind relative to an ordinary one. */
