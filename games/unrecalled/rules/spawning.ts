@@ -1,7 +1,5 @@
-import { dist } from '../../../engine/core/math';
 import { range } from '../../../engine/core/rng';
-import { isSolidAt } from '../../../engine/world/tile-map';
-import type { Camp, EnemySpawn } from './content';
+import type { EnemySpawn } from './content';
 import { areaStrength, enemyMaxHp } from './enemy-strength';
 import type { Enemy, GameState, LevelState } from './state';
 
@@ -28,22 +26,5 @@ export function makeEnemy(state: GameState, kind: string, x: number, y: number, 
     dead: false, deadFor: 0, remainsFor: 0, memory: {}, rootedFor: 0, stunnedFor: 0, slideX: 0, slideY: 0,
     strength: own,
   };
-}
-
-/** Scatters a group of `kind` within 2.6 tiles of the camp's centre, on free ground and not on top of the fire. */
-export function spawnCamp(state: GameState, ls: LevelState, kind: string, camp: Camp): void {
-  const count = state.rules.enemies[kind]?.groupSize ?? 1;
-  const cx = camp.tx + 0.5;
-  const cy = camp.ty + 0.5;
-  for (let k = 0; k < count; k++) {
-    for (let tries = 0; tries < 20; tries++) {
-      const x = cx + range(state.rng, -2.6, 2.6);
-      const y = cy + range(state.rng, -2.6, 2.6);
-      if (!isSolidAt(ls.level.map, x, y) && dist(x, y, cx, cy) > 1.1) {
-        ls.enemies.push(makeEnemy(state, kind, x, y, camp.strength ?? ls.enemyStrength));
-        break;
-      }
-    }
-  }
 }
 

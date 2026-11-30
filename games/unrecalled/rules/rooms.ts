@@ -53,7 +53,7 @@ export function roomFromRows(spec: RoomSpec): LevelContent {
     id: spec.id, name: spec.name, subtitle: spec.subtitle, outdoor: false, map,
     start: { x: 0, y: 0 }, portals: [], lights: [], structures: [],
   };
-  const room: LevelContent = { level, spawns: [], camps: [], npcs: [], containers: [], readables: [] };
+  const room: LevelContent = { level, spawns: [], npcs: [], containers: [], readables: [] };
 
   rows.forEach((row, y) => {
     if (row.length !== width) throw new Error(`${spec.id}: row ${y} is ${row.length} wide, not ${width}`);

@@ -1,5 +1,5 @@
 import { updateProjectiles, updateTelegraphs } from './combat';
-import { updateCampRespawns, updateEnemies, updateNpcs } from './enemies';
+import { updateEnemies, updateNpcs } from './enemies';
 import { applyCommand, updateHeroMovement, updateHeroTimers } from './hero';
 import { advanceQuest } from './interaction';
 import { updateItems } from './loot';
@@ -52,14 +52,13 @@ export function updateHero(state: GameState, input: StepInput, dt: number, event
   }
 }
 
-/** NPCs, bodies pushing apart, projectiles, marked circles landing, things on the ground, then camps refilling. */
+/** NPCs, bodies pushing apart, projectiles, marked circles landing, then things on the ground. */
 export function updateWorld(state: GameState, dt: number, events: SimEvent[]): void {
   updateNpcs(state);
   separateBodies(state);
   updateProjectiles(state, dt, events);
   updateTelegraphs(state, dt, events);
   updateItems(state, dt, events);
-  updateCampRespawns(state, dt);
 }
 
 function rememberPositions(state: GameState): void {

@@ -98,7 +98,7 @@ export function buildRustbelt(): LevelContent {
     id: 'rustbelt', name: 'Rustbelt', subtitle: 'What is left of the town', outdoor: true, map,
     start: { x: 22.5, y: 16.5 }, portals: [], lights: [], structures: [],
   };
-  const room: LevelContent = { level, spawns: [], camps: [], npcs: [], containers: [], readables: [] };
+  const room: LevelContent = { level, spawns: [], npcs: [], containers: [], readables: [] };
   const at = (x: number, y: number) => tileIndex(map, x, y);
   const setGround = (x: number, y: number, kind: number): void => {
     if (inBounds(map, x, y)) map.ground[at(x, y)] = kind;

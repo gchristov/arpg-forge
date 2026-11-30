@@ -43,8 +43,8 @@ export function arena(rows: string[], start: { x: number; y: number }, enemies: 
   });
   const content: GameContent = {
     levels: [
-      { level: level('home', ['....', '....'], { x: 1.5, y: 1.5 }), spawns: [], camps: [], npcs: [] },
-      { level: level('testRoom', rows, start), spawns: enemies, camps: [], npcs: [] },
+      { level: level('home', ['....', '....'], { x: 1.5, y: 1.5 }), spawns: [], npcs: [] },
+      { level: level('testRoom', rows, start), spawns: enemies, npcs: [] },
     ],
     startLevel: 'home',
     hero,

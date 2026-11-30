@@ -10,7 +10,7 @@ import { OPEN_ROOM, run, TEST_ENEMIES, TEST_HERO } from './testing';
 function room(id: string, extra: Partial<LevelContent> = {}): LevelContent {
   return {
     level: { id, name: id, subtitle: '', outdoor: false, map: mapFromRows(OPEN_ROOM), start: { x: 2.5, y: 2.5 }, portals: [], lights: [], structures: [] },
-    spawns: [], camps: [], npcs: [], readables: [], ...extra,
+    spawns: [], npcs: [], readables: [], ...extra,
   };
 }
 

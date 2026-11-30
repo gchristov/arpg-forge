@@ -3,7 +3,7 @@ import type { Rng } from '../../../engine/core/rng';
 import type { Level } from './level';
 import type { Behaviours } from './behaviours';
 import type {
-  Camp, CampRespawns, Container, EnemySpawn, EnemyType, HeroRules, NpcPlacement, NpcType, QuestStep, Readable, Watch,
+  Container, EnemySpawn, EnemyType, HeroRules, NpcPlacement, NpcType, QuestStep, Readable, Watch,
 } from './content';
 import type { Walker } from './walking';
 
@@ -162,10 +162,7 @@ export interface LevelState {
   readablePlacements: Readable[];
   /** Enemies the story hasn't brought in yet, each turning up once the quest reaches its `fromStep`. */
   storySpawns: EnemySpawn[];
-  camps: Camp[];
-  campRespawns?: CampRespawns;
-  campTimer: number;
-  /** The strength of enemies that turn up here later, such as a boss's summons or a camp refilling. */
+  /** The strength of enemies that turn up here later, such as a wave's hunters. */
   enemyStrength: number;
 }
 

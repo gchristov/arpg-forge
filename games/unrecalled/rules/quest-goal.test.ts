@@ -12,7 +12,7 @@ function place(id: string, portals: Portal[], extra: Partial<LevelContent> = {})
   const level: Level = {
     id, name: id, subtitle: '', outdoor: false, map: mapFromRows(ROWS), start: { x: 2.5, y: 2.5 }, portals, lights: [], structures: [],
   };
-  return { level, spawns: [], camps: [], npcs: [], ...extra };
+  return { level, spawns: [], npcs: [], ...extra };
 }
 
 const way = (tx: number, to: string): Portal => ({ tx, ty: 0, to, stepOut: { x: 0, y: 1 } });

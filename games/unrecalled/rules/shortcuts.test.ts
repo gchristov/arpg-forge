@@ -54,10 +54,9 @@ describe('shortcuts', () => {
     expect(done).toEqual(['ring']);
   });
 
-  it('takes every enemy out and stops camps refilling', () => {
+  it('takes every enemy out', () => {
     const state = withQuest([{}]);
-    state.levels.testRoom!.campRespawns = { everySeconds: 1, maxAlive: 3, minHeroDistance: 0, kinds: ['brute'] };
     removeEnemies(state);
-    expect(Object.values(state.levels).every((ls) => ls.enemies.length === 0 && !ls.campRespawns)).toBe(true);
+    expect(Object.values(state.levels).every((ls) => ls.enemies.length === 0)).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
 import { behavioursOf } from './behaviours';
 import { createRng } from '../../../engine/core/rng';
 import type { GameContent, HeroRules } from './content';
-import { spawnCamp, spawnEnemy } from './spawning';
+import { spawnEnemy } from './spawning';
 import type { GameState, Hero, LevelState } from './state';
 import { castForStep } from './story-cast';
 
@@ -37,16 +37,13 @@ export function createGameState(content: GameContent, seed: number, startLevel =
   };
   for (const lc of content.levels) {
     const ls: LevelState = {
-      level: lc.level, enemies: [], npcs: [], npcPlacements: lc.npcs, camps: lc.camps, items: [],
+      level: lc.level, enemies: [], npcs: [], npcPlacements: lc.npcs, items: [],
       containers: (lc.containers ?? []).map((c) => ({ ...c, opened: false })),
       readables: [], readablePlacements: lc.readables ?? [],
       storySpawns: lc.spawns.filter((s) => s.fromStep),
-      ...(lc.campRespawns ? { campRespawns: lc.campRespawns } : {}),
-      campTimer: lc.campRespawns?.everySeconds ?? 0,
       enemyStrength: lc.enemyStrength ?? 1,
     };
     for (const s of lc.spawns) if (!s.fromStep) spawnEnemy(state, ls, s);
-    for (const camp of lc.camps) spawnCamp(state, ls, camp.kind, camp);
     state.levels[lc.level.id] = ls;
   }
   castForStep(state);

@@ -75,8 +75,7 @@ export function checkContent(content: GameContent): string[] {
       stepNamed(`"${r.id}"`, r.fromStep);
       stepNamed(`"${r.id}"`, r.untilStep);
     }
-    const strengths = [lc.enemyStrength, ...lc.camps.map((c) => c.strength)].filter((s) => s !== undefined);
-    if (strengths.some((s) => !(s > 0))) problems.push(`${lc.level.id}: enemies there have a strength that isn't above 0`);
+    if (lc.enemyStrength !== undefined && !(lc.enemyStrength > 0)) problems.push(`${lc.level.id}: enemies there have a strength that isn't above 0`);
   }
   if (content.enemyGrowthPerHeroLevel !== undefined && content.enemyGrowthPerHeroLevel < 0) {
     problems.push('enemies weaken as the hero levels up');
@@ -126,13 +125,6 @@ function checkLevel(lc: LevelContent, content: GameContent, levels: Map<string, 
     if (!content.enemies[s.kind]) problems.push(`a spawn uses unknown enemy kind "${s.kind}"`);
     mustReach(`the ${s.kind} spawn`, ...tileOf(s));
   }
-  for (const c of lc.camps) {
-    if (!content.enemies[c.kind]) problems.push(`a camp uses unknown enemy kind "${c.kind}"`);
-    if (!campHasRoom(map, reached, c.tx, c.ty)) problems.push(`the ${c.kind} camp at ${where(c.tx, c.ty)} has no open ground around it that can be reached from the start`);
-  }
-  for (const kind of lc.campRespawns?.kinds ?? []) {
-    if (!content.enemies[kind]) problems.push(`camps respawn unknown enemy kind "${kind}"`);
-  }
   for (const n of lc.npcs) {
     if (!content.npcs[n.kind]) problems.push(`NPC "${n.name}" has unknown kind "${n.kind}"`);
     mustReach(`NPC "${n.name}"`, ...tileOf(n));
@@ -141,20 +133,6 @@ function checkLevel(lc: LevelContent, content: GameContent, levels: Map<string, 
   for (const r of lc.readables ?? []) mustUse(`"${r.id}"`, 'read', r.tx, r.ty);
   for (const s of level.structures) mustReach(`the door of "${s.name}"`, s.door.tx, s.door.ty);
   return problems;
-}
-
-/**
- * Whether a camp has reachable open ground where its enemies scatter: around its centre, which may be solid (a fire),
- * matching `spawnCamp`.
- */
-function campHasRoom(map: TileMap, reached: Uint8Array, tx: number, ty: number): boolean {
-  for (let y = ty - 2; y <= ty + 2; y++) {
-    for (let x = tx - 2; x <= tx + 2; x++) {
-      const d = Math.hypot(x - tx, y - ty);
-      if (d > 1.1 && inBounds(map, x, y) && reached[tileIndex(map, x, y)]) return true;
-    }
-  }
-  return false;
 }
 
 /** Open tiles reachable from `start`, moving between tiles that share an edge. */
@@ -203,7 +181,7 @@ function unreachableLevels(content: GameContent, levels: Map<string, LevelConten
 function checkQuest(content: GameContent, levels: Map<string, LevelContent>): string[] {
   const npcKinds = new Set(content.levels.flatMap((l) => l.npcs.map((n) => n.kind)));
   const enemyKinds = new Set(content.levels.flatMap((l) => [
-    ...l.spawns.map((s) => s.kind), ...l.camps.map((c) => c.kind), ...(l.campRespawns?.kinds ?? []),
+    ...l.spawns.map((s) => s.kind),
   ]));
   for (const type of Object.values(content.enemies)) {
     for (const [name, settings] of Object.entries(type.abilities ?? {})) {
