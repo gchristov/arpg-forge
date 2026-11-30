@@ -24,7 +24,7 @@ export const summon: EnemyAbility<SummonSettings> = {
       const x = enemy.x + Math.cos(a) * settings.distance;
       const y = enemy.y + Math.sin(a) * settings.distance;
       if (isBlocked(level.level.map, x, y, body.radius)) continue;
-      const s = makeEnemy(state, settings.kind, x, y, level.enemyStrength);
+      const s = makeEnemy(state, settings.kind, x, y);
       s.mode = 'chase';
       s.homeX = enemy.homeX;
       s.homeY = enemy.homeY + 2;

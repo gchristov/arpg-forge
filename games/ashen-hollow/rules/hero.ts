@@ -4,11 +4,7 @@ import { planRoute } from '../../../engine/world/pathfinding';
 import { tileIndex } from '../../../engine/world/tile-map';
 import { burst, damageEnemy, findEnemy, nearestEnemy } from './combat';
 import { closeIn, inEngageRange, standFacing } from './hero-chase';
-import { actWithWeapon, stopWeaponAttack } from './weapon-attacks';
-import { meleeOf, swapWeapon } from './weapons';
-import { commandReachesHero, startMove, updateMove } from './hero-moves';
-import { reached } from './story-steps';
-import { reply, updateInteraction, useService, walkToContainer, walkToNpc, walkToReadable } from './interaction';
+import { updateInteraction, useService, walkToContainer, walkToNpc } from './interaction';
 import { placeAt } from './setup';
 import type { ProjectileSkill } from './content';
 import { currentLevel, type Command, type GameState, type SimEvent } from './state';
@@ -29,9 +25,9 @@ export function applyCommand(state: GameState, command: Command, events: SimEven
     if (hero.dead) respawn(state, events);
     return;
   }
-  if (hero.dead || !commandReachesHero(state, command)) return;
+  if (hero.dead) return;
   const { level } = currentLevel(state);
-  if (command.type !== 'useSkill' && command.type !== 'heal' && command.type !== 'useService' && command.type !== 'swapWeapon') hero.interact = null;
+  if (command.type !== 'useSkill' && command.type !== 'heal' && command.type !== 'useService') hero.interact = null;
   switch (command.type) {
     case 'walk': {
       hero.targetId = null;
@@ -70,7 +66,7 @@ export function applyCommand(state: GameState, command: Command, events: SimEven
         hero.targetId = null;
         hero.path = null;
         hero.moving = false;
-        if (!actWithWeapon(state, null, 0, events)) swingAtNothing(state, events);
+        swingAtNothing(state, events);
       }
       break;
     }
@@ -80,30 +76,14 @@ export function applyCommand(state: GameState, command: Command, events: SimEven
     case 'heal':
       heal(state, events);
       break;
-    case 'swapWeapon':
-      swapWeapon(state, events);
-      break;
-    case 'move':
-      startMove(state, command.name, command.enemyId ?? null, events);
-      break;
     case 'talk':
       walkToNpc(state, command.npcId);
       break;
     case 'open':
       walkToContainer(state, command.index);
       break;
-    case 'read':
-      walkToReadable(state, command.index);
-      break;
     case 'useService':
       useService(state, command.npcId, command.service, events);
-      break;
-    case 'reply':
-      reply(state, command.npcId, command.id, events);
-      break;
-    case 'setFlag':
-      if (command.on) state.flags[command.flag] = true;
-      else delete state.flags[command.flag];
       break;
   }
 }
@@ -124,19 +104,19 @@ function startSwing(state: GameState, events: SimEvent[]): void {
   const { hero } = state;
   hero.swing = 0;
   hero.struck = false;
-  hero.attackCooldown = meleeOf(state).cooldown;
+  hero.attackCooldown = state.rules.hero.melee.cooldown;
   events.push({ type: 'Swung', actorId: hero.id });
 }
 
 /** A swing at the air, for a hero attacking with nothing near: it strikes nothing. */
-export function swingAtNothing(state: GameState, events: SimEvent[]): void {
+function swingAtNothing(state: GameState, events: SimEvent[]): void {
   startSwing(state, events);
   state.hero.struck = true;
 }
 
 function strike(state: GameState, events: SimEvent[]): void {
   const { hero } = state;
-  const melee = meleeOf(state);
+  const melee = state.rules.hero.melee;
   const e = findEnemy(state, hero.targetId);
   if (!e) return;
   const d = dist(hero.x, hero.y, e.x, e.y);
@@ -152,7 +132,7 @@ function strike(state: GameState, events: SimEvent[]): void {
 export function useSkill(state: GameState, slot: number, events: SimEvent[]): void {
   const { hero } = state;
   const skill = state.rules.hero.skills[slot];
-  if (!skill || (skill.fromStep !== undefined && !reached(state, skill.fromStep)) || (hero.skillCooldowns[slot] ?? 0) > 0) return;
+  if (!skill || (hero.skillCooldowns[slot] ?? 0) > 0) return;
   if (hero.resource < skill.cost) {
     events.push({ type: 'Refused', reason: 'noResource', x: hero.x, y: hero.y });
     return;
@@ -219,12 +199,11 @@ function respawn(state: GameState, events: SimEvent[]): void {
     e.hp = e.maxHp;
   }
   hero.dead = false;
-  hero.move = null;
   hero.hp = hero.maxHp;
   hero.resource = hero.maxResource;
   const goldLost = Math.floor(hero.gold * state.rules.hero.deathGoldLoss);
   hero.gold -= goldLost;
-  if (state.rules.hero.respawnAt !== 'sameLevel') state.levelId = state.startLevelId;
+  state.levelId = state.startLevelId;
   const start = currentLevel(state).level.start;
   placeAt(hero, start.x, start.y);
   hero.path = null;
@@ -251,7 +230,7 @@ export function updateHeroTimers(state: GameState, dt: number, events: SimEvent[
     if (state.time - hero.lastHurtAt > rules.healthRegenDelay) hero.hp = Math.min(hero.maxHp, hero.hp + dt * rules.healthRegen);
   }
   if (hero.swing >= 0) {
-    hero.swing += dt / meleeOf(state).swingSeconds;
+    hero.swing += dt / state.rules.hero.melee.swingSeconds;
     if (!hero.struck && hero.swing >= SWING_STRIKE_POINT) {
       hero.struck = true;
       strike(state, events);
@@ -260,15 +239,10 @@ export function updateHeroTimers(state: GameState, dt: number, events: SimEvent[
   }
 }
 
-/** Walking, or chasing and attacking the target: swinging at it, or as the weapon in hand's own attack has it. */
+/** Walking, or chasing and attacking the target by swinging at it. */
 export function updateHeroMovement(state: GameState, held: { x: number; y: number } | null, dt: number, events: SimEvent[]): void {
   const { hero } = state;
-  if (hero.dead) {
-    stopWeaponAttack(state, events);
-    hero.move = null;
-    return;
-  }
-  if (updateMove(state, dt, events)) return;
+  if (hero.dead) return;
   const { map } = currentLevel(state).level;
   if (held && hero.targetId === null) {
     state.holdTimer -= dt;
@@ -278,24 +252,20 @@ export function updateHeroMovement(state: GameState, held: { x: number; y: numbe
     }
   }
   if (hero.targetId === null) {
-    stopWeaponAttack(state, events);
     followPath(map, hero, hero.speed, dt);
     updateInteraction(state, events);
     return;
   }
   const e = findEnemy(state, hero.targetId);
   if (!e) {
-    stopWeaponAttack(state, events);
     hero.targetId = null;
     hero.moving = false;
     return;
   }
-  if (actWithWeapon(state, e, dt, events)) return;
   if (inEngageRange(state, e)) {
     standFacing(state, e);
     if (hero.attackCooldown <= 0 && hero.swing < 0) startSwing(state, events);
     return;
   }
-  stopWeaponAttack(state, events);
   closeIn(state, e, hero.speed, dt);
 }

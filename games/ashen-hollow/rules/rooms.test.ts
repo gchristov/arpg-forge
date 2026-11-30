@@ -14,11 +14,10 @@ const spec = (rows: string[]): RoomSpec => ({
     '#': { prop: WALL, frontProp: LOW_WALL, solid: true },
     L: { prop: TORCH, solid: true, light: { radius: 3, intensity: 1, colour: 'warm', flicker: 1, lean: 0.7 } },
     D: { portal: { to: 'outside', stepOut: { x: 0, y: -1 }, start: { x: 0, y: -0.9 } } },
-    S: { portal: { to: 'vault', stepOut: { x: 0, y: 1 }, start: { x: 0, y: 0.9 }, sealed: true } },
+    S: { portal: { to: 'vault', stepOut: { x: 0, y: 1 }, start: { x: 0, y: 0.9 } } },
     x: { prop: CRATE, solid: true, container: { gold: 5, healingItems: 1 } },
     s: { spawn: 'ghoul' },
     n: { npc: { kind: 'keeper', name: 'Keeper' } },
-    r: { prop: CRATE, solid: true, readable: 'ledger' },
     '@': { heroStart: true },
   },
 });
@@ -54,12 +53,8 @@ describe('roomFromRows', () => {
     expect(room.level.map.ground[tileIndex(room.level.map, 0, 0)]).toBe(7);
   });
 
-  it('marks portals sealed until the room is cleared', () => {
-    expect(roomFromRows(spec(['#S#', '#.#', '###'])).level.portals).toEqual([{ tx: 1, ty: 0, to: 'vault', stepOut: { x: 0, y: 1 }, sealed: true }]);
-  });
-
-  it('places things to read', () => {
-    expect(roomFromRows(spec(['###', '#r#', '#.#', '###'])).readables).toEqual([{ tx: 1, ty: 1, id: 'ledger' }]);
+  it('makes a way out to another level', () => {
+    expect(roomFromRows(spec(['#S#', '#.#', '###'])).level.portals).toEqual([{ tx: 1, ty: 0, to: 'vault', stepOut: { x: 0, y: 1 } }]);
   });
 
   it('starts the hero on a marked tile', () => {

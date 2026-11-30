@@ -200,22 +200,15 @@ const conversation = new ConversationView(dialog, {
     return service ? servicePrice(state.hero, service) : 0;
   },
   money: () => state.hero.gold,
-  pace: () => undefined,
 });
 
 /** Ashen Hollow's story: what people say, and its rules (`story/`). */
 const story = new StoryRunner(RULES, {
   state,
-  send: (command) => game.send(command),
   conversation,
   people: PEOPLE,
-  things: {},
-  voices: {},
-  say: () => {},
-  quiet: () => true,
   banner: (title, subtitle, seconds) => hud.banner(title, subtitle, seconds),
   sound: (name) => (sfx as unknown as Record<string, (() => void) | undefined>)[name]?.(),
-  actions: {},
 });
 
 /** After a purchase: resting closes the dialogue, other services refresh it with the new prices. */

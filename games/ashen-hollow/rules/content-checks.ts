@@ -18,21 +18,7 @@ export function checkContent(content: GameContent): string[] {
   problems.push(...unreachableLevels(content, levels));
   problems.push(...checkQuest(content, levels));
   const named = content.quest.flatMap((s) => (s.id ? [s.id] : []));
-  const stepIds = new Set(named);
-  if (stepIds.size !== named.length) problems.push('two quest steps share a name');
-  for (const skill of content.hero.skills) {
-    if (skill.fromStep !== undefined && !stepIds.has(skill.fromStep)) {
-      problems.push(`skill "${skill.id}" names quest step "${skill.fromStep}", which doesn't exist`);
-    }
-  }
-  for (const step of content.quest) {
-    for (const name of step.does ?? []) {
-      if (!content.stepActions?.[name]) problems.push(`quest step "${step.id ?? content.quest.indexOf(step)}" does "${name}", which the game has no step action for`);
-    }
-  }
-  for (const name of Object.keys(content.hero.moves ?? {})) {
-    if (!content.heroMoves?.[name]) problems.push(`the hero has settings for the move "${name}", which the game has no hero move for`);
-  }
+  if (new Set(named).size !== named.length) problems.push('two quest steps share a name');
   const skillIds = content.hero.skills.map((s) => s.id);
   if (new Set(skillIds).size !== skillIds.length) problems.push('two hero skills share an id');
   for (const [kind, type] of Object.entries(content.enemies)) {
@@ -42,49 +28,7 @@ export function checkContent(content: GameContent): string[] {
       for (const brought of ability?.bringsIn?.(settings) ?? []) {
         if (!content.enemies[brought]) problems.push(`enemy "${kind}"'s ${name} brings in unknown kind "${brought}"`);
       }
-      problems.push(...(ability?.check?.(settings, content) ?? []).map((p) => `enemy "${kind}"'s ${name}: ${p}`));
     }
-    const brains = Object.entries(type.brain ?? {});
-    if (brains.length > 1) problems.push(`enemy "${kind}" has more than one brain`);
-    for (const [name, settings] of brains) {
-      const brain = behavioursOf(content).brains[name];
-      if (!brain) problems.push(`enemy "${kind}" has unknown brain "${name}"`);
-      for (const brought of brain?.bringsIn?.(settings) ?? []) {
-        if (!content.enemies[brought]) problems.push(`enemy "${kind}"'s ${name} brings in unknown kind "${brought}"`);
-      }
-      problems.push(...(brain?.check?.(settings, content) ?? []).map((p) => `enemy "${kind}"'s ${name}: ${p}`));
-    }
-  }
-  for (const lc of content.levels) {
-    for (const c of lc.containers ?? []) {
-      if (c.weapon && !content.hero.weapons?.[c.weapon]) problems.push(`${lc.level.id}: a container holds unknown weapon "${c.weapon}"`);
-    }
-    for (const s of lc.spawns) {
-      if (s.carries && !content.hero.weapons?.[s.carries]) problems.push(`${lc.level.id}: a "${s.kind}" carries unknown weapon "${s.carries}"`);
-    }
-    const stepNamed = (what: string, id: string | undefined) => {
-      if (id !== undefined && !stepIds.has(id)) problems.push(`${lc.level.id}: ${what} names quest step "${id}", which doesn't exist`);
-    };
-    for (const p of lc.level.portals) stepNamed(`the portal to "${p.to}"`, p.lockedUntilStep);
-    for (const s of lc.spawns) stepNamed(`a "${s.kind}"`, s.fromStep);
-    for (const n of lc.npcs) {
-      stepNamed(n.name, n.fromStep);
-      stepNamed(n.name, n.untilStep);
-    }
-    for (const r of lc.readables ?? []) {
-      stepNamed(`"${r.id}"`, r.fromStep);
-      stepNamed(`"${r.id}"`, r.untilStep);
-    }
-    const strengths = [lc.enemyStrength, ...lc.camps.map((c) => c.strength)].filter((s) => s !== undefined);
-    if (strengths.some((s) => !(s > 0))) problems.push(`${lc.level.id}: enemies there have a strength that isn't above 0`);
-  }
-  if (content.enemyGrowthPerHeroLevel !== undefined && content.enemyGrowthPerHeroLevel < 0) {
-    problems.push('enemies weaken as the hero levels up');
-  }
-  for (const [id, weapon] of Object.entries(content.hero.weapons ?? {})) {
-    const named = Object.keys(weapon.attack ?? {});
-    if (named.length > 1) problems.push(`weapon "${id}" has more than one attack of its own`);
-    for (const name of named) if (!content.weaponAttacks?.[name]) problems.push(`weapon "${id}" has unknown attack "${name}"`);
   }
   return problems;
 }
@@ -102,10 +46,10 @@ function checkLevel(lc: LevelContent, content: GameContent, levels: Map<string, 
     else if (map.solid[tileIndex(map, tx, ty)]) problems.push(`${what} at ${where(tx, ty)} is inside something solid`);
     else if (!reached[tileIndex(map, tx, ty)]) problems.push(`${what} at ${where(tx, ty)} can't be reached from the start`);
   };
-  /** Containers and readables are used from the tile in front of them (below on the map), so it must be reachable. */
-  const mustUse = (what: string, use: string, tx: number, ty: number): void => {
+  /** Containers are opened from the tile in front of them (below on the map), so it must be reachable. */
+  const mustOpen = (tx: number, ty: number): void => {
     const front = inBounds(map, tx, ty + 1) && reached[tileIndex(map, tx, ty + 1)];
-    if (!front) problems.push(`${what} at ${where(tx, ty)} can't be ${use}: the tile in front of it can't be reached from the start`);
+    if (!front) problems.push(`a container at ${where(tx, ty)} can't be opened: the tile in front of it can't be reached from the start`);
   };
 
   mustReach('the start', ...tileOf(level.start));
@@ -137,8 +81,7 @@ function checkLevel(lc: LevelContent, content: GameContent, levels: Map<string, 
     if (!content.npcs[n.kind]) problems.push(`NPC "${n.name}" has unknown kind "${n.kind}"`);
     mustReach(`NPC "${n.name}"`, ...tileOf(n));
   }
-  for (const c of lc.containers ?? []) mustUse('a container', 'opened', c.tx, c.ty);
-  for (const r of lc.readables ?? []) mustUse(`"${r.id}"`, 'read', r.tx, r.ty);
+  for (const c of lc.containers ?? []) mustOpen(c.tx, c.ty);
   for (const s of level.structures) mustReach(`the door of "${s.name}"`, s.door.tx, s.door.ty);
   return problems;
 }
@@ -182,10 +125,9 @@ function reachableFrom(map: TileMap, start: Vec2): Uint8Array {
   return reached;
 }
 
-/** Levels no chain of portals leads to from the start level, or from where a quest step takes the hero. */
+/** Levels no chain of portals leads to from the start level. */
 function unreachableLevels(content: GameContent, levels: Map<string, LevelContent>): string[] {
-  const starts = [content.startLevel, ...content.quest.flatMap((s) => (s.takesHeroTo ? [s.takesHeroTo.levelId] : []))];
-  const seen = new Set(starts);
+  const seen = new Set([content.startLevel]);
   const queue = [...seen];
   while (queue.length) {
     const level: Level | undefined = levels.get(queue.pop()!)?.level;
@@ -195,9 +137,7 @@ function unreachableLevels(content: GameContent, levels: Map<string, LevelConten
       queue.push(p.to);
     }
   }
-  return [...levels]
-    .filter(([id, lc]) => !seen.has(id) && !lc.practice)
-    .map(([id]) => `no portal leads to level "${id}"`);
+  return [...levels.keys()].filter((id) => !seen.has(id)).map((id) => `no portal leads to level "${id}"`);
 }
 
 function checkQuest(content: GameContent, levels: Map<string, LevelContent>): string[] {
@@ -209,28 +149,16 @@ function checkQuest(content: GameContent, levels: Map<string, LevelContent>): st
     for (const [name, settings] of Object.entries(type.abilities ?? {})) {
       for (const brought of behavioursOf(content).abilities[name]?.bringsIn?.(settings) ?? []) enemyKinds.add(brought);
     }
-    for (const [name, settings] of Object.entries(type.brain ?? {})) {
-      for (const brought of behavioursOf(content).brains[name]?.bringsIn?.(settings) ?? []) enemyKinds.add(brought);
-    }
   }
-  const tags = new Set(content.levels.flatMap((l) => l.spawns.flatMap((s) => (s.tag ? [s.tag] : []))));
-  const readableIds = new Set(content.levels.flatMap((l) => (l.readables ?? []).map((r) => r.id)));
-  const weaponSources = new Set([
-    ...content.levels.flatMap((l) => (l.containers ?? []).flatMap((c) => (c.weapon ? [c.weapon] : []))),
-    ...content.levels.flatMap((l) => l.spawns.flatMap((s) => (s.carries ? [s.carries] : []))),
-  ]);
   return content.quest.flatMap((step, i) => {
     const trigger = step.reachedBy;
     if (!trigger) return [];
     const named = step.id ? `"${step.id}"` : String(i);
-    if ((trigger.type === 'talk' || trigger.type === 'reply') && !npcKinds.has(trigger.npcKind)) {
+    if (trigger.type === 'talk' && !npcKinds.has(trigger.npcKind)) {
       return [`quest step ${named} needs talking to "${trigger.npcKind}", who isn't in any level`];
     }
     if (trigger.type === 'enter' && !levels.has(trigger.levelId)) return [`quest step ${named} needs entering "${trigger.levelId}", which doesn't exist`];
     if (trigger.type === 'kill' && !enemyKinds.has(trigger.enemyKind)) return [`quest step ${named} needs killing a "${trigger.enemyKind}", which never appears`];
-    if (trigger.type === 'defeat' && !tags.has(trigger.tag)) return [`quest step ${named} needs defeating "${trigger.tag}", which never appears`];
-    if (trigger.type === 'use' && !readableIds.has(trigger.id)) return [`quest step ${named} needs using "${trigger.id}", which isn't in any level`];
-    if (trigger.type === 'arm' && !weaponSources.has(trigger.weapon)) return [`quest step ${named} needs the "${trigger.weapon}" in hand, which nothing gives`];
     return [];
   });
 }

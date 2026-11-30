@@ -2,16 +2,15 @@ import { dist, lerp } from '../../../engine/core/math';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 import { planRoute } from '../../../engine/world/pathfinding';
 import { currentLevel, type Enemy, type GameState } from './state';
-import { meleeOf } from './weapons';
 import { followPath, steerTowards } from './walking';
 
 /** While chasing a target out of sight, the route is re-planned this often. */
 const CHASE_REPATH_SECONDS = 0.3;
 
-/** Whether the hero is close enough to `target` to stop and fight it, by the weapon in hand's `engageRange`. */
+/** Whether the hero is close enough to `target` to stop and fight it, by the melee `engageRange`. */
 export function inEngageRange(state: GameState, target: Enemy): boolean {
   const { hero } = state;
-  return dist(hero.x, hero.y, target.x, target.y) <= meleeOf(state).engageRange + target.r;
+  return dist(hero.x, hero.y, target.x, target.y) <= state.rules.hero.melee.engageRange + target.r;
 }
 
 /** The hero stops where they are and turns towards `target`. */

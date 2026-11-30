@@ -1,9 +1,8 @@
 import { behavioursOf } from './behaviours';
 import { createRng } from '../../../engine/core/rng';
-import type { GameContent, HeroRules } from './content';
-import { spawnCamp, spawnEnemy } from './spawning';
-import type { GameState, Hero, LevelState } from './state';
-import { castForStep } from './story-cast';
+import type { GameContent, HeroRules, NpcPlacement } from './content';
+import { makeEnemy, spawnCamp } from './spawning';
+import type { GameState, Hero, LevelState, Npc } from './state';
 
 /**
  * A new game from the game's content: every level populated, the hero at the start of `startLevel` (by default
@@ -16,15 +15,9 @@ export function createGameState(content: GameContent, seed: number, startLevel =
     nextId: 1,
     rules: {
       hero: content.hero, enemies: content.enemies, npcRadius: content.npcRadius, npcs: content.npcs, quest: content.quest,
-      ...(content.enemyGrowthPerHeroLevel === undefined ? {} : { enemyGrowthPerHeroLevel: content.enemyGrowthPerHeroLevel }),
-      watch: content.watch ?? [],
     },
     behaviours: behavioursOf(content),
-    game: content.newGame?.() ?? null,
     quest: 0,
-    flags: {},
-    near: [],
-    inLockedDoor: null,
     levels: {},
     levelId: startLevel,
     startLevelId: content.startLevel,
@@ -37,19 +30,16 @@ export function createGameState(content: GameContent, seed: number, startLevel =
   };
   for (const lc of content.levels) {
     const ls: LevelState = {
-      level: lc.level, enemies: [], npcs: [], npcPlacements: lc.npcs, camps: lc.camps, items: [],
+      level: lc.level, enemies: [], npcs: [], camps: lc.camps, items: [],
       containers: (lc.containers ?? []).map((c) => ({ ...c, opened: false })),
-      readables: [], readablePlacements: lc.readables ?? [],
-      storySpawns: lc.spawns.filter((s) => s.fromStep),
       ...(lc.campRespawns ? { campRespawns: lc.campRespawns } : {}),
       campTimer: lc.campRespawns?.everySeconds ?? 0,
-      enemyStrength: lc.enemyStrength ?? 1,
     };
-    for (const s of lc.spawns) if (!s.fromStep) spawnEnemy(state, ls, s);
+    for (const s of lc.spawns) ls.enemies.push(makeEnemy(state, s.kind, s.x, s.y));
     for (const camp of lc.camps) spawnCamp(state, ls, camp.kind, camp);
     state.levels[lc.level.id] = ls;
   }
-  castForStep(state);
+  for (const lc of content.levels) state.levels[lc.level.id]!.npcs = lc.npcs.map((n) => makeNpc(state, n));
   const start = state.levels[startLevel]?.level.start;
   if (!start) throw new Error(`unknown level: ${startLevel}`);
   placeAt(state.hero, start.x, start.y);
@@ -64,10 +54,16 @@ function newHero(rules: HeroRules): Hero {
     hp: rules.health, maxHp: rules.health, resource: rules.resource, maxResource: rules.resource,
     level: 1, xp: 0, xpNext: rules.xpForLevel2, gold: 0, healingItems: rules.healingItems,
     damage: [...rules.damage], bonusDamage: 0,
-    attackCooldown: 0, skillCooldowns: rules.skills.map(() => 0), swing: -1, struck: true, engagedId: null, attackMemory: {}, weapon: rules.startingWeapon ?? null,
-    weapons: rules.startingWeapon ? [rules.startingWeapon] : [],
+    attackCooldown: 0, skillCooldowns: rules.skills.map(() => 0), swing: -1, struck: true,
     lastHurtAt: -Infinity, dead: false, targetId: null, repathTimer: 0,
-    interact: null, meleeUpgrades: 0, move: null,
+    interact: null, meleeUpgrades: 0,
+  };
+}
+
+function makeNpc(state: GameState, { kind, name, x, y }: NpcPlacement): Npc {
+  return {
+    id: state.nextId++, kind, name, x, y, prevX: x, prevY: y, r: state.rules.npcRadius,
+    facingX: 0, facingY: 1, moving: false, path: null,
   };
 }
 

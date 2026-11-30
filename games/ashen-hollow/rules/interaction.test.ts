@@ -2,40 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { advanceQuest } from './interaction';
 import { dropItem } from './loot';
 import { currentLevel, type GameState, type SimEvent } from './state';
-import { arena, ofType, OPEN_ROOM, run, withBehaviours } from './testing';
+import { arena, ofType, OPEN_ROOM, run } from './testing';
 
 function withNpc(state: GameState, kind: string, x: number, y: number): number {
   const ls = currentLevel(state);
   const id = state.nextId++;
-  ls.npcs.push({ id, kind, name: kind, x, y, prevX: x, prevY: y, r: 0.32, facingX: 0, facingY: 1, moving: false, path: null, placement: 0 });
+  ls.npcs.push({ id, kind, name: kind, x, y, prevX: x, prevY: y, r: 0.32, facingX: 0, facingY: 1, moving: false, path: null });
   return id;
 }
-
-describe('replying', () => {
-  it('moves the story on when the player chooses the reply it waits for, not when they start talking', () => {
-    const state = arena(OPEN_ROOM, { x: 2.5, y: 2.5 });
-    state.rules.quest = [{}, { reachedBy: { type: 'reply', npcKind: 'elder', id: 'yes' } }, { reachedBy: { type: 'reply', npcKind: 'elder', id: 'go' } }];
-    const id = withNpc(state, 'elder', 3.5, 2.5);
-    run(state, 2, [{ type: 'talk', npcId: id }]);
-    expect(state.quest).toBe(0);
-    run(state, 1 / 60, [{ type: 'reply', npcId: id, id: 'go' }, { type: 'reply', npcId: id, id: 'no' }]);
-    expect(state.quest).toBe(0);
-    run(state, 1 / 60, [{ type: 'reply', npcId: id, id: 'yes' }]);
-    expect(state.quest).toBe(1);
-  });
-});
-
-describe('steps that take the hero somewhere', () => {
-  it('moves the hero to the place once the step is reached', () => {
-    const state = arena(OPEN_ROOM, { x: 2.5, y: 2.5 });
-    state.rules.quest = [{}, { reachedBy: { type: 'kill', enemyKind: 'lord' }, takesHeroTo: { levelId: 'home', x: 1.5, y: 0.5 } }];
-    const events: SimEvent[] = [];
-    advanceQuest(state, { type: 'kill', enemyKind: 'lord' }, events);
-    expect(ofType(events, 'TransitionStarted').map((e) => e.to)).toEqual(['home']);
-    run(state, 1);
-    expect([state.levelId, state.hero.x, state.hero.y]).toEqual(['home', 1.5, 0.5]);
-  });
-});
 
 describe('talking', () => {
   it('walks up to an NPC and talks once close, turning them to face the hero', () => {
@@ -90,15 +64,6 @@ describe('vendors', () => {
     run(state, 1 / 60, [{ type: 'useService', npcId: smith, service: 0 }]);
     run(state, 1 / 60, [{ type: 'useService', npcId: smith, service: 0 }]);
     expect(state.hero).toMatchObject({ gold: 0, bonusDamage: 6, meleeUpgrades: 2 });
-  });
-});
-
-describe('readables', () => {
-  it('walks up to something to read, then says what was read', () => {
-    const state = arena(OPEN_ROOM, { x: 2.5, y: 2.5 });
-    currentLevel(state).readables.push({ tx: 8, ty: 8, id: 'notice' });
-    const events = run(state, 5, [{ type: 'read', index: 0 }]);
-    expect(ofType(events, 'Read')).toEqual([{ type: 'Read', id: 'notice', x: 8.5, y: 8.5 }]);
   });
 });
 
@@ -173,35 +138,5 @@ describe('quest', () => {
     advanceQuest(state, { type: 'kill', enemyKind: 'lord' }, events);
     advanceQuest(state, { type: 'talk', npcKind: 'elder' }, events);
     expect(state.quest).toBe(3);
-  });
-
-  it('never skips to a step kept in order, such as coming home, however early its trigger is met', () => {
-    const state = arena(OPEN_ROOM, { x: 2.5, y: 2.5 });
-    state.rules.quest = [
-      {},
-      { reachedBy: { type: 'kill', enemyKind: 'lord' } },
-      { reachedBy: { type: 'enter', levelId: 'home' }, inOrder: true },
-    ];
-    const events: SimEvent[] = [];
-    advanceQuest(state, { type: 'enter', levelId: 'home' }, events);
-    expect(state.quest).toBe(0);
-    advanceQuest(state, { type: 'kill', enemyKind: 'lord' }, events);
-    advanceQuest(state, { type: 'enter', levelId: 'home' }, events);
-    expect(state.quest).toBe(2);
-  });
-});
-
-describe('quest steps that do something', () => {
-  it('do the step actions they name, once, on being reached', () => {
-    const done: string[] = [];
-    const state = withBehaviours(arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'brute', x: 6.5, y: 5.5 }]), {
-      stepActions: { ring: () => void done.push('ring'), sing: () => void done.push('sing') },
-    });
-    state.rules.quest = [{}, { reachedBy: { type: 'kill', enemyKind: 'brute' }, does: ['ring', 'sing'] }];
-    const brute = currentLevel(state).enemies[0]!;
-    brute.hp = 1;
-    run(state, 1, [{ type: 'attack', enemyId: brute.id }]);
-    run(state, 1);
-    expect([state.quest, done]).toEqual([1, ['ring', 'sing']]);
   });
 });

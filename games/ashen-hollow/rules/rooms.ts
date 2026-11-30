@@ -17,18 +17,17 @@ export interface RoomKey {
    * room's edge, such as a torch on a wall.
    */
   light?: Omit<LevelLight, 'x' | 'y' | 'seed'> & { offset?: Vec2; lean?: number };
-  /** A way out to another level. The hero starts the room at the tile's centre plus `start`. */
-  /** `sealed` keeps it shut while any enemy in the room still stands; `lockedUntilStep` until the quest reaches it. */
-  portal?: { to: string; stepOut: Vec2; start: Vec2; sealed?: boolean; lockedUntilStep?: string };
+  /**
+   * A way out to another level. The hero starts the room at the tile's centre plus `start`.
+   */
+  portal?: { to: string; stepOut: Vec2; start: Vec2 };
   /** The hero starts here, for a room that's the first level rather than one entered through a portal. */
   heroStart?: boolean;
   /** An enemy of this kind spawns here. */
   spawn?: string;
   npc?: Omit<NpcPlacement, 'x' | 'y'>;
-  /** A container, such as a chest, holding this much, and perhaps a weapon. */
-  container?: Pick<Container, 'gold' | 'healingItems' | 'weapon'>;
-  /** Something to read here, which the game words by this id. */
-  readable?: string;
+  /** A container, such as a chest, holding this much. */
+  container?: Pick<Container, 'gold' | 'healingItems'>;
 }
 
 export interface RoomSpec {
@@ -53,7 +52,7 @@ export function roomFromRows(spec: RoomSpec): LevelContent {
     id: spec.id, name: spec.name, subtitle: spec.subtitle, outdoor: false, map,
     start: { x: 0, y: 0 }, portals: [], lights: [], structures: [],
   };
-  const room: LevelContent = { level, spawns: [], camps: [], npcs: [], containers: [], readables: [] };
+  const room: LevelContent = { level, spawns: [], camps: [], npcs: [], containers: [] };
 
   rows.forEach((row, y) => {
     if (row.length !== width) throw new Error(`${spec.id}: row ${y} is ${row.length} wide, not ${width}`);
@@ -73,17 +72,14 @@ export function roomFromRows(spec: RoomSpec): LevelContent {
         level.lights.push({ ...light, x: x + 0.5 + (offset?.x ?? 0) + leanX, y: y + 0.5 + (offset?.y ?? 0) + leanY, seed: i });
       }
       if (key.portal) {
-        const { to, stepOut, sealed, lockedUntilStep } = key.portal;
-        level.portals.push({
-          tx: x, ty: y, to, stepOut, ...(sealed ? { sealed } : {}), ...(lockedUntilStep === undefined ? {} : { lockedUntilStep }),
-        });
+        const { to, stepOut } = key.portal;
+        level.portals.push({ tx: x, ty: y, to, stepOut });
         level.start = { x: x + 0.5 + key.portal.start.x, y: y + 0.5 + key.portal.start.y };
       }
       if (key.heroStart) level.start = { x: x + 0.5, y: y + 0.5 };
       if (key.spawn) room.spawns.push({ kind: key.spawn, x: x + 0.5, y: y + 0.5 });
       if (key.npc) room.npcs.push({ ...key.npc, x: x + 0.5, y: y + 0.5 });
       if (key.container) room.containers!.push({ tx: x, ty: y, ...key.container });
-      if (key.readable) room.readables!.push({ tx: x, ty: y, id: key.readable });
     }
   });
   return room;

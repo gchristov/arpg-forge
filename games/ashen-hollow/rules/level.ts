@@ -8,10 +8,6 @@ import type { Doorway, Level as MapLevel } from '../../../engine/world/level';
 export interface Portal extends Doorway {
   to: string;
   stepOut: Vec2;
-  /** Shut while any enemy on its level is still standing, so the way on has to be fought for. */
-  sealed?: boolean;
-  /** Locked until the quest reaches this step, by name, so the way on waits for the story. */
-  lockedUntilStep?: string;
 }
 
 /** A level as this game plays it: the engine's map of it, with doorways that lead somewhere. */

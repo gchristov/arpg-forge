@@ -1,10 +1,10 @@
 import { dist, lerp } from '../../../engine/core/math';
 import { pick } from '../../../engine/core/rng';
-import { brainOf } from './enemy-brain';
+import { runEnemy } from './enemy-brain';
 import { spawnCamp } from './spawning';
 import { currentLevel, type Enemy, type GameState, type LevelState, type SimEvent } from './state';
 
-/** The dead are removed once their fade is over: this long after they've remained as long as a game keeps them. */
+/** The dead are removed once their fade is over, this long after they fell. */
 const CORPSE_SECONDS = 1;
 
 /** Every enemy on the hero's level acts, then the dead whose fade is over are cleared away. */
@@ -13,18 +13,18 @@ export function updateEnemies(state: GameState, dt: number, events: SimEvent[]):
   removeFadedEnemies(state);
 }
 
-/** Every enemy on the hero's level acts for one step, by its kind's brain; the dead lie still. */
-export function moveEnemies(state: GameState, dt: number, events: SimEvent[]): void {
+/** Every enemy on the hero's level acts for one step; the dead lie still. */
+function moveEnemies(state: GameState, dt: number, events: SimEvent[]): void {
   const ls = currentLevel(state);
   for (const e of ls.enemies) updateEnemy(state, ls, e, dt, events);
 }
 
 /** Clears away the dead on the hero's level whose fade is over. */
-export function removeFadedEnemies(state: GameState): void {
+function removeFadedEnemies(state: GameState): void {
   const ls = currentLevel(state);
   for (let k = ls.enemies.length - 1; k >= 0; k--) {
     const e = ls.enemies[k]!;
-    if (e.dead && e.deadFor > e.remainsFor + CORPSE_SECONDS) ls.enemies.splice(k, 1);
+    if (e.dead && e.deadFor > CORPSE_SECONDS) ls.enemies.splice(k, 1);
   }
 }
 
@@ -33,9 +33,7 @@ function updateEnemy(state: GameState, level: LevelState, enemy: Enemy, dt: numb
     enemy.deadFor += dt;
     return;
   }
-  const type = state.rules.enemies[enemy.kind]!;
-  const { brain, settings } = brainOf(state, type);
-  brain.update({ state, level, enemy, type, dt, events, settings, memory: enemy.memory, distance: 0, sees: false, rooted: false });
+  runEnemy(state, level, enemy, state.rules.enemies[enemy.kind]!, dt, events);
 }
 
 /** Refills a random camp now and then, if the level is quiet and the hero is far from it. */

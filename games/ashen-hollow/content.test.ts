@@ -9,7 +9,7 @@ import { RULES } from './story/rules';
 const content = ashenHollowContent();
 
 describe('Ashen Hollow content', () => {
-  const story = { people: PEOPLE, things: {}, rules: RULES, actions: [] };
+  const story = { people: PEOPLE, rules: RULES };
 
   it('passes the story checks', () => {
     expect(checkStory(content, story)).toEqual([]);

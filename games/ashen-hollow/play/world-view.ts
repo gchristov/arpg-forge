@@ -5,29 +5,13 @@ import type { GroundCircleView } from '../../../engine/render/effects';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { questGoal, type QuestGoal } from '../rules/quest-goal';
 import { currentLevel, type Actor, type GameState, type SimEvent } from '../rules/state';
-import { meleeOf } from '../rules/weapons';
 import { inBounds, tileIndex } from '../../../engine/world/tile-map';
 import type { ScreenFade } from '../../../engine/ui/fade';
 import type { Project, WorldLabels } from '../../../engine/ui/world-labels';
-import { Exploration } from '../../../engine/world/exploration';
 import { GoalGuide } from '../../../engine/world/goal-guide';
-import { EnemySight } from './enemy-sight';
 
 const HIT_FLASH_SECONDS = 0.12;
 const HERO_FLASH_SECONDS = 0.15;
-/** Lightning: where a burst's arcs start and where they reach an enemy, in tiles above the ground. */
-const BURST_HEIGHT = 0.6;
-const BODY_HEIGHT = 0.5;
-/** How many main bolts a burst grows, at least and at most, and how many levels of branches they sprout. */
-const BURST_BOLTS = [3, 5] as const;
-const BRANCH_DEPTH = 2;
-/** How long a burst's dome of energy lasts. */
-const DOME_SECONDS = 0.6;
-/** Sparks spitting out along the ground from a burst's dome. */
-const DOME_SPARKS = [2, 4] as const;
-/** Skill projectiles fly at this height, and throw off an arc on about this share of frames. */
-const PROJECTILE_HEIGHT = 0.52;
-const CRACKLE_CHANCE = 0.75;
 /** A kill throws this many droplets at once, from this share of its height, if what was killed spatters. */
 const GUSH_DROPLETS = 13;
 const SPRAY_HEIGHT = 0.45;
@@ -35,10 +19,7 @@ const SPRAY_HEIGHT = 0.45;
 const SMOKE_SECONDS = 1.6;
 /** Townspeople's names show within this many tiles of the hero. */
 const NAME_RANGE = 5;
-/** Over a weapon lying on the ground: its "!" and its name, in tiles above the ground. */
-const WEAPON_MARK_HEIGHT = 0.9;
-const WEAPON_NAME_HEIGHT = 0.45;
-/** A quiet "!" marks everything the hero can tap within this many tiles: townspeople, unopened containers, things to read. */
+/** A quiet "!" marks everything the hero can tap within this many tiles: townspeople and unopened containers. */
 const TAPPABLE_RANGE = 7;
 /** How far over a prop's top its "!" floats, in tiles. */
 const MARK_ABOVE = 0.6;
@@ -47,12 +28,6 @@ const MARK_ABOVE = 0.6;
  * than for someone to talk to or fight, who is plain to see by then.
  */
 const GOAL_NEAR = { doorway: 1.5, actor: 4 };
-
-/** The marks a game has set on the hero's level, by name, which its lights and mood wait for, such as an alarm. */
-export type LevelMarks = (state: GameState) => Readonly<Record<string, unknown>>;
-
-const NO_MARKS: Readonly<Record<string, unknown>> = {};
-export const noMarks: LevelMarks = () => NO_MARKS;
 
 /**
  * Draws the game state each frame and shows the rules' events in the world: actors and their animations, health
@@ -68,10 +43,6 @@ export class WorldView {
   private stepSeconds = 1 / 60;
   private guideSeconds = 0;
   private readonly guide = new GoalGuide();
-  /** What the hero has found of each level, and so which enemies show; the rest stays dark until found. */
-  private readonly exploration = new Exploration();
-  private exploredLevel = '';
-  readonly sight = new EnemySight();
   private readonly aim = { x: 0, y: 0 };
   private readonly goalPoint = { x: 0, y: 0 };
   /** The goal as last worked out, kept until the quest or level changes; an actor goal follows the actor. */
@@ -86,7 +57,6 @@ export class WorldView {
     private readonly labels: WorldLabels,
     private readonly fade: ScreenFade,
     private readonly project: Project,
-    private readonly marksOf: LevelMarks,
   ) {
     const { guide } = look.play;
     const { arrow } = look.effects;
@@ -108,8 +78,6 @@ export class WorldView {
     renderer.spatter.clear((tx, ty) => !walls(tx, ty));
     renderer.follow(state.hero.x, state.hero.y, 0, true);
     renderer.lightViewer(state.hero.x, state.hero.y);
-    // Drawn afresh, the level shows everything until it's told again what's been found.
-    this.exploredLevel = '';
   }
 
   react(events: SimEvent[]): void {
@@ -131,7 +99,7 @@ export class WorldView {
           this.fade.fromBlack();
           break;
         case 'Swung':
-          if (e.actorId === state.hero.id) renderer.playActor(String(e.actorId), 'attack', meleeOf(state).swingSeconds * 1.6);
+          if (e.actorId === state.hero.id) renderer.playActor(String(e.actorId), 'attack', state.rules.hero.melee.swingSeconds * 1.6);
           break;
         case 'SkillUsed':
           renderer.playActor(String(state.hero.id), 'cast', 0.45);
@@ -158,11 +126,7 @@ export class WorldView {
         case 'Exploded':
           if (play.explosion.scorch !== undefined) renderer.effects.decal(e.x, e.y, 0.8, play.explosion.scorch, 0.7, 12);
           renderer.shake(0.22);
-          if (play.lightning === undefined) renderer.effects.flash(e.x, e.y, e.radius, play.explosion.flash, 0.35);
-          else {
-            renderer.effects.dome(e.x, e.y, e.radius, play.lightning, DOME_SECONDS);
-            this.lightningBurst(e.x, e.y, e.radius, events, play.lightning);
-          }
+          renderer.effects.flash(e.x, e.y, e.radius, play.explosion.flash, 0.35);
           break;
         case 'SlamWarned':
           renderer.playActor(String(e.enemyId), 'cast', 1.0);
@@ -193,21 +157,10 @@ export class WorldView {
     this.drawActor(state.hero, alpha);
     for (const n of ls.npcs) this.drawActor(n, alpha);
     labels.beginBars();
-    const sightRange = look.mood(state.levelId).sightRange;
-    if (sightRange !== undefined) {
-      // A level drawn afresh shows everything until told what's been found, so it's told on arrival too.
-      const arrived = this.exploredLevel !== state.levelId;
-      this.exploredLevel = state.levelId;
-      if (this.exploration.update(state.levelId, ls.level.map, state.hero, frameSeconds, sightRange, this.blocksSight()) || arrived) {
-        renderer.setExplored(this.exploration.shown(state.levelId)!);
-      }
-    }
-    this.sight.update(state, frameSeconds, sightRange === undefined ? null : this.exploration);
     for (const e of ls.enemies) {
-      const seen = this.sight.of(e.id);
-      this.drawActor(e, alpha, seen * (e.dead ? Math.max(0, 1 - Math.max(0, e.deadFor - e.remainsFor)) : 1));
+      this.drawActor(e, alpha, e.dead ? Math.max(0, 1 - e.deadFor) : 1);
       const scale = this.scaleOf(e.kind);
-      if (seen > 0.5 && !e.dead && !state.rules.enemies[e.kind]?.boss && (e.hp < e.maxHp || e.id === state.hero.targetId)) {
+      if (!e.dead && !state.rules.enemies[e.kind]?.boss && (e.hp < e.maxHp || e.id === state.hero.targetId)) {
         const x = lerp(e.prevX, e.x, alpha);
         const y = lerp(e.prevY, e.y, alpha);
         labels.bar(this.project, x, y, (44 * scale + 6) * PX, e.hp / e.maxHp, 28 * Math.max(1, scale * 0.8) * renderer.zoom);
@@ -218,17 +171,11 @@ export class WorldView {
       if (p.kind === 'skill') renderer.glow(lerp(p.prevX, p.x, alpha), lerp(p.prevY, p.y, alpha), 2.6, look.play.skillLight, 0.9);
     }
     for (const t of state.telegraphs) renderer.glow(t.x, t.y, t.radius + 0.6, look.play.telegraphLight, 0.6);
-    const { sealedLight } = look.play;
-    if (sealedLight !== undefined && ls.enemies.some((e) => !e.dead)) {
-      for (const p of ls.level.portals) if (p.sealed) renderer.glow(p.tx + 0.5, p.ty + 0.5, 2.4, sealedLight, 1);
-    }
     for (const e of ls.enemies) {
       if (!e.dead && state.rules.enemies[e.kind]?.boss) {
-        renderer.glow(lerp(e.prevX, e.x, alpha), lerp(e.prevY, e.y, alpha), 2.2, look.play.bossLight, 0.6 * this.sight.of(e.id));
+        renderer.glow(lerp(e.prevX, e.x, alpha), lerp(e.prevY, e.y, alpha), 2.2, look.play.bossLight, 0.6);
       }
     }
-    renderer.showLevelMarks(this.marksOf(state));
-    if (look.play.lightning !== undefined) this.crackleProjectiles(alpha, look.play.lightning);
     renderer.effects.showProjectiles(state.projectiles, alpha);
     renderer.effects.showGroundCircles(this.warningCircles());
     renderer.effects.showItems(ls.items, performance.now() / 1000);
@@ -237,8 +184,8 @@ export class WorldView {
 
   /**
    * Guidance to the quest's next goal: the arrow by the hero along the way there, and a bright, bobbing "!" over the
-   * townsperson, container or thing to use it names. A quieter "!" over everything else nearby the hero can tap, and the
-   * names of townspeople nearby.
+   * townsperson it names. A quieter "!" over everything else nearby the hero can tap, and the names of townspeople
+   * nearby.
    */
   private showGuide(alpha: number, frameSeconds: number): void {
     const { state, labels, renderer, look, guideColours: colours } = this;
@@ -269,15 +216,8 @@ export class WorldView {
       mark(x, y, height + 0.8, n.id === goal?.actorId);
       if (Math.hypot(x - hx, y - hy) < NAME_RANGE) labels.tag(this.project, x, y, height + 0.3, n.name, colours.name, 13);
     }
-    const isGoalTile = (tx: number, ty: number) => goal?.actorId === undefined && goal?.x === tx + 0.5 && goal?.y === ty + 0.5;
     const propTop = (tx: number, ty: number) => (look.prop(ls.level.map.prop[tileIndex(ls.level.map, tx, ty)]!, state.levelId)?.height ?? 0.5) + MARK_ABOVE;
-    for (const c of ls.containers) if (!c.opened) mark(c.tx + 0.5, c.ty + 0.5, propTop(c.tx, c.ty), isGoalTile(c.tx, c.ty));
-    for (const r of ls.readables) mark(r.tx + 0.5, r.ty + 0.5, propTop(r.tx, r.ty), isGoalTile(r.tx, r.ty));
-    for (const item of ls.items) {
-      if (item.kind !== 'weapon') continue;
-      mark(item.x, item.y, WEAPON_MARK_HEIGHT, goal?.actorId === undefined && goal?.x === item.x && goal?.y === item.y);
-      labels.tag(this.project, item.x, item.y, WEAPON_NAME_HEIGHT, look.play.weaponName?.(item.weapon!) ?? item.weapon!, colours.name, 13);
-    }
+    for (const c of ls.containers) if (!c.opened) mark(c.tx + 0.5, c.ty + 0.5, propTop(c.tx, c.ty), false);
     labels.endTags();
     const enemy = goal?.actorId === undefined ? undefined : ls.enemies.find((e) => e.id === goal.actorId);
     if (enemy) {
@@ -328,112 +268,10 @@ export class WorldView {
       String(actor.id), actor.kind, x, y, actor.facingX, actor.facingY,
       {
         moving: actor.moving, dead: Boolean(actor.dead), flash: (this.flashes.get(actor.id) ?? 0) > 0 ? 1 : 0, fade, speed,
-        channelling: actor === this.state.hero && this.state.hero.engagedId !== null,
-        holding: actor === this.state.hero ? this.state.hero.weapon : null,
       },
     );
     const light = this.look.actor(actor.kind).light;
     if (light && fade > 0) this.renderer.glow(x, y, light.radius, light.colour, light.intensity * fade);
-  }
-
-  /**
-   * Lightning from a burst: strikes on every enemy it hurt, sometimes flickering back; arcs jumping between enemies
-   * hit together; a few branching bolts reaching through its dome; and sparks spitting out along the ground. Timings
-   * and shapes are random, so no two bursts look alike.
-   */
-  private lightningBurst(x: number, y: number, radius: number, events: SimEvent[], colour: number): void {
-    const { effects } = this.renderer;
-    const hits: Array<{ x: number; y: number; h: number }> = [];
-    for (const hit of events) {
-      if (hit.type !== 'EnemyDamaged' || Math.hypot(hit.x - x, hit.y - y) > radius + 1.5) continue;
-      const kind = currentLevel(this.state).enemies.find((en) => en.id === hit.enemyId)?.kind ?? '';
-      hits.push({ x: hit.x, y: hit.y, h: BODY_HEIGHT * this.scaleOf(kind) });
-    }
-    for (const hit of hits) {
-      const strikes = 1 + Math.floor(Math.random() * 2);
-      for (let k = 0; k < strikes; k++) {
-        effects.arc(x, y, BURST_HEIGHT, hit.x, hit.y, hit.h, colour, 0.12 + Math.random() * 0.12, k * (0.06 + Math.random() * 0.08));
-      }
-    }
-    for (let k = 1; k < hits.length; k++) {
-      const a = hits[k - 1]!;
-      const b = hits[k]!;
-      if (Math.random() < 0.4) effects.arc(a.x, a.y, a.h, b.x, b.y, b.h, colour, 0.15 + Math.random() * 0.1, 0.05 + Math.random() * 0.15);
-    }
-    const bolts = BURST_BOLTS[0] + Math.floor(Math.random() * (BURST_BOLTS[1] - BURST_BOLTS[0] + 1));
-    for (let k = 0; k < bolts; k++) {
-      // Up and out from the middle of the burst, at any angle around it.
-      const around = Math.random() * Math.PI * 2;
-      const up = 0.15 + Math.random() * 0.9;
-      const dome = { x, y, h: BURST_HEIGHT, radius };
-      this.branch(dome, x, y, BURST_HEIGHT, Math.cos(around) * Math.cos(up), Math.sin(around) * Math.cos(up), Math.sin(up),
-        radius * (0.55 + Math.random() * 0.35), 1, 0, Math.random() * 0.12, colour);
-    }
-    const sparks = DOME_SPARKS[0] + Math.floor(Math.random() * (DOME_SPARKS[1] - DOME_SPARKS[0] + 1));
-    for (let k = 0; k < sparks; k++) {
-      const around = Math.random() * Math.PI * 2;
-      const from = radius * 0.9;
-      const to = radius * (1.2 + Math.random() * 0.4);
-      const h = 0.05 + Math.random() * 0.25;
-      effects.arc(x + Math.cos(around) * from, y + Math.sin(around) * from, h, x + Math.cos(around) * to, y + Math.sin(around) * to, h * 0.5,
-        colour, 0.08 + Math.random() * 0.08, Math.random() * DOME_SECONDS * 0.6, 0.5);
-    }
-  }
-
-  /**
-   * One stroke of branching lightning, heading along (dx, dy, dh) from a point, kept inside the burst's dome and above
-   * the ground. Strokes sprout thinner, shorter branches partway along, like real lightning.
-   */
-  private branch(
-    dome: { x: number; y: number; h: number; radius: number },
-    x: number, y: number, h: number, dx: number, dy: number, dh: number,
-    length: number, width: number, depth: number, delay: number, colour: number,
-  ): void {
-    let ex = x + dx * length;
-    let ey = y + dy * length;
-    let eh = Math.max(0.05, h + dh * length);
-    const reach = Math.hypot(ex - dome.x, ey - dome.y, eh - dome.h);
-    if (reach > dome.radius * 0.95) {
-      const pull = (dome.radius * 0.95) / reach;
-      ex = dome.x + (ex - dome.x) * pull;
-      ey = dome.y + (ey - dome.y) * pull;
-      eh = Math.max(0.05, dome.h + (eh - dome.h) * pull);
-    }
-    const life = 0.18 + Math.random() * 0.16;
-    this.renderer.effects.arc(x, y, h, ex, ey, eh, colour, life, delay, width);
-    if (depth >= BRANCH_DEPTH) return;
-    const children = depth === 0 ? 1 + Math.floor(Math.random() * 2) : Math.random() < 0.5 ? 1 : 0;
-    for (let k = 0; k < children; k++) {
-      const t = 0.3 + Math.random() * 0.55;
-      // Off at an angle from the parent, then renormalised.
-      let cx = dx + (Math.random() - 0.5) * 1.6;
-      let cy = dy + (Math.random() - 0.5) * 1.6;
-      let ch = dh + (Math.random() - 0.3) * 0.8;
-      const n = Math.hypot(cx, cy, ch) || 1;
-      cx /= n;
-      cy /= n;
-      ch /= n;
-      this.branch(dome, x + (ex - x) * t, y + (ey - y) * t, h + (eh - h) * t, cx, cy, ch,
-        length * (0.4 + Math.random() * 0.25), width * 0.6, depth + 1, delay + t * 0.04, colour);
-    }
-  }
-
-  /** Skill projectiles crackle with short arcs of every length as they fly. */
-  private crackleProjectiles(alpha: number, colour: number): void {
-    for (const p of this.state.projectiles) {
-      if (p.kind !== 'skill') continue;
-      const x = lerp(p.prevX, p.x, alpha);
-      const y = lerp(p.prevY, p.y, alpha);
-      for (let k = 0; k < 2; k++) {
-        if (Math.random() > CRACKLE_CHANCE) continue;
-        const angle = Math.random() * Math.PI * 2;
-        const reach = 0.25 + Math.random() * 0.6;
-        this.renderer.effects.arc(
-          x, y, PROJECTILE_HEIGHT, x + Math.cos(angle) * reach, y + Math.sin(angle) * reach,
-          PROJECTILE_HEIGHT + (Math.random() - 0.5) * 0.6, colour, 0.05 + Math.random() * 0.07,
-        );
-      }
-    }
   }
 
   /** The warning circles of attacks about to land, darkening as the moment they land gets closer. */

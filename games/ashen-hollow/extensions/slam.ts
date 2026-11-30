@@ -1,7 +1,6 @@
 import { range } from '../../../engine/core/rng';
 import type { EnemyAbility } from '../rules/abilities';
 import type { Range } from '../rules/content';
-import { enemyDamage } from '../rules/enemy-strength';
 
 export interface SlamSettings {
   /** How long between slams, chosen afresh each time. */
@@ -28,7 +27,7 @@ export const slam: EnemyAbility<SlamSettings> = {
     memory.slamIn = (memory.slamIn ?? FIRST_SLAM_SECONDS) - dt;
     if (memory.slamIn > 0 || distance >= settings.reach || enemy.windUp >= 0) return;
     memory.slamIn = range(state.rng, settings.everySeconds[0], settings.everySeconds[1]);
-    const damage: Range = [enemyDamage(state, enemy, settings.damage[0]), enemyDamage(state, enemy, settings.damage[1])];
+    const damage: Range = [settings.damage[0], settings.damage[1]];
     state.telegraphs.push({ x: hero.x, y: hero.y, radius: settings.radius, elapsed: 0, delay: settings.delay, damage });
     enemy.swing = 0;
     events.push({ type: 'SlamWarned', enemyId: enemy.id, x: hero.x, y: hero.y });
