@@ -6,15 +6,6 @@ import type { BuildingKit } from './look';
 import { fitMatrix, instancedModel, modelSize, panelFit, panelScale } from './model-instancing';
 import type { ModelLibrary, ModelTemplate } from './models';
 
-/** How far inside its walls a building's lit inside starts, in tiles. */
-const INSIDE_INSET = 0.3;
-
-/** How far in from a roof's edge its railing stands, in tiles. */
-const RAIL_INSET = 0.12;
-
-/** How far out from a lit window its light falls, and how strong it is. */
-const WINDOW_LIGHT = { out: 0.6, radius: 1.3, intensity: 0.45 };
-
 /**
  * A building put together from a kit's pieces on its lot, as `buildingLayout` lays it out, with the light its windows
  * cast, or null while the kit's wall pieces aren't loaded. The group stands at the world's origin.
@@ -34,7 +25,10 @@ export function kitBuilding(
   const bandHeight = top ? modelSize(top).y * k : 0;
   /** How tall a block of `floors` storeys stands, band and all. */
   const blockHeight = (floors: number) => floors * storeyHeight + bandHeight;
-  const layout = buildingLayout(s, kit.span, kit.roofProps?.length ?? 0);
+  const layout = buildingLayout(s, kit.span, {
+    windowEvery: kit.window?.every,
+    roofProps: kit.roofProps && { kinds: kit.roofProps.pieces.length, share: kit.roofProps.share },
+  });
 
   const placed = new Map<ModelTemplate, THREE.Matrix4[]>();
   // Windows kept apart storey by storey, so a game can change each storey's glass on its own.
@@ -45,7 +39,7 @@ export function kitBuilding(
     if (!list) placed.set(template, (list = []));
     list.push(matrix);
   };
-  const windowPiece = kit.window ? models.get(kit.window) : undefined;
+  const windowPiece = kit.window ? models.get(kit.window.name) : undefined;
   for (const slot of layout.walls) {
     if (slot.part === 'door') continue;
     const variant = Math.floor(hash2(slot.x * 2, slot.y * 2 + slot.storey * 31, 7) * kit.wall.length);
@@ -60,11 +54,12 @@ export function kitBuilding(
   if (top) {
     for (const slot of layout.bands) place(top, along(slot, (slot.storey + 1) * storeyHeight, kit.span).multiply(panelFit(top, kit.span)));
   }
-  const rail = kit.rail ? models.get(kit.rail) : undefined;
-  if (rail) {
+  const rail = kit.rail ? models.get(kit.rail.name) : undefined;
+  if (rail && kit.rail) {
+    const { inset: railInset } = kit.rail;
     // Set in from the roof's edge, so the railing stands on the roof rather than on the band.
     for (const slot of layout.rails) {
-      const inset = new THREE.Matrix4().makeTranslation(-slot.facing.x * RAIL_INSET, 0, -slot.facing.y * RAIL_INSET);
+      const inset = new THREE.Matrix4().makeTranslation(-slot.facing.x * railInset, 0, -slot.facing.y * railInset);
       place(rail, inset.multiply(along(slot, blockHeight(slot.storey), kit.span)).multiply(panelFit(rail, kit.span)));
     }
   }
@@ -115,7 +110,7 @@ export function kitBuilding(
       .makeTranslation(p.x, blockHeight(p.floors), p.y)
       .multiply(new THREE.Matrix4().makeScale(p.width / kit.span, 1, p.depth / kit.span)))));
   }
-  (kit.roofProps ?? []).forEach((prop, variant) => {
+  (kit.roofProps?.pieces ?? []).forEach((prop, variant) => {
     const template = models.get(typeof prop === 'string' ? prop : prop.name);
     const spots = layout.roofProps.filter((p) => p.variant === variant);
     if (!template || !spots.length) return;
@@ -126,25 +121,27 @@ export function kitBuilding(
   });
 
   // The lit inside fills each block, so the doorway shows light rather than the empty shell.
-  const insideMaterial = new THREE.MeshBasicMaterial({ color: kit.inside });
+  const insideMaterial = new THREE.MeshBasicMaterial({ color: kit.inside.colour });
+  const inset = kit.inside.inset * 2;
   for (const p of buildingParts(s)) {
     const height = blockHeight(p.floors) - 0.05;
-    const inside = new THREE.Mesh(new THREE.BoxGeometry(p.width - INSIDE_INSET * 2, height, p.depth - INSIDE_INSET * 2), insideMaterial);
+    const inside = new THREE.Mesh(new THREE.BoxGeometry(p.width - inset, height, p.depth - inset), insideMaterial);
     inside.position.set(p.x + p.width / 2, height / 2, p.y + p.depth / 2);
     group.add(inside);
   }
 
-  if (kit.sign !== undefined && doorSlot) {
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.26, 0.05), new THREE.MeshBasicMaterial({ color: kit.sign }));
-    sign.position.set(doorSlot.x + doorSlot.facing.x * 0.06, kit.door.height + 0.2, doorSlot.y + doorSlot.facing.y * 0.06);
+  if (kit.sign && doorSlot) {
+    const { colour, width, height, above } = kit.sign;
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.05), new THREE.MeshBasicMaterial({ color: colour }));
+    sign.position.set(doorSlot.x + doorSlot.facing.x * 0.06, kit.door.height + above, doorSlot.y + doorSlot.facing.y * 0.06);
     sign.rotation.y = Math.atan2(doorSlot.facing.x, doorSlot.facing.y);
     group.add(sign);
   }
   const light = kit.glass?.light;
-  const lights: LevelLight[] = light !== undefined && windowPiece
+  const lights: LevelLight[] = light && windowPiece
     ? layout.walls.filter((slot) => slot.part === 'window' && slot.storey === 0).map((slot, i) => ({
-      x: slot.x + slot.facing.x * WINDOW_LIGHT.out, y: slot.y + slot.facing.y * WINDOW_LIGHT.out,
-      radius: WINDOW_LIGHT.radius, intensity: WINDOW_LIGHT.intensity, colour: light, flicker: 0.3, seed: i * 7 + s.x,
+      x: slot.x + slot.facing.x * light.out, y: slot.y + slot.facing.y * light.out,
+      radius: light.radius, intensity: light.intensity, colour: light.colour, flicker: light.flicker, seed: i * 7 + s.x,
     }))
     : [];
   return { group, lights, glassByStorey };

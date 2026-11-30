@@ -13,6 +13,9 @@ const piece = (width: number, height: number, depth: number, name: string): Mode
   return { scene, animations: [], height: Math.max(0.001, height) };
 };
 
+const INSIDE = { colour: 0, inset: 0.3 };
+const AMBER = { colour: 'amber', out: 0.6, radius: 1.3, intensity: 0.45, flicker: 0.3 };
+
 const library = (pieces: Record<string, ModelTemplate>) => ({ get: (name: string) => pieces[name] }) as unknown as ModelLibrary;
 
 /** Every copy of every instanced mesh drawn in `material`, as its scale along each axis. */
@@ -35,11 +38,23 @@ describe('kitBuilding', () => {
       door: piece(2, 3, 0.2, 'door'),
       roof: piece(4, 0, 4, 'roof'),
     });
-    const kit = { span: 2, wall: ['wall'], door: { name: 'door', width: 1, height: 1.5 }, roof: 'roof', inside: 0 };
+    const kit = { span: 2, wall: ['wall'], door: { name: 'door', width: 1, height: 1.5 }, roof: 'roof', inside: INSIDE };
     const built = kitBuilding(LOT, kit, models)!;
     const roof = scalesOf(built.group, 'roof');
     expect(roof.length).toBeGreaterThan(0);
     for (const scale of roof) expect(Math.min(scale.x, scale.y, scale.z)).toBeGreaterThan(0.01);
+  });
+
+  it('fills each block with its light inside, set in from the walls as the kit says, and hangs its sign over the door', () => {
+    const models = library({ wall: piece(4, 3, 0.2, 'wall'), door: piece(2, 3, 0.2, 'door'), roof: piece(4, 0, 4, 'roof') });
+    const sign = { colour: 0xffb050, width: 1.3, height: 0.26, above: 0.2 };
+    const kit = { span: 2, wall: ['wall'], door: { name: 'door', width: 1, height: 1.5 }, roof: 'roof', inside: { colour: 0x6a4420, inset: 0.5 }, sign };
+    const boxes = kitBuilding(LOT, kit, models)!.group.children
+      .filter((o): o is THREE.Mesh<THREE.BoxGeometry> => o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && o.geometry instanceof THREE.BoxGeometry);
+    const [inside, board] = boxes;
+    expect([inside!.geometry.parameters.width, inside!.geometry.parameters.depth]).toEqual([5, 3]);
+    expect([board!.geometry.parameters.width, board!.geometry.parameters.height]).toEqual([1.3, 0.26]);
+    expect(board!.position.y).toBeCloseTo(1.7);
   });
 
   describe('windows', () => {
@@ -50,12 +65,19 @@ describe('kitBuilding', () => {
       door: piece(2, 3, 0.2, 'door'),
       roof: piece(4, 0, 4, 'roof'),
     });
-    const kit = { span: 2, wall: ['wall'], window: 'window', door: { name: 'door', width: 1, height: 1.5 }, roof: 'roof', inside: 0 };
+    const kit = {
+      span: 2, wall: ['wall'], window: { name: 'window', every: { ground: 2, upper: 1 } },
+      door: { name: 'door', width: 1, height: 1.5 }, roof: 'roof', inside: INSIDE,
+    };
 
-    it('glow in the glass colour and light the ground outside in the light given', () => {
-      const built = kitBuilding(TALL, { ...kit, glass: { material: 'glass', colour: 0xffc070, light: 'amber' } }, models)!;
+    it('glow in the glass colour and light the ground outside in the light given, as far out and as strong as it says', () => {
+      const built = kitBuilding(TALL, { ...kit, glass: { material: 'glass', colour: 0xffc070, light: AMBER } }, models)!;
       expect(built.lights.length).toBeGreaterThan(0);
-      expect(built.lights.every((l) => l.colour === 'amber')).toBe(true);
+      for (const l of built.lights) {
+        expect(l).toMatchObject({ colour: 'amber', radius: 1.3, intensity: 0.45, flicker: 0.3 });
+        // Each window stands on the lot's edge, and its light falls `out` tiles past it.
+        expect(l.y === 24.6 || l.x === 16.6).toBe(true);
+      }
       expect(built.glassByStorey).toEqual([]);
     });
 

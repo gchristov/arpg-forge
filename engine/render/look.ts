@@ -22,8 +22,11 @@ export interface StructureLook {
   roof: number;
   wallHeight: number;
   roofHeight: number;
-  /** A model fitted onto the structure's lot, turned `rotation` radians so its door faces the right way. */
-  model?: { name: string; rotation: number };
+  /**
+   * A model fitted onto the structure's lot, turned `rotation` radians so its door faces the right way, and spreading
+   * `margin` tiles past the lot's width and depth, for a model whose eaves and steps stand out past its walls.
+   */
+  model?: { name: string; rotation: number; margin: number };
   /** Pieces to build the structure from, wall by wall, in place of one model. */
   kit?: BuildingKit;
 }
@@ -36,34 +39,50 @@ export interface BuildingKit {
   span: number;
   /** Plain wall pieces; each piece picks one. */
   wall: string[];
-  /** A wall piece with windows, on the sides the camera sees: every other piece on the ground, every one above. */
-  window?: string;
+  /**
+   * A wall piece with windows, on the sides the camera sees: of each run of whole pieces, the first and then every
+   * `every.ground`th on the ground, and every `every.upper`th above it.
+   */
+  window?: { name: string; every: { ground: number; upper: number } };
   /** A band laid along the top of each block's walls. */
   top?: string;
-  /** A railing round the roofs of blocks lower than the tallest. */
-  rail?: string;
+  /** A railing round the roofs of blocks lower than the tallest, standing `inset` tiles in from the roof's edge. */
+  rail?: { name: string; inset: number };
   /** A door frame lying along x, fitted to `width` by `height` tiles around the door. */
   door: { name: string; width: number; height: number };
   /** A column standing wherever the walls turn a corner, on every storey. */
   corner?: string;
   /**
    * Plates laid over the roof, and things standing on it, such as vents and fans: scaled like the kit's pieces, or
-   * fitted `width` tiles across, for models from elsewhere.
+   * fitted `width` tiles across, for models from elsewhere. Things stand on about `share` of the plates, and always on
+   * the first.
    */
   roof: string;
-  roofProps?: Array<string | { name: string; width: number }>;
-  /** The light inside, seen through the door. */
-  inside: number;
+  roofProps?: { pieces: Array<string | { name: string; width: number }>; share: number };
+  /** The light inside, seen through the door, filling each block from `inset` tiles inside its walls. */
+  inside: { colour: number; inset: number };
   /**
    * Lit windows: the window piece's glass, by material name, glows `colour`, and the windows on the ground cast the
    * light `light` outside, if given. With `byStorey`, each storey's windows are drawn apart, for the game to change
    * their glass a storey at a time (`SceneRenderer.windowGlass`).
    */
-  glass?: { material: string; colour: number; light?: string; byStorey?: boolean };
-  /** A lit sign over the door. */
-  sign?: number;
+  glass?: { material: string; colour: number; light?: WindowLight; byStorey?: boolean };
+  /** A lit sign over the door, `width` by `height` tiles, its middle `above` tiles over the top of the door. */
+  sign?: { colour: number; width: number; height: number; above: number };
   /** A colour the walls, columns, bands and door are multiplied by, so buildings from one kit can each have their own paint. */
   tint?: number;
+}
+
+/**
+ * The light a lit window casts on the ground outside: a level light named `colour` (`Look.lightColour`), `out` tiles
+ * out from the window, of `radius` tiles and `intensity`, flickering by `flicker` (`LevelLight`).
+ */
+export interface WindowLight {
+  colour: string;
+  out: number;
+  radius: number;
+  intensity: number;
+  flicker: number;
 }
 
 /**
@@ -149,8 +168,8 @@ export interface Mood {
   ambient: number;
   ambientIntensity: number;
   /**
-   * How strongly surfaces reflect a plain, neutral room around them (0 to 1), so metal and gloss look as their models
-   * were made to. It also brightens every surface a little, as light bouncing round the room would. Without it, nothing reflects.
+   * How strongly surfaces reflect the look's `environment` (0 to 1), so metal and gloss look as their models were made
+   * to. It also brightens every surface a little, as light bouncing round the room would. Without it, nothing reflects.
    */
   reflections?: number;
   /**
@@ -159,15 +178,18 @@ export interface Mood {
    * soaking into earth.
    */
   spills?: { roughness: number; reflectivity: number };
-  /** A directional light that casts shadows, for outdoor levels. */
-  moon?: { colour: number; intensity: number };
+  /**
+   * A directional light that casts shadows, for outdoor levels, shining from `direction`: x and z along the map's x and
+   * y, and y up, of any length.
+   */
+  moon?: { colour: number; intensity: number; direction: [number, number, number] };
   /** The light the viewer carries, so the area around them is always visible. */
   viewerLightRadius: number;
   /**
-   * What the viewer's light is like: its colour, how high above the ground it's carried, in tiles, and how bright. A warm
-   * white lantern at head height if not given.
+   * What the viewer's light is like: its colour, how high above the ground it's carried, in tiles, how bright, and how
+   * far its fall-off reaches, as times `viewerLightRadius`.
    */
-  viewerLight?: { colour: number; height: number; intensity: number };
+  viewerLight: { colour: number; height: number; intensity: number; reach: number };
   /** Soft light from above and below that keeps figures readable in the dark without lighting the ground much. */
   fill?: { sky: number; ground: number; intensity: number };
 }
@@ -196,6 +218,8 @@ export interface WallLook {
    */
   cutaway?: {
     radius: number;
+    /** Within this share of the radius, walls are as see-through as they get. */
+    clear: number;
     /** How solid walls stay where they're cut away most, from 0 to 1, so what's set in them, like doorways, still shows. */
     opacity?: number;
   };
@@ -205,10 +229,15 @@ export interface WallLook {
    * kit's own frame. Rooms are drawn on that grid for the pieces to come out whole.
    */
   kit: {
+    /** How long a straight panel is, and each arm of a corner piece, in the kit's own units. */
+    cell: number;
     inner: string;
     outer: string;
-    /** A door frame stood in every doorway, a portal set into a wall, filling the cell of wall it's in. */
-    door?: string;
+    /**
+     * A door frame stood in every doorway, a portal set into a wall, filling the cell of wall it's in, `height` tall in
+     * the kit's own units.
+     */
+    door?: { name: string; height: number };
   };
   /**
    * Prop kinds that are partitions: inner walls a tile thick between rooms of a kit-walled building, drawn as panels
@@ -369,9 +398,35 @@ export interface CameraLook {
   shake: { pixels: number; decay: number };
 }
 
+/** How the light map's glows light the world (`LightMap`). */
+export interface GlowLook {
+  /** A level light glows `reach` times its radius, and `strength` times its intensity. */
+  reach: number;
+  strength: number;
+  /**
+   * A flickering light's reach wavers by the sum of these waves, each `rate` radians a second, `depth` times its
+   * flicker, and starting `phase` times its seed along.
+   */
+  flicker: Array<{ rate: number; depth: number; phase: number }>;
+  /** Glows light surfaces fully up to `full` tiles above the ground, and fade to nothing over `fade` tiles above that. */
+  height: { full: number; fade: number };
+}
+
+/**
+ * What shiny surfaces reflect: a scene, such as three.js's `RoomEnvironment`, made into a reflection once, blurred by
+ * `blur`. Each mood says how strongly it shows (`Mood.reflections`).
+ */
+export interface EnvironmentLook {
+  scene(): THREE.Scene;
+  blur: number;
+}
+
 export interface Look {
   camera: CameraLook;
   effects: EffectsLook;
+  glows: GlowLook;
+  /** What shiny surfaces reflect; without it, nothing does. */
+  environment?: EnvironmentLook;
   mood(levelId: string): Mood;
   groundColour(kind: number, tx: number, ty: number, levelId: string): number;
   /** A floor model laid over ground tiles of this kind, if any. */
@@ -399,8 +454,9 @@ export interface Surroundings {
    * as indoors, where what lies past them is only hinted at.
    */
   ground?: number;
-  /** How many tiles past the playable world it takes to fade into darkness; 10 when not set. */
-  fade?: number;
+  /** Ground within `lit` tiles of the playable world is fully lit; past that, it takes `fade` tiles to fade into darkness. */
+  lit: number;
+  fade: number;
   /** Things standing in the dark, drawn like props of their kind at these points; they're only ever seen. */
   scenery: Array<{ prop: number; x: number; y: number }>;
 }
