@@ -3,33 +3,43 @@ import type { Level } from '../world/level';
 import type { Fit } from './model-instancing';
 
 /**
- * How a game looks, supplied by the game. The renderer asks it for colours, shapes and moods by kind, so the
+ * How a game looks, supplied by the game. The renderer asks it for colours, models and moods by kind, so the
  * engine draws any game without knowing its names.
+ *
+ * A prop is drawn from models, or as a primitive the game chose for it: a plain `shape` `width` tiles across and
+ * `height` tall, in `colour`, glowing `emissive` if given.
  */
-export interface PropLook {
-  /** The simple shape drawn when there's no model, or it didn't load. */
+export type PropLook = ModelledProp | PrimitiveProp;
+
+export interface ModelledProp {
+  /** Models from the game's library; each tile picks one of `names`, and turns by `turn` radians or at random. */
+  model: { names: string[]; fit: Fit; turn?: number | 'random' };
+}
+
+export interface PrimitiveProp {
+  model?: never;
   shape: 'box' | 'cylinder' | 'cone' | 'sphere';
   width: number;
   height: number;
   colour: number;
   emissive?: number;
-  /** Models from the game's library; each tile picks one of `names`, and turns by `turn` radians or at random. */
-  model?: { names: string[]; fit: Fit; turn?: number | 'random' };
 }
 
-export interface StructureLook {
-  wall: number;
-  roof: number;
-  wallHeight: number;
-  roofHeight: number;
-  /**
-   * A model fitted onto the structure's lot, turned `rotation` radians so its door faces the right way, and spreading
-   * `margin` tiles past the lot's width and depth, for a model whose eaves and steps stand out past its walls.
-   */
-  model?: { name: string; rotation: number; margin: number };
-  /** Pieces to build the structure from, wall by wall, in place of one model. */
-  kit?: BuildingKit;
-}
+/** A building, drawn from one model fitted onto its lot or put together from a kit's pieces. */
+export type StructureLook =
+  | {
+    /**
+     * A model fitted onto the structure's lot, turned `rotation` radians so its door faces the right way, and spreading
+     * `margin` tiles past the lot's width and depth, for a model whose eaves and steps stand out past its walls.
+     */
+    model: { name: string; rotation: number; margin: number };
+    kit?: never;
+  }
+  | {
+    /** Pieces to build the structure from, wall by wall. */
+    kit: BuildingKit;
+    model?: never;
+  };
 
 /**
  * A kit of models a building is put together from. Wall pieces lie along z with their face towards +x, as wall panels
@@ -126,14 +136,13 @@ export interface HoverLook {
 export interface ActorLook {
   /** Drawn as a faint outline wherever something nearer hides it, so the player never loses it. */
   seenThrough?: { colour: number; opacity: number };
-  /** Colour and size of the simple shape drawn when there's no model, or while it loads. */
-  colour: number;
+  /** How tall it stands and how far it reaches round, in tiles. */
   height: number;
   radius: number;
   /** For flying machines and spirits: how the model floats and the shadow that shows it's off the ground. */
   hover?: HoverLook;
   /** A model from the game's model library, scaled to `height`. */
-  model?: {
+  model: {
     name: string;
     /** The model's clips, by the game's own name for each, such as `idle` or `attack`. */
     animations: Record<string, string>;
@@ -388,7 +397,7 @@ export interface Look {
   /** Null for prop kinds that aren't drawn as a prop, such as building tiles. */
   prop(kind: number, levelId: string): PropLook | null;
   structure(kind: string): StructureLook;
-  /** How walls are drawn on a level; without it, or if the models don't load, wall props are drawn as props. */
+  /** How walls are drawn on a level; without it, wall props are drawn as props. */
   walls?(levelId: string): WallLook | null;
   /** What lies past a level's playable world; without it, the level ends where its map does. */
   surroundings?(level: Level): Surroundings | null;

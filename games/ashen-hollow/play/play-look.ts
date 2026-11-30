@@ -1,4 +1,4 @@
-import type { ActorLook, Look } from '../../../engine/render/look';
+import type { ActorLook, Look, PropLook, StructureLook } from '../../../engine/render/look';
 import type { GoalArrowLook } from '../effects/goal-arrow';
 import type { ItemLook } from '../effects/ground-items';
 import type { SmokeLook } from '../effects/smoke-puffs';
@@ -57,5 +57,22 @@ export interface PlayActorLook extends ActorLook {
   channelPose?: { lean: number; buzz: number };
 }
 
+/** What the game's play reads of a prop besides the engine's look of it. */
+export type PlayPropLook = PropLook & {
+  /** How tall it stands, in tiles, for the mark shown over it. */
+  height?: number;
+};
+
+/** What the game's play draws of a building on top of the engine's look of it. */
+export type PlayStructureLook = StructureLook & {
+  /** How high its roof stands, in tiles, for the smoke rising from its chimney. */
+  roofTop: number;
+};
+
 /** The game's look: the engine's, and what its play draws. */
-export type GameLook = Omit<Look, 'actor'> & { play: PlayLook; actor(kind: string): PlayActorLook };
+export type GameLook = Omit<Look, 'actor' | 'prop' | 'structure'> & {
+  play: PlayLook;
+  actor(kind: string): PlayActorLook;
+  prop(kind: number, levelId: string): PlayPropLook | null;
+  structure(kind: string): PlayStructureLook;
+};

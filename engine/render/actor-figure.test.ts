@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ActorFigure, type ActorPose } from './actor-figure';
+import { ERROR_COLOUR } from './error-marker';
 import type { ActorAnimator, ActorLook } from './look';
 import type { ModelLibrary, ModelTemplate } from './models';
 
@@ -28,7 +29,7 @@ function figure(changes: Partial<ActorLook> = {}): ActorFigure {
   };
   const library = { get: () => template, instantiate: () => scene.clone() } as unknown as ModelLibrary;
   const look: ActorLook = {
-    colour: 0, height: 1, radius: 0.3,
+    height: 1, radius: 0.3,
     model: { name: 'm', animator: ANIMATOR, animations: { idle: 'Idle', move: 'Run', attack: 'Attack', channel: 'Cut', hit: 'Hit', cast: 'Cast', death: 'Death' } },
     ...changes,
   };
@@ -250,6 +251,42 @@ describe('ActorFigure bones', () => {
   });
 });
 
+describe('ActorFigure without its model', () => {
+  const look: ActorLook = { height: 1.2, radius: 0.3, model: { name: 'm', animator: ANIMATOR, animations: { idle: 'Idle' } } };
+  const library = (loaded: boolean) => ({ loaded, get: () => undefined, instantiate: () => undefined }) as unknown as ModelLibrary;
+  const meshes = (f: ActorFigure) => {
+    const found: THREE.Mesh[] = [];
+    f.root.traverse((o) => o instanceof THREE.Mesh && found.push(o));
+    return found;
+  };
+
+  it('draws nothing while the library is still loading', () => {
+    const f = new ActorFigure(look, library(false));
+    expect(meshes(f)).toEqual([]);
+    f.setLookOf(0.5, 0.5);
+    f.update(1 / 60);
+    expect(f.bonePosition('bone', new THREE.Vector3())).toBe(false);
+  });
+
+  it('is an error marker of its size, standing on the ground, once loading has finished without it', () => {
+    const f = new ActorFigure(look, library(true));
+    const [marker, ...rest] = meshes(f);
+    expect(rest).toEqual([]);
+    expect((marker!.material as THREE.MeshBasicMaterial).color.getHex()).toBe(ERROR_COLOUR);
+    const box = new THREE.Box3().setFromObject(f.root);
+    expect(box.min.y).toBeCloseTo(0);
+    expect(box.max.y).toBeCloseTo(1.2);
+    expect(box.max.x - box.min.x).toBeCloseTo(0.6);
+  });
+
+  it('fades the error marker with the actor, keeping its size', () => {
+    const f = new ActorFigure(look, library(true));
+    f.setLookOf(0, 0.5);
+    expect((meshes(f)[0]!.material as THREE.Material).opacity).toBeCloseTo(0.5);
+    expect(f.root.scale.y).toBe(1);
+  });
+});
+
 describe('ActorFigure hovering', () => {
   const parts = (f: ActorFigure) => {
     const isShadow = (o: THREE.Object3D) => o instanceof THREE.Mesh && o.geometry instanceof THREE.CircleGeometry;
@@ -310,7 +347,7 @@ describe('ActorFigure walking pace', () => {
     const walk = new THREE.AnimationClip('Walk', 1, [new THREE.VectorKeyframeTrack('foot.position', [0, 1], [0, 0, 0.5, 0, 0, -0.5])]);
     const template: ModelTemplate = { scene, animations: [new THREE.AnimationClip('Idle', 1, []), walk], height: 1 };
     const library = { get: () => template, instantiate: () => scene.clone() } as unknown as ModelLibrary;
-    const f = new ActorFigure({ colour: 0, height: 1, radius: 0.3, model: { name: 'm', animator: ANIMATOR, animations: { idle: 'Idle', move: 'Walk' }, matchPace: 'move' } }, library);
+    const f = new ActorFigure({ height: 1, radius: 0.3, model: { name: 'm', animator: ANIMATOR, animations: { idle: 'Idle', move: 'Walk' }, matchPace: 'move' } }, library);
     const moveRate = () => (f as unknown as { actions: Map<string, THREE.AnimationAction> }).actions.get('Walk')!.timeScale;
     f.pose({ ...MOVING, speed: 2 });
     expect(moveRate()).toBeCloseTo(2);
@@ -329,7 +366,7 @@ describe('ActorFigure walking pace', () => {
     const template: ModelTemplate = { scene, animations: [new THREE.AnimationClip('Idle', 1, []), walk], height: 1 };
     const library = { get: () => template, instantiate: () => scene.clone() } as unknown as ModelLibrary;
     const animator: ActorAnimator = { ...ANIMATOR, paceRange: [0.8, 1.5] };
-    const f = new ActorFigure({ colour: 0, height: 1, radius: 0.3, model: { name: 'm', animator, animations: { idle: 'Idle', move: 'Walk' }, matchPace: 'move' } }, library);
+    const f = new ActorFigure({ height: 1, radius: 0.3, model: { name: 'm', animator, animations: { idle: 'Idle', move: 'Walk' }, matchPace: 'move' } }, library);
     const moveRate = () => (f as unknown as { actions: Map<string, THREE.AnimationAction> }).actions.get('Walk')!.timeScale;
     f.pose({ ...MOVING, speed: 0.2 });
     expect(moveRate()).toBe(0.8);
@@ -352,7 +389,7 @@ describe('ActorFigure seen through', () => {
     const template: ModelTemplate = { scene, animations: [new THREE.AnimationClip('Idle', 1, [])], height: 1 };
     const library = { get: () => template, instantiate: () => scene.clone() } as unknown as ModelLibrary;
     const look: ActorLook = {
-      colour: 0, height: 1, radius: 0.3, model: { name: 'm', animator: ANIMATOR, animations: { idle: 'Idle' } },
+      height: 1, radius: 0.3, model: { name: 'm', animator: ANIMATOR, animations: { idle: 'Idle' } },
       ...(seenThrough === undefined ? {} : { seenThrough }),
     };
     return new ActorFigure(look, library);
@@ -401,7 +438,7 @@ describe('ActorFigure seen through', () => {
       instantiate: (name: string) => models[name]!.scene.clone(),
     } as unknown as ModelLibrary;
     const f = new ActorFigure({
-      colour: 0, height: 1, radius: 0.3, seenThrough: { colour: 0x88ccff, opacity: 0.5 },
+      height: 1, radius: 0.3, seenThrough: { colour: 0x88ccff, opacity: 0.5 },
       model: {
         name: 'actor', animator: ANIMATOR, animations: { idle: 'Idle' },
         holding: { saw: { held: { name: 'saw', bone: 'hand', length: 0.6, turn: [0, 0, 0] } } },
@@ -437,7 +474,7 @@ describe('ActorFigure channelling', () => {
 describe('ActorFigure holding', () => {
   it('swaps to the animations for what it holds, and back when it lets go', () => {
     const f = figure({
-      colour: 0, height: 1, radius: 0.3,
+      height: 1, radius: 0.3,
       model: {
         name: 'm', animator: ANIMATOR, animations: { idle: 'Idle', move: 'Run', attack: 'Attack', hit: 'Hit', death: 'Death' },
         holding: { saw: { animations: { idle: 'Cut' } } },
@@ -471,7 +508,7 @@ describe('ActorFigure held prop', () => {
       instantiate: (name: string) => (name === 'saw' ? saw.clone() : scene.clone()),
     } as unknown as ModelLibrary;
     const f = new ActorFigure({
-      colour: 0, height: 1, radius: 0.3,
+      height: 1, radius: 0.3,
       model: { name: 'actor', animator: ANIMATOR, animations: { idle: 'Idle' }, held: { name: 'saw', bone: 'Fist.R', length: 0.6, turn: [0, Math.PI, 0] } },
     }, library);
     f.root.updateMatrixWorld(true);
@@ -486,7 +523,7 @@ describe('ActorFigure channelling', () => {
 
   it('leans in as far as the pose says, and straightens up when a pose no longer leans', () => {
     const f = figure({
-      colour: 0, height: 1, radius: 0.3,
+      height: 1, radius: 0.3,
       model: { name: 'm', animator: ANIMATOR, animations: { idle: 'Idle', move: 'Run', attack: 'Attack', hit: 'Hit', death: 'Death', channel: 'Cut' } },
     });
     f.pose({ ...CHANNELLING, speed: 0, lean: 0.2 });
@@ -500,7 +537,7 @@ describe('ActorFigure channelling', () => {
 
   it("leans in at the look's rate", () => {
     const f = figure({
-      colour: 0, height: 1, radius: 0.3,
+      height: 1, radius: 0.3,
       model: { name: 'm', animator: { ...ANIMATOR, leanRate: 2 }, animations: { idle: 'Idle', channel: 'Cut' } },
     });
     f.pose({ ...CHANNELLING, lean: 0.2 });
@@ -517,7 +554,7 @@ describe('ActorFigure parts with looks of their own', () => {
     const template: ModelTemplate = { scene, animations: [new THREE.AnimationClip('Idle', 1, [])], height: 1 };
     const library = { get: () => template, instantiate: () => scene.clone() } as unknown as ModelLibrary;
     const look: ActorLook = {
-      colour: 0, height: 1, radius: 0.3, model: { name: 'm', animator: ANIMATOR, animations: { idle: 'Idle' }, ...(dress ? { dress } : {}) },
+      height: 1, radius: 0.3, model: { name: 'm', animator: ANIMATOR, animations: { idle: 'Idle' }, ...(dress ? { dress } : {}) },
     };
     return new ActorFigure(look, library);
   }

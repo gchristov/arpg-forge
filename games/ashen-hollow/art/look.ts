@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { hash2, valueNoise } from '../../../engine/core/math';
-import type { ActorAnimator, Mood, PropLook, SpatterLook, StructureLook } from '../../../engine/render/look';
+import type { ActorAnimator, ModelledProp, Mood, SpatterLook } from '../../../engine/render/look';
 import type { ItemLook } from '../effects/ground-items';
 import { PIXELS_PER_TILE_OF_HEIGHT } from './pixel';
-import type { GameLook, PlayActorLook } from '../play/play-look';
+import type { GameLook, PlayActorLook, PlayPropLook, PlayStructureLook } from '../play/play-look';
 import { ENEMIES } from '../content/enemies';
 import { Ground, Prop } from '../content/tiles';
 
-/** Ashen Hollow's look: KayKit models, with simple shapes in its palette where there's no model. */
+/** Ashen Hollow's look: KayKit models, and plain shapes in its palette for what has none, such as its walls. */
 
 const colour = new THREE.Color();
 const hsl = (h: number, s: number, l: number): number => colour.setHSL(h / 360, s / 100, l / 100).getHex();
@@ -39,50 +39,49 @@ const MOODS: Record<string, Mood> = {
   },
 };
 
-const tall = (names: string[], height: number, turn: number | 'random' = 'random'): PropLook['model'] => ({
+const tall = (names: string[], height: number, turn: number | 'random' = 'random'): ModelledProp['model'] => ({
   names, fit: { type: 'height', height }, turn,
 });
-const wide = (names: string[], width: number, turn: number | 'random' = 0): PropLook['model'] => ({
+const wide = (names: string[], width: number, turn: number | 'random' = 0): ModelledProp['model'] => ({
   names, fit: { type: 'width', width }, turn,
 });
 
-/** KayKit models (CC0, see CREDITS.md), with simple shapes as the fallback. */
-const PROPS: Partial<Record<number, PropLook>> = {
-  [Prop.Tree]: { shape: 'cone', width: 1.1, height: 1.9, colour: 0x2b4426, model: tall(['tree-a', 'tree-b'], 1.9) },
-  [Prop.DeadTree]: { shape: 'cylinder', width: 0.2, height: 1.4, colour: 0x4a3c2c, model: tall(['dead-tree'], 1.7) },
-  [Prop.Rock]: { shape: 'sphere', width: 0.7, height: 0.5, colour: 0x6b6862, model: tall(['rock-a', 'rock-c'], 0.55) },
+/** KayKit models (CC0, see CREDITS.md); bushes and the anvil are plain shapes. */
+const PROPS: Partial<Record<number, PlayPropLook>> = {
+  [Prop.Tree]: { height: 1.9, model: tall(['tree-a', 'tree-b'], 1.9) },
+  [Prop.DeadTree]: { height: 1.4, model: tall(['dead-tree'], 1.7) },
+  [Prop.Rock]: { height: 0.5, model: tall(['rock-a', 'rock-c'], 0.55) },
   [Prop.Bush]: { shape: 'sphere', width: 0.7, height: 0.5, colour: 0x2c4528 },
-  [Prop.Lamp]: { shape: 'cylinder', width: 0.12, height: 1.5, colour: 0x2a2724, emissive: 0x3a2008, model: tall(['lamp'], 1.6, 0) },
-  [Prop.Well]: { shape: 'cylinder', width: 0.95, height: 0.55, colour: 0x6d6a66, model: wide(['well'], 1.15) },
-  [Prop.Brazier]: { shape: 'cylinder', width: 0.5, height: 0.45, colour: 0x3a3030, emissive: 0x552200, model: tall(['brazier'], 0.95, 0) },
-  [Prop.Grave]: { shape: 'box', width: 0.45, height: 0.6, colour: 0x7a7a80, model: tall(['grave-a', 'grave-b', 'gravestone'], 0.75, 0) },
-  [Prop.Table]: { shape: 'box', width: 0.9, height: 0.55, colour: 0x5a3d26, model: wide(['table'], 0.95) },
-  [Prop.Barrel]: { shape: 'cylinder', width: 0.6, height: 0.75, colour: 0x6b4a2b, model: tall(['barrel'], 0.8) },
-  [Prop.Crate]: { shape: 'box', width: 0.75, height: 0.7, colour: 0x7a5a36, model: wide(['crate'], 0.85) },
+  [Prop.Lamp]: { height: 1.5, model: tall(['lamp'], 1.6, 0) },
+  [Prop.Well]: { height: 0.55, model: wide(['well'], 1.15) },
+  [Prop.Brazier]: { height: 0.45, model: tall(['brazier'], 0.95, 0) },
+  [Prop.Grave]: { height: 0.6, model: tall(['grave-a', 'grave-b', 'gravestone'], 0.75, 0) },
+  [Prop.Table]: { height: 0.55, model: wide(['table'], 0.95) },
+  [Prop.Barrel]: { height: 0.75, model: tall(['barrel'], 0.8) },
+  [Prop.Crate]: { height: 0.7, model: wide(['crate'], 0.85) },
   [Prop.Anvil]: { shape: 'box', width: 0.6, height: 0.45, colour: 0x3a3a3e },
-  [Prop.Bed]: { shape: 'box', width: 0.9, height: 0.4, colour: 0x6a3030, model: wide(['bed'], 1.0, Math.PI / 2) },
-  [Prop.Chest]: { shape: 'box', width: 0.7, height: 0.5, colour: 0x7a5420, emissive: 0x1a1000, model: wide(['chest'], 0.75) },
-  [Prop.Pillar]: { shape: 'cylinder', width: 0.6, height: 1.6, colour: 0x56545e, model: tall(['pillar'], 1.7, 0) },
-  [Prop.Bones]: { shape: 'sphere', width: 0.6, height: 0.12, colour: 0xd8d0b8, model: wide(['bones', 'skull'], 0.45, 'random') },
+  [Prop.Bed]: { height: 0.4, model: wide(['bed'], 1.0, Math.PI / 2) },
+  [Prop.Chest]: { height: 0.5, model: wide(['chest'], 0.75) },
+  [Prop.Pillar]: { height: 1.6, model: tall(['pillar'], 1.7, 0) },
+  [Prop.Bones]: { height: 0.12, model: wide(['bones', 'skull'], 0.45, 'random') },
 };
 
 /** Wall colours per room, and wall heights converted from pixels to tiles. */
 const WALL_COLOURS: Record<string, number> = { tavern: 0x6e5137, smithy: 0x5d5954, cottage: 0x7a6246, crypt: 0x46444f };
 /** Walls stay plain blocks: the packs' wall pieces are thin slabs, and stretching one into a block squashes its bricks. */
-const wallLook = (levelId: string, heightPx: number, emissive = 0): PropLook => ({
+const wallLook = (levelId: string, heightPx: number, emissive = 0): PlayPropLook => ({
   shape: 'box', width: 1, height: heightPx / PIXELS_PER_TILE_OF_HEIGHT, colour: WALL_COLOURS[levelId] ?? 0x5d5954, emissive,
 });
 
-const structure = (wall: number, roof: number, wallPx: number, roofPx: number): StructureLook => ({
-  wall, roof, wallHeight: wallPx / PIXELS_PER_TILE_OF_HEIGHT, roofHeight: roofPx / PIXELS_PER_TILE_OF_HEIGHT,
-});
+/** Where a building's roof stands, from the heights of its walls and roof in pixels. */
+const roofTop = (wallPx: number, roofPx: number): number => wallPx / PIXELS_PER_TILE_OF_HEIGHT + roofPx / PIXELS_PER_TILE_OF_HEIGHT;
 /** The building models' eaves and steps stand out past their walls, so each is fitted a little wider than its lot. */
 const MODEL_MARGIN = 0.4;
-const STRUCTURES: Record<string, StructureLook> = {
-  tavern: { ...structure(0xa8916c, 0x7b3527, 46, 34), model: { name: 'tavern', rotation: 0, margin: MODEL_MARGIN } },
-  smithy: { ...structure(0x77736d, 0x46505e, 40, 28), model: { name: 'smithy', rotation: 0, margin: MODEL_MARGIN } },
-  cottage: { ...structure(0xb39e78, 0x8a7340, 36, 30), model: { name: 'cottage', rotation: 0, margin: MODEL_MARGIN } },
-  crypt: { ...structure(0x5d5c66, 0x2e2c36, 44, 18), model: { name: 'crypt', rotation: 0, margin: MODEL_MARGIN } },
+const STRUCTURES: Record<string, PlayStructureLook> = {
+  tavern: { roofTop: roofTop(46, 34), model: { name: 'tavern', rotation: 0, margin: MODEL_MARGIN } },
+  smithy: { roofTop: roofTop(40, 28), model: { name: 'smithy', rotation: 0, margin: MODEL_MARGIN } },
+  cottage: { roofTop: roofTop(36, 30), model: { name: 'cottage', rotation: 0, margin: MODEL_MARGIN } },
+  crypt: { roofTop: roofTop(44, 18), model: { name: 'crypt', rotation: 0, margin: MODEL_MARGIN } },
 };
 
 /** Interior floors are tiled with dungeon floor pieces; the village keeps its painted ground. */
@@ -112,43 +111,43 @@ const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08, 
 /** KayKit characters (CC0, see CREDITS.md); `models.json` lists which parts and animations each keeps. */
 const ACTORS: Record<string, PlayActorLook> = {
   hero: {
-    colour: 0x9a8a70, height: 1.15, radius: 0.24,
+    height: 1.15, radius: 0.24,
     model: {
       name: 'hero',
       animator: ANIMATOR, animations: { idle: 'Idle', move: 'Running_A', attack: '1H_Melee_Attack_Slice_Diagonal', cast: 'Spellcast_Shoot', hit: 'Hit_A', death: 'Death_A' },
     },
   },
   goblin: {
-    colour: 0x5d7a3a, height: 0.95, radius: 0.25, ...body('goblin', BLOOD),
+    height: 0.95, radius: 0.25, ...body('goblin', BLOOD),
     model: {
       name: 'goblin', tint: 0x9fd07a,
       animator: ANIMATOR, animations: { idle: 'Idle', move: 'Running_A', attack: '1H_Melee_Attack_Stab', hit: 'Hit_A', death: 'Death_A' },
     },
   },
   skeleton: {
-    colour: 0xd8d0b8, height: 1.15, radius: 0.26, ...body('skeleton', BONE_DUST),
+    height: 1.15, radius: 0.26, ...body('skeleton', BONE_DUST),
     model: {
       name: 'skeleton', held: { name: 'skeleton-blade', bone: 'handslot.r' },
       animator: ANIMATOR, animations: { idle: 'Idle', move: 'Walking_A', attack: '1H_Melee_Attack_Chop', hit: 'Hit_A', death: 'Death_A' },
     },
   },
   archer: {
-    colour: 0xb8b090, height: 1.15, radius: 0.26, ...body('archer', BONE_DUST),
+    height: 1.15, radius: 0.26, ...body('archer', BONE_DUST),
     model: {
       name: 'archer', held: { name: 'skeleton-crossbow', bone: 'handslot.r' },
       animator: ANIMATOR, animations: { idle: 'Idle', move: 'Walking_A', attack: '1H_Ranged_Shoot', hit: 'Hit_A', death: 'Death_A' },
     },
   },
   boss: {
-    colour: 0x8a7ab0, height: 1.8, radius: 0.42, ...body('boss', BONE_DUST),
+    height: 1.8, radius: 0.42, ...body('boss', BONE_DUST),
     model: {
       name: 'boss', held: { name: 'skeleton-axe', bone: 'handslot.r' }, tint: 0xcbb8e8,
       animator: ANIMATOR, animations: { idle: 'Idle', move: 'Walking_A', attack: '2H_Melee_Attack_Chop', cast: 'Spellcast_Shoot', hit: 'Hit_A', death: 'Death_A' },
     },
   },
-  elder: { colour: 0x7a6a9a, height: 1.1, radius: 0.26, model: { name: 'elder', animator: ANIMATOR, animations: { idle: 'Idle' } } },
-  innkeeper: { colour: 0x8a5a3a, height: 1.15, radius: 0.28, model: { name: 'innkeeper', animator: ANIMATOR, animations: { idle: 'Idle' } } },
-  smith: { colour: 0x5a5a6a, height: 1.1, radius: 0.28, model: { name: 'smith', animator: ANIMATOR, animations: { idle: 'Idle' } } },
+  elder: { height: 1.1, radius: 0.26, model: { name: 'elder', animator: ANIMATOR, animations: { idle: 'Idle' } } },
+  innkeeper: { height: 1.15, radius: 0.28, model: { name: 'innkeeper', animator: ANIMATOR, animations: { idle: 'Idle' } } },
+  smith: { height: 1.1, radius: 0.28, model: { name: 'smith', animator: ANIMATOR, animations: { idle: 'Idle' } } },
 };
 
 /** URLs of the built models, by name, for the model library to load. */

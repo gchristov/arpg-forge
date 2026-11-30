@@ -47,7 +47,7 @@ describe('Unrecalled content', () => {
   });
 
   it('draws U-7 with every weapon it can come to hold, and any it holds in a hand with a model that was built', () => {
-    const holding = unrecalledLook.actor('hero').model?.holding ?? {};
+    const holding = unrecalledLook.actor('hero').model.holding ?? {};
     const missing = Object.keys(content.hero.weapons ?? {}).filter((id) => {
       const held = holding[id]?.held;
       const name = held?.name;

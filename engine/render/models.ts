@@ -15,14 +15,18 @@ export interface ModelTemplate {
 
 /**
  * The game's 3D models, loaded up front by name so nothing is fetched or parsed during play. Models are compressed
- * with meshopt, which the loader decodes.
+ * with meshopt, which the loader decodes. Until loading has finished, a model that isn't in yet is simply not there;
+ * after that, asking for one that failed or was never listed logs an error, once per name.
  */
 export class ModelLibrary {
   private readonly templates = new Map<string, ModelTemplate>();
   private readonly loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   private readonly sharedTextures = new SharedTextures();
+  private readonly failures = new Set<string>();
+  private readonly reported = new Set<string>();
+  private finished = false;
 
-  /** Loads every model; resolves once all have loaded or failed. Failed models fall back to simple shapes. */
+  /** Loads every model; resolves once all have loaded or failed. */
   async load(urls: Record<string, string>): Promise<void> {
     await Promise.all(
       Object.entries(urls).map(async ([name, url]) => {
@@ -31,10 +35,23 @@ export class ModelLibrary {
           await this.sharedTextures.share(gltf);
           this.templates.set(name, toTemplate(gltf));
         } catch (error) {
-          console.warn(`Model ${name} failed to load`, error);
+          this.failures.add(name);
+          this.reported.add(name);
+          console.error(`Model ${name} failed to load`, error);
         }
       }),
     );
+    this.finished = true;
+  }
+
+  /** Whether loading has finished, so a model not here now never will be. */
+  get loaded(): boolean {
+    return this.finished;
+  }
+
+  /** The names of models that failed to load. */
+  get failed(): ReadonlySet<string> {
+    return this.failures;
   }
 
   /** Every texture the loaded models use, to send to the GPU before play. */
@@ -45,12 +62,17 @@ export class ModelLibrary {
   }
 
   get(name: string): ModelTemplate | undefined {
-    return this.templates.get(name);
+    const template = this.templates.get(name);
+    if (!template && this.finished && !this.reported.has(name)) {
+      this.reported.add(name);
+      console.error(`Model ${name} is missing`);
+    }
+    return template;
   }
 
   /** A copy of a model's scene that can be posed and animated on its own. */
   instantiate(name: string): THREE.Object3D | undefined {
-    const template = this.templates.get(name);
+    const template = this.get(name);
     return template && cloneSkinned(template.scene);
   }
 }

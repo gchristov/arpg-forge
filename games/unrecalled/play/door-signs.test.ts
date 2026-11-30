@@ -14,7 +14,7 @@ const SIGN = { colour: 0xffb050, width: 1.3, height: 0.26, above: 0.2 };
 const level = (structures: Structure[]): Level =>
   ({ id: 'town', map: createTileMap(30, 30), start: { x: 0, y: 0 }, portals: [], lights: [], structures });
 const look = (sign?: typeof SIGN): PlayStructureLook =>
-  ({ wall: 0, roof: 0, wallHeight: 2.5, roofHeight: 0.2, kit: KIT, sign });
+  ({ kit: KIT, sign });
 const boards = (group: THREE.Group) => group.children as Array<THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>>;
 
 describe('doorSigns', () => {

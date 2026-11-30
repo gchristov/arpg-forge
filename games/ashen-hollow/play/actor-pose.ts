@@ -7,7 +7,7 @@ import type { ActorLook } from '../../../engine/render/look';
  * legs, and a flinch (a one-off that yields) waits while it moves rather than sliding along.
  */
 export function actorPose(look: ActorLook, moving: boolean, dead: boolean, speed: number): ActorPose {
-  const has = (name: string) => look.model?.animations[name] !== undefined;
+  const has = (name: string) => look.model.animations[name] !== undefined;
   if (dead && has('death')) return { base: 'death', holdLast: true, interrupt: true, speed };
   if (moving && !dead && has('move')) return { base: 'move', interrupt: true, busy: true, speed };
   return { base: 'idle', speed };

@@ -335,7 +335,7 @@ export class WorldView {
     for (const s of currentLevel(state).level.structures) {
       if (!s.chimney) continue;
       const look = this.look.structure(s.kind);
-      const height = look.wallHeight + look.roofHeight + 22 * PX;
+      const height = look.roofTop + 22 * PX;
       const vx = (0.05 + Math.random() * 0.2) * 0.7;
       const vy = -(0.05 + Math.random() * 0.2) * 0.7;
       this.smoke.puff(s.chimney.tx + 0.5, s.chimney.ty + 0.5, height, vx, vy, (10 + Math.random() * 8) * PX, 3.5);
