@@ -643,6 +643,49 @@ describe('ActorFigure channelling', () => {
   });
 });
 
+describe('ActorFigure worn props', () => {
+  /** An actor with a hand and a back bone, and two models it can wear. */
+  function wearer(): ActorFigure {
+    const scene = new THREE.Group();
+    for (const name of ['hand', 'back']) {
+      const bone = new THREE.Object3D();
+      bone.name = name;
+      scene.add(bone);
+    }
+    scene.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)));
+    const actor: ModelTemplate = { scene, animations: [new THREE.AnimationClip('Idle', 1, [])], height: 1 };
+    const part = (name: string): ModelTemplate => {
+      const group = new THREE.Group();
+      group.name = name;
+      group.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)));
+      return { scene: group, animations: [], height: 1 };
+    };
+    const parts: Record<string, ModelTemplate> = { blade: part('blade'), thrusters: part('thrusters') };
+    const library = {
+      get: (name: string) => parts[name] ?? actor,
+      instantiate: (name: string) => (parts[name] ?? actor).scene.clone(),
+    } as unknown as ModelLibrary;
+    return new ActorFigure({
+      height: 1, radius: 0.3,
+      model: {
+        name: 'actor', animator: ANIMATOR, animations: { idle: 'Idle' },
+        worn: { blade: { name: 'blade', bone: 'hand' }, thrusters: { name: 'thrusters', bone: 'back' } },
+      },
+    }, library);
+  }
+  const on = (f: ActorFigure, bone: string) => f.root.getObjectByName(bone)!.children.map((c) => c.name);
+
+  it('wears any of its worn models at once, each on its own bone, and takes off what it no longer wears', () => {
+    const f = wearer();
+    f.wear(['blade', 'thrusters']);
+    expect([on(f, 'hand'), on(f, 'back')]).toEqual([['blade'], ['thrusters']]);
+    f.wear(['thrusters']);
+    expect([on(f, 'hand'), on(f, 'back')]).toEqual([[], ['thrusters']]);
+    f.wear(['thrusters']);
+    expect(on(f, 'back')).toEqual(['thrusters']);
+  });
+});
+
 describe('ActorFigure parts with looks of their own', () => {
   /** A figure of one box in `material`, dressed by the game if `dress` is given. */
   function partFigure(material: THREE.Material, dress?: NonNullable<ActorLook['model']>['dress']): ActorFigure {

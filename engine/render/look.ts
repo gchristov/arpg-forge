@@ -164,6 +164,11 @@ export interface ActorLook {
      */
     holding?: Record<string, { held?: HeldProp; animations?: Record<string, string> }>;
     /**
+     * Models the game can put on it, any number at once and each on its own bone, by the game's name for each, such
+     * as the parts a body wears. The game says each frame which it wears.
+     */
+    worn?: Record<string, HeldProp>;
+    /**
      * The game's name for the clip played faster or slower to match how fast the actor moves, such as a walk, so its
      * feet stay planted. Leave it off for clips meant to play at their own pace whatever the speed.
      */

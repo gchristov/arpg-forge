@@ -38,6 +38,9 @@ export interface Animated {
 }
 
 /** Draws a level and its actors with Three.js under the game's fixed camera. World tile (x, y) is at (x, 0, y). */
+/** Worn by an actor the game puts nothing on. */
+const NOTHING_WORN: readonly string[] = [];
+
 export class SceneRenderer {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -281,8 +284,9 @@ export class SceneRenderer {
 
   /**
    * Places an actor and sets its pose; creates its figure the first time an id is seen. `flash` is light added to its
-   * colours, such as when it's hit, `fade` (1 to 0) fades it out, and `holding` is what the game put in its hand, by
-   * the game's name for it. Figures not placed in a frame are removed at render.
+   * colours, such as when it's hit, `fade` (1 to 0) fades it out, `holding` is what the game put in its hand, by the
+   * game's name for it, and `wearing` the look's `worn` models it has on. Figures not placed in a frame are removed at
+   * render.
    */
   setActor(
     id: string,
@@ -291,7 +295,7 @@ export class SceneRenderer {
     y: number,
     facingX: number,
     facingY: number,
-    pose: ActorPose & { flash: number; fade: number; holding?: string | null },
+    pose: ActorPose & { flash: number; fade: number; holding?: string | null; wearing?: readonly string[] },
   ): void {
     let figure = this.actors.get(id);
     if (!figure) {
@@ -304,6 +308,7 @@ export class SceneRenderer {
     figure.root.position.set(x, 0, y);
     if (facingX || facingY) figure.root.rotation.y = Math.atan2(facingX, facingY);
     figure.hold(pose.holding ?? null);
+    figure.wear(pose.wearing ?? NOTHING_WORN);
     figure.pose(pose);
     figure.setLookOf(pose.flash, pose.fade);
   }
