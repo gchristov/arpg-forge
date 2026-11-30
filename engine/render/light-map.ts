@@ -46,11 +46,11 @@ export class LightMap {
     shadeBounds: { value: new THREE.Vector4(0, 0, 1, 1) },
     /** The level's tall surfaces fade away between these heights; equal heights turn the fade off. */
     heightFade: { value: new THREE.Vector2(1e4, 1e4) },
-    /** Where the hero stands, and the radii between which walls cut away round them turn from see-through to solid. */
+    /** Where the viewer stands, and the radii between which walls cut away round them turn from see-through to solid. */
     heroAt: { value: new THREE.Vector2() },
-    /** Inner and outer radii of the cutaway round the hero, and how solid walls stay at its middle. */
+    /** Inner and outer radii of the cutaway round the viewer, and how solid walls stay at its middle. */
     cutaway: { value: new THREE.Vector3(0, 0, 0) },
-    /** Along the ground, towards the camera: only what lies that way of the hero can hide them, so only that cuts away. */
+    /** Along the ground, towards the camera: only what lies that way of the viewer can hide them, so only that cuts away. */
     cutawayToward: { value: new THREE.Vector2(0, 0) },
   };
 
@@ -116,8 +116,8 @@ export class LightMap {
   }
 
   /**
-   * Cuts walls away round the hero within `radius` tiles, down to `opacity` at its middle, where they lie on the
-   * camera's side of the hero, `toward` along the ground; null cuts nothing.
+   * Cuts walls away round the viewer within `radius` tiles, down to `opacity` at its middle, where they lie on the
+   * camera's side of the viewer, `toward` along the ground; null cuts nothing.
    */
   setCutaway(radius: number | null, toward: { x: number; y: number } = { x: 0, y: 0 }, opacity = 0): void {
     this.uniforms.cutaway.value.set(radius === null ? 0 : radius * CUTAWAY_CLEAR_SHARE, radius ?? 0, opacity);
@@ -157,7 +157,7 @@ export class LightMap {
   /**
    * Makes a material add the light map's light: the light under each pixel, times the surface's own colour, and take
    * the level's darkness. A `fade` fades it: `height` into black up through the height fade, for the level's tall
-   * surfaces, and `cutaway` also to see-through round the hero, for walls that would stand between them and the
+   * surfaces, and `cutaway` also to see-through round the viewer, for walls that would stand between them and the
    * camera; those are drawn with the see-through surfaces. Give each fading material its own copy. Safe to call more
    * than once.
    */
@@ -165,7 +165,7 @@ export class LightMap {
     if (material.userData.lightMapped) return;
     if (!(material instanceof THREE.MeshLambertMaterial || material instanceof THREE.MeshStandardMaterial)) return;
     material.userData.lightMapped = true;
-    // A wall cut away round the hero is drawn see-through, and mustn't hide the walls behind it where it's cut.
+    // A wall cut away round the viewer is drawn see-through, and mustn't hide the walls behind it where it's cut.
     if (fade === 'cutaway') {
       material.transparent = true;
       material.depthWrite = false;
@@ -208,14 +208,14 @@ export class LightMap {
   }
 }
 
-/** How a lit surface fades: not at all, away with height, or with height and round the hero too. */
+/** How a lit surface fades: not at all, away with height, or with height and round the viewer too. */
 export type SurfaceFade = 'none' | 'height' | 'cutaway';
 
-/** Walls cut away round the hero are as see-through as they get within this share of the cutaway's radius. */
+/** Walls cut away round the viewer are as see-through as they get within this share of the cutaway's radius. */
 const CUTAWAY_CLEAR_SHARE = 0.55;
 /**
- * See-through round the hero, down to the cutaway's opacity, but only on the camera's side of them, turning solid over a
- * tile behind it, so nothing behind the hero ever turns see-through.
+ * See-through round the viewer, down to the cutaway's opacity, but only on the camera's side of them, turning solid over a
+ * tile behind it, so nothing behind the viewer ever turns see-through.
  */
 const CUTAWAY_GLSL = `if (cutaway.y > 0.0) {
             float nearer = smoothstep(-1.0, 0.0, dot(vWorldXZ - heroAt, cutawayToward));
@@ -223,8 +223,8 @@ const CUTAWAY_GLSL = `if (cutaway.y > 0.0) {
           }`;
 
 /**
- * Fades a surface into black as it rises through the height fade; walls cut away round the hero also turn
- * see-through there, so the hero shows through them.
+ * Fades a surface into black as it rises through the height fade; walls cut away round the viewer also turn
+ * see-through there, so the viewer shows through them.
  */
 function fadeGlsl(cutaway: boolean): string {
   return `

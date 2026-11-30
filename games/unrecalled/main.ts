@@ -394,7 +394,7 @@ game.run({
     blastEffects.draw(frameSeconds);
     linkEffects.draw(frameSeconds, linkAction(state)?.target ?? null);
     // U-7's light is its core's, so it goes out with the core when U-7 falls.
-    game.renderer.dimHeroLight(heroGlow.draw(state.hero.dead, frameSeconds));
+    game.renderer.dimViewerLight(heroGlow.draw(state.hero.dead, frameSeconds));
   },
   onStart() {
     synth.unlock();

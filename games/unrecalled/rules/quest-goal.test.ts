@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Level, Portal } from '../../../engine/world/level';
+import type { Level, Portal } from './level';
 import { mapFromRows } from '../../../engine/world/testing';
 import type { GameContent, LevelContent, QuestStep } from './content';
 import { questGoal } from './quest-goal';

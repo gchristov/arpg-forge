@@ -9,7 +9,7 @@ const CLEARANCE = 0.25;
 /**
  * Which way to head for a goal: at the furthest point of the walk there that is in plain sight, which is the goal
  * itself in the open and the next corner round a building. The walk steps from tile to tile in eight directions,
- * so aiming along it would zigzag; aiming at what's in sight doesn't. Both are worked out again only when the hero
+ * so aiming along it would zigzag; aiming at what's in sight doesn't. Both are worked out again only when the viewer
  * or the goal moves to another tile.
  */
 export class GoalGuide {

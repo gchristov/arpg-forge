@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Vec2 } from '../core/math';
 
-/** How far the arrow lies from the middle of the hero's body on screen, in tiles at zoom 1; and its length. */
+/** How far the arrow lies from the middle of the viewer's body on screen, in tiles at zoom 1; and its length. */
 const RING = 1.3;
 const LENGTH = 0.6;
 /** Drawn after the level, so floor models laid over the ground don't hide it. */
@@ -17,8 +17,8 @@ const UP = { x: -Math.SQRT1_2, y: -Math.SQRT1_2 };
 const RIGHT = { x: Math.SQRT1_2, y: -Math.SQRT1_2 };
 
 /**
- * Where on the ground, from the hero's feet, the arrow lies for a heading: on a circle round the middle of a body
- * `height` tall as a camera `elevation` radians above the ground sees it, so it sits as far from the hero whichever way
+ * Where on the ground, from the viewer's feet, the arrow lies for a heading: on a circle round the middle of a body
+ * `height` tall as a camera `elevation` radians above the ground sees it, so it sits as far from the viewer whichever way
  * it points, never under them.
  */
 export function ringOffset(heading: number, height: number, elevation: number, out: Vec2): Vec2 {
@@ -34,7 +34,7 @@ export function ringOffset(heading: number, height: number, elevation: number, o
   return out;
 }
 
-/** A chevron flat on the ground beside the hero, pointing the way to the quest's next goal. */
+/** A chevron flat on the ground beside the viewer, pointing the way to a goal. */
 export class GoalArrow {
   private readonly mesh: THREE.Mesh<THREE.ShapeGeometry, THREE.MeshBasicMaterial>;
   private heading = 0;
@@ -50,7 +50,7 @@ export class GoalArrow {
       .closePath();
     this.mesh = new THREE.Mesh(
       new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2),
-      // Over everything, as it lies by the hero, who is always in view: floor plates stand higher than the ground.
+      // Over everything, as it lies by the viewer, who is always in view: floor plates stand higher than the ground.
       new THREE.MeshBasicMaterial({ color: colour, transparent: true, depthWrite: false, depthTest: false }),
     );
     this.mesh.renderOrder = DRAW_ORDER;
@@ -59,7 +59,7 @@ export class GoalArrow {
   }
 
   /**
-   * Lays the arrow round the hero at `x`, `y`, a body `height` tall, swinging round towards `dirX`, `dirY` (at once if
+   * Lays the arrow round the viewer at `x`, `y`, a body `height` tall, swinging round towards `dirX`, `dirY` (at once if
    * it was hidden); `seconds` drives its pulse.
    */
   show(x: number, y: number, height: number, dirX: number, dirY: number, seconds: number, frameSeconds: number): void {

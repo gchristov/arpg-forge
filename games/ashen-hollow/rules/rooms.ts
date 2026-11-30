@@ -1,5 +1,6 @@
 import type { Vec2 } from '../../../engine/core/math';
-import type { Level, LevelLight } from '../../../engine/world/level';
+import type { LevelLight } from '../../../engine/world/level';
+import type { Level } from './level';
 import { createTileMap, setProp, tileIndex } from '../../../engine/world/tile-map';
 import type { Container, LevelContent, NpcPlacement } from './content';
 

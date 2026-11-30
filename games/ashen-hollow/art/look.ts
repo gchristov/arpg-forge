@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { hash2, valueNoise } from '../../../engine/core/math';
 import type { ActorLook, Look, Mood, PropLook, StructureLook } from '../../../engine/render/look';
+import type { GameLook } from '../play/play-look';
 import { ENEMIES } from '../content/enemies';
 import { Ground, Prop } from '../content/tiles';
 
@@ -12,23 +13,23 @@ const hsl = (h: number, s: number, l: number): number => colour.setHSL(h / 360, 
 const MOODS: Record<string, Mood> = {
   town: {
     background: 0x050407, ambient: 0x3a4a78, ambientIntensity: 0.9,
-    moon: { colour: 0x8fa6e0, intensity: 0.9 }, heroLightRadius: 5.4,
+    moon: { colour: 0x8fa6e0, intensity: 0.9 }, viewerLightRadius: 5.4,
     fill: { sky: 0x9ab0e8, ground: 0x2a2418, intensity: 0.9 },
   },
   tavern: {
-    background: 0x050407, ambient: 0x6a4a32, ambientIntensity: 0.55, heroLightRadius: 4.5,
+    background: 0x050407, ambient: 0x6a4a32, ambientIntensity: 0.55, viewerLightRadius: 4.5,
     fill: { sky: 0xffd2a0, ground: 0x302010, intensity: 0.7 },
   },
   smithy: {
-    background: 0x050407, ambient: 0x5a4636, ambientIntensity: 0.5, heroLightRadius: 4.5,
+    background: 0x050407, ambient: 0x5a4636, ambientIntensity: 0.5, viewerLightRadius: 4.5,
     fill: { sky: 0xffd2a0, ground: 0x302010, intensity: 0.6 },
   },
   cottage: {
-    background: 0x050407, ambient: 0x4a3a30, ambientIntensity: 0.38, heroLightRadius: 4.5,
+    background: 0x050407, ambient: 0x4a3a30, ambientIntensity: 0.38, viewerLightRadius: 4.5,
     fill: { sky: 0xffd2a0, ground: 0x302010, intensity: 0.5 },
   },
   crypt: {
-    background: 0x030206, ambient: 0x2a2040, ambientIntensity: 0.2, heroLightRadius: 4.4,
+    background: 0x030206, ambient: 0x2a2040, ambientIntensity: 0.2, viewerLightRadius: 4.4,
     fill: { sky: 0xb8a0ff, ground: 0x100818, intensity: 0.5 },
   },
 };
@@ -115,21 +116,21 @@ const ACTORS: Record<string, ActorLook> = {
   skeleton: {
     colour: 0xd8d0b8, height: 1.15, radius: 0.26, ...body('skeleton', BONE_DUST),
     model: {
-      name: 'skeleton', weapon: 'skeleton-blade',
+      name: 'skeleton', held: 'skeleton-blade',
       animations: { idle: 'Idle', move: 'Walking_A', attack: '1H_Melee_Attack_Chop', hit: 'Hit_A', death: 'Death_A' },
     },
   },
   archer: {
     colour: 0xb8b090, height: 1.15, radius: 0.26, ...body('archer', BONE_DUST),
     model: {
-      name: 'archer', weapon: 'skeleton-crossbow',
+      name: 'archer', held: 'skeleton-crossbow',
       animations: { idle: 'Idle', move: 'Walking_A', attack: '1H_Ranged_Shoot', hit: 'Hit_A', death: 'Death_A' },
     },
   },
   boss: {
     colour: 0x8a7ab0, height: 1.8, radius: 0.42, ...body('boss', BONE_DUST),
     model: {
-      name: 'boss', weapon: 'skeleton-axe', tint: 0xcbb8e8,
+      name: 'boss', held: 'skeleton-axe', tint: 0xcbb8e8,
       animations: { idle: 'Idle', move: 'Walking_A', attack: '2H_Melee_Attack_Chop', cast: 'Spellcast_Shoot', hit: 'Hit_A', death: 'Death_A' },
     },
   },
@@ -145,11 +146,14 @@ export const MODEL_URLS: Record<string, string> = Object.fromEntries(
   ),
 );
 
-export const ashenHollowLook: Look = {
+export const ashenHollowLook: GameLook = {
   effects: {
-    skill: 0xffa040, shot: 0xe8e1cc, telegraph: 0xb46bff, items: { gold: 0xe8b84a, healingItem: 0xd2303a },
+    projectiles: { skill: { shape: 'orb', colour: 0xffa040 }, shot: { shape: 'bolt', colour: 0xe8e1cc } },
+    groundCircle: 0xb46bff, items: { gold: 0xe8b84a, healingItem: 0xd2303a }, arrow: 0xffd25a,
+  },
+  play: {
     walkMarker: 0xe8d6a6, targetMarker: 0xff5a4a,
-    guide: { arrow: 0xffd25a, name: 0xe8d6a6 },
+    guide: { name: 0xe8d6a6 },
     skillLight: 0xff9b3c, telegraphLight: 0xaa5aff, bossLight: 0xaa5aff,
     smoke: 0x6b6672,
     explosion: { flash: 0xff9a3a, scorch: 0x120a06 },

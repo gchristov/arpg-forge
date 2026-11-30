@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ActorLook, HeldWeapon } from './look';
+import type { ActorLook, HeldProp } from './look';
 import { modelSize } from './model-instancing';
 import type { ModelLibrary } from './models';
 import { walkPace } from './walk-pace';
@@ -46,12 +46,12 @@ export class ActorFigure {
   private moment: THREE.AnimationAction | null = null;
   /** Tiles a second the move animation carries the actor at its normal speed, or null if it couldn't be measured. */
   private readonly movePace: number | null = null;
-  /** The weapon in hand, where it rests in the hand, and how many of the hand's own units make a tile. */
-  private held: { weapon: THREE.Object3D; rest: THREE.Vector3; tilesToBone: number } | null = null;
+  /** What's in its hand, where it rests in the hand, and how many of the hand's own units make a tile. */
+  private held: { prop: THREE.Object3D; rest: THREE.Vector3; tilesToBone: number } | null = null;
   /** Whether the actor is keeping up a continuous attack. */
   private channelling = false;
-  /** The weapon it's drawn holding, by the rules' weapon id, or null for its own hands. */
-  private armedWith: string | null = null;
+  /** What it's drawn holding, by the game's name for it, or null for what it holds of its own. */
+  private holding: string | null = null;
   private readonly bones = new Map<string, THREE.Object3D | null>();
   private baseName: BaseName = 'idle';
   private model: THREE.Object3D | null = null;
@@ -87,7 +87,7 @@ export class ActorFigure {
       o.castShadow = true;
       o.material = this.ownMaterial(o.material as THREE.Material, tint);
     });
-    if (look.model.weapon) this.holdWeapon(model, look.model.weapon, library);
+    if (look.model.held) this.holdProp(model, look.model.held, library);
     this.root.add(model);
     model.traverse((o) => {
       // Three.js keeps every object's `rotation` angles in step with its quaternion. Animation moves bones by their
@@ -113,7 +113,7 @@ export class ActorFigure {
 
   /**
    * Sets the ongoing pose: dying wins over moving, which wins over keeping up a continuous attack, which wins over
-   * idling. While channelling, the actor leans in and a held weapon buzzes, as far as its look's `channelPose` says. For looks that match their pace, the move
+   * idling. While channelling, the actor leans in and what it holds buzzes, as far as its look's `channelPose` says. For looks that match their pace, the move
    * animation plays faster or slower to match `speed`, in tiles a second, so its feet don't slide over the ground.
    */
   pose(moving: boolean, dead: boolean, speed?: number, channelling = false): void {
@@ -163,16 +163,16 @@ export class ActorFigure {
     this.root.scale.set(1, this.mixer ? 1 : 0.3 + 0.7 * fade, 1);
   }
 
-  private holdWeapon(model: THREE.Object3D, held: string | HeldWeapon, library: ModelLibrary): void {
+  private holdProp(model: THREE.Object3D, held: string | HeldProp, library: ModelLibrary): void {
     const name = typeof held === 'string' ? held : held.name;
-    const weapon = library.instantiate(name);
+    const prop = library.instantiate(name);
     const hand = model.getObjectByName(typeof held === 'string' ? 'handslot.r' : THREE.PropertyBinding.sanitizeNodeName(held.bone));
-    if (!weapon || !hand) return;
-    weapon.traverse((o) => {
+    if (!prop || !hand) return;
+    prop.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       o.castShadow = true;
       o.material = this.ownMaterial(o.material as THREE.Material, null);
-      // The weapon is the actor's own, so its outline doesn't show where the weapon hides the actor.
+      // What it holds is the actor's own, so its outline doesn't show where the prop hides the actor.
       if (this.seenThrough) markStencil(o.material as THREE.Material);
     });
     // Sizes in tiles undo the scale the hand's bones and the model already carry.
@@ -180,26 +180,26 @@ export class ActorFigure {
     const handScale = hand.getWorldScale(new THREE.Vector3()).x;
     if (typeof held !== 'string') {
       const size = modelSize(library.get(name)!);
-      weapon.scale.setScalar(held.length / Math.max(size.x, size.y, size.z) / handScale);
-      weapon.rotation.set(...held.turn);
+      prop.scale.setScalar(held.length / Math.max(size.x, size.y, size.z) / handScale);
+      prop.rotation.set(...held.turn);
       const [ox, oy, oz] = held.offset ?? [0, 0, 0];
-      weapon.position.set(ox / handScale, oy / handScale, oz / handScale);
+      prop.position.set(ox / handScale, oy / handScale, oz / handScale);
     }
-    hand.add(weapon);
-    this.held = { weapon, rest: weapon.position.clone(), tilesToBone: 1 / handScale };
+    hand.add(prop);
+    this.held = { prop, rest: prop.position.clone(), tilesToBone: 1 / handScale };
   }
 
   /**
-   * Draws it holding a weapon the rules gave it, by id, or with its own hands or weapon for null: the look's model in
-   * hand, and its animations for that weapon, blending in from the ones before.
+   * Draws it holding something the game put in its hand, by the game's name for it, or what it holds of its own for
+   * null: the look's model in hand, and its animations for that thing, blending in from the ones before.
    */
-  arm(weapon: string | null): void {
-    if (weapon === this.armedWith || !this.model || !this.look.model) return;
-    this.armedWith = weapon;
-    this.held?.weapon.removeFromParent();
+  hold(thing: string | null): void {
+    if (thing === this.holding || !this.model || !this.look.model) return;
+    this.holding = thing;
+    this.held?.prop.removeFromParent();
     this.held = null;
-    const held = (weapon === null ? undefined : this.look.model.armed?.[weapon]?.weapon) ?? this.look.model.weapon;
-    if (held) this.holdWeapon(this.model, held, this.library);
+    const held = (thing === null ? undefined : this.look.model.holding?.[thing]?.held) ?? this.look.model.held;
+    if (held) this.holdProp(this.model, held, this.library);
     this.setBase(this.baseName);
   }
 
@@ -239,13 +239,13 @@ export class ActorFigure {
       this.model.rotation.x += (lean - this.model.rotation.x) * Math.min(1, frameSeconds * LEAN_RATE);
     }
     if (this.held) {
-      const { weapon, rest, tilesToBone } = this.held;
-      weapon.position.copy(rest);
+      const { prop, rest, tilesToBone } = this.held;
+      prop.position.copy(rest);
       if (this.channelling && this.look.channelPose) {
         const buzz = this.look.channelPose.buzz * tilesToBone;
-        weapon.position.x += (Math.random() * 2 - 1) * buzz;
-        weapon.position.y += (Math.random() * 2 - 1) * buzz;
-        weapon.position.z += (Math.random() * 2 - 1) * buzz;
+        prop.position.x += (Math.random() * 2 - 1) * buzz;
+        prop.position.y += (Math.random() * 2 - 1) * buzz;
+        prop.position.z += (Math.random() * 2 - 1) * buzz;
       }
     }
     if (this.hovering) {
@@ -269,8 +269,8 @@ export class ActorFigure {
   }
 
   private action(name: keyof NonNullable<ActorLook['model']>['animations']): THREE.AnimationAction | undefined {
-    const armed = this.armedWith === null ? undefined : this.look.model?.armed?.[this.armedWith]?.animations;
-    const clip = armed?.[name] ?? this.look.model?.animations[name];
+    const holding = this.holding === null ? undefined : this.look.model?.holding?.[this.holding]?.animations;
+    const clip = holding?.[name] ?? this.look.model?.animations[name];
     return clip ? this.actions.get(clip) : undefined;
   }
 

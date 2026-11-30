@@ -1,6 +1,6 @@
 import { tileIndex, type TileMap } from '../world/tile-map';
 
-/** Ground this close to where the hero can walk, in tiles, is fully lit. */
+/** Ground this close to where the viewer can walk, in tiles, is fully lit. */
 const LIT_REACH = 1.5;
 /** Past that, the world fades into darkness over this many tiles, unless told otherwise. */
 const FADE_TILES = 10;
@@ -18,7 +18,7 @@ export function shadeArea(map: TileMap, margin: number): ShadeArea {
 }
 
 /**
- * How far each tile of `area` lies from the playable world, in tiles: 0 on ground the hero can walk on or a tile
+ * How far each tile of `area` lies from the playable world, in tiles: 0 on ground the viewer can walk on or a tile
  * `inside` says belongs to it (such as a building's footprint), and growing with distance in eight directions.
  */
 export function playDistances(map: TileMap, area: ShadeArea, inside: (tx: number, ty: number) => boolean): Float32Array {

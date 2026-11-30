@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { EnergyDomes } from './energy-domes';
 import { GoalArrow } from './goal-arrow';
 import { Lightning } from './lightning';
+import type { EffectsLook } from './look';
 
 /** Heights above the ground, in tiles. */
 const PROJECTILE_HEIGHT = 0.52;
@@ -17,12 +18,12 @@ export interface ProjectileView {
   vy: number;
 }
 
-export interface TelegraphView {
+/** A circle on the ground, such as a warning of where something will land, this see-through (0 to 1). */
+export interface GroundCircleView {
   x: number;
   y: number;
   radius: number;
-  elapsed: number;
-  delay: number;
+  opacity: number;
 }
 
 export interface ItemView {
@@ -33,15 +34,6 @@ export interface ItemView {
 }
 
 
-export interface EffectColours {
-  /** The hero's skill projectiles. */
-  skill: number;
-  shot: number;
-  telegraph: number;
-  /** Item colours by kind, such as gold or a healing item. */
-  items: Record<string, number>;
-  guide?: { arrow: number };
-}
 
 interface Decal {
   mesh: THREE.Mesh<THREE.CircleGeometry, THREE.MeshLambertMaterial>;
@@ -76,17 +68,18 @@ interface Flash {
 }
 
 /**
- * Projectiles, warning circles and explosion flashes, drawn from pools of meshes made up front, so nothing is
- * created during play.
+ * Projectiles, circles on the ground and flashes, drawn from pools of meshes made up front, so nothing is created
+ * during play.
  */
 export class Effects {
-  private readonly skillShots: THREE.Mesh[] = [];
-  private readonly shots: THREE.Mesh[] = [];
+  /** Each kind of projectile's pool, by the kind's name in the game's look. */
+  private readonly projectiles = new Map<string, THREE.Mesh[]>();
+  private readonly projectilesUsed = new Map<string, number>();
   private readonly circles: Array<THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>> = [];
   private readonly flashes: Flash[] = [];
   private readonly lightning: Lightning;
   private readonly domes: EnergyDomes;
-  /** The way to the quest's next goal, if the look guides the player. */
+  /** An arrow on the ground pointing the way somewhere, if the look has one. */
   readonly goalArrow: GoalArrow | null;
   private readonly items = new Map<string, THREE.Mesh[]>();
   private readonly itemsUsed = new Map<string, number>();
@@ -94,11 +87,16 @@ export class Effects {
   private readonly puffs: Puff[] = [];
 
   /** `lit` makes a material take the light falling on it, for the marks on the ground. */
-  constructor(scene: THREE.Scene, colours: EffectColours, cameraElevation: number, lit: (material: THREE.Material) => void) {
-    const skillGeometry = new THREE.SphereGeometry(0.15, 12, 8);
-    const skillMaterial = new THREE.MeshBasicMaterial({ color: colours.skill });
-    const shotGeometry = new THREE.CylinderGeometry(0.025, 0.025, 0.55, 6).rotateX(Math.PI / 2);
-    const shotMaterial = new THREE.MeshBasicMaterial({ color: colours.shot });
+  constructor(scene: THREE.Scene, colours: EffectsLook, cameraElevation: number, lit: (material: THREE.Material) => void) {
+    const shapes = {
+      orb: new THREE.SphereGeometry(0.15, 12, 8),
+      bolt: new THREE.CylinderGeometry(0.025, 0.025, 0.55, 6).rotateX(Math.PI / 2),
+    };
+    const projectileKinds = Object.entries(colours.projectiles).map(([kind, look]) => {
+      const pool: THREE.Mesh[] = [];
+      this.projectiles.set(kind, pool);
+      return { pool, geometry: shapes[look.shape], material: new THREE.MeshBasicMaterial({ color: look.colour }) };
+    });
     const circleGeometry = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
     const flashGeometry = new THREE.SphereGeometry(1, 16, 10);
     const itemGeometry = new THREE.CylinderGeometry(0.12, 0.12, 0.06, 14);
@@ -124,13 +122,12 @@ export class Effects {
     }
     this.lightning = new Lightning(scene);
     this.domes = new EnergyDomes(scene);
-    this.goalArrow = colours.guide ? new GoalArrow(scene, colours.guide.arrow, cameraElevation) : null;
+    this.goalArrow = colours.arrow === undefined ? null : new GoalArrow(scene, colours.arrow, cameraElevation);
     for (let i = 0; i < POOL_SIZE; i++) {
-      this.skillShots.push(hidden(scene, new THREE.Mesh(skillGeometry, skillMaterial)));
-      this.shots.push(hidden(scene, new THREE.Mesh(shotGeometry, shotMaterial)));
+      for (const { pool, geometry, material } of projectileKinds) pool.push(hidden(scene, new THREE.Mesh(geometry, material)));
       this.circles.push(
         hidden(scene, new THREE.Mesh(circleGeometry, new THREE.MeshBasicMaterial({
-          color: colours.telegraph, transparent: true, depthWrite: false,
+          color: colours.groundCircle, transparent: true, depthWrite: false,
         }))),
       );
       this.flashes.push({
@@ -143,17 +140,20 @@ export class Effects {
   }
 
   showProjectiles(projectiles: readonly ProjectileView[], alpha: number): void {
-    let skill = 0;
-    let shot = 0;
+    const used = this.projectilesUsed;
+    used.clear();
     for (const p of projectiles) {
-      const mesh = p.kind === 'skill' ? this.skillShots[skill++] : this.shots[shot++];
+      const n = used.get(p.kind) ?? 0;
+      const mesh = this.projectiles.get(p.kind)?.[n];
       if (!mesh) continue;
+      used.set(p.kind, n + 1);
       mesh.visible = true;
       mesh.position.set(p.prevX + (p.x - p.prevX) * alpha, PROJECTILE_HEIGHT, p.prevY + (p.y - p.prevY) * alpha);
       mesh.rotation.y = Math.atan2(p.vx, p.vy);
     }
-    for (let i = skill; i < POOL_SIZE; i++) this.skillShots[i]!.visible = false;
-    for (let i = shot; i < POOL_SIZE; i++) this.shots[i]!.visible = false;
+    for (const [kind, pool] of this.projectiles) {
+      for (let i = used.get(kind) ?? 0; i < POOL_SIZE; i++) pool[i]!.visible = false;
+    }
   }
 
   /** Items lying on the ground, bobbing gently so they catch the eye. */
@@ -176,16 +176,15 @@ export class Effects {
     }
   }
 
-  /** Warning circles darken as the moment they land gets closer. */
-  showTelegraphs(telegraphs: readonly TelegraphView[]): void {
+  showGroundCircles(circles: readonly GroundCircleView[]): void {
     for (let i = 0; i < POOL_SIZE; i++) {
       const circle = this.circles[i]!;
-      const t = telegraphs[i];
-      circle.visible = Boolean(t);
-      if (!t) continue;
-      circle.position.set(t.x, 0.03, t.y);
-      circle.scale.setScalar(t.radius);
-      circle.material.opacity = 0.15 + 0.4 * Math.min(1, t.elapsed / t.delay);
+      const c = circles[i];
+      circle.visible = Boolean(c);
+      if (!c) continue;
+      circle.position.set(c.x, 0.03, c.y);
+      circle.scale.setScalar(c.radius);
+      circle.material.opacity = c.opacity;
     }
   }
 
@@ -251,7 +250,7 @@ export class Effects {
 
   /** Shows or hides every pooled mesh at once, so their shaders can be compiled before they're needed. */
   setAllVisible(visible: boolean): void {
-    for (const list of [this.skillShots, this.shots, this.circles]) for (const m of list) m.visible = visible;
+    for (const list of [...this.projectiles.values(), this.circles]) for (const m of list) m.visible = visible;
     for (const f of this.flashes) f.mesh.visible = visible;
     this.domes.setAllVisible(visible);
     this.goalArrow?.setVisible(visible);

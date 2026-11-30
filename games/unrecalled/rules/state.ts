@@ -1,6 +1,6 @@
 import type { Vec2 } from '../../../engine/core/math';
 import type { Rng } from '../../../engine/core/rng';
-import type { Level } from '../../../engine/world/level';
+import type { Level } from './level';
 import type { Behaviours } from './behaviours';
 import type {
   Camp, CampRespawns, Container, EnemySpawn, EnemyType, HeroRules, NpcPlacement, NpcType, QuestStep, Readable, Watch,

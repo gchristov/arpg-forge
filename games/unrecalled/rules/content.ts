@@ -3,7 +3,7 @@ import type { EnemyBrain } from './enemy-brain';
 import type { HeroMove } from './hero-moves';
 import type { StepAction } from './step-actions';
 import type { WeaponAttack } from './weapon-attacks';
-import type { Level } from '../../../engine/world/level';
+import type { Level } from './level';
 
 export interface SpawnPoint {
   kind: string;
