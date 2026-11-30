@@ -1,4 +1,6 @@
-import type { ActorLook, Look, PropLook } from '../../../engine/render/look';
+import type { ActorLook, Look, PropLook, StructureLook } from '../../../engine/render/look';
+import type { GoalArrowLook } from '../effects/goal-arrow';
+import type { ItemLook } from '../effects/ground-items';
 
 /** A burst: the flash it makes, and the scorch it leaves on the ground, if any. */
 export interface BurstLook {
@@ -6,7 +8,7 @@ export interface BurstLook {
   scorch?: number;
 }
 
-/** What the game's play draws on top of the engine's look: markers, lights on fighters and shots, bursts and guidance. */
+/** What the game's play draws on top of the engine's look: markers, lights on fighters and shots, bursts, things on the ground and guidance. */
 export interface PlayLook {
   /** Rings where the hero was sent to walk, and under an enemy picked to attack. */
   walkMarker: number;
@@ -20,12 +22,14 @@ export interface PlayLook {
    * show only their flash.
    */
   lightning?: number;
+  /** Things lying on the ground, by their kind. */
+  items: Record<string, ItemLook>;
   /**
-   * Guidance to the quest's next goal: the look's `arrow` on the ground by the hero pointing the way, with a "!" of the
-   * same colour over the townsperson to talk to, and townspeople's names in `name` when the hero is near. Without it,
-   * the game gives no guidance in the world.
+   * Guidance to the quest's next goal: the `arrow` on the ground by the hero pointing the way, with a "!" of the same
+   * colour over the townsperson to talk to, and townspeople's names in `name` when the hero is near. Without it, the
+   * game gives no guidance in the world.
    */
-  guide?: { name: number };
+  guide?: { name: number; arrow: GoalArrowLook };
   explosion: BurstLook;
   /** What a weapon lying on the ground is called, shown over it; its id if not given. */
   weaponName?(weapon: string): string;
@@ -57,9 +61,19 @@ export interface PlayPropLook extends PropLook {
   flame?: { height: number; size: number; colour: number };
 }
 
+/** What the game's play draws of a building on top of the engine's look of it. */
+export interface PlayStructureLook extends StructureLook {
+  /**
+   * A lit sign over the door of a building put together from a kit, `width` by `height` tiles, its middle `above` tiles
+   * over the top of the door.
+   */
+  sign?: { colour: number; width: number; height: number; above: number };
+}
+
 /** The game's look: the engine's, and what its play draws. */
-export type GameLook = Omit<Look, 'actor' | 'prop'> & {
+export type GameLook = Omit<Look, 'actor' | 'prop' | 'structure'> & {
   play: PlayLook;
   actor(kind: string): PlayActorLook;
   prop(kind: number, levelId: string): PlayPropLook | null;
+  structure(kind: string): PlayStructureLook;
 };

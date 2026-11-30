@@ -114,7 +114,6 @@ function signalAlarm(state: GameState, events: SimEvent[]): void {
   events.push({ type: 'Signal', name: 'alarm', x: state.hero.x, y: state.hero.y });
 }
 
-
 /** The names of the step actions, for quest steps' `does`. */
 export type StepActionName = 'alarmEverything' | 'calmEverything';
 

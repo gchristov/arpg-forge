@@ -16,7 +16,6 @@ import { ModelLibrary, texturesOf, type ModelTemplate } from './models';
 import { playDistances, shadeArea, shadeAt } from './shade-map';
 import { Spatter } from './spatter';
 import { isWallTile, kitPartitions, kitWalls, wallFaces, type KitCorner, type KitOpening } from './wall-panels';
-import { viewerLightOf } from './viewer-light';
 
 /** On-screen width of one tile at zoom 1. */
 const TILE_PIXELS = 64;
@@ -39,7 +38,8 @@ export class SceneRenderer {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera: THREE.OrthographicCamera | THREE.PerspectiveCamera;
-  private readonly elevation: number;
+  /** How far above the ground the camera looks down, in radians. */
+  readonly elevation: number;
   private readonly cameraLook: CameraLook;
   /** From where the camera looks towards where it stands. */
   private readonly viewDirection: THREE.Vector3;
@@ -78,8 +78,10 @@ export class SceneRenderer {
   private levelGroup = new THREE.Group();
   private structures: THREE.Object3D[] = [];
   private levelLights: LevelLight[] = [];
-  /** The glass of each building whose look keeps its windows apart storey by storey, by its index in the level's structures. */
-  private readonly glassByStorey = new Map<number, StoreyGlass[]>();
+  /** Draws a kit building's windows apart storey by storey and gives their glass, by its index in the level's structures. */
+  private readonly windowGlassOf = new Map<number, () => StoreyGlass[]>();
+  /** The kit buildings whose windows are drawn a storey at a time. */
+  private readonly windowsApart = new Set<number>();
   /** What games draw themselves and move every frame. */
   private readonly animated: Animated[] = [];
   private width = 1;
@@ -129,7 +131,7 @@ export class SceneRenderer {
       reflections.dispose();
     }
     const lit = (material: THREE.Material): void => this.lightMap.light(material);
-    this.effects = new Effects(this.scene, look.effects, this.elevation, lit);
+    this.effects = new Effects(this.scene, look.effects, lit);
     this.spatter = new Spatter(this.scene, look.effects.spatter, lit);
   }
 
@@ -172,7 +174,8 @@ export class SceneRenderer {
     this.levelGroup = new THREE.Group();
     this.scene.add(this.levelGroup);
     this.levelLights = [...level.lights];
-    this.glassByStorey.clear();
+    this.windowGlassOf.clear();
+    this.windowsApart.clear();
     this.lightMap.setArea(level.map.width, level.map.height);
 
     const mood = this.look.mood(level.id);
@@ -187,7 +190,7 @@ export class SceneRenderer {
       this.moon.intensity = mood.moon.intensity;
       this.moonOffset.fromArray(mood.moon.direction).setLength(MOON_DISTANCE);
     }
-    const viewerLight = viewerLightOf(mood);
+    const { viewerLight } = mood;
     this.viewerLight.color.set(viewerLight.colour);
     this.viewerLightIntensity = viewerLight.intensity;
     this.viewerLight.intensity = viewerLight.intensity * this.viewerLightShare;
@@ -227,10 +230,24 @@ export class SceneRenderer {
 
   /**
    * The glass of a building's windows, storey by storey from the ground up, by the building's index in the level's
-   * structures, for a game to change how they glow; empty unless its look keeps them apart (`glass.byStorey`).
+   * structures, for a game to change how they glow; empty for a building not put together from a kit with lit glass.
+   * From the first time it's asked for, the building's windows are drawn a storey at a time, a draw or so more each.
    */
   windowGlass(structureIndex: number): readonly StoreyGlass[] {
-    return this.glassByStorey.get(structureIndex) ?? [];
+    const split = this.windowGlassOf.get(structureIndex);
+    if (!split) return [];
+    const drawnTogether = !this.windowsApart.has(structureIndex);
+    const glass = split();
+    if (drawnTogether) {
+      this.windowsApart.add(structureIndex);
+      this.structures[structureIndex]!.traverse((o) => this.lightUp(o, true));
+    }
+    return glass;
+  }
+
+  /** Adds lights to the level shown now, until another is shown, such as extra ones to check what lighting costs. */
+  addLights(lights: readonly LevelLight[]): void {
+    this.levelLights.push(...lights);
   }
 
   /** Adds a light for the coming frame only, such as one carried by a fireball or an explosion's flash. */
@@ -424,7 +441,7 @@ export class SceneRenderer {
   }
 
   /** The ground point under a screen position, in tiles. */
-  groundPointAt(screenX: number, screenY: number): Vec2 | null {
+  private groundPointAt(screenX: number, screenY: number): Vec2 | null {
     this.ndc.set((screenX / this.width) * 2 - 1, -(screenY / this.height) * 2 + 1);
     this.raycaster.setFromCamera(this.ndc, this.camera);
     return this.raycaster.ray.intersectPlane(this.groundPlane, this.hit) ? { x: this.hit.x, y: this.hit.z } : null;
@@ -459,7 +476,6 @@ export class SceneRenderer {
     this.extraGlows.length = 0;
     this.lightMap.render(this.renderer);
   }
-
 
   private updateMarker(frameSeconds: number): void {
     this.markerAge += frameSeconds;
@@ -769,7 +785,7 @@ export class SceneRenderer {
       if (built) {
         built.group.userData.structureIndex = index;
         this.levelLights.push(...built.lights);
-        if (built.glassByStorey.length) this.glassByStorey.set(index, built.glassByStorey);
+        this.windowGlassOf.set(index, built.windowGlass);
         return built.group;
       }
       const group = new THREE.Group();
@@ -808,7 +824,6 @@ export class SceneRenderer {
       return group;
     });
   }
-
 }
 
 function propGeometry(look: PropLook): THREE.BufferGeometry {

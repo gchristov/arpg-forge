@@ -90,7 +90,7 @@ export class Spatter {
    * Throws `count` droplets of `colour` from `x`, `y`, `height` tiles up, mostly towards `dirX`, `dirY` along the
    * ground (a unit vector), spread wider by `spread`.
    */
-  spray(x: number, y: number, height: number, dirX: number, dirY: number, colour: number, count: number, spread = 0.6): void {
+  spray(x: number, y: number, height: number, dirX: number, dirY: number, colour: number, count: number, spread: number): void {
     const { droplet, fat } = this.look;
     for (let k = 0; k < count; k++) {
       const d = this.droplets[this.nextDroplet]!;

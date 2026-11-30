@@ -26,7 +26,7 @@ describe('Spatter', () => {
   it('throws droplets that fall, splat where they land, some scattering tiny drops ahead, and dry away', () => {
     const scene = new THREE.Scene();
     const spatter = new Spatter(scene, LOOK, () => {});
-    spatter.spray(5, 5, 0.5, 1, 0, 0x111111, 10);
+    spatter.spray(5, 5, 0.5, 1, 0, 0x111111, 10, 0.6);
     spatter.update(1 / 60);
     expect(counts(scene)).toEqual([10, 0]);
     play(spatter, 2);
@@ -82,7 +82,7 @@ describe('Spatter', () => {
     };
     const spatter = new Spatter(scene, look, () => {});
     expect(((scene.children[1] as THREE.InstancedMesh).material as THREE.Material).opacity).toBe(0.5);
-    spatter.spray(5, 5, 0.5, 1, 0, 0x111111, 10);
+    spatter.spray(5, 5, 0.5, 1, 0, 0x111111, 10, 0.6);
     play(spatter, 0.5);
     expect(counts(scene)).toEqual([0, 10]);
     play(spatter, 1.5);

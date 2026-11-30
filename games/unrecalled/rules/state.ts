@@ -123,7 +123,6 @@ export interface Projectile {
   damage: number;
 }
 
-
 /** Gold or a healing item on the ground. Height and fall speed are in tiles. */
 export interface GroundItem {
   kind: 'gold' | 'healingItem' | 'weapon';

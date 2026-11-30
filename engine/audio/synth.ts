@@ -39,7 +39,7 @@ export class Synth {
    * A tone that fades out over `seconds`. `slide` bends the pitch towards `frequency × slide` by the end, and
    * `delay` starts it later.
    */
-  tone(frequency: number, seconds: number, type: OscillatorType = 'sine', volume = 0.12, slide = 0, delay = 0): void {
+  tone(frequency: number, seconds: number, type: OscillatorType, volume: number, slide = 0, delay = 0): void {
     const ac = this.audio;
     if (!ac || this.muted || this.voices >= MAX_VOICES) return;
     const t = ac.currentTime + delay;
@@ -57,7 +57,7 @@ export class Synth {
   }
 
   /** A burst of noise through a band-pass filter around `frequency`, fading out over `seconds`. */
-  noise(seconds: number, volume = 0.2, frequency = 1200, q = 1, delay = 0): void {
+  noise(seconds: number, volume: number, frequency: number, q: number, delay = 0): void {
     const ac = this.audio;
     if (!ac || this.muted || this.voices >= MAX_VOICES) return;
     const t = ac.currentTime + delay;

@@ -9,7 +9,7 @@ import type { Look } from '../render/look';
 import { ModelLibrary } from '../render/models';
 import { SceneRenderer } from '../render/scene-renderer';
 import { WorldLabels, type FloatingTextLook, type Project } from '../ui/world-labels';
-import type { Level } from '../world/level';
+import type { Level, LevelLight } from '../world/level';
 
 /** What the engine gives a game's play to work with: what it draws on, and how it sends the player's commands. */
 export interface Stage<C> {
@@ -17,6 +17,8 @@ export interface Stage<C> {
   readonly labels: WorldLabels;
   readonly project: Project;
   readonly look: Look;
+  /** The game's models, each there once it has loaded. */
+  readonly models: ModelLibrary;
   /** The page address's query, for a game's own shortcuts such as `?step=`. */
   readonly params: URLSearchParams;
   /** Queues a command for the next step. */
@@ -68,7 +70,7 @@ export interface GameSetup<P extends AnyPlay> {
   look: Look;
   /** URLs of the game's models, by name. */
   models: Record<string, string>;
-  /** How text floating up from the world, such as damage numbers, rises and fades. */
+  /** How text floating up from the world, such as numbers, rises and fades. */
   floatingText: FloatingTextLook;
   /** Makes the game's play, once the engine has made what it draws on. */
   play(stage: Stage<CommandOf<P>>): P;
@@ -94,7 +96,7 @@ export class Game<P extends AnyPlay> {
   private readonly debug: DebugOverlay | null;
   private started = false;
   /** Where the camera looks instead of at the player, such as for a moment the game shows; null follows the player. */
-  cameraFocus: { x: number; y: number } | null = null;
+  private cameraFocus: { x: number; y: number } | null = null;
   /** The next frame jumps the camera to where it looks rather than easing there. */
   private cutting = false;
   private readonly models = new ModelLibrary();
@@ -112,19 +114,23 @@ export class Game<P extends AnyPlay> {
     this.debug = debugMode ? new DebugOverlay(document.body) : null;
     this.project = (x, y, height, out) => this.renderer.screenPosition(x, y, height, out);
     this.play = setup.play({
-      renderer: this.renderer, labels: this.labels, project: this.project, look: setup.look, params,
+      renderer: this.renderer, labels: this.labels, project: this.project, look: setup.look, models: this.models, params,
       send: (command) => this.send(command),
     });
-    if (debugMode) this.scatterLights(Number(params.get('lights') ?? 0));
 
     if (debugMode) Object.assign(window, { game: { state: this.play.state, send: (c: CommandOf<P>) => this.send(c), start: () => this.start() } });
     const resolution = debugMode ? Number(params.get('resolution')) || 0 : 0;
     const fit = (): void => this.renderer.resize(innerWidth, innerHeight, resolution || devicePixelRatio);
     addEventListener('resize', fit);
     fit();
+    const extraLights = debugMode ? this.scatteredLights(Number(params.get('lights') ?? 0)) : [];
     this.play.showLevel();
+    this.renderer.addLights(extraLights);
     // Shown again once models are in, so the level is drawn with them behind the title screen.
-    void this.modelsLoaded.then(() => this.play.showLevel());
+    void this.modelsLoaded.then(() => {
+      this.play.showLevel();
+      this.renderer.addLights(extraLights);
+    });
   }
 
   /** What the play plays on. */
@@ -205,14 +211,14 @@ export class Game<P extends AnyPlay> {
     this.play.react(events);
   }
 
-  /** Scatters extra flickering lights over the start level, to check lighting cost stays flat. */
-  private scatterLights(count: number): void {
+  /** Extra flickering lights scattered over the start level, to check lighting cost stays flat. */
+  private scatteredLights(count: number): LevelLight[] {
     const { map, lights } = this.play.level();
     const colours = [...new Set(lights.map((l) => l.colour))];
-    if (!colours.length) return;
-    for (let i = 0; i < count; i++) {
-      const colour = colours[i % colours.length]!;
-      lights.push({ x: Math.random() * map.width, y: Math.random() * map.height, radius: 2.5, intensity: 0.8, colour, flicker: 1, seed: i });
-    }
+    if (!colours.length) return [];
+    return Array.from({ length: count }, (_, i) => ({
+      x: Math.random() * map.width, y: Math.random() * map.height, radius: 2.5, intensity: 0.8,
+      colour: colours[i % colours.length]!, flicker: 1, seed: i,
+    }));
   }
 }

@@ -66,7 +66,7 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
       jumpToStep(this.state, named >= 0 ? named : Number(startStep));
     }
     if (params.has('noEnemies')) removeEnemies(this.state);
-    this.view = new WorldView(this.state, stage.renderer, unrecalledLook, stage.labels, fade, stage.project,
+    this.view = new WorldView(this.state, stage.renderer, unrecalledLook, stage.labels, fade, stage.project, stage.models,
       (state) => alarmSounding(state, state.levelId));
     const { send } = stage;
     // 1 heals, 2 and space attack, 3 onwards use the skills in order, and Q swaps weapons.

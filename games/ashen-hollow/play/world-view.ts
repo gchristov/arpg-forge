@@ -1,8 +1,7 @@
 import { lerp } from '../../../engine/core/math';
 import type { GameLook } from './play-look';
 import { actorPose } from './actor-pose';
-import { PX } from '../../../engine/render/pixel';
-import type { GroundCircleView } from '../../../engine/render/effects';
+import { PX } from '../art/pixel';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { questGoal, type QuestGoal } from '../rules/quest-goal';
 import { currentLevel, type Actor, type GameState, type SimEvent } from '../rules/state';
@@ -10,6 +9,10 @@ import { inBounds, tileIndex } from '../../../engine/world/tile-map';
 import type { ScreenFade } from '../../../engine/ui/fade';
 import type { Project, WorldLabels } from '../../../engine/ui/world-labels';
 import { GoalGuide } from '../../../engine/world/goal-guide';
+import { GoalArrow } from '../effects/goal-arrow';
+import { GroundCircles, type GroundCircleView } from '../effects/ground-circles';
+import { GroundItems } from '../effects/ground-items';
+import { SmokePuffs } from '../effects/smoke-puffs';
 
 const HIT_FLASH_SECONDS = 0.12;
 const HERO_FLASH_SECONDS = 0.15;
@@ -34,10 +37,16 @@ const GOAL_NEAR = { doorway: 1.5, actor: 4 };
 
 /**
  * Draws the game state each frame and shows the rules' events in the world: actors and their animations, health
- * bars, lights, projectiles, markers, hit flashes, screen shake, explosions and moving between levels. Everything a
- * game names or words, such as sounds, text and its HUD, is left to the game.
+ * bars, lights, projectiles, markers, hit flashes, screen shake, explosions and moving between levels, with the game's
+ * own things on the ground, warning circles, chimney smoke and guide arrow. Sounds, text and the HUD are left to
+ * `main.ts`.
  */
 export class WorldView {
+  private readonly items: GroundItems;
+  private readonly warnings: GroundCircles;
+  private readonly smoke: SmokePuffs;
+  /** The arrow pointing the way to the quest's next goal, if the look gives guidance. */
+  private readonly arrow: GoalArrow | null;
   /** Seconds left of each actor's hit flash, by id. */
   private readonly flashes = new Map<number, number>();
   /** Enemies seen winding up an attack, so each wind-up starts its attack animation once. */
@@ -61,9 +70,21 @@ export class WorldView {
     private readonly fade: ScreenFade,
     private readonly project: Project,
   ) {
-    const { guide } = look.play;
-    const { arrow } = look.effects;
-    this.guideColours = guide && arrow ? { arrow: cssColour(arrow.colour), name: cssColour(guide.name) } : null;
+    const { guide, items, warningCircle, smoke } = look.play;
+    this.guideColours = guide ? { arrow: cssColour(guide.arrow.colour), name: cssColour(guide.name) } : null;
+    this.items = new GroundItems(renderer, items);
+    this.arrow = guide ? new GoalArrow(renderer, guide.arrow, renderer.elevation) : null;
+    this.warnings = new GroundCircles(renderer, warningCircle);
+    this.smoke = new SmokePuffs(renderer, smoke);
+    renderer.animate({
+      update: (_seconds, frameSeconds) => this.smoke.update(frameSeconds),
+      setAllVisible: (visible) => {
+        this.items.setAllVisible(visible);
+        this.arrow?.setVisible(visible);
+        this.warnings.setAllVisible(visible);
+        this.smoke.setAllVisible(visible);
+      },
+    });
   }
 
   /** Body size of an actor kind relative to an ordinary one. */
@@ -180,8 +201,8 @@ export class WorldView {
       }
     }
     renderer.effects.showProjectiles(state.projectiles, alpha);
-    renderer.effects.showGroundCircles(this.warningCircles());
-    renderer.effects.showItems(ls.items, performance.now() / 1000);
+    this.warnings.show(this.warningCircles());
+    this.items.show(ls.items, performance.now() / 1000);
     this.showGuide(alpha, frameSeconds);
   }
 
@@ -191,8 +212,7 @@ export class WorldView {
    * nearby.
    */
   private showGuide(alpha: number, frameSeconds: number): void {
-    const { state, labels, renderer, look, guideColours: colours } = this;
-    const arrow = renderer.effects.goalArrow;
+    const { state, labels, look, guideColours: colours, arrow } = this;
     if (!colours || !arrow) return;
     this.guideSeconds += frameSeconds;
     const ls = currentLevel(state);
@@ -318,7 +338,7 @@ export class WorldView {
       const height = look.wallHeight + look.roofHeight + 22 * PX;
       const vx = (0.05 + Math.random() * 0.2) * 0.7;
       const vy = -(0.05 + Math.random() * 0.2) * 0.7;
-      this.renderer.effects.smoke(s.chimney.tx + 0.5, s.chimney.ty + 0.5, height, vx, vy, (10 + Math.random() * 8) * PX, this.look.play.smoke, 3.5);
+      this.smoke.puff(s.chimney.tx + 0.5, s.chimney.ty + 0.5, height, vx, vy, (10 + Math.random() * 8) * PX, 3.5);
     }
   }
 }

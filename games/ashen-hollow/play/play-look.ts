@@ -1,4 +1,7 @@
 import type { ActorLook, Look } from '../../../engine/render/look';
+import type { GoalArrowLook } from '../effects/goal-arrow';
+import type { ItemLook } from '../effects/ground-items';
+import type { SmokeLook } from '../effects/smoke-puffs';
 
 /** A burst: the flash it makes, and the scorch it leaves on the ground, if any. */
 export interface BurstLook {
@@ -6,7 +9,10 @@ export interface BurstLook {
   scorch?: number;
 }
 
-/** What the game's play draws on top of the engine's look: markers, lights on fighters and shots, bursts and guidance. */
+/**
+ * What the game's play draws on top of the engine's look: markers, lights on fighters and shots, bursts, things on the
+ * ground, smoke and guidance.
+ */
 export interface PlayLook {
   /** Rings where the hero was sent to walk, and under an enemy picked to attack. */
   walkMarker: number;
@@ -15,14 +21,18 @@ export interface PlayLook {
   skillLight: number;
   telegraphLight: number;
   bossLight: number;
+  /** The circles warning where an attack will land. */
+  warningCircle: number;
+  /** Things lying on the ground, by their kind. */
+  items: Record<string, ItemLook>;
   /**
-   * Guidance to the quest's next goal: the look's `arrow` on the ground by the hero pointing the way, with a "!" of the
-   * same colour over the townsperson to talk to, and townspeople's names in `name` when the hero is near. Without it,
-   * the game gives no guidance in the world.
+   * Guidance to the quest's next goal: the `arrow` on the ground by the hero pointing the way, with a "!" of the same
+   * colour over the townsperson to talk to, and townspeople's names in `name` when the hero is near. Without it, the
+   * game gives no guidance in the world.
    */
-  guide?: { name: number };
+  guide?: { name: number; arrow: GoalArrowLook };
   /** Chimney smoke. */
-  smoke: number;
+  smoke: SmokeLook;
   explosion: BurstLook;
   slam: BurstLook;
 }

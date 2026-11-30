@@ -63,12 +63,9 @@ export interface BuildingKit {
   inside: { colour: number; inset: number };
   /**
    * Lit windows: the window piece's glass, by material name, glows `colour`, and the windows on the ground cast the
-   * light `light` outside, if given. With `byStorey`, each storey's windows are drawn apart, for the game to change
-   * their glass a storey at a time (`SceneRenderer.windowGlass`).
+   * light `light` outside, if given. A game can change the glass a storey at a time (`SceneRenderer.windowGlass`).
    */
-  glass?: { material: string; colour: number; light?: WindowLight; byStorey?: boolean };
-  /** A lit sign over the door, `width` by `height` tiles, its middle `above` tiles over the top of the door. */
-  sign?: { colour: number; width: number; height: number; above: number };
+  glass?: { material: string; colour: number; light?: WindowLight };
   /** A colour the walls, columns, bands and door are multiplied by, so buildings from one kit can each have their own paint. */
   tint?: number;
 }
@@ -183,13 +180,11 @@ export interface Mood {
    * y, and y up, of any length.
    */
   moon?: { colour: number; intensity: number; direction: [number, number, number] };
-  /** The light the viewer carries, so the area around them is always visible. */
-  viewerLightRadius: number;
   /**
-   * What the viewer's light is like: its colour, how high above the ground it's carried, in tiles, how bright, and how
-   * far its fall-off reaches, as times `viewerLightRadius`.
+   * The light the viewer carries, so the area around them is always visible: its colour, how high above the ground it's
+   * carried and how far it reaches, both in tiles, and how bright it is.
    */
-  viewerLight: { colour: number; height: number; intensity: number; reach: number };
+  viewerLight: { colour: number; height: number; intensity: number; distance: number };
   /** Soft light from above and below that keeps figures readable in the dark without lighting the ground much. */
   fill?: { sky: number; ground: number; intensity: number };
 }
@@ -269,21 +264,6 @@ export type ProjectileLook = { colour: number; height: number } & (
   | { shape: 'bolt'; radius: number; length: number }
 );
 
-/** How a kind of thing lying on the ground is drawn: a coin, glowing a little so it catches the eye. */
-export interface ItemLook {
-  colour: number;
-  /** How strongly it glows in its own colour, from 0 to 1. */
-  glow: number;
-  /** Its radius and thickness, in tiles. */
-  coin: { radius: number; thickness: number };
-  /** Tiles its middle sits above the ground. */
-  height: number;
-  /** While it lies still, it bobs `height` tiles up and down, `rate` radians a second. */
-  bob: { height: number; rate: number };
-  /** Radians a second it turns. */
-  spin: number;
-}
-
 /** A range something is picked from at random, from the first value to the second. */
 export type Range = [number, number];
 
@@ -327,10 +307,6 @@ export interface SpatterLook {
 export interface EffectsLook {
   /** Each kind of projectile the game shows, by its own name for the kind. */
   projectiles: Record<string, ProjectileLook>;
-  /** Circles on the ground, such as warnings of where something will land; none if not given. */
-  groundCircle?: number;
-  /** Things lying on the ground, by the game's name for their kind. */
-  items: Record<string, ItemLook>;
   /** Marks on the ground fade out over their last `fadeSeconds`. */
   decal: { fadeSeconds: number };
   /**
@@ -338,16 +314,9 @@ export interface EffectsLook {
    * fading from `opacity` to nothing.
    */
   flash: { height: number; start: number; opacity: number };
-  /**
-   * A puff of smoke grows from the first radius to the second, in tiles, over its life, fading from `opacity` to
-   * nothing; no smoke if not given.
-   */
-  smoke?: { size: Range; opacity: number };
   spatter: SpatterLook;
   /** The ring shown on the ground where the player taps, in the colour the game shows it in. */
   marker: MarkerLook;
-  /** An arrow on the ground pointing the way somewhere; none if not given. */
-  arrow?: GoalArrowLook;
 }
 
 /** A ring on the ground that grows and fades. */
@@ -358,21 +327,6 @@ export interface MarkerLook {
   /** Seconds it shows for, and how many times its size it grows to as it fades. */
   seconds: number;
   growth: number;
-}
-
-/** A chevron flat on the ground beside the viewer, pointing the way to a goal. */
-export interface GoalArrowLook {
-  colour: number;
-  /** How far it lies from the middle of the viewer's body on screen, in tiles at zoom 1, and its length in tiles. */
-  ring: number;
-  length: number;
-  /** How far each of its arms spreads to the side, and how far behind its middle the notch in its back sits, as shares of half its length. */
-  chevron: { spread: number; notch: number };
-  /** It breathes between these opacities, this many times a second. */
-  opacity: [number, number];
-  pulsesPerSecond: number;
-  /** How quickly it swings round to a new heading: most of the way in about this many seconds. */
-  turnSeconds: number;
 }
 
 /** How the camera looks at the world. */

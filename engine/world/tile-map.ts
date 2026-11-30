@@ -1,6 +1,6 @@
 /**
- * A rectangular grid of tiles. `ground` and `prop` hold kind ids that the game defines; the engine only reads
- * `solid` to decide where things can stand and see. Tile (x, y) covers the square [x, x+1) × [y, y+1).
+ * A rectangular grid of tiles. `ground` and `prop` hold kind ids that the game defines, 0 for none; the engine only
+ * reads `solid` to decide where things can stand and see. Tile (x, y) covers the square [x, x+1) × [y, y+1).
  */
 export interface TileMap {
   readonly width: number;
@@ -9,9 +9,6 @@ export interface TileMap {
   readonly prop: Uint16Array;
   readonly solid: Uint8Array;
 }
-
-/** Prop kind 0 means no prop. */
-export const NO_PROP = 0;
 
 export function createTileMap(width: number, height: number): TileMap {
   const size = width * height;
