@@ -1,8 +1,16 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { ActorFigure } from './actor-figure';
-import type { ActorLook } from './look';
+import { ActorFigure, type ActorPose } from './actor-figure';
+import type { ActorAnimator, ActorLook } from './look';
 import type { ModelLibrary, ModelTemplate } from './models';
+
+const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08 };
+/** Poses as an action game sets them: walking and dying cut one-offs short, and a flinch waits while walking or channelling. */
+const IDLE: ActorPose = { base: 'idle' };
+const MOVING: ActorPose = { base: 'move', interrupt: true, busy: true };
+const DEAD: ActorPose = { base: 'death', holdLast: true, interrupt: true };
+const CHANNELLING: ActorPose = { base: 'channel', busy: true };
+const FLINCH = { yields: true };
 
 /** A model with one bone and short clips, so the real animation mixer can run headless. */
 function figure(changes: Partial<ActorLook> = {}): ActorFigure {
@@ -20,7 +28,7 @@ function figure(changes: Partial<ActorLook> = {}): ActorFigure {
   const library = { get: () => template, instantiate: () => scene.clone() } as unknown as ModelLibrary;
   const look: ActorLook = {
     colour: 0, height: 1, radius: 0.3,
-    model: { name: 'm', animations: { idle: 'Idle', move: 'Run', attack: 'Attack', channel: 'Cut', hit: 'Hit', cast: 'Cast', death: 'Death' } },
+    model: { name: 'm', animator: ANIMATOR, animations: { idle: 'Idle', move: 'Run', attack: 'Attack', channel: 'Cut', hit: 'Hit', cast: 'Cast', death: 'Death' } },
     ...changes,
   };
   return new ActorFigure(look, library);
@@ -37,11 +45,11 @@ function run(f: ActorFigure, seconds: number): void {
 describe('ActorFigure animation', () => {
   it('settles on idle when the actor stops moving during an attack', () => {
     const f = figure();
-    f.pose(true, false);
+    f.pose(MOVING);
     run(f, 0.3);
     f.play('attack', 0.5);
     run(f, 0.1);
-    f.pose(false, false);
+    f.pose(IDLE);
     run(f, 1);
     expect(f.activeAnimations()).toEqual(['Idle']);
   });
@@ -50,7 +58,7 @@ describe('ActorFigure animation', () => {
     const f = figure();
     f.play('attack', 0.5);
     run(f, 0.1);
-    f.pose(true, false);
+    f.pose(MOVING);
     run(f, 1);
     expect(f.activeAnimations()).toEqual(['Run']);
   });
@@ -58,16 +66,16 @@ describe('ActorFigure animation', () => {
   it('keeps blending back and forth without leaving earlier poses running', () => {
     const f = figure();
     for (let i = 0; i < 4; i++) {
-      f.pose(true, false);
+      f.pose(MOVING);
       run(f, 0.2);
       f.play('attack', 0.5);
       run(f, 0.1);
-      f.pose(false, false);
+      f.pose(IDLE);
       run(f, 0.1);
-      f.pose(true, false);
+      f.pose(MOVING);
       run(f, 0.1);
     }
-    f.pose(false, false);
+    f.pose(IDLE);
     run(f, 1);
     expect(f.activeAnimations()).toEqual(['Idle']);
   });
@@ -87,18 +95,18 @@ describe('ActorFigure animation', () => {
 
   it('keeps running when hit on the move, so it never slides along in a flinch', () => {
     const f = figure();
-    f.pose(true, false);
+    f.pose(MOVING);
     run(f, 0.3);
-    f.play('hit');
+    f.play('hit', undefined, FLINCH);
     run(f, 0.1);
     expect(f.activeAnimations()).toEqual(['Run']);
   });
 
   it('cuts a flinch short to run when the actor starts moving', () => {
     const f = figure();
-    f.play('hit');
+    f.play('hit', undefined, FLINCH);
     run(f, 0.1);
-    f.pose(true, false);
+    f.pose(MOVING);
     run(f, 0.3);
     expect(f.activeAnimations()).toEqual(['Run']);
   });
@@ -107,7 +115,7 @@ describe('ActorFigure animation', () => {
     const f = figure();
     f.play('cast', 0.45);
     run(f, 0.05);
-    f.pose(true, false);
+    f.pose(MOVING);
     run(f, 0.3);
     expect(f.activeAnimations()).toEqual(['Run']);
   });
@@ -116,35 +124,35 @@ describe('ActorFigure animation', () => {
     const f = figure();
     f.play('attack', 0.5);
     run(f, 0.05);
-    f.pose(true, false);
+    f.pose(MOVING);
     run(f, 0.2);
     expect(f.activeAnimations()).toEqual(['Run']);
   });
 
   it('keeps running through a cast played on the move, so it never slides along casting', () => {
     const f = figure();
-    f.pose(true, false);
+    f.pose(MOVING);
     run(f, 0.3);
     f.play('cast', 0.45);
-    f.pose(true, false);
+    f.pose(MOVING);
     run(f, 0.2);
     expect(f.activeAnimations()).toEqual(['Run']);
   });
 
   it('still plays an attack that starts the moment the actor stops', () => {
     const f = figure();
-    f.pose(true, false);
+    f.pose(MOVING);
     run(f, 0.3);
     f.play('attack', 0.5);
-    f.pose(false, false);
+    f.pose(IDLE);
     run(f, 0.1);
     expect(f.activeAnimations()).toContain('Attack');
   });
 
   it('plays a moment as another of the model\'s animations when told which', () => {
     const f = figure();
-    f.pose(false, false);
-    f.play('attack', undefined, 'Cast');
+    f.pose(IDLE);
+    f.play('attack', undefined, { clip: 'Cast' });
     run(f, 0.2);
     expect(f.activeAnimations()).toContain('Cast');
     expect(f.activeAnimations()).not.toContain('Attack');
@@ -152,13 +160,79 @@ describe('ActorFigure animation', () => {
 
   it('dies cleanly in the middle of an attack', () => {
     const f = figure();
-    f.pose(true, false);
+    f.pose(MOVING);
     run(f, 0.2);
     f.play('attack', 0.5);
     run(f, 0.1);
-    f.pose(true, true);
+    f.pose(DEAD);
     run(f, 1.5);
     expect(f.activeAnimations()).toEqual(['Death']);
+  });
+
+  it('holds the last frame of a clip played once, and plays nothing over it', () => {
+    const f = figure();
+    f.pose(DEAD);
+    run(f, 1.5);
+    f.play('attack', 0.5);
+    f.play('hit', undefined, FLINCH);
+    run(f, 0.3);
+    expect(f.activeAnimations()).toEqual(['Death']);
+    const death = (f as unknown as { actions: Map<string, THREE.AnimationAction> }).actions.get('Death')!;
+    expect(death.time).toBeCloseTo(1);
+  });
+
+  it('skips a one-off that yields while another plays', () => {
+    const f = figure();
+    f.play('attack', 0.5);
+    run(f, 0.1);
+    f.play('hit', undefined, FLINCH);
+    run(f, 0.1);
+    expect(f.activeAnimations()).toContain('Attack');
+    expect(f.activeAnimations()).not.toContain('Hit');
+  });
+
+  it('plays a one-off that doesn\'t yield over a busy pose, until the pose interrupts it', () => {
+    const f = figure();
+    f.pose(CHANNELLING);
+    run(f, 0.3);
+    f.play('attack', 0.5);
+    run(f, 0.1);
+    expect(f.activeAnimations()).toContain('Attack');
+    f.pose(MOVING);
+    run(f, 0.3);
+    expect(f.activeAnimations()).toEqual(['Run']);
+  });
+
+  it('shows its rest clip for a base clip its model lacks', () => {
+    const f = figure();
+    f.pose(MOVING);
+    run(f, 0.5);
+    f.pose({ base: 'swim' });
+    run(f, 0.5);
+    expect(f.activeAnimations()).toEqual(['Idle']);
+  });
+
+  it('blends between base clips over as long as its look says', () => {
+    const blending = (blend: number) => {
+      const f = figure({ model: { name: 'm', animator: { ...ANIMATOR, blend }, animations: { idle: 'Idle', move: 'Run' } } });
+      f.pose(MOVING);
+      run(f, 0.3);
+      return f.activeAnimations();
+    };
+    expect(blending(0.15)).toEqual(['Run']);
+    expect(blending(0.6)).toEqual(['Idle', 'Run']);
+  });
+
+  it('blends into a one-off over as long as its look says', () => {
+    const blending = (oneOffBlend: number) => {
+      const f = figure({ model: { name: 'm', animator: { ...ANIMATOR, oneOffBlend }, animations: { idle: 'Idle', attack: 'Attack' } } });
+      run(f, 0.2);
+      f.play('attack', 2);
+      run(f, 0.12);
+      return f.activeAnimations();
+    };
+    expect(blending(0.08)).toEqual(['Attack']);
+    expect(blending(0.5)).toEqual(['Idle', 'Attack']);
   });
 });
 
@@ -220,19 +294,19 @@ describe('ActorFigure walking pace', () => {
     const walk = new THREE.AnimationClip('Walk', 1, [new THREE.VectorKeyframeTrack('foot.position', [0, 1], [0, 0, 0.5, 0, 0, -0.5])]);
     const template: ModelTemplate = { scene, animations: [new THREE.AnimationClip('Idle', 1, []), walk], height: 1 };
     const library = { get: () => template, instantiate: () => scene.clone() } as unknown as ModelLibrary;
-    const f = new ActorFigure({ colour: 0, height: 1, radius: 0.3, model: { name: 'm', animations: { idle: 'Idle', move: 'Walk' }, matchPace: true } }, library);
+    const f = new ActorFigure({ colour: 0, height: 1, radius: 0.3, model: { name: 'm', animator: ANIMATOR, animations: { idle: 'Idle', move: 'Walk' }, matchPace: 'move' } }, library);
     const moveRate = () => (f as unknown as { actions: Map<string, THREE.AnimationAction> }).actions.get('Walk')!.timeScale;
-    f.pose(true, false, 2);
+    f.pose({ ...MOVING, speed: 2 });
     expect(moveRate()).toBeCloseTo(2);
-    f.pose(true, false, 0.5);
+    f.pose({ ...MOVING, speed: 0.5 });
     expect(moveRate()).toBeCloseTo(0.5);
-    f.pose(true, false, 50);
+    f.pose({ ...MOVING, speed: 50 });
     expect(moveRate()).toBe(5);
   });
 
   it('leaves the move animation at its own pace unless the look asks to match it', () => {
     const f = figure();
-    f.pose(true, false, 4);
+    f.pose({ ...MOVING, speed: 4 });
     expect((f as unknown as { actions: Map<string, THREE.AnimationAction> }).actions.get('Run')!.timeScale).toBe(1);
   });
 });
@@ -245,7 +319,7 @@ describe('ActorFigure seen through', () => {
     const template: ModelTemplate = { scene, animations: [new THREE.AnimationClip('Idle', 1, [])], height: 1 };
     const library = { get: () => template, instantiate: () => scene.clone() } as unknown as ModelLibrary;
     const look: ActorLook = {
-      colour: 0, height: 1, radius: 0.3, model: { name: 'm', animations: { idle: 'Idle' } },
+      colour: 0, height: 1, radius: 0.3, model: { name: 'm', animator: ANIMATOR, animations: { idle: 'Idle' } },
       ...(seenThrough === undefined ? {} : { seenThrough }),
     };
     return new ActorFigure(look, library);
@@ -296,7 +370,7 @@ describe('ActorFigure seen through', () => {
     const f = new ActorFigure({
       colour: 0, height: 1, radius: 0.3, seenThrough: 0x88ccff,
       model: {
-        name: 'actor', animations: { idle: 'Idle' },
+        name: 'actor', animator: ANIMATOR, animations: { idle: 'Idle' },
         holding: { saw: { held: { name: 'saw', bone: 'hand', length: 0.6, turn: [0, 0, 0] } } },
       },
     }, library);
@@ -312,16 +386,16 @@ describe('ActorFigure seen through', () => {
 describe('ActorFigure channelling', () => {
   it('loops the channel animation while the actor keeps up a continuous attack, through hits, and walks when it moves off', () => {
     const f = figure();
-    f.pose(false, false, undefined, true);
+    f.pose(CHANNELLING);
     run(f, 1.5);
     expect(f.activeAnimations()).toContain('Cut');
-    f.play('hit');
+    f.play('hit', undefined, FLINCH);
     run(f, 0.3);
     expect(f.activeAnimations()).toEqual(['Cut']);
-    f.pose(true, false, undefined, true);
+    f.pose(MOVING);
     run(f, 0.5);
     expect(f.activeAnimations()).toEqual(['Run']);
-    f.pose(false, false);
+    f.pose(IDLE);
     run(f, 0.5);
     expect(f.activeAnimations()).toEqual(['Idle']);
   });
@@ -332,11 +406,11 @@ describe('ActorFigure holding', () => {
     const f = figure({
       colour: 0, height: 1, radius: 0.3,
       model: {
-        name: 'm', animations: { idle: 'Idle', move: 'Run', attack: 'Attack', hit: 'Hit', death: 'Death' },
+        name: 'm', animator: ANIMATOR, animations: { idle: 'Idle', move: 'Run', attack: 'Attack', hit: 'Hit', death: 'Death' },
         holding: { saw: { animations: { idle: 'Cut' } } },
       },
     });
-    f.pose(false, false);
+    f.pose(IDLE);
     run(f, 0.5);
     expect(f.activeAnimations()).toEqual(['Idle']);
     f.hold('saw');
@@ -365,7 +439,7 @@ describe('ActorFigure held prop', () => {
     } as unknown as ModelLibrary;
     const f = new ActorFigure({
       colour: 0, height: 1, radius: 0.3,
-      model: { name: 'actor', animations: { idle: 'Idle' }, held: { name: 'saw', bone: 'Fist.R', length: 0.6, turn: [0, Math.PI, 0] } },
+      model: { name: 'actor', animator: ANIMATOR, animations: { idle: 'Idle' }, held: { name: 'saw', bone: 'Fist.R', length: 0.6, turn: [0, Math.PI, 0] } },
     }, library);
     f.root.updateMatrixWorld(true);
     const held = f.root.getObjectByName('FistR')!.children[0]!;
@@ -377,16 +451,16 @@ describe('ActorFigure held prop', () => {
 describe('ActorFigure channelling', () => {
   const leanOf = (f: ActorFigure) => f.root.children.find((c) => c.getObjectByName('bone'))!.rotation.x;
 
-  it('leans in as far as the game says only while channelling, and straightens up when it moves', () => {
+  it('leans in as far as the pose says, and straightens up when a pose no longer leans', () => {
     const f = figure({
       colour: 0, height: 1, radius: 0.3,
-      model: { name: 'm', animations: { idle: 'Idle', move: 'Run', attack: 'Attack', hit: 'Hit', death: 'Death', channel: 'Cut' } },
+      model: { name: 'm', animator: ANIMATOR, animations: { idle: 'Idle', move: 'Run', attack: 'Attack', hit: 'Hit', death: 'Death', channel: 'Cut' } },
     });
-    f.pose(false, false, 0, true, 0.2, 0);
+    f.pose({ ...CHANNELLING, speed: 0, lean: 0.2 });
     run(f, 1);
     expect(leanOf(f)).toBeCloseTo(0.2);
     expect(f.activeAnimations()).toEqual(['Cut']);
-    f.pose(true, false, 1, true, 0.2, 0);
+    f.pose({ ...MOVING, speed: 1 });
     run(f, 1);
     expect(leanOf(f)).toBeCloseTo(0);
   });
@@ -400,7 +474,7 @@ describe('ActorFigure parts with looks of their own', () => {
     const template: ModelTemplate = { scene, animations: [new THREE.AnimationClip('Idle', 1, [])], height: 1 };
     const library = { get: () => template, instantiate: () => scene.clone() } as unknown as ModelLibrary;
     const look: ActorLook = {
-      colour: 0, height: 1, radius: 0.3, model: { name: 'm', animations: { idle: 'Idle' }, ...(dress ? { dress } : {}) },
+      colour: 0, height: 1, radius: 0.3, model: { name: 'm', animator: ANIMATOR, animations: { idle: 'Idle' }, ...(dress ? { dress } : {}) },
     };
     return new ActorFigure(look, library);
   }

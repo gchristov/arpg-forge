@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { hash2, valueNoise } from '../../../engine/core/math';
-import type { ActorLook, BuildingKit, Mood, PropLook, StructureLook } from '../../../engine/render/look';
+import type { ActorAnimator, ActorLook, BuildingKit, Mood, PropLook, StructureLook } from '../../../engine/render/look';
 import type { GameLook, PlayActorLook, PlayPropLook } from '../play/play-look';
 import { WEAPON_NAMES } from '../content/hero';
 import { Ground, Prop } from '../content/tiles';
@@ -151,6 +151,12 @@ const STRUCTURES: Record<string, StructureLook> = {
 /** The colour the Assembly's windows glow once lit. */
 export const ASSEMBLY_WINDOWS = 0xffc070;
 
+/**
+ * How every character's clips blend: quickly from one loop to the next, and more quickly still into a one-off, so a
+ * blow lands when it's struck.
+ */
+const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08 };
+
 const robot = (
   name: string,
   height: number,
@@ -160,7 +166,7 @@ const robot = (
   colour: 0x8a8a8a, height, radius: 0.3 * scale, scale,
   // Machines bleed oil when cut into, and leave a puddle of it where they fall.
   spatter: { colour: 0x070605 },
-  model: { name, animations, matchPace: true },
+  model: { name, animator: ANIMATOR, animations, matchPace: 'move' },
 });
 
 /** U-7's body is drawn in its own material, painted as glass by its model build. */
@@ -188,6 +194,7 @@ const ACTORS: Record<string, PlayActorLook> = {
     channelPose: { lean: 0.18, buzz: 0.012 },
     model: {
       name: 'hero',
+      animator: ANIMATOR,
       animations: { idle: 'Idle', move: 'Run', attack: 'Punch', cast: 'Shoot_OneHanded', hit: 'RecieveHit', death: 'Death' },
       holding: {
         // Built into its hand: it holds one arm out at the machine while it shoots, and strikes bare-handed (`blast-effects.ts`).
@@ -202,7 +209,7 @@ const ACTORS: Record<string, PlayActorLook> = {
           animations: { idle: 'IdleLoop', attack: 'PunchCross', channel: 'PistolIdle' },
         },
       },
-      matchPace: true,
+      matchPace: 'move',
       dress: dressHero,
     },
   },
@@ -212,9 +219,9 @@ const ACTORS: Record<string, PlayActorLook> = {
     ...robot('sentry', 0.75, { idle: 'Idle', attack: 'Attack', hit: 'Hit' }),
     hover: 0.8,
   },
-  foreman: { colour: 0x8a7a60, height: 1.25, radius: 0.26, model: { name: 'foreman', animations: { idle: 'Idle' } } },
-  trader: { colour: 0x7a6a8a, height: 1.15, radius: 0.24, model: { name: 'trader', animations: { idle: 'Idle' } } },
-  tinker: { colour: 0x6a7a8a, height: 1.15, radius: 0.24, model: { name: 'tinker', animations: { idle: 'Idle' } } },
+  foreman: { colour: 0x8a7a60, height: 1.25, radius: 0.26, model: { name: 'foreman', animator: ANIMATOR, animations: { idle: 'Idle' } } },
+  trader: { colour: 0x7a6a8a, height: 1.15, radius: 0.24, model: { name: 'trader', animator: ANIMATOR, animations: { idle: 'Idle' } } },
+  tinker: { colour: 0x6a7a8a, height: 1.15, radius: 0.24, model: { name: 'tinker', animator: ANIMATOR, animations: { idle: 'Idle' } } },
   orderEngine: {
     ...robot('order-engine', 2.1, { idle: 'Idle', move: 'Walk', attack: 'Punch', cast: 'Jump', hit: 'HitRecieve_1', death: 'Death' }, 2.0),
   },

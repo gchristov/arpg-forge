@@ -82,7 +82,7 @@ export class LinkEffects {
       if (e.type !== 'Signal') continue;
       if (e.name === SALVAGE_SIGNALS.started) {
         renderer.effects.flash(e.x, e.y, 0.7, this.colour, 0.25);
-        renderer.playActor(String(state.hero.id), 'attack', 0.4, 'AimOneHanded');
+        renderer.playActor(String(state.hero.id), 'attack', 0.4, { clip: 'AimOneHanded' });
       } else if (e.name === SALVAGE_SIGNALS.taken) {
         renderer.effects.flash(e.x, e.y, 1.2, GLINT_COLOUR, 0.35);
         this.lightning.burst({ x: e.x, y: e.y, h: 0.2 }, this.colour, 0.25, 6, 0.8);
@@ -90,7 +90,7 @@ export class LinkEffects {
         renderer.effects.flash(e.x, e.y, 1, this.colour, 0.3);
         this.lightning.burst({ x: e.x, y: e.y, h: CORE_HEIGHT }, this.colour, 0.25, 6, 1);
         renderer.shake(0.3);
-        renderer.playActor(String(state.hero.id), 'attack', 0.6, 'AimOneHanded');
+        renderer.playActor(String(state.hero.id), 'attack', 0.6, { clip: 'AimOneHanded' });
       } else if (e.name === LINK_SIGNALS.finished) {
         renderer.effects.flash(e.x, e.y, 2, this.colour, 0.4);
         this.game.play.view.domes.show(e.x, e.y, 1.2, this.colour, 0.35);
