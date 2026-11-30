@@ -99,12 +99,8 @@ export interface ActorLook {
   colour: number;
   height: number;
   radius: number;
-  /** Body size relative to an ordinary actor, 1 if not given: taps reach further and labels sit higher on bigger ones. */
-  scale?: number;
   /** Tiles above the ground the model floats, for flying machines and spirits. */
   hover?: number;
-  /** A light the actor carries, such as a lantern or a glowing eye, which fades as it dies. */
-  light?: { colour: number; radius: number; intensity: number };
   /** A model from the game's model library, scaled to `height`. */
   model?: {
     name: string;

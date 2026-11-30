@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Structure } from '../world/level';
 import { buildingLayout } from './building-layout';
 
-const LOT: Structure = { kind: 'shed', name: 'Shed', x: 10, y: 20, width: 6, depth: 4, door: { tx: 12, ty: 23 } };
+const LOT: Structure = { kind: 'shed', x: 10, y: 20, width: 6, depth: 4, door: { tx: 12, ty: 23 } };
 
 describe('buildingLayout', () => {
   it('walls the whole lot, leaving one tile for the door on the front', () => {

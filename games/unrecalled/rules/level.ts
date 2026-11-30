@@ -1,5 +1,5 @@
 import type { Vec2 } from '../../../engine/core/math';
-import type { Doorway, Level as MapLevel } from '../../../engine/world/level';
+import type { Doorway, Level as MapLevel, Structure as MapStructure } from '../../../engine/world/level';
 
 /**
  * A doorway that leads to another level: stepping onto its tile goes there. Arriving the other way, through this
@@ -25,8 +25,23 @@ export interface Beacon {
   seed: number;
 }
 
-/** A level as this game plays it: the engine's map of it, with doorways that lead somewhere, and its alarm beacons. */
+/** A building as this game shows it: the engine's block on the map, with its name and where its smoke rises, if anywhere. */
+export interface Structure extends MapStructure {
+  name: string;
+  chimney?: { tx: number; ty: number };
+}
+
+/**
+ * A level as this game plays it: the engine's map of it, with its name for the banner, doorways that lead somewhere, and
+ * its alarm beacons. `outdoor` levels have woods round them; `building` names the building it's a floor of, whose floors
+ * share an alarm.
+ */
 export interface Level extends MapLevel {
+  name: string;
+  subtitle: string;
+  outdoor: boolean;
   portals: Portal[];
+  structures: Structure[];
   beacons?: Beacon[];
+  building?: string;
 }

@@ -4,7 +4,7 @@ import type { Structure } from '../world/level';
 import { kitBuilding } from './kit-building';
 import type { ModelLibrary, ModelTemplate } from './models';
 
-const LOT: Structure = { kind: 'shed', name: 'Shed', x: 10, y: 20, width: 6, depth: 4, door: { tx: 12, ty: 23 } };
+const LOT: Structure = { kind: 'shed', x: 10, y: 20, width: 6, depth: 4, door: { tx: 12, ty: 23 } };
 
 const piece = (width: number, height: number, depth: number, name: string): ModelTemplate => {
   const scene = new THREE.Group();
