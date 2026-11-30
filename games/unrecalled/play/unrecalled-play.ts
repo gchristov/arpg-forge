@@ -142,7 +142,7 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
     if (state.transition) return null;
     if (state.hero.dead) return { type: 'respawn' };
     if (this.hooks?.onWorldTap?.() === false) return null;
-    const command = tapCommand(state, this.stage.renderer, (kind) => view.scaleOf(kind), x, y, (id) => view.sight.of(id) > 0.5, this.buildingsEnterOnTap);
+    const command = tapCommand(state, this.stage.renderer, (kind) => view.scaleOf(kind), x, y, this.buildingsEnterOnTap);
     return command && this.hooks?.commandForTap ? this.hooks.commandForTap(command) : command;
   }
 }

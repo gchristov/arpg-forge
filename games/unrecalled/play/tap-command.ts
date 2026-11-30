@@ -26,8 +26,7 @@ export type TapView = Pick<SceneRenderer, 'screenPosition' | 'pick' | 'zoom'>;
 
 /**
  * Turns a tap on the world at screen point `x`, `y` into a command, checking in this order: enemies, NPCs, things to
- * read, doors by their body, buildings, chests, doors by the ground near them, then the ground. Only enemies `seen`
- * says the hero can see can be tapped. Unless `buildingsEnterOnTap`, a tap on a building walks to the ground it hides
+ * read, doors by their body, buildings, chests, doors by the ground near them, then the ground. Unless `buildingsEnterOnTap`, a tap on a building walks to the ground it hides
  * there, for walking behind it, and only the ground round its entrance enters it. Null when the tap hits nothing.
  */
 export function tapCommand(
@@ -36,13 +35,12 @@ export function tapCommand(
   scaleOf: (kind: string) => number,
   x: number,
   y: number,
-  seen: (enemyId: number) => boolean = () => true,
   buildingsEnterOnTap = true,
 ): Command | null {
   const ls = currentLevel(state);
   let best: { id: number; d: number } | null = null;
   for (const e of ls.enemies) {
-    if (e.dead || !seen(e.id)) continue;
+    if (e.dead) continue;
     const scale = scaleOf(e.kind);
     const p = renderer.screenPosition(e.x, e.y, BODY_PX * PX * scale, screenPoint);
     const d = Math.hypot(p.x - x, p.y - y);

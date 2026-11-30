@@ -140,8 +140,6 @@ export interface Mood {
   background: number;
   ambient: number;
   ambientIntensity: number;
-  /** The ambient colour while the game has this mark set on the level, such as during its alarm, so the whole room shows it. */
-  ambientWhen?: { mark: string; colour: number };
   /**
    * How strongly surfaces reflect a plain, neutral room around them (0 to 1), so metal and gloss look as their models
    * were made to. It also brightens every surface a little, as light bouncing round the room would. Without it, nothing reflects.
@@ -164,49 +162,11 @@ export interface Mood {
   viewerLight?: { colour: number; height: number; intensity: number };
   /** Soft light from above and below that keeps figures readable in the dark without lighting the ground much. */
   fill?: { sky: number; ground: number; intensity: number };
-  /**
-   * Blends the ground's tiles into each other and lays a grain of grit and cracks this strong (0 to 1) over it, for
-   * natural ground such as earth outdoors. Without it, each tile is one flat colour, which suits floors.
-   */
-  groundGrain?: number;
-  /** Mist drifting low over the ground, for weather outdoors. */
-  mist?: MistLook;
-  /**
-   * How far the viewer sees, in tiles, when nothing stands between them. With it, the level stays dark until the viewer
-   * finds it, and the game can hide what stands on ground not yet found. Without it, everything shows.
-   */
-  sightRange?: number;
-  /** Moving water drawn over the ground of one kind, such as a river. */
-  water?: WaterLook;
-  /**
-   * The level's tall surfaces fade into black from `from` to `to` tiles up, so the tops of walls and what runs over
-   * them melt into the dark instead of ending in a hard edge. Characters never fade.
-   */
-  heightFade?: { from: number; to: number };
-}
-
-export interface WaterLook {
-  /** The ground kind the water lies over. */
-  ground: number;
-  /** Which way, and how fast, the water runs, in tiles a second. */
-  flow: { x: number; y: number };
-  /** The water's colour in its troughs and on its ripples, and the light glinting off its crests. */
-  deep: number;
-  shallow: number;
-  glint: number;
-}
-
-export interface MistLook {
-  colour: number;
-  /** How thick the mist is where it gathers, from 0 to 1. */
-  density: number;
 }
 
 /**
- * Walls drawn the way isometric action games draw them: thin panels standing on the edges where wall tiles meet the
- * floor, rather than blocks filling the wall tiles. Only a room's back walls, along its top and left edges, stand
- * full height. The walls between the floor and the camera, and walls inside the room, would hide the floor behind
- * them, so they get a low piece instead, or nothing. The rules still treat wall tiles as solid.
+ * Walls drawn the way isometric action games draw them: thin panels from a modular kit standing on the edges where wall
+ * tiles meet the floor, rather than blocks filling the wall tiles. The rules still treat wall tiles as solid.
  */
 export interface WallLook {
   /** Prop kinds that are walls. Their tiles draw no prop of their own. */
@@ -215,8 +175,6 @@ export interface WallLook {
   panel: string;
   /** Tiles one panel spans; it's scaled evenly to that length, and runs of wall are split into pieces this long. */
   span: number;
-  /** The low piece for every wall that isn't a back wall, facing the camera, stretched to `height` tiles tall. */
-  front?: { name: string; height: number };
   /**
    * Models fixed to walls of these prop kinds, such as lamps: one on each face that looks onto the floor, except on
    * front walls. Each is scaled as the panel is, so parts of one kit fit together, with its origin on the face `height`
@@ -225,8 +183,8 @@ export interface WallLook {
    */
   fixtures?: WallFixture[];
   /**
-   * Walls between the room and the camera stand full height, like back walls, and turn see-through round the viewer
-   * within `radius` tiles, instead of being drawn low; the viewer is never hidden behind one.
+   * Walls between the room and the camera turn see-through round the viewer within `radius` tiles, so the viewer is
+   * never hidden behind one.
    */
   cutaway?: {
     radius: number;
@@ -234,11 +192,11 @@ export interface WallLook {
     opacity?: number;
   };
   /**
-   * The corner pieces of the modular kit the panel comes from: walls are then laid on the kit's own grid of `span`-tile
+   * The corner pieces of the modular kit the panel comes from: walls are laid on the kit's own grid of `span`-tile
    * cells, with an inner piece wherever a room turns and an outer one wherever a wall juts into a room, all in the
    * kit's own frame. Rooms are drawn on that grid for the pieces to come out whole.
    */
-  kit?: {
+  kit: {
     inner: string;
     outer: string;
     /** A door frame stood in every doorway, a portal set into a wall, filling the cell of wall it's in. */

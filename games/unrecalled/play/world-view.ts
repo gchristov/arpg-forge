@@ -8,9 +8,7 @@ import { meleeOf } from '../rules/weapons';
 import { inBounds, tileIndex } from '../../../engine/world/tile-map';
 import type { ScreenFade } from '../../../engine/ui/fade';
 import type { Project, WorldLabels } from '../../../engine/ui/world-labels';
-import { Exploration } from '../../../engine/world/exploration';
 import { GoalGuide } from '../../../engine/world/goal-guide';
-import { EnemySight } from './enemy-sight';
 
 const HIT_FLASH_SECONDS = 0.12;
 const HERO_FLASH_SECONDS = 0.15;
@@ -67,10 +65,6 @@ export class WorldView {
   private stepSeconds = 1 / 60;
   private guideSeconds = 0;
   private readonly guide = new GoalGuide();
-  /** What the hero has found of each level, and so which enemies show; the rest stays dark until found. */
-  private readonly exploration = new Exploration();
-  private exploredLevel = '';
-  readonly sight = new EnemySight();
   private readonly aim = { x: 0, y: 0 };
   private readonly goalPoint = { x: 0, y: 0 };
   /** The goal as last worked out, kept until the quest or level changes; an actor goal follows the actor. */
@@ -106,8 +100,6 @@ export class WorldView {
     renderer.spatter.clear((tx, ty) => !walls(tx, ty));
     renderer.follow(state.hero.x, state.hero.y, 0, true);
     renderer.lightViewer(state.hero.x, state.hero.y);
-    // Drawn afresh, the level shows everything until it's told again what's been found.
-    this.exploredLevel = '';
   }
 
   react(events: SimEvent[]): void {
@@ -183,21 +175,10 @@ export class WorldView {
     this.drawActor(state.hero, alpha);
     for (const n of ls.npcs) this.drawActor(n, alpha);
     labels.beginBars();
-    const sightRange = look.mood(state.levelId).sightRange;
-    if (sightRange !== undefined) {
-      // A level drawn afresh shows everything until told what's been found, so it's told on arrival too.
-      const arrived = this.exploredLevel !== state.levelId;
-      this.exploredLevel = state.levelId;
-      if (this.exploration.update(state.levelId, ls.level.map, state.hero, frameSeconds, sightRange, this.blocksSight()) || arrived) {
-        renderer.setExplored(this.exploration.shown(state.levelId)!);
-      }
-    }
-    this.sight.update(state, frameSeconds, sightRange === undefined ? null : this.exploration);
     for (const e of ls.enemies) {
-      const seen = this.sight.of(e.id);
-      this.drawActor(e, alpha, seen * (e.dead ? Math.max(0, 1 - Math.max(0, e.deadFor - e.remainsFor)) : 1));
+      this.drawActor(e, alpha, e.dead ? Math.max(0, 1 - Math.max(0, e.deadFor - e.remainsFor)) : 1);
       const scale = this.scaleOf(e.kind);
-      if (seen > 0.5 && !e.dead && !state.rules.enemies[e.kind]?.boss && (e.hp < e.maxHp || e.id === state.hero.targetId)) {
+      if (!e.dead && !state.rules.enemies[e.kind]?.boss && (e.hp < e.maxHp || e.id === state.hero.targetId)) {
         const x = lerp(e.prevX, e.x, alpha);
         const y = lerp(e.prevY, e.y, alpha);
         labels.bar(this.project, x, y, (44 * scale + 6) * PX, e.hp / e.maxHp, 28 * Math.max(1, scale * 0.8) * renderer.zoom);
@@ -209,7 +190,7 @@ export class WorldView {
     }
     for (const e of ls.enemies) {
       if (!e.dead && state.rules.enemies[e.kind]?.boss) {
-        renderer.glow(lerp(e.prevX, e.x, alpha), lerp(e.prevY, e.y, alpha), 2.2, look.play.bossLight, 0.6 * this.sight.of(e.id));
+        renderer.glow(lerp(e.prevX, e.x, alpha), lerp(e.prevY, e.y, alpha), 2.2, look.play.bossLight, 0.6);
       }
     }
     renderer.showLevelMarks(this.marksOf(state));

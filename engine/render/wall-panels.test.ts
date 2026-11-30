@@ -1,67 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mapFromRows } from '../world/testing';
-import { kitPartitions, kitWalls, wallFaces, wallPanels } from './wall-panels';
-
-/** `#` is wall, anything else floor; the tests read panels as text so the layout is easy to check. */
-function panels(rows: string[], span: number) {
-  const map = mapFromRows(rows);
-  const isWall = (tx: number, ty: number) => rows[ty]![tx] === '#';
-  return wallPanels(map, isWall, span).map((p) => `${p.front ? 'front' : 'back'} ${p.x},${p.y} ×${p.length} facing ${p.facing.x},${p.facing.y}`);
-}
-
-describe('wallPanels', () => {
-  it('lines a room with panels on the edges facing the floor, front ones marked', () => {
-    expect(panels(['#####', '#...#', '#...#', '#####'], 3)).toEqual([
-      'back 1,2 ×2 facing 1,0',
-      'back 2.5,1 ×3 facing 0,1',
-      'front 4,2 ×2 facing -1,0',
-      'front 2.5,3 ×3 facing 0,-1',
-    ]);
-  });
-
-  it('splits long runs into spans, finishing with a shorter piece', () => {
-    expect(panels(['#######', '#.....#', '#######'], 3).filter((p) => p.includes('facing 0,1'))).toEqual([
-      'back 2.5,1 ×3 facing 0,1',
-      'back 5,1 ×2 facing 0,1',
-    ]);
-  });
-
-  it('breaks a run at a doorway', () => {
-    expect(panels(['#######', '#.....#', '###.###'], 3).filter((p) => p.startsWith('front') && p.includes('0,-1'))).toEqual([
-      'front 2,2 ×2 facing 0,-1',
-      'front 5,2 ×2 facing 0,-1',
-    ]);
-  });
-
-  it('draws the sides of a doorway like the outer wall it is in', () => {
-    const sides = (rows: string[]) => panels(rows, 3).filter((p) => p.includes('facing 1,0') || p.includes('facing -1,0'));
-    expect(sides(['###.###', '#.....#', '#.....#', '#######']).filter((p) => p.includes(',0.5 '))).toEqual([
-      'back 3,0.5 ×1 facing 1,0',
-      'back 4,0.5 ×1 facing -1,0',
-    ]);
-    expect(sides(['#######', '#.....#', '#.....#', '###.###']).filter((p) => p.includes(',3.5 '))).toEqual([
-      'front 3,3.5 ×1 facing 1,0',
-      'front 4,3.5 ×1 facing -1,0',
-    ]);
-  });
-
-  it('draws walls inside the room low on every side, so they never hide the floor behind them', () => {
-    const block = panels(['.....', '..#..', '.....'], 3);
-    expect(block).toHaveLength(4);
-    expect(block.every((p) => p.startsWith('front'))).toBe(true);
-  });
-
-  it('stands the back walls of a corridor cut through rock full height, and its front walls low', () => {
-    const corridor = panels(['#######', '#######', '#######', '#######', '##...##', '##...##', '#######'], 3);
-    expect(corridor.filter((p) => p.includes('facing 0,1'))).toEqual(['back 3.5,4 ×3 facing 0,1']);
-    expect(corridor.filter((p) => p.includes('facing 0,-1'))).toEqual(['front 3.5,6 ×3 facing 0,-1']);
-  });
-
-  it('keeps a thin wall between two rooms low, so it never hides the room behind it', () => {
-    const rooms = panels(['#####', '#...#', '#####', '#...#', '#####'], 3);
-    expect(rooms.filter((p) => p.includes(',3 ') && p.includes('facing 0,1'))).toEqual(['front 2.5,3 ×3 facing 0,1']);
-  });
-});
+import { kitPartitions, kitWalls, wallFaces } from './wall-panels';
 
 describe('kitWalls', () => {
   const walls = (rows: string[]) => kitWalls(mapFromRows(rows), (x, y) => rows[y]![x] === '#', 3);
@@ -167,5 +106,19 @@ describe('wallFaces', () => {
   it('finds every face of a wall standing in the open, and none on a buried one', () => {
     expect(faces(['...', '.#.', '...'], 1, 1)).toHaveLength(4);
     expect(faces(['###', '###', '###'], 1, 1)).toEqual([]);
+  });
+
+  it('counts a wall inside a room as a front wall on every side, so it never hides the floor behind it', () => {
+    expect(faces(['.....', '..#..', '.....'], 2, 1).every((f) => f.startsWith('front'))).toBe(true);
+  });
+
+  it('counts the back wall of a corridor cut through rock as a back wall, and its far side as a front wall', () => {
+    const corridor = ['#######', '#######', '#######', '#######', '##...##', '##...##', '#######'];
+    expect(faces(corridor, 3, 3)).toEqual(['back 3.5,4 facing 0,1']);
+    expect(faces(corridor, 3, 6)).toEqual(['front 3.5,6 facing 0,-1']);
+  });
+
+  it('counts a thin wall between two rooms as a front wall on both sides', () => {
+    expect(faces(['#####', '#...#', '#####', '#...#', '#####'], 2, 2)).toEqual(['front 2.5,3 facing 0,1', 'front 2.5,2 facing 0,-1']);
   });
 });

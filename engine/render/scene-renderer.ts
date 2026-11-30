@@ -7,18 +7,15 @@ import { ActorFigure, type ActorMoment } from './actor-figure';
 import { cornerArms } from './corner-arms';
 import { Effects } from './effects';
 import { Flames, type FlameSpot } from './flames';
-import { blendedGround } from './ground-blend';
 import { kitBuilding, type StoreyWindows } from './kit-building';
 import { elevationOf, framing } from './camera-angle';
-import { LightMap, type SurfaceFade } from './light-map';
-import { Mist } from './mist';
-import type { CameraLook, Look, Mood, PropLook, Surroundings, WallFixture, WallLook, WaterLook } from './look';
-import { fitMatrix, instancedModel, modelSize, panelFit, panelScale } from './model-instancing';
+import { LightMap } from './light-map';
+import type { CameraLook, Look, PropLook, Surroundings, WallFixture, WallLook } from './look';
+import { fitMatrix, instancedModel, modelSize } from './model-instancing';
 import { ModelLibrary, texturesOf, type ModelTemplate } from './models';
 import { playDistances, shadeArea, shadeAt } from './shade-map';
 import { Spatter } from './spatter';
-import { WaterSurface } from './water';
-import { isWallTile, kitPartitions, kitWalls, wallFaces, wallPanels, type KitCorner, type KitOpening } from './wall-panels';
+import { isWallTile, kitPartitions, kitWalls, wallFaces, type KitCorner, type KitOpening } from './wall-panels';
 import { viewerLightOf, LANTERN } from './viewer-light';
 
 /** On-screen width of one tile at zoom 1. */
@@ -92,15 +89,6 @@ export class SceneRenderer {
   private readonly darkWindows = new Map<number, StoreyWindows[]>();
   /** The marks the game has set on the shown level, which switch on the lights waiting for them. */
   private levelMarks: Readonly<Record<string, unknown>> = {};
-  /** Whether the air is the mood's `ambientWhen` colour. */
-  private ambientSwitched = false;
-  private mood: Mood | null = null;
-  private mist: Mist | null = null;
-  private water: WaterSurface | null = null;
-  /** The level's darkness: by distance from the playable world (`base`), times what the viewer has found. */
-  private shade: {
-    values: Float32Array; base: Float32Array | null; x0: number; y0: number; width: number; depth: number; mapWidth: number; mapHeight: number;
-  } | null = null;
   private flames: Flames | null = null;
   private width = 1;
   private height = 1;
@@ -192,9 +180,7 @@ export class SceneRenderer {
     this.lightMap.setArea(level.map.width, level.map.height);
 
     const mood = this.look.mood(level.id);
-    this.mood = mood;
     this.levelMarks = {};
-    this.ambientSwitched = false;
     this.scene.background = new THREE.Color(mood.background);
     this.scene.environmentIntensity = mood.reflections ?? 0;
     this.spatter.shine(mood.spills?.roughness ?? 1, mood.spills?.reflectivity ?? 0.5);
@@ -220,25 +206,19 @@ export class SceneRenderer {
 
     this.warmUpPending = true;
     const surroundings = this.look.surroundings?.(level) ?? null;
-    this.shade = this.shadeOf(level, surroundings);
-    this.lightMap.setShade(surroundings && this.shade);
-    this.lightMap.setHeightFade(mood.heightFade ?? null);
+    this.lightMap.setShade(surroundings && this.shadeOf(level, surroundings));
     this.lightMap.setCutaway(null);
     const walls = this.buildWalls(level);
     // A framed doorway's own tile lies in the wall's line, outside the room; its floor would poke out past the wall.
-    const doorways = walls && this.look.walls?.(level.id)?.kit ? this.doorwayTiles(level, walls.kinds) : new Set<number>();
+    const doorways = walls ? this.doorwayTiles(level, walls.kinds) : new Set<number>();
     this.levelGroup.add(this.buildGround(level, walls?.kinds, surroundings, doorways));
     for (const mesh of this.buildScenery(level, surroundings)) this.levelGroup.add(mesh);
-    this.water = mood.water ? this.buildWater(level, mood.water, surroundings) : null;
-    if (this.water) this.levelGroup.add(this.water.mesh);
     for (const mesh of this.buildFloors(level, walls?.kinds, doorways)) this.levelGroup.add(mesh);
     for (const mesh of walls?.meshes ?? []) this.levelGroup.add(mesh);
     for (const mesh of this.buildProps(level, walls?.kinds)) this.levelGroup.add(mesh);
     this.structures = this.buildStructures(level);
     for (const mesh of this.structures) this.levelGroup.add(mesh);
     this.levelGroup.traverse((o) => this.lightUp(o, true));
-    this.mist = mood.mist ? new Mist(level.map.width, level.map.height, mood.mist, this.lightMap.uniforms, this.elevation) : null;
-    if (this.mist) this.levelGroup.add(this.mist.group);
     // Flames give their own light, so they stay out of the light map.
     this.flames = new Flames(this.flameSpots(level));
     this.levelGroup.add(this.flames.group);
@@ -264,12 +244,12 @@ export class SceneRenderer {
   }
 
   /**
-   * Makes an object's materials take light from the light map. Of the level's own surfaces, those reaching up into the
-   * mood's height fade, or marked to cut away, get their own copies that fade.
+   * Makes an object's materials take light from the light map. Of the level's own surfaces, those marked to cut away
+   * get their own copies that do.
    */
   private lightUp(o: THREE.Object3D, ofLevel = false): void {
     if (!(o instanceof THREE.Mesh)) return;
-    const fade = ofLevel ? this.fadeOf(o) : 'none';
+    const fade = ofLevel && o.userData.cutaway ? 'cutaway' : 'none';
     if (fade !== 'none') {
       const own = (m: THREE.Material) => {
         const copy = m.clone();
@@ -281,15 +261,6 @@ export class SceneRenderer {
       o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material);
     }
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) this.lightMap.light(m, fade);
-  }
-
-  private fadeOf(mesh: THREE.Mesh): SurfaceFade {
-    if (mesh.userData.cutaway) return 'cutaway';
-    const fadeFrom = this.mood?.heightFade?.from;
-    if (fadeFrom === undefined) return 'none';
-    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-    const box = mesh instanceof THREE.InstancedMesh ? (mesh.computeBoundingBox(), mesh.boundingBox!) : mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld);
-    return box.max.y > fadeFrom ? 'height' : 'none';
   }
 
   /**
@@ -423,8 +394,6 @@ export class SceneRenderer {
     this.effects.update(frameSeconds);
     this.spatter.update(frameSeconds);
     this.flames?.update(seconds, frameSeconds);
-    this.mist?.update(seconds);
-    this.water?.update(seconds);
     this.removeUnseenActors();
     for (const figure of this.actors.values()) figure.update(frameSeconds);
     this.renderer.render(this.scene, this.camera);
@@ -488,13 +457,9 @@ export class SceneRenderer {
     this.moon.target.position.copy(this.target);
   }
 
-  /** Lights the level's lights whose mark is set, and turns its air to the mood's colour for its mark. */
+  /** Lights the level's lights whose mark is set. */
   showLevelMarks(marks: Readonly<Record<string, unknown>>): void {
     this.levelMarks = marks;
-    const when = this.mood?.ambientWhen;
-    if (!when || Boolean(marks[when.mark]) === this.ambientSwitched) return;
-    this.ambientSwitched = !this.ambientSwitched;
-    this.ambient.color.set(this.ambientSwitched ? when.colour : this.mood!.ambient);
   }
 
   /** Adds something a game draws itself, such as its own effects, to the scene for good. */
@@ -531,36 +496,12 @@ export class SceneRenderer {
     }
   }
 
-  /**
-   * How lit each tile of a level and its surroundings is, by how far it lies from the playable world; fully lit
-   * everywhere without surroundings.
-   */
-  private shadeOf(level: Level, surroundings: Surroundings | null) {
-    const area = shadeArea(level.map, surroundings?.margin ?? 0);
-    if (!surroundings) return { values: new Float32Array(area.width * area.depth).fill(1), base: null, ...area, mapWidth: level.map.width, mapHeight: level.map.height };
+  /** How lit each tile of a level and its surroundings is, by how far it lies from the playable world. */
+  private shadeOf(level: Level, surroundings: Surroundings) {
+    const area = shadeArea(level.map, surroundings.margin);
     const inside = (tx: number, ty: number) =>
       level.structures.some((s) => tx >= s.x && ty >= s.y && tx < s.x + s.width && ty < s.y + s.depth);
-    const values = playDistances(level.map, area, inside).map((d) => shadeAt(d, surroundings.fade));
-    return { values, base: values.slice(), ...area, mapWidth: level.map.width, mapHeight: level.map.height };
-  }
-
-  /**
-   * Darkens what the viewer hasn't found yet: `shown` says how far each of the level's tiles has been revealed, from 0
-   * to 1. Past the map's edges, the surroundings' own darkness holds.
-   */
-  setExplored(shown: Float32Array): void {
-    const shade = this.shade;
-    if (!shade) return;
-    const { values, base, x0, y0, width, depth, mapWidth, mapHeight } = shade;
-    for (let y = 0; y < depth; y++) {
-      for (let x = 0; x < width; x++) {
-        const tx = x + x0;
-        const ty = y + y0;
-        const onMap = tx >= 0 && ty >= 0 && tx < mapWidth && ty < mapHeight;
-        values[y * width + x] = (base?.[y * width + x] ?? 1) * (onMap ? shown[ty * mapWidth + tx]! : 1);
-      }
-    }
-    this.lightMap.setShade(shade);
+    return { values: playDistances(level.map, area, inside).map((d) => shadeAt(d, surroundings.fade)), ...area };
   }
 
   /**
@@ -578,18 +519,6 @@ export class SceneRenderer {
       const onMap = tx >= 0 && ty >= 0 && tx < map.width && ty < map.height;
       return !onMap || walls.has(map.prop[i]!) || holes.has(i) ? 0 : map.ground[i]!;
     };
-    const grain = this.look.mood(level.id).groundGrain;
-    if (grain !== undefined) {
-      const colour = new THREE.Color();
-      const ground = blendedGround(map.width + margin * 2, map.height + margin * 2, (x, y) => {
-        const kind = kindAt(x - margin, y - margin);
-        if (!kind) return null;
-        colour.set(this.look.groundColour(kind, x - margin, y - margin, level.id));
-        return [colour.r, colour.g, colour.b];
-      }, grain);
-      ground.position.set(-margin, 0, -margin);
-      return ground;
-    }
     const tile = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const mesh = new THREE.InstancedMesh(tile, new THREE.MeshLambertMaterial(), (map.width + margin * 2) * (map.height + margin * 2));
     const matrix = new THREE.Matrix4();
@@ -611,49 +540,15 @@ export class SceneRenderer {
   }
 
   /**
-   * Walls as panels along the edges where wall tiles meet the floor, if the look draws them that way and its models
-   * loaded. Returns the panels and the prop kinds they stand in for.
+   * Walls from the look's kit along the edges where wall tiles meet the floor, if the look draws walls and its panel
+   * loaded. Returns the walls and the prop kinds they stand in for.
    */
   private buildWalls(level: Level): { meshes: THREE.InstancedMesh[]; kinds: ReadonlySet<number> } | null {
     const look = this.look.walls?.(level.id);
     const panel = look && this.models.get(look.panel);
     if (!look || !panel) return null;
     const kinds = new Set(look.props);
-    if (look.kit) return { meshes: this.buildKitWalls(level, look, look.kit, panel, kinds), kinds };
-    // Cut away round the viewer, front walls stand full height like back walls; otherwise they're drawn low.
-    const front = look.cutaway ? panel : look.front && this.models.get(look.front.name);
-    this.lightMap.setCutaway(look.cutaway?.radius ?? null, { x: this.viewDirection.x, y: this.viewDirection.z }, look.cutaway?.opacity);
-    const backs: THREE.Matrix4[] = [];
-    const fronts: THREE.Matrix4[] = [];
-    // A panel stands just behind its edge, on the wall's side; turned to face the camera, it's moved back over by its
-    // own thickness, so it stays on the wall's side and meets the walls either side of it.
-    const thickness = modelSize(panel).x * panelScale(panel, look.span);
-    for (const p of wallPanels(level.map, isWallTile(level.map, kinds), look.span)) {
-      if (p.front && !front) continue;
-      // Front pieces are seen from outside the room, so they face the camera rather than the floor.
-      const facing = p.front ? { x: -p.facing.x, y: -p.facing.y } : p.facing;
-      const placement = new THREE.Matrix4()
-        .makeTranslation(p.x, 0, p.y)
-        .multiply(new THREE.Matrix4().makeRotationY(Math.atan2(-facing.y, facing.x)))
-        .multiply(new THREE.Matrix4().makeScale(1, 1, p.length / look.span));
-      if (p.front && look.cutaway) placement.multiply(new THREE.Matrix4().makeTranslation(thickness, 0, 0));
-      (p.front ? fronts : backs).push(placement);
-    }
-    const meshes = [
-      ...instancedModel(panel, panelFit(panel, look.span), backs),
-      ...this.buildCrown(look, panelFit(panel, look.span), backs),
-      ...(front && fronts.length ? this.frontWalls(look, front, fronts) : []),
-      ...(look.fixtures ?? []).flatMap((f) => this.buildFixtures(level, f, isWallTile(level.map, kinds), panelScale(panel, look.span))),
-    ];
-    return { meshes, kinds };
-  }
-
-  /** Walls between the room and the camera: full panels cut away round the viewer, or the look's low piece. */
-  private frontWalls(look: WallLook, front: ModelTemplate, fronts: THREE.Matrix4[]): THREE.InstancedMesh[] {
-    if (!look.cutaway) return instancedModel(front, panelFit(front, look.span, look.front!.height), fronts);
-    const meshes = instancedModel(front, panelFit(front, look.span), fronts);
-    for (const mesh of meshes) mesh.userData.cutaway = true;
-    return meshes;
+    return { meshes: this.buildKitWalls(level, look, panel, kinds), kinds };
   }
 
   /** The crown along the top of the back walls: each piece picks a model and shares its wall panel's placement and fit. */
@@ -674,8 +569,9 @@ export class SceneRenderer {
    * 4-unit cell, and a corner piece is an L across one cell, so the pieces meet as the kit was made to. Walls between the
    * room and the camera face the room like the rest; with a cutaway they turn see-through round the viewer.
    */
-  private buildKitWalls(level: Level, look: WallLook, kit: NonNullable<WallLook['kit']>, panel: ModelTemplate, kinds: ReadonlySet<number>): THREE.InstancedMesh[] {
+  private buildKitWalls(level: Level, look: WallLook, panel: ModelTemplate, kinds: ReadonlySet<number>): THREE.InstancedMesh[] {
     const { map } = level;
+    const { kit } = look;
     const isWall = isWallTile(map, kinds);
     // Openings in a wall's line, between wall tiles: doorways, and anything solid set into it, such as a cradle.
     const isOpening = (tx: number, ty: number) => {
@@ -758,7 +654,7 @@ export class SceneRenderer {
    * A door frame in each doorway of kit walls, centred on the wall's line across its cell, as wide as the kit's frame
    * at the kit's scale and a little taller than the walls, so it reads as the way through.
    */
-  private kitDoors(kit: NonNullable<WallLook['kit']>, doorways: ReadonlyArray<{ x: number; y: number; facing: Vec2 }>, k: number): THREE.InstancedMesh[] {
+  private kitDoors(kit: WallLook['kit'], doorways: ReadonlyArray<{ x: number; y: number; facing: Vec2 }>, k: number): THREE.InstancedMesh[] {
     const frame = kit.door ? this.models.get(kit.door) : undefined;
     if (!frame || !doorways.length) return [];
     const size = modelSize(frame);
@@ -802,15 +698,6 @@ export class SceneRenderer {
       if (flame) spots.push({ x: (i % map.width) + 0.5, y: Math.floor(i / map.width) + 0.5, ...flame });
     }
     return spots;
-  }
-
-  /** The level's water, over its tiles of the water's ground kind and on past its edges with the ground. */
-  private buildWater(level: Level, look: WaterLook, surroundings: Surroundings | null): WaterSurface {
-    const { map } = level;
-    const area = shadeArea(map, surroundings?.margin ?? 0);
-    const isWater = (tx: number, ty: number) =>
-      map.ground[clamp(ty, 0, map.height - 1) * map.width + clamp(tx, 0, map.width - 1)] === look.ground;
-    return new WaterSurface(area, isWater, look, this.lightMap.uniforms);
   }
 
   /** Scenery standing in the dark round a level, grouped by kind and drawn like props of that kind. */
