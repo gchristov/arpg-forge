@@ -31,13 +31,12 @@ export class MachineScans {
 
   draw(alpha: number): void {
     const { state, renderer } = this.game;
-    const { view } = this.game.play;
     const hero = this.look.actor(state.hero.kind);
     let count = 0;
     for (const e of currentLevel(state).enemies) {
       const eye = this.eyeHeights[e.kind];
       const progress = e.memory.scan;
-      if (progress === undefined || e.dead || eye === undefined || view.sight.of(e.id) < 0.5 || count >= POOL) continue;
+      if (progress === undefined || e.dead || eye === undefined || count >= POOL) continue;
       const s = this.scans[count++]!;
       s.fromX = lerp(e.prevX, e.x, alpha);
       s.fromY = lerp(e.prevY, e.y, alpha);

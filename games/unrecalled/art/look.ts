@@ -274,7 +274,7 @@ export const unrecalledLook: GameLook = {
   floorModel: (kind, levelId) => (kind === Ground.Plate ? styleOf(levelId).plate : null),
   prop: (kind) => PROPS[kind] ?? null,
   walls: (levelId) => ({
-    props: [Prop.Wall, Prop.WallLow, Prop.WallLight, Prop.WallAlarm], panel: styleOf(levelId).panel, span: 3, front: { name: 'wall-front', height: 0.3 },
+    props: [Prop.Wall, Prop.WallLow, Prop.WallLight, Prop.WallAlarm], panel: styleOf(levelId).panel, span: 3,
     // Every doorway gets the kit's frame, so the ways in and out are clear.
     kit: { ...KIT_CORNERS[styleOf(levelId).panel]!, door: 'door' },
     // Walls on the camera's side stand full height, cut away round U-7 so they never hide it, though still

@@ -1,14 +1,13 @@
 import type { Vec2 } from '../core/math';
 import { inBounds, tileIndex, type TileMap } from '../world/tile-map';
 
+/** How deep the solid rock behind a back wall must be for it to count as one. */
+const BACK_WALL_DEPTH = 3;
+
 /**
  * One wall panel: centred at `x`, `y` on the edge between wall and floor, `length` tiles long, facing the floor along
- * `facing`. `front` panels are drawn low: drawn full height, walls between the floor and the camera, and walls with
- * floor close behind them, would hide that floor.
+ * `facing`. `front` panels stand between the floor and the camera.
  */
-
-/** How deep the solid rock behind a back wall must be for it to stand full height without hiding floor behind it. */
-const BACK_WALL_DEPTH = 3;
 export interface WallPanel {
   x: number;
   y: number;
@@ -26,56 +25,11 @@ const SIDES: ReadonlyArray<{ wall: Vec2; facing: Vec2 }> = [
 ];
 
 /**
- * Lays wall panels along every edge where a wall tile meets a floor tile. Each straight run of such edges is split
- * into panels of `span` tiles from its start; a shorter piece finishes a run that isn't a whole number of spans.
- */
-export function wallPanels(map: TileMap, isWall: (tx: number, ty: number) => boolean, span: number): WallPanel[] {
-  const wallAt = (tx: number, ty: number) => inBounds(map, tx, ty) && isWall(tx, ty);
-  const isFront = frontTest(map, isWall);
-  const panels: WallPanel[] = [];
-  for (const side of SIDES) {
-    const alongX = side.wall.x === 0;
-    // The edge between a floor tile and its wall on this side, as the line it lies on and its start along that line.
-    const hasEdge = (tx: number, ty: number) =>
-      inBounds(map, tx, ty) && !wallAt(tx, ty) && wallAt(tx + side.wall.x, ty + side.wall.y);
-    const lines = alongX ? map.height : map.width;
-    const length = alongX ? map.width : map.height;
-    for (let line = 0; line < lines; line++) {
-      const across = line + 0.5 + (alongX ? side.wall.y : side.wall.x) * 0.5;
-      const lay = (from: number, to: number, front: boolean) => {
-        for (let at = from; at < to; at += span) {
-          const piece = Math.min(span, to - at);
-          const middle = at + piece / 2;
-          panels.push({ x: alongX ? middle : across, y: alongX ? across : middle, length: piece, facing: side.facing, front });
-        }
-      };
-      let start = -1;
-      let runFront = false;
-      for (let along = 0; along <= length; along++) {
-        const [tx, ty] = alongX ? [along, line] : [line, along];
-        const edge = along < length && hasEdge(tx, ty);
-        const front = edge && isFront(tx + side.wall.x, ty + side.wall.y);
-        if (start >= 0 && (!edge || front !== runFront)) {
-          lay(start, along, runFront);
-          start = -1;
-        }
-        if (edge && start < 0) {
-          start = along;
-          runFront = front;
-        }
-      }
-    }
-  }
-  return panels;
-}
-
-/**
- * Whether a wall tile's faces are drawn low, as a front wall the camera sees over. A wall stands full height when it's
+ * Whether a wall tile is a front wall, one that would hide floor from the camera. A wall is a back wall when it's
  * behind a room or corridor as the camera sees it (above or left of at least two tiles of floor, so a doorway's
  * opening doesn't count) with solid rock deep behind it, like the back walls of a dungeon. Every face of a tile goes
  * the same way, so the sides of a doorway match the wall around it. Walls with floor close behind them, such as thin
- * walls between rooms or walls inside a room, are low on every side, like railings: drawn full height, they would
- * hide that floor.
+ * walls between rooms or walls inside a room, are front walls on every side.
  */
 function frontTest(map: TileMap, isWall: (tx: number, ty: number) => boolean): (tx: number, ty: number) => boolean {
   const solid = (tx: number, ty: number) => !inBounds(map, tx, ty) || isWall(tx, ty);

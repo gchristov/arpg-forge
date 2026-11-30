@@ -29,12 +29,6 @@ describe('tapCommand', () => {
     expect(tapTile(state, 5.9, 5.5)).toEqual({ type: 'attack', enemyId: enemy.id });
   });
 
-  it('ignores enemies the hero can\'t see, and walks there instead', () => {
-    const state = room();
-    const enemy = currentLevel(state).enemies[0]!;
-    expect(tapCommand(state, view, () => 1, 5.5 * PIXELS, 5.5 * PIXELS, (id) => id !== enemy.id)).toEqual({ type: 'walk', x: 5.5, y: 5.5 });
-  });
-
   it('ignores dead enemies and walks there instead', () => {
     const state = room();
     currentLevel(state).enemies[0]!.dead = true;
@@ -80,13 +74,13 @@ describe('tapCommand', () => {
   });
 
   it('walks to the ground a building hides where it\'s tapped, when its game enters buildings only by their entrance', () => {
-    expect(tapCommand(room(), view, () => 1, 11 * PIXELS, 11.5 * PIXELS, undefined, false)).toEqual({ type: 'walk', x: 11, y: 11.5 });
+    expect(tapCommand(room(), view, () => 1, 11 * PIXELS, 11.5 * PIXELS, false)).toEqual({ type: 'walk', x: 11, y: 11.5 });
   });
 
   it('enters a building tapped on the ground round its entrance, and walks anywhere else beside it', () => {
     const state = room();
     currentLevel(state).level.structures.push({ kind: 'shed', name: 'Shed', x: 20, y: 2, width: 3, depth: 2, door: { tx: 21, ty: 3 } });
-    const tap = (x: number, y: number) => tapCommand(state, view, () => 1, x * PIXELS, y * PIXELS, undefined, false);
+    const tap = (x: number, y: number) => tapCommand(state, view, () => 1, x * PIXELS, y * PIXELS, false);
     expect(tap(21.5, 4.8)).toEqual({ type: 'enterStructure', index: 0 });
     expect(tap(22.6, 4.2)).toEqual({ type: 'enterStructure', index: 0 });
     expect(tap(19.6, 2.5)).toEqual({ type: 'walk', x: 19.6, y: 2.5 });
