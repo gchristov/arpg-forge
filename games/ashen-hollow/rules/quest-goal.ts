@@ -1,12 +1,10 @@
 import { dist } from '../../../engine/core/math';
 import type { QuestTrigger } from './content';
 import type { Enemy, GameState } from './state';
-import { reached } from './story-steps';
 
 /**
  * Where the hero should head next on the current level: the townsperson to talk to or the enemy to defeat when
- * they're here (`actorId`), or the thing to use or open, otherwise the doorway that leads towards them, or towards the
- * place to reach; never through a door the story keeps locked. While that
+ * they're here (`actorId`), otherwise the doorway that leads towards them, or towards the place to reach. While that
  * doorway is sealed, the nearest enemy still standing, since they keep it shut.
  */
 export interface QuestGoal {
@@ -49,24 +47,13 @@ function nearestStanding(state: GameState): Enemy | null {
   return nearest;
 }
 
-/**
- * Where on a level the trigger is met: the townsperson or enemy, the thing to use, or the weapon in the hands of the
- * enemy carrying it, on the ground or in the container holding it.
- */
+/** Where on a level the trigger is met: the townsperson to talk to or the enemy to kill. */
 function goalIn(trigger: QuestTrigger, levelId: string, state: GameState): QuestGoal | null {
   const ls = state.levels[levelId]!;
-  const actor = trigger.type === 'talk' || trigger.type === 'reply'
+  const actor = trigger.type === 'talk'
     ? ls.npcs.find((n) => n.kind === trigger.npcKind)
-    : trigger.type === 'kill' ? ls.enemies.find((e) => e.kind === trigger.enemyKind && !e.dead)
-      : trigger.type === 'defeat' ? ls.enemies.find((e) => e.tag === trigger.tag && !e.dead)
-        : trigger.type === 'arm' ? ls.enemies.find((e) => e.carries === trigger.weapon && !e.dead) : undefined;
-  if (actor) return { x: actor.x, y: actor.y, actorId: actor.id };
-  const dropped = trigger.type === 'arm' ? ls.items.find((i) => i.kind === 'weapon' && i.weapon === trigger.weapon) : undefined;
-  if (dropped) return { x: dropped.x, y: dropped.y };
-  const tile = trigger.type === 'use'
-    ? ls.readables.find((r) => r.id === trigger.id)
-    : trigger.type === 'arm' ? ls.containers.find((c) => c.weapon === trigger.weapon && !c.opened) : undefined;
-  return tile ? { x: tile.tx + 0.5, y: tile.ty + 0.5 } : null;
+    : trigger.type === 'kill' ? ls.enemies.find((e) => e.kind === trigger.enemyKind && !e.dead) : undefined;
+  return actor ? { x: actor.x, y: actor.y, actorId: actor.id } : null;
 }
 
 /** Index of the current level's portal that starts the shortest walk through portals to one of `targets`. */
@@ -77,9 +64,8 @@ function firstPortalTowards(state: GameState, targets: Set<string>): number | nu
     const id = queue[i]!;
     const portals = state.levels[id]?.level.portals ?? [];
     for (let p = 0; p < portals.length; p++) {
-      const { to, lockedUntilStep } = portals[p]!;
+      const { to } = portals[p]!;
       if (firstStep.has(to) || !state.levels[to]) continue;
-      if (lockedUntilStep !== undefined && !reached(state, lockedUntilStep)) continue;
       const first = id === state.levelId ? p : firstStep.get(id)!;
       if (targets.has(to)) return first;
       firstStep.set(to, first);

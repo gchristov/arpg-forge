@@ -2,9 +2,7 @@ import type { Vec2 } from '../../../engine/core/math';
 import type { Rng } from '../../../engine/core/rng';
 import type { Level } from './level';
 import type { Behaviours } from './behaviours';
-import type {
-  Camp, CampRespawns, Container, EnemySpawn, EnemyType, HeroRules, NpcPlacement, NpcType, QuestStep, Readable, Watch,
-} from './content';
+import type { Camp, CampRespawns, Container, EnemyType, HeroRules, NpcType, QuestStep } from './content';
 import type { Walker } from './walking';
 
 export interface Actor extends Walker {
@@ -38,36 +36,18 @@ export interface Hero extends Actor {
   swing: Swing;
   /** Whether the current swing has already struck. */
   struck: boolean;
-  /**
-   * The enemy the hero is keeping up an attack on with their weapon's own attack, such as cutting into it, or null:
-   * the hero is drawn channelling.
-   */
-  engagedId: number | null;
-  /** What the weapon's own attack keeps between steps, emptied when the hero stops attacking. */
-  attackMemory: Record<string, number>;
-  /** The weapon in hand, by its id in the hero's rules, or null for bare hands. */
-  weapon: string | null;
-  /** Every weapon the hero carries, by its id, in the order they came; the hero swaps between them. */
-  weapons: string[];
   lastHurtAt: number;
   dead: boolean;
   targetId: number | null;
   repathTimer: number;
   /** Who or what the hero is walking up to, to talk or open once close enough. */
-  interact: { type: 'npc'; npcId: number } | { type: 'container' | 'readable'; index: number } | null;
+  interact: { type: 'npc'; npcId: number } | { type: 'container'; index: number } | null;
   /** Melee upgrades bought so far; each one costs more than the last. */
   meleeUpgrades: number;
-  /**
-   * The move the hero is committed to, by its name in the game's `heroMoves`, on the enemy `targetId` if it was started
-   * on one, with what it keeps between steps; null when they're free to walk and attack.
-   */
-  move: { name: string; targetId: number | null; memory: Record<string, number> } | null;
 }
 
 export interface Npc extends Actor {
   name: string;
-  /** Which of its level's placements put it there. */
-  placement: number;
 }
 
 export type EnemyMode = 'idle' | 'chase' | 'return';
@@ -88,25 +68,13 @@ export interface Enemy extends Actor {
   repathTimer: number;
   dead: boolean;
   deadFor: number;
-  /** Once dead, how many seconds its body stays where it fell before fading away, as a game sets it; 0 fades at once. */
-  remainsFor: number;
   /** What its abilities keep between steps, by name. */
   memory: Record<string, number>;
-  /** Seconds it can't move of its own accord, such as held by a weapon cutting into it; 0 when free. */
-  rootedFor: number;
   /** Seconds it can't move or attack at all, knocked down or stunned; 0 when up. */
   stunnedFor: number;
   /** How fast it's sliding from a knock-back, in tiles a second. */
   slideX: number;
   slideY: number;
-  /** How much tougher than its kind it is, from where it stands; see `enemy-strength.ts`. */
-  strength: number;
-  /** Names this one enemy, for a quest step reached by defeating it. */
-  tag?: string;
-  /** Hunts the hero down wherever it is on the level and never gives up the chase, once a game sets it to. */
-  hunting?: boolean;
-  /** A weapon of the hero's it drops when defeated. */
-  carries?: string;
 }
 
 export interface Projectile {
@@ -135,10 +103,8 @@ export interface Telegraph {
 
 /** Gold or a healing item on the ground. Height and fall speed are in tiles. */
 export interface GroundItem {
-  kind: 'gold' | 'healingItem' | 'weapon';
+  kind: 'gold' | 'healingItem';
   amount: number;
-  /** For a weapon, which of the hero's it is. */
-  weapon?: string;
   x: number;
   y: number;
   z: number;
@@ -152,21 +118,12 @@ export interface ContainerState extends Container {
 export interface LevelState {
   level: Level;
   enemies: Enemy[];
-  /** The townspeople here at the story's current step, from `npcPlacements`. */
   npcs: Npc[];
-  npcPlacements: NpcPlacement[];
   items: GroundItem[];
   containers: ContainerState[];
-  /** What there is to read or use here at the story's current step, from `readablePlacements`. */
-  readables: Readable[];
-  readablePlacements: Readable[];
-  /** Enemies the story hasn't brought in yet, each turning up once the quest reaches its `fromStep`. */
-  storySpawns: EnemySpawn[];
   camps: Camp[];
   campRespawns?: CampRespawns;
   campTimer: number;
-  /** The strength of enemies that turn up here later, such as a boss's summons or a camp refilling. */
-  enemyStrength: number;
 }
 
 /** Walking through a portal: the screen fades, then the hero arrives on the other side. */
@@ -191,20 +148,10 @@ export interface GameState {
     npcRadius: number;
     npcs: Record<string, NpcType>;
     quest: QuestStep[];
-    enemyGrowthPerHeroLevel?: number;
-    watch: Watch[];
   };
   behaviours: Behaviours;
-  /** What the game keeps of its own, as plain data, such as which floors' alarms are sounding: its content's `newGame`. */
-  game: unknown;
   /** Index of the current quest step. */
   quest: number;
-  /** The story's flags that are set, by name: what the story remembers that isn't a step, such as "has gone down". */
-  flags: Record<string, true>;
-  /** The watched things the hero is within reach of, as `level:id:within`, so each approach is told once. */
-  near: string[];
-  /** The locked doorway the hero is standing in, as `level:tx:ty`, so walking into it is told once. */
-  inLockedDoor: string | null;
   levels: Record<string, LevelState>;
   levelId: string;
   startLevelId: string;
@@ -229,19 +176,10 @@ export type Command =
   | { type: 'attackNearest' }
   | { type: 'useSkill'; slot: number }
   | { type: 'heal' }
-  /** Takes the next weapon the hero carries in hand. */
-  | { type: 'swapWeapon' }
-  /** Starts one of the game's hero moves by name, on an enemy if it's given. */
-  | { type: 'move'; name: string; enemyId?: number }
   | { type: 'respawn' }
   | { type: 'talk'; npcId: number }
   | { type: 'open'; index: number }
-  | { type: 'read'; index: number }
-  | { type: 'useService'; npcId: number; service: number }
-  /** The player chose a reply, by its id, in a conversation with this NPC. */
-  | { type: 'reply'; npcId: number; id: string }
-  /** Sets or clears one of the story's flags. */
-  | { type: 'setFlag'; flag: string; on: boolean };
+  | { type: 'useService'; npcId: number; service: number };
 
 export interface StepInput {
   commands: Command[];
@@ -260,20 +198,9 @@ export type SimEvent =
   | { type: 'EnemyDamaged'; enemyId: number; amount: number; crit: boolean; x: number; y: number }
   | { type: 'EnemyKilled'; enemyId: number; kind: string; x: number; y: number; boss: boolean }
   | { type: 'EnemyAlerted'; enemyId: number; boss: boolean }
-  /** Something a game's extensions report, by name, for its story, sounds and labels, such as an alarm sounding. */
-  | { type: 'Signal'; name: string; x: number; y: number; enemyId?: number }
   /** The last enemy on the level fell. */
   | { type: 'LevelCleared'; levelId: string }
   | { type: 'PortalSealed'; x: number; y: number }
-  /** The hero stepped onto a door the story hasn't opened yet. */
-  /** The hero walked into a doorway the story keeps locked; told once each time. */
-  | { type: 'PortalLocked'; to: string; x: number; y: number }
-  /** The hero came within `within` tiles of a watched thing to read or use. */
-  | { type: 'Approached'; id: string; within: number }
-  /** A weapon came into the hero's hand, bought or found. */
-  | { type: 'Armed'; weapon: string; x: number; y: number }
-  /** The hero swapped to another weapon they carry. */
-  | { type: 'WeaponSwapped'; weapon: string; x: number; y: number }
   | { type: 'EnemyGaveUp'; enemyId: number; boss: boolean }
   | { type: 'HeroHurt'; amount: number; x: number; y: number }
   | { type: 'HeroDied' }
@@ -291,6 +218,5 @@ export type SimEvent =
   | { type: 'Talked'; npcId: number; kind: string; name: string; questBefore: number }
   | { type: 'ServiceUsed'; npcId: number; service: number; x: number; y: number }
   | { type: 'ContainerOpened'; index: number; x: number; y: number }
-  | { type: 'Read'; id: string; x: number; y: number }
-  | { type: 'PickedUp'; kind: GroundItem['kind']; amount: number; x: number; y: number; weapon?: string }
+  | { type: 'PickedUp'; kind: GroundItem['kind']; amount: number; x: number; y: number }
   | { type: 'QuestAdvanced'; step: number };

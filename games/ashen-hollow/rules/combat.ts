@@ -2,14 +2,9 @@ import { dist } from '../../../engine/core/math';
 import { chance, int } from '../../../engine/core/rng';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 import { isSolidAt } from '../../../engine/world/tile-map';
-import { regrowEnemies } from './enemy-strength';
-import { hurtWithAbilities } from './abilities';
-import { brainOf } from './enemy-brain';
-import { heroUnharmed } from './hero-moves';
 import { advanceQuest } from './interaction';
 import { knockBack } from './knockback';
-import { dropEnemyLoot, dropItem } from './loot';
-import { meleeOf } from './weapons';
+import { dropEnemyLoot } from './loot';
 import type { BurstDamage } from './content';
 import { currentLevel, type Enemy, type GameState, type SimEvent } from './state';
 
@@ -51,19 +46,9 @@ export function damageEnemy(
 ): void {
   if (e.dead) return;
   events.push({ type: 'EnemyDamaged', enemyId: e.id, amount, crit, x: e.x, y: e.y });
-  hurtEnemy(state, e, amount, kx, ky, knockback, events);
-}
-
-/** Takes `amount` off an enemy without reporting it, for damage the caller reports its own way. */
-export function hurtEnemy(state: GameState, e: Enemy, amount: number, kx: number, ky: number, knockback: number, events: SimEvent[]): void {
-  if (e.dead) return;
   e.hp -= amount;
   if (e.mode === 'idle' || e.mode === 'return') e.mode = 'chase';
   const type = state.rules.enemies[e.kind]!;
-  const level = currentLevel(state);
-  const { brain, settings } = brainOf(state, type);
-  brain.hurt?.({ state, level, enemy: e, type, events, settings, memory: e.memory });
-  hurtWithAbilities(state, level, e, type, events);
   if (!type.boss && knockback > 0) knockBack(e, kx, ky, knockback);
   if (e.hp <= 0) killEnemy(state, e, events);
 }
@@ -77,9 +62,7 @@ function killEnemy(state: GameState, e: Enemy, events: SimEvent[]): void {
   gainXp(state, type.xp, events);
   dropEnemyLoot(state, e.kind, e.x, e.y);
   events.push({ type: 'EnemyKilled', enemyId: e.id, kind: e.kind, x: e.x, y: e.y, boss: Boolean(type.boss) });
-  if (e.carries) dropItem(state, currentLevel(state), e.x, e.y, 'weapon', 1, e.carries);
   advanceQuest(state, { type: 'kill', enemyKind: e.kind }, events);
-  if (e.tag) advanceQuest(state, { type: 'defeat', tag: e.tag }, events);
   if (currentLevel(state).enemies.every((other) => other.dead)) events.push({ type: 'LevelCleared', levelId: state.levelId });
 }
 
@@ -97,13 +80,20 @@ export function gainXp(state: GameState, amount: number, events: SimEvent[]): vo
     hero.hp = hero.maxHp;
     hero.resource = hero.maxResource;
     events.push({ type: 'LevelUp', level: hero.level });
-    regrowEnemies(state);
+    roundEnemyHealth(state);
+  }
+}
+
+/** Every enemy still standing, on every level, has its health rounded to whole points, and at least 1. */
+function roundEnemyHealth(state: GameState): void {
+  for (const ls of Object.values(state.levels)) {
+    for (const e of ls.enemies) if (!e.dead) e.hp = Math.max(1, Math.round(e.hp));
   }
 }
 
 export function hurtHero(state: GameState, amount: number, events: SimEvent[]): void {
   const { hero } = state;
-  if (hero.dead || heroUnharmed(state)) return;
+  if (hero.dead) return;
   const damage = Math.max(1, Math.round(amount));
   hero.hp -= damage;
   hero.lastHurtAt = state.time;
@@ -152,7 +142,7 @@ export function updateProjectiles(state: GameState, dt: number, events: SimEvent
         if (!e.dead && dist(p.x, p.y, e.x, e.y) < PROJECTILE_HIT_RADIUS + e.r) hit = true;
       }
       const skill = state.rules.hero.skills[p.slot];
-      if (hit && skill?.type === 'projectile') burst(state, skill, p.x, p.y, meleeOf(state).knockback, events);
+      if (hit && skill?.type === 'projectile') burst(state, skill, p.x, p.y, state.rules.hero.melee.knockback, events);
     } else if (!hero.dead && dist(p.x, p.y, hero.x, hero.y) < PROJECTILE_HIT_RADIUS) {
       hurtHero(state, p.damage, events);
       hit = true;

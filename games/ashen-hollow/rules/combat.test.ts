@@ -106,14 +106,6 @@ describe('area skill', () => {
   });
 });
 
-describe('starting weapon', () => {
-  it('puts the weapon in the hero\'s hand from the start', () => {
-    expect(arena(OPEN_ROOM, { x: 5.5, y: 5.5 }).hero.weapon).toBeNull();
-    const hero = { ...TEST_HERO, startingWeapon: 'stick', weapons: { stick: { reach: 2 } } };
-    expect(arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [], 1, hero).hero.weapon).toBe('stick');
-  });
-});
-
 describe('projectile skill', () => {
   it('costs resource, flies, explodes and hurts every enemy in the radius', () => {
     const state = arena(OPEN_ROOM, { x: 3.5, y: 5.5 }, [
@@ -227,16 +219,5 @@ describe('death and respawn', () => {
     expect(state.levelId).toBe('home');
     expect(brute.mode).toBe('return');
     expect(brute.hp).toBe(brute.maxHp);
-  });
-
-  it('gets back up at the start of the level it fell in, for games that ask', () => {
-    const state = arena(OPEN_ROOM, { x: 3.5, y: 5.5 }, [{ kind: 'brute', x: 7.5, y: 5.5 }]);
-    state.rules = { ...state.rules, hero: { ...state.rules.hero, respawnAt: 'sameLevel' } };
-    state.hero.hp = 1;
-    run(state, 6);
-    expect(state.hero.dead).toBe(true);
-    run(state, 1 / 60, [{ type: 'respawn' }]);
-    expect(state.levelId).toBe('testRoom');
-    expect(state.hero).toMatchObject({ dead: false, x: 3.5, y: 5.5 });
   });
 });

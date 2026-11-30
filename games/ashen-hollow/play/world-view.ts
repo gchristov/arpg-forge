@@ -5,7 +5,6 @@ import type { GroundCircleView } from '../../../engine/render/effects';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { questGoal, type QuestGoal } from '../rules/quest-goal';
 import { currentLevel, type Actor, type GameState, type SimEvent } from '../rules/state';
-import { meleeOf } from '../rules/weapons';
 import { inBounds, tileIndex } from '../../../engine/world/tile-map';
 import type { ScreenFade } from '../../../engine/ui/fade';
 import type { Project, WorldLabels } from '../../../engine/ui/world-labels';
@@ -35,10 +34,7 @@ const SPRAY_HEIGHT = 0.45;
 const SMOKE_SECONDS = 1.6;
 /** Townspeople's names show within this many tiles of the hero. */
 const NAME_RANGE = 5;
-/** Over a weapon lying on the ground: its "!" and its name, in tiles above the ground. */
-const WEAPON_MARK_HEIGHT = 0.9;
-const WEAPON_NAME_HEIGHT = 0.45;
-/** A quiet "!" marks everything the hero can tap within this many tiles: townspeople, unopened containers, things to read. */
+/** A quiet "!" marks everything the hero can tap within this many tiles: townspeople and unopened containers. */
 const TAPPABLE_RANGE = 7;
 /** How far over a prop's top its "!" floats, in tiles. */
 const MARK_ABOVE = 0.6;
@@ -47,12 +43,6 @@ const MARK_ABOVE = 0.6;
  * than for someone to talk to or fight, who is plain to see by then.
  */
 const GOAL_NEAR = { doorway: 1.5, actor: 4 };
-
-/** The marks a game has set on the hero's level, by name, which its lights and mood wait for, such as an alarm. */
-export type LevelMarks = (state: GameState) => Readonly<Record<string, unknown>>;
-
-const NO_MARKS: Readonly<Record<string, unknown>> = {};
-export const noMarks: LevelMarks = () => NO_MARKS;
 
 /**
  * Draws the game state each frame and shows the rules' events in the world: actors and their animations, health
@@ -86,7 +76,6 @@ export class WorldView {
     private readonly labels: WorldLabels,
     private readonly fade: ScreenFade,
     private readonly project: Project,
-    private readonly marksOf: LevelMarks,
   ) {
     const { guide } = look.play;
     const { arrow } = look.effects;
@@ -131,7 +120,7 @@ export class WorldView {
           this.fade.fromBlack();
           break;
         case 'Swung':
-          if (e.actorId === state.hero.id) renderer.playActor(String(e.actorId), 'attack', meleeOf(state).swingSeconds * 1.6);
+          if (e.actorId === state.hero.id) renderer.playActor(String(e.actorId), 'attack', state.rules.hero.melee.swingSeconds * 1.6);
           break;
         case 'SkillUsed':
           renderer.playActor(String(state.hero.id), 'cast', 0.45);
@@ -205,7 +194,7 @@ export class WorldView {
     this.sight.update(state, frameSeconds, sightRange === undefined ? null : this.exploration);
     for (const e of ls.enemies) {
       const seen = this.sight.of(e.id);
-      this.drawActor(e, alpha, seen * (e.dead ? Math.max(0, 1 - Math.max(0, e.deadFor - e.remainsFor)) : 1));
+      this.drawActor(e, alpha, seen * (e.dead ? Math.max(0, 1 - e.deadFor) : 1));
       const scale = this.scaleOf(e.kind);
       if (seen > 0.5 && !e.dead && !state.rules.enemies[e.kind]?.boss && (e.hp < e.maxHp || e.id === state.hero.targetId)) {
         const x = lerp(e.prevX, e.x, alpha);
@@ -227,7 +216,6 @@ export class WorldView {
         renderer.glow(lerp(e.prevX, e.x, alpha), lerp(e.prevY, e.y, alpha), 2.2, look.play.bossLight, 0.6 * this.sight.of(e.id));
       }
     }
-    renderer.showLevelMarks(this.marksOf(state));
     if (look.play.lightning !== undefined) this.crackleProjectiles(alpha, look.play.lightning);
     renderer.effects.showProjectiles(state.projectiles, alpha);
     renderer.effects.showGroundCircles(this.warningCircles());
@@ -237,8 +225,8 @@ export class WorldView {
 
   /**
    * Guidance to the quest's next goal: the arrow by the hero along the way there, and a bright, bobbing "!" over the
-   * townsperson, container or thing to use it names. A quieter "!" over everything else nearby the hero can tap, and the
-   * names of townspeople nearby.
+   * townsperson it names. A quieter "!" over everything else nearby the hero can tap, and the names of townspeople
+   * nearby.
    */
   private showGuide(alpha: number, frameSeconds: number): void {
     const { state, labels, renderer, look, guideColours: colours } = this;
@@ -269,15 +257,8 @@ export class WorldView {
       mark(x, y, height + 0.8, n.id === goal?.actorId);
       if (Math.hypot(x - hx, y - hy) < NAME_RANGE) labels.tag(this.project, x, y, height + 0.3, n.name, colours.name, 13);
     }
-    const isGoalTile = (tx: number, ty: number) => goal?.actorId === undefined && goal?.x === tx + 0.5 && goal?.y === ty + 0.5;
     const propTop = (tx: number, ty: number) => (look.prop(ls.level.map.prop[tileIndex(ls.level.map, tx, ty)]!, state.levelId)?.height ?? 0.5) + MARK_ABOVE;
-    for (const c of ls.containers) if (!c.opened) mark(c.tx + 0.5, c.ty + 0.5, propTop(c.tx, c.ty), isGoalTile(c.tx, c.ty));
-    for (const r of ls.readables) mark(r.tx + 0.5, r.ty + 0.5, propTop(r.tx, r.ty), isGoalTile(r.tx, r.ty));
-    for (const item of ls.items) {
-      if (item.kind !== 'weapon') continue;
-      mark(item.x, item.y, WEAPON_MARK_HEIGHT, goal?.actorId === undefined && goal?.x === item.x && goal?.y === item.y);
-      labels.tag(this.project, item.x, item.y, WEAPON_NAME_HEIGHT, look.play.weaponName?.(item.weapon!) ?? item.weapon!, colours.name, 13);
-    }
+    for (const c of ls.containers) if (!c.opened) mark(c.tx + 0.5, c.ty + 0.5, propTop(c.tx, c.ty), false);
     labels.endTags();
     const enemy = goal?.actorId === undefined ? undefined : ls.enemies.find((e) => e.id === goal.actorId);
     if (enemy) {
@@ -328,8 +309,6 @@ export class WorldView {
       String(actor.id), actor.kind, x, y, actor.facingX, actor.facingY,
       {
         moving: actor.moving, dead: Boolean(actor.dead), flash: (this.flashes.get(actor.id) ?? 0) > 0 ? 1 : 0, fade, speed,
-        channelling: actor === this.state.hero && this.state.hero.engagedId !== null,
-        holding: actor === this.state.hero ? this.state.hero.weapon : null,
       },
     );
     const light = this.look.actor(actor.kind).light;

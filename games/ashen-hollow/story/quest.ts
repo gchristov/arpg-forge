@@ -1,5 +1,4 @@
 import type { QuestStep } from '../rules/content';
-import { stepNumbers } from '../rules/story-steps';
 
 /** The quest line: what the HUD says at each step, and what moves the quest to it. */
 export const QUEST = [
@@ -9,8 +8,5 @@ export const QUEST = [
   { id: 'bossDefeated', text: 'The Bone Lord is dead. Hunt what’s left in the wilds.', reachedBy: { type: 'kill', enemyKind: 'boss' } },
 ] as const satisfies ReadonlyArray<QuestStep & { text: string }>;
 
-/** Each step's place in the quest line, by name, for the code that compares steps. */
-export const STEP = stepNumbers(QUEST);
-
 /** The name of a quest step. */
-export type StepId = keyof typeof STEP;
+export type StepId = (typeof QUEST)[number]['id'];

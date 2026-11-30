@@ -36,18 +36,6 @@ describe('checkContent', () => {
     expect(checkContent(rooms())).toEqual([]);
   });
 
-  it('finds enemies with no strength, and enemies that weaken as the hero levels up', () => {
-    const c = rooms();
-    home(c).enemyStrength = 0;
-    c.levels[1]!.camps.push({ tx: 1, ty: 1, kind: 'brute', strength: -1 });
-    c.enemyGrowthPerHeroLevel = -0.1;
-    expect(checkContent(c)).toEqual([
-      'home: enemies there have a strength that isn\'t above 0',
-      'cellar: enemies there have a strength that isn\'t above 0',
-      'enemies weaken as the hero levels up',
-    ]);
-  });
-
   it('finds a missing start level and a portal to nowhere', () => {
     const c = rooms();
     c.startLevel = 'attic';
@@ -65,22 +53,6 @@ describe('checkContent', () => {
     expect(checkContent(c)).toContain(`no portal leads to level "cellar"`);
   });
 
-  it('lets a practice level go without a portal, since it\'s reached by its address', () => {
-    const c = rooms();
-    c.levels[1]!.level.portals = [];
-    home(c).level.portals = [];
-    c.levels[1]!.practice = true;
-    expect(checkContent(c).filter((p) => p.includes('no portal leads'))).toEqual([]);
-  });
-
-  it('lets a level go without a portal when a quest step takes the hero there', () => {
-    const c = rooms();
-    c.levels[1]!.level.portals = [];
-    home(c).level.portals = [];
-    c.quest = [{}, { takesHeroTo: { levelId: 'cellar', x: 1.5, y: 1.5 } }];
-    expect(checkContent(c).filter((p) => p.includes('no portal leads'))).toEqual([]);
-  });
-
   it('finds spawns inside walls, out of reach or of unknown kinds', () => {
     const c = rooms();
     home(c).spawns.push({ kind: 'brute', x: 4.5, y: 1.5 }, { kind: 'brute', x: 5.5, y: 1.5 }, { kind: 'dragon', x: 2.5, y: 1.5 });
@@ -91,16 +63,14 @@ describe('checkContent', () => {
     ]);
   });
 
-  it('finds NPCs of unknown kinds, and chests and notices that can\'t be used because the tile in front is out of reach', () => {
+  it('finds NPCs of unknown kinds, and chests that can\'t be opened because the tile in front is out of reach', () => {
     const c = rooms();
     home(c).npcs.push({ kind: 'ghost', name: 'Ghost', x: 2.5, y: 0.5 });
     home(c).containers = [{ tx: 6, ty: 0, gold: 1, healingItems: 0 }, { tx: 2, ty: 3, gold: 1, healingItems: 0 }, { tx: 2, ty: 1, gold: 1, healingItems: 0 }];
-    home(c).readables = [{ tx: 5, ty: 2, id: 'notice' }, { tx: 1, ty: 1, id: 'sign' }];
     expect(checkContent(c)).toEqual([
       'home: NPC "Ghost" has unknown kind "ghost"',
       `home: a container at (6, 0) can't be opened: the tile in front of it can't be reached from the start`,
       `home: a container at (2, 3) can't be opened: the tile in front of it can't be reached from the start`,
-      `home: "notice" at (5, 2) can't be read: the tile in front of it can't be reached from the start`,
     ]);
   });
 
@@ -111,64 +81,6 @@ describe('checkContent', () => {
     home(c).level.map.solid.fill(1);
     expect(checkContent(c)).toEqual(expect.arrayContaining([
       `home: the brute camp at (4, 1) has no open ground around it that can be reached from the start`,
-    ]));
-  });
-
-  it('finds an enemy kind with a brain no game has made available, or more than one brain', () => {
-    const c = rooms();
-    c.brains = { calm: { update: () => {} } };
-    c.enemies = { ...c.enemies, brute: { ...c.enemies.brute!, brain: { dreamy: {} } }, shooter: { ...c.enemies.shooter!, brain: { calm: {}, dreamy: {} } } };
-    expect(checkContent(c)).toEqual(expect.arrayContaining([
-      'enemy "brute" has unknown brain "dreamy"',
-      'enemy "shooter" has more than one brain',
-    ]));
-  });
-
-  it('finds a weapon with an attack no game has made available, or more than one attack', () => {
-    const c = rooms();
-    c.weaponAttacks = { press: { act: () => {} } };
-    c.hero = { ...c.hero, weapons: { saw: { attack: { cut: {} } }, vice: { attack: { press: {}, grip: {} } } } };
-    expect(checkContent(c)).toEqual(expect.arrayContaining([
-      'weapon "saw" has unknown attack "cut"',
-      'weapon "vice" has more than one attack of its own',
-    ]));
-  });
-
-  it('finds an enemy carrying a weapon the hero can\'t hold, and counts one it can as a way to get it', () => {
-    const c = rooms();
-    c.hero = { ...c.hero, weapons: { saw: { knockback: 0 } } };
-    c.levels[1]!.spawns.push({ kind: 'brute', x: 2.5, y: 1.5, carries: 'axe' }, { kind: 'brute', x: 2.5, y: 0.5, carries: 'saw' });
-    c.quest = [{}, { reachedBy: { type: 'arm', weapon: 'saw' } }];
-    expect(checkContent(c)).toEqual(['cellar: a "brute" carries unknown weapon "axe"']);
-  });
-
-  it('finds quest steps named twice, and people, things, enemies and skills naming a step that doesn\'t exist', () => {
-    const c = rooms();
-    c.quest = [{}, { id: 'asked', reachedBy: { type: 'enter', levelId: 'cellar' } }, { id: 'asked' }];
-    home(c).npcs.push({ kind: 'elder', name: 'Elder', x: 2.5, y: 2.5, fromStep: 'freed' });
-    home(c).readables = [{ tx: 1, ty: 1, id: 'sign', untilStep: 'gone' }];
-    home(c).spawns.push({ kind: 'brute', x: 2.5, y: 1.5, fromStep: 'later' });
-    c.hero = { ...c.hero, skills: c.hero.skills.map((s) => ({ ...s, fromStep: 'charged' })) };
-    expect(checkContent(c)).toEqual(expect.arrayContaining([
-      'two quest steps share a name',
-      'home: Elder names quest step "freed", which doesn\'t exist',
-      'home: "sign" names quest step "gone", which doesn\'t exist',
-      'home: a "brute" names quest step "later", which doesn\'t exist',
-    ]));
-    expect(checkContent(c)).toContain(`skill "${c.hero.skills[0]!.id}" names quest step "charged", which doesn't exist`);
-  });
-
-  it('finds a container holding an unknown weapon, a door waiting for a step that doesn\'t exist, and quest steps nothing gives', () => {
-    const c = rooms();
-    c.hero = { ...c.hero, weapons: { saw: { knockback: 0 } } };
-    c.levels[1]!.containers = [{ tx: 1, ty: 1, gold: 0, healingItems: 0, weapon: 'axe' }];
-    home(c).level.portals[0]!.lockedUntilStep = 'opened';
-    c.quest = [{}, { id: 'leverPulled', reachedBy: { type: 'use', id: 'lever' } }, { reachedBy: { type: 'arm', weapon: 'saw' } }];
-    expect(checkContent(c)).toEqual(expect.arrayContaining([
-      'cellar: a container holds unknown weapon "axe"',
-      'home: the portal to "cellar" names quest step "opened", which doesn\'t exist',
-      'quest step "leverPulled" needs using "lever", which isn\'t in any level',
-      'quest step 2 needs the "saw" in hand, which nothing gives',
     ]));
   });
 
@@ -183,23 +95,16 @@ describe('checkContent', () => {
     ]));
   });
 
-  it('finds a quest step doing a step action the game doesn\'t have', () => {
-    const c = rooms();
-    c.stepActions = { ring: () => {} };
-    c.quest = [{}, { id: 'rung', reachedBy: { type: 'enter', levelId: c.levels[0]!.level.id }, does: ['ring', 'sing'] }];
-    expect(checkContent(c)).toContain('quest step "rung" does "sing", which the game has no step action for');
-  });
-
   it('finds quest steps nothing can reach', () => {
     const c = rooms();
     c.quest = [
       {}, { reachedBy: { type: 'talk', npcKind: 'elder' } }, { reachedBy: { type: 'kill', enemyKind: 'lord' } },
-      { reachedBy: { type: 'defeat', tag: 'bandit' } },
+      { reachedBy: { type: 'enter', levelId: 'attic' } },
     ];
     expect(checkContent(c)).toEqual([
       `quest step 1 needs talking to "elder", who isn't in any level`,
       `quest step 2 needs killing a "lord", which never appears`,
-      `quest step 3 needs defeating "bandit", which never appears`,
+      `quest step 3 needs entering "attic", which doesn't exist`,
     ]);
   });
 });

@@ -2,9 +2,8 @@ import type { QuestStep } from './content';
 import type { GameState } from './state';
 
 /**
- * When something in a game's story applies, by the quest's named steps, the story's flags and what the hero holds.
- * Every field given must hold; none given always holds. `Step` narrows the step names to a game's own, so a misspelt
- * one is a type error.
+ * When something in the story applies, by the quest's named steps. Every field given must hold; none given always
+ * holds. `Step` narrows the step names to the game's own, so a misspelt one is a type error.
  */
 export interface When<Step extends string = string> {
   /** At or after this step. */
@@ -13,10 +12,6 @@ export interface When<Step extends string = string> {
   until?: Step;
   /** Exactly at this step. */
   at?: Step;
-  /** This story flag is set. */
-  flag?: string;
-  /** This weapon in hand, or null for bare hands. */
-  holding?: string | null;
   not?: When<Step>;
 }
 
@@ -46,15 +41,5 @@ export function holds(state: GameState, when: When, quest = state.quest): boolea
   if (when.from !== undefined && quest < stepIndex(steps, when.from)) return false;
   if (when.until !== undefined && quest >= stepIndex(steps, when.until)) return false;
   if (when.at !== undefined && quest !== stepIndex(steps, when.at)) return false;
-  if (when.flag !== undefined && !state.flags[when.flag]) return false;
-  if (when.holding !== undefined && state.hero.weapon !== when.holding) return false;
   return !when.not || !holds(state, when.not, quest);
-}
-
-/**
- * Each named step's place in the quest line, by its name, for code that still compares steps by number. Inserting a
- * step moves the numbers, never the names.
- */
-export function stepNumbers<const T extends readonly { id?: string }[]>(steps: T): { [K in NonNullable<T[number]['id']>]: number } {
-  return Object.fromEntries(steps.flatMap((s, i) => (s.id ? [[s.id, i]] : []))) as { [K in NonNullable<T[number]['id']>]: number };
 }

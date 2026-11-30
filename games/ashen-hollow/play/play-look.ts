@@ -33,8 +33,6 @@ export interface PlayLook {
   smoke: number;
   explosion: BurstLook;
   slam: BurstLook;
-  /** What a weapon lying on the ground is called, shown over it; its id if not given. */
-  weaponName?(weapon: string): string;
 }
 
 /** The game's look: the engine's, and what its play draws. */
