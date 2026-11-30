@@ -23,17 +23,24 @@ describe('playDistances', () => {
 });
 
 describe('shadeAt', () => {
+  const OUTDOOR = { lit: 1.5, fade: 10 };
+
   it('lights the playable world fully and fades into darkness away from it, never brighter further out', () => {
-    expect(shadeAt(0)).toBe(1);
-    expect(shadeAt(1.5)).toBe(1);
-    expect(shadeAt(5)).toBeGreaterThan(0.3);
-    expect(shadeAt(5)).toBeLessThan(1);
-    expect(shadeAt(20)).toBe(0);
-    for (let d = 0; d < 15; d += 0.5) expect(shadeAt(d + 0.5)).toBeLessThanOrEqual(shadeAt(d));
+    expect(shadeAt(0, OUTDOOR)).toBe(1);
+    expect(shadeAt(1.5, OUTDOOR)).toBe(1);
+    expect(shadeAt(5, OUTDOOR)).toBeGreaterThan(0.3);
+    expect(shadeAt(5, OUTDOOR)).toBeLessThan(1);
+    expect(shadeAt(20, OUTDOOR)).toBe(0);
+    for (let d = 0; d < 15; d += 0.5) expect(shadeAt(d + 0.5, OUTDOOR)).toBeLessThanOrEqual(shadeAt(d, OUTDOOR));
   });
 
   it('fades over fewer tiles when told to, as indoors', () => {
-    expect(shadeAt(4, 4)).toBeLessThan(shadeAt(4));
-    expect(shadeAt(6, 4)).toBe(0);
+    expect(shadeAt(4, { lit: 1.5, fade: 4 })).toBeLessThan(shadeAt(4, OUTDOOR));
+    expect(shadeAt(6, { lit: 1.5, fade: 4 })).toBe(0);
+  });
+
+  it('lights fully as far out as told', () => {
+    expect(shadeAt(2.5, { lit: 3, fade: 10 })).toBe(1);
+    expect(shadeAt(2.5, OUTDOOR)).toBeLessThan(1);
   });
 });

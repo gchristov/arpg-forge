@@ -54,7 +54,7 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   private readonly buildingsEnterOnTap = false;
 
   constructor(private readonly stage: Stage<Command>, content: GameContent) {
-    const fade = new ScreenFade(document.body, FADE_SECONDS);
+    const fade = new ScreenFade(document.body, FADE_SECONDS, '#000');
     const { params } = stage;
     const jumpTo = location.hash.slice(1);
     const startLevel = content.levels.some((l) => l.level.id === jumpTo) ? jumpTo : content.startLevel;

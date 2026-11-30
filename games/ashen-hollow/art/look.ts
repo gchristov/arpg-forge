@@ -10,26 +10,29 @@ import { Ground, Prop } from '../content/tiles';
 const colour = new THREE.Color();
 const hsl = (h: number, s: number, l: number): number => colour.setHSL(h / 360, s / 100, l / 100).getHex();
 
+/** The hero's lantern: a warm white light carried at head height, its fall-off ending a little past what it lights. */
+const LANTERN = { colour: 0xfff1dd, height: 1.2, intensity: 1.4, reach: 1.6 };
+
 const MOODS: Record<string, Mood> = {
   town: {
     background: 0x050407, ambient: 0x3a4a78, ambientIntensity: 0.9,
-    moon: { colour: 0x8fa6e0, intensity: 0.9 }, viewerLightRadius: 5.4,
+    moon: { colour: 0x8fa6e0, intensity: 0.9, direction: [-8, 18, 4] }, viewerLightRadius: 5.4, viewerLight: LANTERN,
     fill: { sky: 0x9ab0e8, ground: 0x2a2418, intensity: 0.9 },
   },
   tavern: {
-    background: 0x050407, ambient: 0x6a4a32, ambientIntensity: 0.55, viewerLightRadius: 4.5,
+    background: 0x050407, ambient: 0x6a4a32, ambientIntensity: 0.55, viewerLightRadius: 4.5, viewerLight: LANTERN,
     fill: { sky: 0xffd2a0, ground: 0x302010, intensity: 0.7 },
   },
   smithy: {
-    background: 0x050407, ambient: 0x5a4636, ambientIntensity: 0.5, viewerLightRadius: 4.5,
+    background: 0x050407, ambient: 0x5a4636, ambientIntensity: 0.5, viewerLightRadius: 4.5, viewerLight: LANTERN,
     fill: { sky: 0xffd2a0, ground: 0x302010, intensity: 0.6 },
   },
   cottage: {
-    background: 0x050407, ambient: 0x4a3a30, ambientIntensity: 0.38, viewerLightRadius: 4.5,
+    background: 0x050407, ambient: 0x4a3a30, ambientIntensity: 0.38, viewerLightRadius: 4.5, viewerLight: LANTERN,
     fill: { sky: 0xffd2a0, ground: 0x302010, intensity: 0.5 },
   },
   crypt: {
-    background: 0x030206, ambient: 0x2a2040, ambientIntensity: 0.2, viewerLightRadius: 4.4,
+    background: 0x030206, ambient: 0x2a2040, ambientIntensity: 0.2, viewerLightRadius: 4.4, viewerLight: LANTERN,
     fill: { sky: 0xb8a0ff, ground: 0x100818, intensity: 0.5 },
   },
 };
@@ -72,11 +75,13 @@ const wallLook = (levelId: string, heightPx: number, emissive = 0): PropLook => 
 const structure = (wall: number, roof: number, wallPx: number, roofPx: number): StructureLook => ({
   wall, roof, wallHeight: wallPx / PIXELS_PER_TILE_OF_HEIGHT, roofHeight: roofPx / PIXELS_PER_TILE_OF_HEIGHT,
 });
+/** The building models' eaves and steps stand out past their walls, so each is fitted a little wider than its lot. */
+const MODEL_MARGIN = 0.4;
 const STRUCTURES: Record<string, StructureLook> = {
-  tavern: { ...structure(0xa8916c, 0x7b3527, 46, 34), model: { name: 'tavern', rotation: 0 } },
-  smithy: { ...structure(0x77736d, 0x46505e, 40, 28), model: { name: 'smithy', rotation: 0 } },
-  cottage: { ...structure(0xb39e78, 0x8a7340, 36, 30), model: { name: 'cottage', rotation: 0 } },
-  crypt: { ...structure(0x5d5c66, 0x2e2c36, 44, 18), model: { name: 'crypt', rotation: 0 } },
+  tavern: { ...structure(0xa8916c, 0x7b3527, 46, 34), model: { name: 'tavern', rotation: 0, margin: MODEL_MARGIN } },
+  smithy: { ...structure(0x77736d, 0x46505e, 40, 28), model: { name: 'smithy', rotation: 0, margin: MODEL_MARGIN } },
+  cottage: { ...structure(0xb39e78, 0x8a7340, 36, 30), model: { name: 'cottage', rotation: 0, margin: MODEL_MARGIN } },
+  crypt: { ...structure(0x5d5c66, 0x2e2c36, 44, 18), model: { name: 'crypt', rotation: 0, margin: MODEL_MARGIN } },
 };
 
 /** Interior floors are tiled with dungeon floor pieces; the village keeps its painted ground. */
@@ -186,6 +191,12 @@ export const ashenHollowLook: GameLook = {
       colour: 0xffd25a, ring: 1.3, length: 0.6, chevron: { spread: 0.85, notch: 0.45 },
       opacity: [0.45, 0.85], pulsesPerSecond: 0.7, turnSeconds: 0.3,
     },
+  },
+  // Lamps and torches pool their light wide and soft, and flicker as flames do, from two waves out of step.
+  glows: {
+    reach: 1.5, strength: 0.75,
+    flicker: [{ rate: 9, depth: 0.06, phase: 1 }, { rate: 23, depth: 0.04, phase: 3 }],
+    height: { full: 1.2, fade: 1 },
   },
   play: {
     walkMarker: 0xe8d6a6, targetMarker: 0xff5a4a,

@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { clamp, hash2, type Vec2 } from '../core/math';
 import type { Level, LevelLight } from '../world/level';
 import { inBounds, tileIndex } from '../world/tile-map';
@@ -9,6 +8,7 @@ import { Effects } from './effects';
 import { kitBuilding, type StoreyGlass } from './kit-building';
 import { elevationOf, framing, screenZoom } from './camera-angle';
 import { CameraRig } from './camera-rig';
+import { flickerOf } from './glow-flicker';
 import { LightMap } from './light-map';
 import type { CameraLook, Look, PropLook, Surroundings, WallFixture, WallLook } from './look';
 import { fitMatrix, instancedModel, modelSize } from './model-instancing';
@@ -16,21 +16,13 @@ import { ModelLibrary, texturesOf, type ModelTemplate } from './models';
 import { playDistances, shadeArea, shadeAt } from './shade-map';
 import { Spatter } from './spatter';
 import { isWallTile, kitPartitions, kitWalls, wallFaces, type KitCorner, type KitOpening } from './wall-panels';
-import { viewerLightOf, LANTERN } from './viewer-light';
+import { viewerLightOf } from './viewer-light';
 
 /** On-screen width of one tile at zoom 1. */
 const TILE_PIXELS = 64;
 const ORTHOGRAPHIC_DISTANCE = 60;
-/** Forward rendering pays for every light on every pixel, so only the closest few level lights are lit. */
-/** Glows reach this many times a level light's radius, and shine this many times its intensity. */
-const GLOW_REACH = 1.5;
-const GLOW_STRENGTH = 0.75;
-
-/** A modular wall kit's cell, in its own units: a straight panel is one long, a corner piece one each way. */
-const KIT_CELL = 4;
-/** A kit wall's height, in its own units, and how much taller than the walls a doorway's frame stands. */
-const KIT_WALL_HEIGHT = 3;
-const DOOR_RISE = 1.15;
+/** How far the moon stands from where the camera looks, so the shadow box (`near` to `far`) takes in what's in view. */
+const MOON_DISTANCE = Math.hypot(8, 18, 4);
 /** The turn about the vertical that points a kit corner's two arms, +x and +z, along the given map directions. */
 const KIT_CORNER_TURN: Record<string, number> = { '1,1': 0, '1,-1': Math.PI / 2, '-1,-1': Math.PI, '-1,1': (3 * Math.PI) / 2 };
 
@@ -56,11 +48,13 @@ export class SceneRenderer {
   private readonly ambient = new THREE.AmbientLight();
   private readonly fill = new THREE.HemisphereLight();
   private readonly moon = new THREE.DirectionalLight();
-  private readonly viewerLight = new THREE.PointLight(LANTERN.colour, LANTERN.intensity, 6, 1);
-  private viewerLightHeight = LANTERN.height;
-  private viewerLightIntensity = LANTERN.intensity;
+  /** From where the camera looks to where the moon stands. */
+  private readonly moonOffset = new THREE.Vector3();
+  private readonly viewerLight = new THREE.PointLight(0xffffff, 0, 0, 1);
+  private viewerLightHeight = 0;
+  private viewerLightIntensity = 0;
   private viewerLightShare = 1;
-  private readonly lightMap = new LightMap();
+  private readonly lightMap: LightMap;
   private readonly glowColour = new THREE.Color();
   /** Kit corner pieces split into their arms, by model name, split once and kept for every level. */
   private readonly cornerArmsByModel = new Map<string, ReturnType<typeof cornerArms>>();
@@ -102,6 +96,7 @@ export class SceneRenderer {
     this.camera = fieldOfView > 0 ? new THREE.PerspectiveCamera(fieldOfView) : new THREE.OrthographicCamera();
     this.elevation = elevationOf(cameraLook);
     this.cameraLook = cameraLook;
+    this.lightMap = new LightMap(look.glows.height);
     this.viewDirection = new THREE.Vector3(
       Math.cos(this.elevation) / Math.SQRT2,
       Math.sin(this.elevation),
@@ -127,10 +122,12 @@ export class SceneRenderer {
     );
     this.marker.visible = false;
     this.scene.add(this.marker);
-    // One fixed room to reflect, made once: it costs a texture, not a light.
-    const reflections = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = reflections.fromScene(new RoomEnvironment(), 0.04).texture;
-    reflections.dispose();
+    if (look.environment) {
+      // Made once: it costs a texture, not a light.
+      const reflections = new THREE.PMREMGenerator(this.renderer);
+      this.scene.environment = reflections.fromScene(look.environment.scene(), look.environment.blur).texture;
+      reflections.dispose();
+    }
     const lit = (material: THREE.Material): void => this.lightMap.light(material);
     this.effects = new Effects(this.scene, look.effects, this.elevation, lit);
     this.spatter = new Spatter(this.scene, look.effects.spatter, lit);
@@ -188,6 +185,7 @@ export class SceneRenderer {
     if (mood.moon) {
       this.moon.color.set(mood.moon.colour);
       this.moon.intensity = mood.moon.intensity;
+      this.moonOffset.fromArray(mood.moon.direction).setLength(MOON_DISTANCE);
     }
     const viewerLight = viewerLightOf(mood);
     this.viewerLight.color.set(viewerLight.colour);
@@ -435,7 +433,7 @@ export class SceneRenderer {
   private placeCamera(frameSeconds: number): void {
     this.rig.place(this.camera, this.cameraDistance, this.pixelsPerUnit, frameSeconds);
     const { target } = this.rig;
-    this.moon.position.set(target.x - 8, 18, target.z + 4);
+    this.moon.position.copy(target).add(this.moonOffset);
     this.moon.target.position.copy(target);
   }
 
@@ -452,12 +450,10 @@ export class SceneRenderer {
   /** Draws every level light, with its flicker, and this frame's extra glows into the light map. */
   private updateLightMap(seconds: number): void {
     this.lightMap.begin();
+    const { reach, strength, flicker } = this.look.glows;
     for (const l of this.levelLights) {
-      const flicker = l.flicker
-        ? 1 + Math.sin(seconds * 9 + l.seed) * 0.06 * l.flicker + Math.sin(seconds * 23 + l.seed * 3) * 0.04 * l.flicker
-        : 1;
       this.glowColour.set(this.look.lightColour(l.colour));
-      this.lightMap.add(l.x, l.y, l.radius * GLOW_REACH * flicker, this.glowColour, l.intensity * GLOW_STRENGTH);
+      this.lightMap.add(l.x, l.y, l.radius * reach * flickerOf(l, seconds, flicker), this.glowColour, l.intensity * strength);
     }
     for (const g of this.extraGlows) this.lightMap.add(g.x, g.y, g.radius, g.colour, g.intensity);
     this.extraGlows.length = 0;
@@ -481,7 +477,7 @@ export class SceneRenderer {
     const area = shadeArea(level.map, surroundings.margin);
     const inside = (tx: number, ty: number) =>
       level.structures.some((s) => tx >= s.x && ty >= s.y && tx < s.x + s.width && ty < s.y + s.depth);
-    return { values: playDistances(level.map, area, inside).map((d) => shadeAt(d, surroundings.fade)), ...area };
+    return { values: playDistances(level.map, area, inside).map((d) => shadeAt(d, surroundings)), ...area };
   }
 
   /**
@@ -562,13 +558,13 @@ export class SceneRenderer {
       return (wallAt(tx - 1, ty) && wallAt(tx + 1, ty)) || (wallAt(tx, ty - 1) && wallAt(tx, ty + 1));
     };
     const { panels, corners, openings } = kitWalls(map, isWall, look.span, isOpening);
-    const k = look.span / KIT_CELL;
+    const k = look.span / kit.cell;
     const scale = new THREE.Matrix4().makeScale(k, k, k);
     const straight = (p: { x: number; y: number; facing: Vec2 }) => new THREE.Matrix4()
       .makeTranslation(p.x, 0, p.y)
       .multiply(new THREE.Matrix4().makeRotationY(Math.atan2(-p.facing.y, p.facing.x)))
       .multiply(scale)
-      .multiply(new THREE.Matrix4().makeTranslation(KIT_CELL / 2, 0, 0));
+      .multiply(new THREE.Matrix4().makeTranslation(kit.cell / 2, 0, 0));
     // Both kinds of corner piece have their corner a cell back from the origin and arms running along +x and +z; an inner
     // piece's walls face in between its arms, an outer one's out. Moved a cell over, they're turned to run along `arms`.
     const turnOf = (c: KitCorner) => KIT_CORNER_TURN[`${c.arms.x},${c.arms.y}`]!;
@@ -581,7 +577,7 @@ export class SceneRenderer {
       .makeTranslation(c.x, 0, c.y)
       .multiply(new THREE.Matrix4().makeRotationY(turnOf(c)))
       .multiply(scale)
-      .multiply(new THREE.Matrix4().makeTranslation(KIT_CELL, 0, KIT_CELL));
+      .multiply(new THREE.Matrix4().makeTranslation(kit.cell, 0, kit.cell));
     const pieces: Array<{ template: ModelTemplate | undefined; placements: THREE.Matrix4[]; front: boolean }> = [];
     for (const front of [false, true]) {
       pieces.push({ template: panel, placements: panels.filter((p) => p.front === front).map(straight), front });
@@ -596,7 +592,7 @@ export class SceneRenderer {
         }
       }
     }
-    this.lightMap.setCutaway(look.cutaway?.radius ?? null, { x: this.viewDirection.x, y: this.viewDirection.z }, look.cutaway?.opacity);
+    this.lightMap.setCutaway(look.cutaway ?? null, { x: this.viewDirection.x, y: this.viewDirection.z });
     const meshes = pieces.flatMap(({ template, placements, front }) => {
       if (!template || !placements.length) return [];
       const made = instancedModel(template, new THREE.Matrix4(), placements);
@@ -631,14 +627,14 @@ export class SceneRenderer {
   }
 
   /**
-   * A door frame in each doorway of kit walls, centred on the wall's line across its cell, as wide as the kit's frame
-   * at the kit's scale and a little taller than the walls, so it reads as the way through.
+   * A door frame in each doorway of kit walls, centred on the wall's line across its cell, as wide and tall as the
+   * kit's frame at the kit's scale, so it reads as the way through.
    */
   private kitDoors(kit: WallLook['kit'], doorways: ReadonlyArray<{ x: number; y: number; facing: Vec2 }>, k: number): THREE.InstancedMesh[] {
-    const frame = kit.door ? this.models.get(kit.door) : undefined;
-    if (!frame || !doorways.length) return [];
+    const frame = kit.door ? this.models.get(kit.door.name) : undefined;
+    if (!frame || !kit.door || !doorways.length) return [];
     const size = modelSize(frame);
-    const fit = fitMatrix(frame, { type: 'box', width: size.x * k, height: KIT_WALL_HEIGHT * k * DOOR_RISE, depth: size.z * k });
+    const fit = fitMatrix(frame, { type: 'box', width: size.x * k, height: kit.door.height * k, depth: size.z * k });
     // The frame's width lies along its x, so it's turned a quarter more than a panel, to run along the wall.
     return instancedModel(frame, fit, doorways.map((o) => new THREE.Matrix4()
       .makeTranslation(o.x, 0, o.y)
@@ -779,7 +775,8 @@ export class SceneRenderer {
       const group = new THREE.Group();
       const template = look.model && this.models.get(look.model.name);
       if (template && look.model) {
-        const fit = fitMatrix(template, { type: 'footprint', width: s.width + 0.4, depth: s.depth + 0.4 }, look.model.rotation);
+        const { margin } = look.model;
+        const fit = fitMatrix(template, { type: 'footprint', width: s.width + margin, depth: s.depth + margin }, look.model.rotation);
         for (const mesh of instancedModel(template, fit, [new THREE.Matrix4()])) group.add(mesh);
         group.position.set(s.x + s.width / 2, 0, s.y + s.depth / 2);
         group.userData.structureIndex = index;

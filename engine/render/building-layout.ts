@@ -47,15 +47,24 @@ export interface BuildingLayout {
 /** The four sides of a tile, by the way they face, the camera's two first. */
 const SIDES: readonly Vec2[] = [{ x: 0, y: 1 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: -1, y: 0 }];
 
+/** Where a building's windows and roof props go: see `buildingLayout`. */
+export interface LayoutOptions {
+  /** Of each run of whole pieces on the sides the camera sees, the first and every `ground`th on the ground, and every `upper`th above, are windows; none without it. */
+  windowEvery?: { ground: number; upper: number };
+  /** How many kinds of roof prop there are to pick from, and about what share of roof plates they stand on. */
+  roofProps?: { kinds: number; share: number };
+}
+
 /**
  * Lays out a building from a kit of pieces `span` tiles long. The building is its blocks (`parts`, or the whole lot
  * as one storey), each its own number of storeys tall. Walls follow the outline of each storey: a one-tile door
- * where the door is, windows in every other whole piece on the ground and in every one above it on the sides the camera
- * sees, columns where the outline turns, a band along the top of each block, a roof over each and railings round the
- * lower roofs. Pieces are laid from each run's start; a shorter one finishes a run that isn't a whole number of spans.
- * Placement comes from the shape alone, so a building looks the same every time.
+ * where the door is, windows spaced as `options.windowEvery` says on the sides the camera sees, columns where the
+ * outline turns, a band along the top of each block, a roof over each and railings round the lower roofs. Pieces are
+ * laid from each run's start; a shorter one finishes a run that isn't a whole number of spans. Placement comes from the
+ * shape alone, so a building looks the same every time.
  */
-export function buildingLayout(s: Structure, span: number, roofPropKinds: number): BuildingLayout {
+export function buildingLayout(s: Structure, span: number, options: LayoutOptions = {}): BuildingLayout {
+  const { windowEvery, roofProps: roofPropsOf } = options;
   const parts = buildingParts(s);
   const floorsAt = (tx: number, ty: number): number => {
     for (const p of parts) if (tx >= p.x && tx < p.x + p.width && ty >= p.y && ty < p.y + p.depth) return p.floors;
@@ -73,7 +82,8 @@ export function buildingLayout(s: Structure, span: number, roofPropKinds: number
       const lay = (start: number, end: number) => {
         for (let t = start; t < end; t += span) {
           const length = Math.min(span, end - t);
-          const window = seen && length === span && (storey > 0 || whole++ % 2 === 0);
+          const every = storey > 0 ? windowEvery?.upper : windowEvery?.ground;
+          const window = seen && length === span && every !== undefined && whole++ % every === 0;
           walls.push({ part: window ? 'window' : 'wall', ...run.at(t + length / 2), length, facing: run.facing, storey, seen });
         }
       };
@@ -132,9 +142,9 @@ export function buildingLayout(s: Structure, span: number, roofPropKinds: number
     }
   }
 
-  const roofProps = roofPropKinds > 0
-    ? roof.filter((p, i) => hash2(p.x * 2, p.y * 2, 41) < 0.45 || i === 0).map((p) => ({
-      x: p.x, y: p.y, floors: p.floors, variant: Math.floor(hash2(p.x * 2, p.y * 2, 43) * roofPropKinds),
+  const roofProps = roofPropsOf && roofPropsOf.kinds > 0
+    ? roof.filter((p, i) => hash2(p.x * 2, p.y * 2, 41) < roofPropsOf.share || i === 0).map((p) => ({
+      x: p.x, y: p.y, floors: p.floors, variant: Math.floor(hash2(p.x * 2, p.y * 2, 43) * roofPropsOf.kinds),
     }))
     : [];
   return { walls, bands, corners, roof, rails, roofProps };

@@ -1,15 +1,10 @@
 import * as THREE from 'three';
+import type { GlowLook } from './look';
 
 /** Texels per tile of level, capped by `MAX_SIZE`. */
 const TEXELS_PER_TILE = 8;
 const MAX_SIZE = 1024;
 /** Light is stored at half strength, so overlapping lights can reach twice full brightness before clipping. */
-/**
- * Lights hang about a tile up, so surfaces well above that, such as roofs and wall tops, get less of the light below:
- * full strength up to `FULL_HEIGHT` tiles, fading to none at `FULL_HEIGHT + FADE_HEIGHT`.
- */
-const FULL_HEIGHT = 1.2;
-const FADE_HEIGHT = 1.0;
 const HEADROOM = 2;
 const GLOW_POOL = 512;
 
@@ -52,7 +47,11 @@ export class LightMap {
     cutawayToward: { value: new THREE.Vector2(0, 0) },
   };
 
-  constructor() {
+  /**
+   * Lights hang about a tile up, so surfaces well above that, such as roofs and wall tops, get less of the light below,
+   * as `height` says.
+   */
+  constructor(private readonly height: GlowLook['height']) {
     this.scene.background = new THREE.Color(0x000000);
     this.camera.position.set(0, 5, 0);
     this.camera.up.set(0, 0, -1);
@@ -109,11 +108,13 @@ export class LightMap {
   }
 
   /**
-   * Cuts walls away round the viewer within `radius` tiles, down to `opacity` at its middle, where they lie on the
-   * camera's side of the viewer, `toward` along the ground; null cuts nothing.
+   * Cuts walls away round the viewer within `radius` tiles, as see-through as they get within `clear` of it and down to
+   * `opacity` there, where they lie on the camera's side of the viewer, `toward` along the ground; null cuts nothing.
    */
-  setCutaway(radius: number | null, toward: { x: number; y: number } = { x: 0, y: 0 }, opacity = 0): void {
-    this.uniforms.cutaway.value.set(radius === null ? 0 : radius * CUTAWAY_CLEAR_SHARE, radius ?? 0, opacity);
+  setCutaway(
+    cutaway: { radius: number; clear: number; opacity?: number } | null, toward: { x: number; y: number } = { x: 0, y: 0 },
+  ): void {
+    this.uniforms.cutaway.value.set(cutaway ? cutaway.radius * cutaway.clear : 0, cutaway?.radius ?? 0, cutaway?.opacity ?? 0);
     this.uniforms.cutawayToward.value.set(toward.x, toward.y).normalize();
   }
 
@@ -183,7 +184,7 @@ export class LightMap {
         .replace('#include <common>', '#include <common>\nvarying vec2 vLightMapUv;\nvarying vec2 vShadeUv;\nvarying vec2 vWorldXZ;\nvarying float vLightMapHeight;\nuniform sampler2D lightMap;\nuniform sampler2D shadeMap;\nuniform vec2 viewerAt;\nuniform vec3 cutaway;\nuniform vec2 cutawayToward;')
         .replace(
           '#include <opaque_fragment>',
-          `float lightMapReach = clamp(1.0 - (vLightMapHeight - ${FULL_HEIGHT.toFixed(2)}) / ${FADE_HEIGHT.toFixed(2)}, 0.0, 1.0);
+          `float lightMapReach = clamp(1.0 - (vLightMapHeight - ${this.height.full.toFixed(4)}) / ${this.height.fade.toFixed(4)}, 0.0, 1.0);
           outgoingLight += diffuseColor.rgb * texture2D(lightMap, vLightMapUv).rgb * ${HEADROOM.toFixed(1)} * lightMapReach;
           outgoingLight *= texture2D(shadeMap, vShadeUv).r;
           ${fade === 'cutaway' ? CUTAWAY_GLSL : ''}
@@ -203,8 +204,6 @@ export class LightMap {
 /** How a lit surface fades: not at all, or see-through round the viewer. */
 export type SurfaceFade = 'none' | 'cutaway';
 
-/** Walls cut away round the viewer are as see-through as they get within this share of the cutaway's radius. */
-const CUTAWAY_CLEAR_SHARE = 0.55;
 /**
  * See-through round the viewer, down to the cutaway's opacity, but only on the camera's side of them, turning solid over a
  * tile behind it, so nothing behind the viewer ever turns see-through.

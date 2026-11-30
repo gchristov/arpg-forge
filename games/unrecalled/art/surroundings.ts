@@ -6,6 +6,10 @@ import { FOUNDRY_SIDE } from '../levels/rustbelt';
 
 /** Ground carries on this far past a level's edges: past the edge of a phone's screen from the hero. */
 const MARGIN = 14;
+/** Ground within this many tiles of where U-7 can go is fully lit. */
+const LIT = 1.5;
+/** Outdoors, the world fades into darkness over this many tiles past that. */
+const OUTDOOR_FADE = 10;
 /** Scenery stands only this far out, since the dark hides anything further. */
 const SCENERY_REACH = 7;
 
@@ -13,7 +17,7 @@ const SCENERY_REACH = 7;
  * Indoors, the ground stops at the walls and the dark closes in within a tile or so; what lies past the walls shows
  * only in the cables running over their tops.
  */
-const INDOOR = { margin: 4, fade: 1.1, scenery: [] };
+const INDOOR = { margin: 4, lit: LIT, fade: 1.1, scenery: [] };
 
 /** The Foundry itself looms past the middle of Rustbelt's top edge: tanks, scaffolds and cranes in the dark. */
 const FOUNDRY_BEYOND = [Prop.Tank, Prop.Scaffold, Prop.Crane, Prop.Tank];
@@ -26,7 +30,7 @@ const TREE_SHARE = { out: 0.12, edge: 0.3 };
  * round Rustbelt, the dead woods carrying on, and the Foundry's bulk past its top edge.
  */
 export function surroundingsOf(level: Level): Surroundings {
-  if (level.outdoor) return { margin: MARGIN, ground: Ground.Dirt, scenery: woodsBeyond(level) };
+  if (level.outdoor) return { margin: MARGIN, ground: Ground.Dirt, lit: LIT, fade: OUTDOOR_FADE, scenery: woodsBeyond(level) };
   return INDOOR;
 }
 

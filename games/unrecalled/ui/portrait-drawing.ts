@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { ModelLibrary } from '../../../engine/render/models';
+import { REFLECTED_ROOM } from '../art/look';
 
 /** Who sits for a portrait: a model from the library, posed in an animation's first frame. */
 export interface Sitter {
@@ -31,7 +31,7 @@ export function drawPortraits(models: ModelLibrary, sitters: Record<string, Sitt
   const scene = new THREE.Scene();
   // The same plain room to reflect as in the world, so metal looks as it does there.
   const reflections = new THREE.PMREMGenerator(renderer);
-  const room = reflections.fromScene(new RoomEnvironment(), 0.04).texture;
+  const room = reflections.fromScene(REFLECTED_ROOM.scene(), REFLECTED_ROOM.blur).texture;
   scene.environment = room;
   reflections.dispose();
   scene.add(new THREE.HemisphereLight(0xdfe8f0, 0x2a2420, 2));

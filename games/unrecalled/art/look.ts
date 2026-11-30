@@ -1,6 +1,9 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { hash2, valueNoise } from '../../../engine/core/math';
-import type { ActorAnimator, ActorLook, BuildingKit, ItemLook, Mood, PropLook, SpatterLook, StructureLook } from '../../../engine/render/look';
+import type {
+  ActorAnimator, ActorLook, BuildingKit, EnvironmentLook, ItemLook, Mood, PropLook, SpatterLook, StructureLook,
+} from '../../../engine/render/look';
 import type { GameLook, PlayActorLook, PlayPropLook } from '../play/play-look';
 import { WEAPON_NAMES } from '../content/hero';
 import { Ground, Prop } from '../content/tiles';
@@ -25,10 +28,13 @@ export const BROKEN_SPARK_COLOUR = 0xffa040;
  */
 const PLAIN_LIGHT: Mood = {
   background: 0x22262c, ambient: 0x000000, ambientIntensity: 0, reflections: 1,
-  viewerLightRadius: 1.6, viewerLight: { colour: CORE_COLOUR, height: 0.8, intensity: 1 },
-  moon: { colour: 0xffffff, intensity: 2.2 },
+  viewerLightRadius: 1.6, viewerLight: { colour: CORE_COLOUR, height: 0.8, intensity: 1, reach: 1.6 },
+  moon: { colour: 0xffffff, intensity: 2.2, direction: [-8, 18, 4] },
   fill: { sky: 0xdfe7ee, ground: 0x3a3f46, intensity: 0.8 },
 };
+/** A plain, neutral room for metal and gloss to reflect, so they look as their models were made to. */
+export const REFLECTED_ROOM: EnvironmentLook = { scene: () => new RoomEnvironment(), blur: 0.04 };
+
 /** On metal floors oil lies glossy, shining with the floor's reflections and U-7's light like the metal round it. */
 const ON_METAL: Mood = { ...PLAIN_LIGHT, spills: { roughness: 0.2, reflectivity: 0.25 } };
 
@@ -56,6 +62,11 @@ const KIT_CORNERS: Record<string, { inner: string; outer: string }> = {
   'wall-window': { inner: 'wall-window-inner', outer: 'wall-window-outer' },
 };
 const styleOf = (levelId: string) => FLOOR_STYLES[levelId] ?? FLOOR_STYLES.intake!;
+/**
+ * The wall kit's own units: a straight panel and each arm of a corner are 4 long, and its doorway frame stands a little
+ * taller than its walls, which are 3 high, so it reads as the way through.
+ */
+const WALL_KIT = { cell: 4, doorHeight: 3 * 1.15 };
 
 const tall = (name: string, height: number, turn: number | 'random' = 0): PropLook['model'] => ({
   names: [name], fit: { type: 'height', height }, turn,
@@ -103,20 +114,30 @@ const PROPS: Partial<Record<number, PlayPropLook>> = {
   [Prop.Computer]: { shape: 'box', width: 0.6, height: 0.9, colour: 0x2a3a4a, emissive: 0x0a4050, model: tall('computer', 0.95) },
 };
 
+/** Windows in every other piece on the ground, and every piece above, on the sides the camera sees. */
+const WINDOWS = { ground: 2, upper: 1 };
+const windowOf = (name: string): BuildingKit['window'] => ({ name, every: WINDOWS });
+/** Things stand on about half the roof plates, so roofs look used without being crowded. */
+const roofProps = (...pieces: NonNullable<BuildingKit['roofProps']>['pieces']): BuildingKit['roofProps'] => ({ pieces, share: 0.45 });
+/** Lit windows cast a soft pool of their light on the ground just outside, flickering a little. */
+const windowLight = (colour: string) => ({ colour, out: 0.6, radius: 1.3, intensity: 0.45, flicker: 0.3 });
+/** The light inside fills each block from just inside its walls. */
+const inside = (colour: number) => ({ colour, inset: 0.3 });
+
 /** The town's buildings, put together from the Foundry's own wall kit, as salvage from it would be. */
 const TOWN_KIT: BuildingKit = {
   span: 2,
   wall: ['town-wall-astra'],
-  window: 'town-window-astra',
+  window: windowOf('town-window-astra'),
   top: 'town-top',
-  rail: 'town-rail',
+  rail: { name: 'town-rail', inset: 0.12 },
   door: { name: 'town-door', width: 1.3, height: 1.9 },
   corner: 'town-column',
   roof: 'town-roof',
-  roofProps: ['roof-vent', 'roof-fan'],
-  inside: 0x6a4420,
-  glass: { material: 'M_Glass', colour: 0xd89a50, light: 'amber' },
-  sign: 0xffb050,
+  roofProps: roofProps('roof-vent', 'roof-fan'),
+  inside: inside(0x6a4420),
+  glass: { material: 'M_Glass', colour: 0xd89a50, light: windowLight('amber') },
+  sign: { colour: 0xffb050, width: 1.3, height: 0.26, above: 0.2 },
 };
 
 const building = (wall: number, kit: Partial<BuildingKit>): StructureLook => ({
@@ -125,26 +146,28 @@ const building = (wall: number, kit: Partial<BuildingKit>): StructureLook => ({
 
 // Each building has its own clutter on the roof, so the town doesn't read as one building three times.
 const STRUCTURES: Record<string, StructureLook> = {
-  workshop: building(0x4a4038, { sign: 0x6ad8ff, roofProps: [{ name: 'solar-roof', width: 1.8 }, 'roof-vent'] }),
+  workshop: building(0x4a4038, {
+    sign: { ...TOWN_KIT.sign!, colour: 0x6ad8ff }, roofProps: roofProps({ name: 'solar-roof', width: 1.8 }, 'roof-vent'),
+  }),
   tradingPost: building(0x4a4038, {
-    wall: ['town-wall-band', 'town-wall-band-broken'], window: 'town-window',
-    roofProps: [{ name: 'cargo-roof', width: 1.8 }, 'roof-fan'],
+    wall: ['town-wall-band', 'town-wall-band-broken'], window: windowOf('town-window'),
+    roofProps: roofProps({ name: 'cargo-roof', width: 1.8 }, 'roof-fan'),
   }),
   pumphouse: building(0x3a4048, {
-    roofProps: [{ name: 'tank', width: 1.1 }, 'roof-vent'],
+    roofProps: roofProps({ name: 'tank', width: 1.1 }, 'roof-vent'),
     wall: ['town-wall-band-broken'],
-    window: 'town-window',
-    inside: 0x2a3a40,
-    glass: { material: 'M_Glass', colour: 0x7ab8c8, light: 'cyan' },
+    window: windowOf('town-window'),
+    inside: inside(0x2a3a40),
+    glass: { material: 'M_Glass', colour: 0x7ab8c8, light: windowLight('cyan') },
     sign: undefined,
   }),
   // The Assembly, upriver, where the Foundry's machines are made, U-7 among them: dark windows and no sign, since its
   // lights only come on, storey by storey, as the story ends.
   assembly: building(0x34383e, {
-    wall: ['town-wall-band', 'town-wall-astra'], window: 'town-window-astra',
-    roofProps: [{ name: 'tank', width: 1.1 }, { name: 'cargo-roof', width: 1.8 }, 'roof-fan'],
+    wall: ['town-wall-band', 'town-wall-astra'], window: windowOf('town-window-astra'),
+    roofProps: roofProps({ name: 'tank', width: 1.1 }, { name: 'cargo-roof', width: 1.8 }, 'roof-fan'),
     // Dark until the game lights them (`extensions/assembly-wakes.ts`), and casting no light of their own.
-    inside: 0x050608, glass: { material: 'M_Glass', colour: 0x000000, byStorey: true }, sign: undefined,
+    inside: inside(0x050608), glass: { material: 'M_Glass', colour: 0x000000, byStorey: true }, sign: undefined,
   }),
 };
 
@@ -275,6 +298,13 @@ export const unrecalledLook: GameLook = {
       opacity: [0.45, 0.85], pulsesPerSecond: 0.7, turnSeconds: 0.3,
     },
   },
+  // Lights pool wide and soft, and flicker from two waves out of step.
+  glows: {
+    reach: 1.5, strength: 0.75,
+    flicker: [{ rate: 9, depth: 0.06, phase: 1 }, { rate: 23, depth: 0.04, phase: 3 }],
+    height: { full: 1.2, fade: 1 },
+  },
+  environment: REFLECTED_ROOM,
   play: {
     walkMarker: 0x9ad8e8, targetMarker: 0xff7a3a,
     guide: { name: 0xd8e4e8 },
@@ -314,10 +344,10 @@ export const unrecalledLook: GameLook = {
   walls: (levelId) => ({
     props: [Prop.Wall, Prop.WallLow, Prop.WallLight, Prop.WallAlarm], panel: styleOf(levelId).panel, span: 3,
     // Every doorway gets the kit's frame, so the ways in and out are clear.
-    kit: { ...KIT_CORNERS[styleOf(levelId).panel]!, door: 'door' },
+    kit: { ...KIT_CORNERS[styleOf(levelId).panel]!, cell: WALL_KIT.cell, door: { name: 'door', height: WALL_KIT.doorHeight } },
     // Walls on the camera's side stand full height, cut away round U-7 so they never hide it, though still
     // faintly there, so they and the doorways in them show.
-    cutaway: { radius: 4.5, opacity: 0.4 },
+    cutaway: { radius: 4.5, clear: 0.55, opacity: 0.4 },
     partitions: [Prop.Partition],
     // Now and then, cables hang down a wall into the room from the works past its top.
     crown: ['hanging-cables', null, null, null, null, null, null, null, null],
