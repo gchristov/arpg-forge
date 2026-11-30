@@ -2,7 +2,7 @@ import '@fontsource/alegreya-sans/500.css';
 import '@fontsource/alegreya-sans/700.css';
 import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
-import { PX } from '../../engine/render/pixel';
+import { PX } from './art/pixel';
 import { findEnemy } from './rules/combat';
 import { servicePrice } from './rules/interaction';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';

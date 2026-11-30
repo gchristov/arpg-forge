@@ -1,7 +1,8 @@
 import { lerp } from '../../../engine/core/math';
 import type { GameLook } from './play-look';
 import { actorPose } from './actor-pose';
-import { PX } from '../../../engine/render/pixel';
+import { PX } from '../art/pixel';
+import type { ModelLibrary } from '../../../engine/render/models';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { questGoal, type QuestGoal } from '../rules/quest-goal';
 import { currentLevel, type Actor, type GameState, type SimEvent } from '../rules/state';
@@ -12,8 +13,11 @@ import type { Project, WorldLabels } from '../../../engine/ui/world-labels';
 import { GoalGuide } from '../../../engine/world/goal-guide';
 import { EnergyDomes } from '../effects/energy-domes';
 import { Flames, flameSpots } from '../effects/flames';
+import { GoalArrow } from '../effects/goal-arrow';
+import { GroundItems } from '../effects/ground-items';
 import { Lightning } from '../effects/lightning';
 import { drawBeacons } from './alarm-beacons';
+import { doorSigns } from './door-signs';
 
 const HIT_FLASH_SECONDS = 0.12;
 const HERO_FLASH_SECONDS = 0.15;
@@ -53,7 +57,8 @@ const GOAL_NEAR = { doorway: 1.5, actor: 4 };
 /**
  * Draws the game state each frame and shows the rules' events in the world: actors and their animations, health
  * bars, lights, projectiles, markers, hit flashes, screen shake, explosions and moving between levels, with the game's
- * own lightning, domes of energy, fires on props and alarm beacons. Sounds, text and the HUD are left to `main.ts`.
+ * own lightning, domes of energy, fires on props, alarm beacons, things on the ground, signs over doors and guide
+ * arrow. Sounds, text and the HUD are left to `main.ts`.
  */
 export class WorldView {
   /** Lightning strokes, for anything of the game's that crackles. */
@@ -62,6 +67,9 @@ export class WorldView {
   readonly domes: EnergyDomes;
   /** The fires on the shown level's props. */
   private flames: Flames | null = null;
+  private readonly items: GroundItems;
+  /** The arrow pointing the way to the quest's next goal, if the look gives guidance. */
+  private readonly arrow: GoalArrow | null;
   /** Seconds left of each actor's hit flash, by id. */
   private readonly flashes = new Map<number, number>();
   /** Enemies seen winding up an attack, so each wind-up starts its attack animation once. */
@@ -82,16 +90,22 @@ export class WorldView {
     private readonly labels: WorldLabels,
     private readonly fade: ScreenFade,
     private readonly project: Project,
+    private readonly models: ModelLibrary,
     private readonly alarmSounding: (state: GameState) => boolean,
   ) {
-    const { guide } = look.play;
-    const { arrow } = look.effects;
-    this.guideColours = guide && arrow ? { arrow: cssColour(arrow.colour), name: cssColour(guide.name) } : null;
+    const { guide, items } = look.play;
+    this.guideColours = guide ? { arrow: cssColour(guide.arrow.colour), name: cssColour(guide.name) } : null;
     this.lightning = new Lightning(renderer);
     this.domes = new EnergyDomes(renderer);
+    this.items = new GroundItems(renderer, items);
+    this.arrow = guide ? new GoalArrow(renderer, guide.arrow, renderer.elevation) : null;
     renderer.animate({
       update: (seconds, frameSeconds) => this.animate(seconds, frameSeconds),
-      setAllVisible: (visible) => this.domes.setAllVisible(visible),
+      setAllVisible: (visible) => {
+        this.domes.setAllVisible(visible);
+        this.items.setAllVisible(visible);
+        this.arrow?.setVisible(visible);
+      },
     });
   }
 
@@ -108,6 +122,8 @@ export class WorldView {
     // Flames give their own light, so they stay out of the light map.
     this.flames = new Flames(flameSpots(level, this.look));
     renderer.addToLevel(this.flames.group);
+    // Signs give their own light too; a kit's buildings, and their signs, are drawn once its models are in.
+    renderer.addToLevel(doorSigns(level, (kind) => this.look.structure(kind), (kit) => this.models.get(kit.wall[0]!) !== undefined));
     renderer.clearActors();
     renderer.effects.clearDecals();
     const walls = this.blocksSight();
@@ -208,7 +224,7 @@ export class WorldView {
     }
     if (look.play.lightning !== undefined) this.crackleProjectiles(alpha, look.play.lightning);
     renderer.effects.showProjectiles(state.projectiles, alpha);
-    renderer.effects.showItems(ls.items, performance.now() / 1000);
+    this.items.show(ls.items, performance.now() / 1000);
     this.showGuide(alpha, frameSeconds);
   }
 
@@ -230,8 +246,7 @@ export class WorldView {
    * names of townspeople nearby.
    */
   private showGuide(alpha: number, frameSeconds: number): void {
-    const { state, labels, renderer, look, guideColours: colours } = this;
-    const arrow = renderer.effects.goalArrow;
+    const { state, labels, look, guideColours: colours, arrow } = this;
     if (!colours || !arrow) return;
     this.guideSeconds += frameSeconds;
     const ls = currentLevel(state);

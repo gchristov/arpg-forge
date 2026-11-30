@@ -6,7 +6,7 @@ import '@fontsource/cinzel/700.css';
 import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
 import { AshenPlay } from './play/ashen-play';
-import { PX } from '../../engine/render/pixel';
+import { PX } from './art/pixel';
 import { servicePrice } from './rules/interaction';
 import { currentLevel, type SimEvent } from './rules/state';
 import { ConversationView } from './story/runner/conversation-view';
@@ -38,7 +38,6 @@ const hud = new Hud((c) => {
   if (c.type === 'attackNearest') dialog.close();
   game.send(c);
 });
-
 
 $('title').addEventListener('pointerdown', (e) => {
   e.preventDefault();

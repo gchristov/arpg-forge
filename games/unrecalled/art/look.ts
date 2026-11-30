@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { hash2, valueNoise } from '../../../engine/core/math';
 import type {
-  ActorAnimator, ActorLook, BuildingKit, EnvironmentLook, ItemLook, Mood, PropLook, SpatterLook, StructureLook,
+  ActorAnimator, ActorLook, BuildingKit, EnvironmentLook, Mood, PropLook, SpatterLook,
 } from '../../../engine/render/look';
-import type { GameLook, PlayActorLook, PlayPropLook } from '../play/play-look';
+import type { ItemLook } from '../effects/ground-items';
+import type { GameLook, PlayActorLook, PlayPropLook, PlayStructureLook } from '../play/play-look';
 import { WEAPON_NAMES } from '../content/hero';
 import { Ground, Prop } from '../content/tiles';
 import { coreGlow } from '../extensions/core-glow';
@@ -28,7 +29,7 @@ export const BROKEN_SPARK_COLOUR = 0xffa040;
  */
 const PLAIN_LIGHT: Mood = {
   background: 0x22262c, ambient: 0x000000, ambientIntensity: 0, reflections: 1,
-  viewerLightRadius: 1.6, viewerLight: { colour: CORE_COLOUR, height: 0.8, intensity: 1, reach: 1.6 },
+  viewerLight: { colour: CORE_COLOUR, height: 0.8, intensity: 1, distance: 2.56 },
   moon: { colour: 0xffffff, intensity: 2.2, direction: [-8, 18, 4] },
   fill: { sky: 0xdfe7ee, ground: 0x3a3f46, intensity: 0.8 },
 };
@@ -137,18 +138,19 @@ const TOWN_KIT: BuildingKit = {
   roofProps: roofProps('roof-vent', 'roof-fan'),
   inside: inside(0x6a4420),
   glass: { material: 'M_Glass', colour: 0xd89a50, light: windowLight('amber') },
-  sign: { colour: 0xffb050, width: 1.3, height: 0.26, above: 0.2 },
 };
+/** A lit sign over the door of the town's buildings. */
+const SIGN: NonNullable<PlayStructureLook['sign']> = { colour: 0xffb050, width: 1.3, height: 0.26, above: 0.2 };
 
-const building = (wall: number, kit: Partial<BuildingKit>): StructureLook => ({
-  wall, roof: 0x3a3028, wallHeight: 2.5, roofHeight: 0.2, kit: { ...TOWN_KIT, ...kit },
+const building = (wall: number, kit: Partial<BuildingKit>, sign: PlayStructureLook['sign'] = SIGN): PlayStructureLook => ({
+  wall, roof: 0x3a3028, wallHeight: 2.5, roofHeight: 0.2, kit: { ...TOWN_KIT, ...kit }, sign,
 });
 
 // Each building has its own clutter on the roof, so the town doesn't read as one building three times.
-const STRUCTURES: Record<string, StructureLook> = {
+const STRUCTURES: Record<string, PlayStructureLook> = {
   workshop: building(0x4a4038, {
-    sign: { ...TOWN_KIT.sign!, colour: 0x6ad8ff }, roofProps: roofProps({ name: 'solar-roof', width: 1.8 }, 'roof-vent'),
-  }),
+    roofProps: roofProps({ name: 'solar-roof', width: 1.8 }, 'roof-vent'),
+  }, { ...SIGN, colour: 0x6ad8ff }),
   tradingPost: building(0x4a4038, {
     wall: ['town-wall-band', 'town-wall-band-broken'], window: windowOf('town-window'),
     roofProps: roofProps({ name: 'cargo-roof', width: 1.8 }, 'roof-fan'),
@@ -159,16 +161,15 @@ const STRUCTURES: Record<string, StructureLook> = {
     window: windowOf('town-window'),
     inside: inside(0x2a3a40),
     glass: { material: 'M_Glass', colour: 0x7ab8c8, light: windowLight('cyan') },
-    sign: undefined,
-  }),
+  }, undefined),
   // The Assembly, upriver, where the Foundry's machines are made, U-7 among them: dark windows and no sign, since its
   // lights only come on, storey by storey, as the story ends.
   assembly: building(0x34383e, {
     wall: ['town-wall-band', 'town-wall-astra'], window: windowOf('town-window-astra'),
     roofProps: roofProps({ name: 'tank', width: 1.1 }, { name: 'cargo-roof', width: 1.8 }, 'roof-fan'),
     // Dark until the game lights them (`extensions/assembly-wakes.ts`), and casting no light of their own.
-    inside: inside(0x050608), glass: { material: 'M_Glass', colour: 0x000000, byStorey: true }, sign: undefined,
-  }),
+    inside: inside(0x050608), glass: { material: 'M_Glass', colour: 0x000000 },
+  }, undefined),
 };
 
 /** The colour the Assembly's windows glow once lit. */
@@ -289,14 +290,9 @@ export const unrecalledLook: GameLook = {
       skill: { shape: 'orb', colour: 0x8ae8ff, radius: 0.15, height: 0.52 },
       shot: { shape: 'bolt', colour: 0xffd070, radius: 0.025, length: 0.55, height: 0.52 },
     },
-    items: { gold: coin(0xd8c070), healingItem: coin(0x50d070), weapon: coin(0xe0782a) },
     decal: { fadeSeconds: 3 }, flash: { height: 0.4, start: 0.4, opacity: 0.6 },
     spatter: SPATTER,
     marker: { inner: 0.22, outer: 0.3, seconds: 0.6, growth: 1.6 },
-    arrow: {
-      colour: 0xffb050, ring: 1.3, length: 0.6, chevron: { spread: 0.85, notch: 0.45 },
-      opacity: [0.45, 0.85], pulsesPerSecond: 0.7, turnSeconds: 0.3,
-    },
   },
   // Lights pool wide and soft, and flicker from two waves out of step.
   glows: {
@@ -307,10 +303,17 @@ export const unrecalledLook: GameLook = {
   environment: REFLECTED_ROOM,
   play: {
     walkMarker: 0x9ad8e8, targetMarker: 0xff7a3a,
-    guide: { name: 0xd8e4e8 },
+    guide: {
+      name: 0xd8e4e8,
+      arrow: {
+        colour: 0xffb050, ring: 1.3, length: 0.6, chevron: { spread: 0.85, notch: 0.45 },
+        opacity: [0.45, 0.85], pulsesPerSecond: 0.7, turnSeconds: 0.3,
+      },
+    },
+    items: { gold: coin(0xd8c070), healingItem: coin(0x50d070), weapon: coin(0xe0782a) },
     skillLight: 0x6ad8ff, bossLight: 0xff9a50, lightning: 0x5ac8ff,
     explosion: { flash: 0x8ae8ff },
-    },
+  },
   mood: (levelId) => (FLOOR_STYLES[levelId]?.plate ? ON_METAL : PLAIN_LIGHT),
   groundColour(kind, tx, ty) {
     const n = valueNoise(tx * 0.25, ty * 0.25);

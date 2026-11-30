@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import type { Vec2 } from '../core/math';
-import type { GoalArrowLook } from './look';
+import type { Vec2 } from '../../../engine/core/math';
 
 /** Drawn after the level, so floor models laid over the ground don't hide it. */
 const DRAW_ORDER = 5;
@@ -8,6 +7,21 @@ const DRAW_ORDER = 5;
 /** Ground directions up the screen (away from the camera) and to its right. */
 const UP = { x: -Math.SQRT1_2, y: -Math.SQRT1_2 };
 const RIGHT = { x: Math.SQRT1_2, y: -Math.SQRT1_2 };
+
+/** A chevron flat on the ground beside the viewer, pointing the way to a goal. */
+export interface GoalArrowLook {
+  colour: number;
+  /** How far it lies from the middle of the viewer's body on screen, in tiles at zoom 1, and its length in tiles. */
+  ring: number;
+  length: number;
+  /** How far each of its arms spreads to the side, and how far behind its middle the notch in its back sits, as shares of half its length. */
+  chevron: { spread: number; notch: number };
+  /** It breathes between these opacities, this many times a second. */
+  opacity: [number, number];
+  pulsesPerSecond: number;
+  /** How quickly it swings round to a new heading: most of the way in about this many seconds. */
+  turnSeconds: number;
+}
 
 /**
  * Where on the ground, from the viewer's feet, the arrow lies for a heading: on a circle `ring` tiles round the middle
@@ -33,7 +47,8 @@ export class GoalArrow {
   private heading = 0;
   private readonly offset = { x: 0, y: 0 };
 
-  constructor(scene: THREE.Scene, private readonly look: GoalArrowLook, private readonly elevation: number) {
+  /** `world` is what it's drawn in, such as the game's renderer, under a camera `elevation` radians above the ground. */
+  constructor(world: { add(object: THREE.Object3D): void }, private readonly look: GoalArrowLook, private readonly elevation: number) {
     const half = look.length / 2;
     const { spread, notch } = look.chevron;
     const shape = new THREE.Shape()
@@ -49,7 +64,7 @@ export class GoalArrow {
     );
     this.mesh.renderOrder = DRAW_ORDER;
     this.mesh.visible = false;
-    scene.add(this.mesh);
+    world.add(this.mesh);
   }
 
   /**

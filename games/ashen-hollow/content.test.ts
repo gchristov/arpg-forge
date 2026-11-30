@@ -15,7 +15,6 @@ describe('Ashen Hollow content', () => {
     expect(checkStory(content, story)).toEqual([]);
   });
 
-
   it('passes the engine content checks', () => {
     expect(checkContent(content)).toEqual([]);
   });

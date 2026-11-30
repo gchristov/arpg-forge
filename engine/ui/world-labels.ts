@@ -34,7 +34,7 @@ interface FloatingText {
 }
 
 /**
- * Text and health bars that follow points in the world: damage numbers, pickups, messages. Pooled DOM elements,
+ * Text, tags and bars that follow points in the world, such as numbers, names and messages. Pooled DOM elements,
  * positioned each frame by projecting world points onto the screen. The game styles them through their classes,
  * `world-text`, `world-tag` and `world-bar` (with an `i` inside it for the filled part).
  */
@@ -91,7 +91,7 @@ export class WorldLabels {
     t.element.style.display = '';
   }
 
-  /** Starts a frame's health bars. Call `bar` for each, then `endBars`. */
+  /** Starts a frame's bars. Call `bar` for each, then `endBars`. */
   beginBars(): void {
     this.barsUsed = 0;
   }

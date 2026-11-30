@@ -29,8 +29,8 @@ export interface BuildingPart {
 }
 
 /**
- * A building or other large block on the map, with a door the player walks to when it's tapped. `x`, `y`, `width`
- * and `depth` bound it; `parts`, if given, are the blocks it's made of, so it needn't be a plain box.
+ * A building or other large block on the map, with its door drawn on the tile `door`. `x`, `y`, `width` and `depth`
+ * bound it; `parts`, if given, are the blocks it's made of, so it needn't be a plain box.
  */
 export interface Structure {
   kind: string;
@@ -46,6 +46,7 @@ export interface Level {
   id: string;
   map: TileMap;
   start: Vec2;
+  /** The doorways drawn on the map. */
   portals: Doorway[];
   lights: LevelLight[];
   structures: Structure[];

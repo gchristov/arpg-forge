@@ -4,11 +4,7 @@
  * implementation.
  */
 export interface Platform {
-  readonly id: 'web' | 'steam' | 'mobile';
   /** A small saved value, such as a setting, or null if there's none. */
   load(key: string): string | null;
   save(key: string, value: string): void;
-  /** Whether the game can go full screen here. */
-  readonly canFullscreen: boolean;
-  setFullscreen(on: boolean): Promise<void>;
 }

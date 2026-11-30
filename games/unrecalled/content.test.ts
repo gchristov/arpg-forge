@@ -28,8 +28,6 @@ describe('Unrecalled content', () => {
     expect(checkStory(content, story)).toEqual([]);
   });
 
-
-
   it('puts a panel beside every door the story keeps locked, saying what opens it', () => {
     const unexplained = content.levels.flatMap((l) => l.level.portals
       .filter((p) => p.lockedUntilStep !== undefined)

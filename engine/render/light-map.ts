@@ -8,14 +8,6 @@ const MAX_SIZE = 1024;
 const HEADROOM = 2;
 const GLOW_POOL = 512;
 
-export interface Glow {
-  x: number;
-  y: number;
-  radius: number;
-  colour: THREE.Color;
-  intensity: number;
-}
-
 /**
  * Lighting from any number of small lights at a fixed cost. Each frame, every light is drawn as a soft glow into a
  * top-down texture covering the level, and every lit material adds the light under each of its pixels. A lamp, a

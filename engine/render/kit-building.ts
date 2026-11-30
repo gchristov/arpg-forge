@@ -9,10 +9,13 @@ import type { ModelLibrary, ModelTemplate } from './models';
 /**
  * A building put together from a kit's pieces on its lot, as `buildingLayout` lays it out, with the light its windows
  * cast, or null while the kit's wall pieces aren't loaded. The group stands at the world's origin.
+ *
+ * Its windows are drawn together, as few draws as can be. `windowGlass` draws them apart storey by storey from then
+ * on, and gives each storey's glass, so a game can change it a storey at a time.
  */
 export function kitBuilding(
   s: Structure, kit: BuildingKit, models: ModelLibrary,
-): { group: THREE.Group; lights: LevelLight[]; glassByStorey: StoreyGlass[] } | null {
+): { group: THREE.Group; lights: LevelLight[]; windowGlass: () => StoreyGlass[] } | null {
   const wall = models.get(kit.wall[0]!);
   if (!wall) return null;
   const group = new THREE.Group();
@@ -31,7 +34,6 @@ export function kitBuilding(
   });
 
   const placed = new Map<ModelTemplate, THREE.Matrix4[]>();
-  // Windows kept apart storey by storey, so a game can change each storey's glass on its own.
   const windowsByStorey = new Map<number, THREE.Matrix4[]>();
   const place = (template: ModelTemplate | undefined, matrix: THREE.Matrix4) => {
     if (!template) return;
@@ -45,11 +47,12 @@ export function kitBuilding(
     const variant = Math.floor(hash2(slot.x * 2, slot.y * 2 + slot.storey * 31, 7) * kit.wall.length);
     const piece = slot.part === 'window' && windowPiece ? windowPiece : models.get(kit.wall[variant]!) ?? wall;
     const matrix = along(slot, slot.storey * storeyHeight, kit.span).multiply(panelFit(piece, kit.span));
-    if (piece === windowPiece && kit.glass?.byStorey) {
+    place(piece, matrix);
+    if (piece === windowPiece) {
       const storey = windowsByStorey.get(slot.storey) ?? [];
       windowsByStorey.set(slot.storey, storey);
       storey.push(matrix);
-    } else place(piece, matrix);
+    }
   }
   if (top) {
     for (const slot of layout.bands) place(top, along(slot, (slot.storey + 1) * storeyHeight, kit.span).multiply(panelFit(top, kit.span)));
@@ -68,17 +71,30 @@ export function kitBuilding(
     if (paint) for (const mesh of meshes) tintMaterials(mesh, paint);
     return meshes;
   };
+  const glassOf = (meshes: THREE.InstancedMesh[]) => (kit.glass ? meshes.flatMap((mesh) => lightGlass(mesh, kit.glass!.material, kit.glass!.colour)) : []);
+  let windows: THREE.InstancedMesh[] = [];
   for (const [template, matrices] of placed) {
     const meshes = painted(instancedModel(template, new THREE.Matrix4(), matrices));
-    if (kit.glass && template === windowPiece) for (const mesh of meshes) lightGlass(mesh, kit.glass.material, kit.glass.colour);
+    if (template === windowPiece) {
+      glassOf(meshes);
+      windows = meshes;
+    }
     add(meshes);
   }
-  const glassByStorey: StoreyGlass[] = [];
-  for (const [storey, matrices] of [...windowsByStorey].sort(([a], [b]) => a - b)) {
-    const meshes = painted(instancedModel(windowPiece!, new THREE.Matrix4(), matrices));
-    glassByStorey.push({ storey, glass: meshes.flatMap((mesh) => lightGlass(mesh, kit.glass!.material, kit.glass!.colour)) });
-    add(meshes);
-  }
+  let glassByStorey: StoreyGlass[] | null = null;
+  const windowGlass = (): StoreyGlass[] => {
+    if (glassByStorey) return glassByStorey;
+    for (const mesh of windows) {
+      group.remove(mesh);
+      free(mesh);
+    }
+    glassByStorey = [...windowsByStorey].sort(([a], [b]) => a - b).map(([storey, matrices]) => {
+      const meshes = painted(instancedModel(windowPiece!, new THREE.Matrix4(), matrices));
+      add(meshes);
+      return { storey, glass: glassOf(meshes) };
+    });
+    return glassByStorey;
+  };
 
   const door = models.get(kit.door.name);
   const doorSlot = layout.walls.find((slot) => slot.part === 'door');
@@ -130,13 +146,6 @@ export function kitBuilding(
     group.add(inside);
   }
 
-  if (kit.sign && doorSlot) {
-    const { colour, width, height, above } = kit.sign;
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.05), new THREE.MeshBasicMaterial({ color: colour }));
-    sign.position.set(doorSlot.x + doorSlot.facing.x * 0.06, kit.door.height + above, doorSlot.y + doorSlot.facing.y * 0.06);
-    sign.rotation.y = Math.atan2(doorSlot.facing.x, doorSlot.facing.y);
-    group.add(sign);
-  }
   const light = kit.glass?.light;
   const lights: LevelLight[] = light && windowPiece
     ? layout.walls.filter((slot) => slot.part === 'window' && slot.storey === 0).map((slot, i) => ({
@@ -144,13 +153,19 @@ export function kitBuilding(
       radius: light.radius, intensity: light.intensity, colour: light.colour, flicker: light.flicker, seed: i * 7 + s.x,
     }))
     : [];
-  return { group, lights, glassByStorey };
+  return { group, lights, windowGlass };
 }
 
 /** The glass of a building's windows on one storey, counted from the ground up. */
 export interface StoreyGlass {
   storey: number;
   glass: THREE.MeshBasicMaterial[];
+}
+
+/** Frees a mesh taken out of a building, and the materials it had its own copies of. */
+function free(mesh: THREE.InstancedMesh): void {
+  mesh.dispose();
+  for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) if (m.userData.ownCopy) m.dispose();
 }
 
 /** Gives a mesh its own copies of its materials, multiplied by `paint`. */

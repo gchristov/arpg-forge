@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { hash2, valueNoise } from '../../../engine/core/math';
-import type { ActorAnimator, ItemLook, Mood, PropLook, SpatterLook, StructureLook } from '../../../engine/render/look';
+import type { ActorAnimator, Mood, PropLook, SpatterLook, StructureLook } from '../../../engine/render/look';
+import type { ItemLook } from '../effects/ground-items';
+import { PIXELS_PER_TILE_OF_HEIGHT } from './pixel';
 import type { GameLook, PlayActorLook } from '../play/play-look';
 import { ENEMIES } from '../content/enemies';
 import { Ground, Prop } from '../content/tiles';
@@ -10,29 +12,29 @@ import { Ground, Prop } from '../content/tiles';
 const colour = new THREE.Color();
 const hsl = (h: number, s: number, l: number): number => colour.setHSL(h / 360, s / 100, l / 100).getHex();
 
-/** The hero's lantern: a warm white light carried at head height, its fall-off ending a little past what it lights. */
-const LANTERN = { colour: 0xfff1dd, height: 1.2, intensity: 1.4, reach: 1.6 };
+/** The hero's lantern: a warm white light carried at head height, reaching `distance` tiles. */
+const lantern = (distance: number): Mood['viewerLight'] => ({ colour: 0xfff1dd, height: 1.2, intensity: 1.4, distance });
 
 const MOODS: Record<string, Mood> = {
   town: {
     background: 0x050407, ambient: 0x3a4a78, ambientIntensity: 0.9,
-    moon: { colour: 0x8fa6e0, intensity: 0.9, direction: [-8, 18, 4] }, viewerLightRadius: 5.4, viewerLight: LANTERN,
+    moon: { colour: 0x8fa6e0, intensity: 0.9, direction: [-8, 18, 4] }, viewerLight: lantern(8.64),
     fill: { sky: 0x9ab0e8, ground: 0x2a2418, intensity: 0.9 },
   },
   tavern: {
-    background: 0x050407, ambient: 0x6a4a32, ambientIntensity: 0.55, viewerLightRadius: 4.5, viewerLight: LANTERN,
+    background: 0x050407, ambient: 0x6a4a32, ambientIntensity: 0.55, viewerLight: lantern(7.2),
     fill: { sky: 0xffd2a0, ground: 0x302010, intensity: 0.7 },
   },
   smithy: {
-    background: 0x050407, ambient: 0x5a4636, ambientIntensity: 0.5, viewerLightRadius: 4.5, viewerLight: LANTERN,
+    background: 0x050407, ambient: 0x5a4636, ambientIntensity: 0.5, viewerLight: lantern(7.2),
     fill: { sky: 0xffd2a0, ground: 0x302010, intensity: 0.6 },
   },
   cottage: {
-    background: 0x050407, ambient: 0x4a3a30, ambientIntensity: 0.38, viewerLightRadius: 4.5, viewerLight: LANTERN,
+    background: 0x050407, ambient: 0x4a3a30, ambientIntensity: 0.38, viewerLight: lantern(7.2),
     fill: { sky: 0xffd2a0, ground: 0x302010, intensity: 0.5 },
   },
   crypt: {
-    background: 0x030206, ambient: 0x2a2040, ambientIntensity: 0.2, viewerLightRadius: 4.4, viewerLight: LANTERN,
+    background: 0x030206, ambient: 0x2a2040, ambientIntensity: 0.2, viewerLight: lantern(7.04),
     fill: { sky: 0xb8a0ff, ground: 0x100818, intensity: 0.5 },
   },
 };
@@ -65,7 +67,6 @@ const PROPS: Partial<Record<number, PropLook>> = {
 };
 
 /** Wall colours per room, and wall heights converted from pixels to tiles. */
-const PIXELS_PER_TILE_OF_HEIGHT = 39.2;
 const WALL_COLOURS: Record<string, number> = { tavern: 0x6e5137, smithy: 0x5d5954, cottage: 0x7a6246, crypt: 0x46444f };
 /** Walls stay plain blocks: the packs' wall pieces are thin slabs, and stretching one into a block squashes its bricks. */
 const wallLook = (levelId: string, heightPx: number, emissive = 0): PropLook => ({
@@ -183,14 +184,9 @@ export const ashenHollowLook: GameLook = {
       skill: { shape: 'orb', colour: 0xffa040, radius: 0.15, height: 0.52 },
       shot: { shape: 'bolt', colour: 0xe8e1cc, radius: 0.025, length: 0.55, height: 0.52 },
     },
-    groundCircle: 0xb46bff, items: { gold: coin(0xe8b84a), healingItem: coin(0xd2303a) },
-    decal: { fadeSeconds: 3 }, flash: { height: 0.4, start: 0.4, opacity: 0.6 }, smoke: { size: [0.12, 0.42], opacity: 0.35 },
+    decal: { fadeSeconds: 3 }, flash: { height: 0.4, start: 0.4, opacity: 0.6 },
     spatter: SPATTER,
     marker: { inner: 0.22, outer: 0.3, seconds: 0.6, growth: 1.6 },
-    arrow: {
-      colour: 0xffd25a, ring: 1.3, length: 0.6, chevron: { spread: 0.85, notch: 0.45 },
-      opacity: [0.45, 0.85], pulsesPerSecond: 0.7, turnSeconds: 0.3,
-    },
   },
   // Lamps and torches pool their light wide and soft, and flicker as flames do, from two waves out of step.
   glows: {
@@ -200,9 +196,17 @@ export const ashenHollowLook: GameLook = {
   },
   play: {
     walkMarker: 0xe8d6a6, targetMarker: 0xff5a4a,
-    guide: { name: 0xe8d6a6 },
+    guide: {
+      name: 0xe8d6a6,
+      arrow: {
+        colour: 0xffd25a, ring: 1.3, length: 0.6, chevron: { spread: 0.85, notch: 0.45 },
+        opacity: [0.45, 0.85], pulsesPerSecond: 0.7, turnSeconds: 0.3,
+      },
+    },
     skillLight: 0xff9b3c, telegraphLight: 0xaa5aff, bossLight: 0xaa5aff,
-    smoke: 0x6b6672,
+    warningCircle: 0xb46bff,
+    items: { gold: coin(0xe8b84a), healingItem: coin(0xd2303a) },
+    smoke: { colour: 0x6b6672, size: [0.12, 0.42], opacity: 0.35 },
     explosion: { flash: 0xff9a3a, scorch: 0x120a06 },
     slam: { flash: 0xb98cff, scorch: 0x24123a },
   },

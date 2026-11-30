@@ -38,7 +38,7 @@ export interface BuildingLayout {
   bands: WallSlot[];
   corners: Corner[];
   roof: RoofPlate[];
-  /** Railings round the roofs of blocks lower than the tallest, as galleries looking out over the town. */
+  /** Railings round the roofs of blocks lower than the tallest. */
   rails: WallSlot[];
   /** Where things stand on the roofs, such as vents, with which of the kit's roof props stands there. */
   roofProps: Array<{ x: number; y: number; floors: number; variant: number }>;
