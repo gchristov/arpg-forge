@@ -1,33 +1,26 @@
 import * as THREE from 'three';
 import type { Vec2 } from '../core/math';
+import type { GoalArrowLook } from './look';
 
-/** How far the arrow lies from the middle of the viewer's body on screen, in tiles at zoom 1; and its length. */
-const RING = 1.3;
-const LENGTH = 0.6;
 /** Drawn after the level, so floor models laid over the ground don't hide it. */
 const DRAW_ORDER = 5;
-/** The arrow breathes between these opacities, this many times a second. */
-const OPACITY = [0.45, 0.85] as const;
-const PULSES_PER_SECOND = 0.7;
-/** How quickly the arrow swings round to a new heading: most of the way in about this many seconds. */
-const TURN_SECONDS = 0.3;
 
 /** Ground directions up the screen (away from the camera) and to its right. */
 const UP = { x: -Math.SQRT1_2, y: -Math.SQRT1_2 };
 const RIGHT = { x: Math.SQRT1_2, y: -Math.SQRT1_2 };
 
 /**
- * Where on the ground, from the viewer's feet, the arrow lies for a heading: on a circle round the middle of a body
- * `height` tall as a camera `elevation` radians above the ground sees it, so it sits as far from the viewer whichever way
- * it points, never under them.
+ * Where on the ground, from the viewer's feet, the arrow lies for a heading: on a circle `ring` tiles round the middle
+ * of a body `height` tall as a camera `elevation` radians above the ground sees it, so it sits as far from the viewer
+ * whichever way it points, never under them.
  */
-export function ringOffset(heading: number, height: number, elevation: number, out: Vec2): Vec2 {
+export function ringOffset(heading: number, ring: number, height: number, elevation: number, out: Vec2): Vec2 {
   const upSquash = Math.sin(elevation);
   const right = Math.cos(heading) * RIGHT.x + Math.sin(heading) * RIGHT.y;
   const up = (Math.cos(heading) * UP.x + Math.sin(heading) * UP.y) * upSquash;
   const length = Math.hypot(right, up);
-  const screenRight = (RING * right) / length;
-  const screenUp = (height / 2) * Math.cos(elevation) + (RING * up) / length;
+  const screenRight = (ring * right) / length;
+  const screenUp = (height / 2) * Math.cos(elevation) + (ring * up) / length;
   const groundUp = screenUp / upSquash;
   out.x = screenRight * RIGHT.x + groundUp * UP.x;
   out.y = screenRight * RIGHT.y + groundUp * UP.y;
@@ -40,18 +33,19 @@ export class GoalArrow {
   private heading = 0;
   private readonly offset = { x: 0, y: 0 };
 
-  constructor(scene: THREE.Scene, colour: number, private readonly elevation: number) {
-    const half = LENGTH / 2;
+  constructor(scene: THREE.Scene, private readonly look: GoalArrowLook, private readonly elevation: number) {
+    const half = look.length / 2;
+    const { spread, notch } = look.chevron;
     const shape = new THREE.Shape()
       .moveTo(half, 0)
-      .lineTo(-half, half * 0.85)
-      .lineTo(-half * 0.45, 0)
-      .lineTo(-half, -half * 0.85)
+      .lineTo(-half, half * spread)
+      .lineTo(-half * notch, 0)
+      .lineTo(-half, -half * spread)
       .closePath();
     this.mesh = new THREE.Mesh(
       new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2),
       // Over everything, as it lies by the viewer, who is always in view: floor plates stand higher than the ground.
-      new THREE.MeshBasicMaterial({ color: colour, transparent: true, depthWrite: false, depthTest: false }),
+      new THREE.MeshBasicMaterial({ color: look.colour, transparent: true, depthWrite: false, depthTest: false }),
     );
     this.mesh.renderOrder = DRAW_ORDER;
     this.mesh.visible = false;
@@ -68,13 +62,14 @@ export class GoalArrow {
     if (!this.mesh.visible) this.heading = target;
     else {
       const turn = Math.atan2(Math.sin(target - this.heading), Math.cos(target - this.heading));
-      this.heading += turn * (1 - Math.exp(-frameSeconds / TURN_SECONDS));
+      this.heading += turn * (1 - Math.exp(-frameSeconds / this.look.turnSeconds));
     }
-    const offset = ringOffset(this.heading, height, this.elevation, this.offset);
+    const offset = ringOffset(this.heading, this.look.ring, height, this.elevation, this.offset);
     this.mesh.position.set(x + offset.x, 0.04, y + offset.y);
     this.mesh.rotation.y = -this.heading;
-    const pulse = 0.5 + 0.5 * Math.sin(seconds * PULSES_PER_SECOND * Math.PI * 2);
-    this.mesh.material.opacity = OPACITY[0] + (OPACITY[1] - OPACITY[0]) * pulse;
+    const pulse = 0.5 + 0.5 * Math.sin(seconds * this.look.pulsesPerSecond * Math.PI * 2);
+    const [faint, bright] = this.look.opacity;
+    this.mesh.material.opacity = faint + (bright - faint) * pulse;
     this.mesh.visible = true;
   }
 

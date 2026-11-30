@@ -4,7 +4,8 @@ import { ActorFigure, type ActorPose } from './actor-figure';
 import type { ActorAnimator, ActorLook } from './look';
 import type { ModelLibrary, ModelTemplate } from './models';
 
-const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08 };
+const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08, leanRate: 10, paceRange: [0.4, 5] };
+const HOVER = { height: 0.8, bob: { height: 0.07, rate: 0.35 }, shadow: { size: 1.4, opacity: 0.45 } };
 /** Poses as an action game sets them: walking and dying cut one-offs short, and a flinch waits while walking or channelling. */
 const IDLE: ActorPose = { base: 'idle' };
 const MOVING: ActorPose = { base: 'move', interrupt: true, busy: true };
@@ -258,7 +259,7 @@ describe('ActorFigure hovering', () => {
   };
 
   it('floats its model, bobbing around its height, over a shadow on the ground', () => {
-    const f = figure({ hover: 0.8 });
+    const f = figure({ hover: HOVER });
     const { model, shadow } = parts(f);
     const heights: number[] = [];
     for (let t = 0; t < 3; t += 1 / 60) {
@@ -271,8 +272,23 @@ describe('ActorFigure hovering', () => {
     expect(shadow.position.y).toBeLessThan(0.05);
   });
 
+  it("floats, bobs and casts its shadow as the look's hover says", () => {
+    const f = figure({ hover: { height: 2, bob: { height: 0.25, rate: 1 }, shadow: { size: 3, opacity: 0.2 } } });
+    const { model, shadow } = parts(f);
+    const heights: number[] = [];
+    for (let t = 0; t < 2; t += 1 / 240) {
+      f.update(1 / 240);
+      heights.push(model.position.y);
+    }
+    expect(Math.max(...heights)).toBeCloseTo(2.25, 2);
+    expect(Math.min(...heights)).toBeCloseTo(1.75, 2);
+    shadow.geometry.computeBoundingSphere();
+    expect(shadow.geometry.boundingSphere!.radius).toBeCloseTo(0.3 * 3);
+    expect(shadow.material.opacity).toBe(0.2);
+  });
+
   it('fades its shadow as it fades out', () => {
-    const f = figure({ hover: 0.8 });
+    const f = figure({ hover: HOVER });
     f.setLookOf(0, 0.5);
     expect(parts(f).shadow.material.opacity).toBeCloseTo(0.225);
   });
@@ -304,6 +320,23 @@ describe('ActorFigure walking pace', () => {
     expect(moveRate()).toBe(5);
   });
 
+  it("keeps the move animation within the look's pace range", () => {
+    const scene = new THREE.Group();
+    const foot = new THREE.Bone();
+    foot.name = 'foot';
+    scene.add(foot);
+    const walk = new THREE.AnimationClip('Walk', 1, [new THREE.VectorKeyframeTrack('foot.position', [0, 1], [0, 0, 0.5, 0, 0, -0.5])]);
+    const template: ModelTemplate = { scene, animations: [new THREE.AnimationClip('Idle', 1, []), walk], height: 1 };
+    const library = { get: () => template, instantiate: () => scene.clone() } as unknown as ModelLibrary;
+    const animator: ActorAnimator = { ...ANIMATOR, paceRange: [0.8, 1.5] };
+    const f = new ActorFigure({ colour: 0, height: 1, radius: 0.3, model: { name: 'm', animator, animations: { idle: 'Idle', move: 'Walk' }, matchPace: 'move' } }, library);
+    const moveRate = () => (f as unknown as { actions: Map<string, THREE.AnimationAction> }).actions.get('Walk')!.timeScale;
+    f.pose({ ...MOVING, speed: 0.2 });
+    expect(moveRate()).toBe(0.8);
+    f.pose({ ...MOVING, speed: 4 });
+    expect(moveRate()).toBe(1.5);
+  });
+
   it('leaves the move animation at its own pace unless the look asks to match it', () => {
     const f = figure();
     f.pose({ ...MOVING, speed: 4 });
@@ -313,7 +346,7 @@ describe('ActorFigure walking pace', () => {
 
 describe('ActorFigure seen through', () => {
   /** A figure of one box, so there's a mesh to outline. */
-  function boxFigure(seenThrough?: number): ActorFigure {
+  function boxFigure(seenThrough?: ActorLook['seenThrough']): ActorFigure {
     const scene = new THREE.Group();
     scene.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshLambertMaterial()));
     const template: ModelTemplate = { scene, animations: [new THREE.AnimationClip('Idle', 1, [])], height: 1 };
@@ -331,7 +364,7 @@ describe('ActorFigure seen through', () => {
   };
 
   it('gives an outlined actor a twin drawn only behind what hides it, where the actor itself marked nothing', () => {
-    const f = boxFigure(0x88ccff);
+    const f = boxFigure({ colour: 0x88ccff, opacity: 0.5 });
     const [body, twin] = meshesOf(f);
     expect(body!.geometry).toBe(twin!.geometry);
     const outline = twin!.material as THREE.MeshBasicMaterial;
@@ -341,12 +374,12 @@ describe('ActorFigure seen through', () => {
     expect(twin!.renderOrder).toBeGreaterThan(body!.renderOrder);
   });
 
-  it('fades the outline out with the actor', () => {
-    const f = boxFigure(0x88ccff);
+  it("shows the outline as strongly as the look says, and fades it out with the actor", () => {
+    const f = boxFigure({ colour: 0x88ccff, opacity: 0.4 });
     const outline = meshesOf(f)[1]!.material as THREE.MeshBasicMaterial;
-    const shown = outline.opacity;
+    expect(outline.opacity).toBe(0.4);
     f.setLookOf(0, 0.5);
-    expect(outline.opacity).toBeCloseTo(shown / 2);
+    expect(outline.opacity).toBeCloseTo(0.2);
   });
 
   it('leaves actors without an outline as they are', () => {
@@ -368,7 +401,7 @@ describe('ActorFigure seen through', () => {
       instantiate: (name: string) => models[name]!.scene.clone(),
     } as unknown as ModelLibrary;
     const f = new ActorFigure({
-      colour: 0, height: 1, radius: 0.3, seenThrough: 0x88ccff,
+      colour: 0, height: 1, radius: 0.3, seenThrough: { colour: 0x88ccff, opacity: 0.5 },
       model: {
         name: 'actor', animator: ANIMATOR, animations: { idle: 'Idle' },
         holding: { saw: { held: { name: 'saw', bone: 'hand', length: 0.6, turn: [0, 0, 0] } } },
@@ -463,6 +496,16 @@ describe('ActorFigure channelling', () => {
     f.pose({ ...MOVING, speed: 1 });
     run(f, 1);
     expect(leanOf(f)).toBeCloseTo(0);
+  });
+
+  it("leans in at the look's rate", () => {
+    const f = figure({
+      colour: 0, height: 1, radius: 0.3,
+      model: { name: 'm', animator: { ...ANIMATOR, leanRate: 2 }, animations: { idle: 'Idle', channel: 'Cut' } },
+    });
+    f.pose({ ...CHANNELLING, lean: 0.2 });
+    f.update(0.1);
+    expect(leanOf(f)).toBeCloseTo(0.2 * 0.2);
   });
 });
 

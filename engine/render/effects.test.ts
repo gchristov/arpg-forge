@@ -7,6 +7,7 @@ const LOOK: EffectsLook = {
   projectiles: { orb: { shape: 'orb', colour: 0xff0000 }, bolt: { shape: 'bolt', colour: 0x00ff00 } },
   groundCircle: 0x0000ff,
   items: {},
+  marker: { inner: 0.22, outer: 0.3, seconds: 0.6, growth: 1.6 },
 };
 
 const shown = (scene: THREE.Scene, colour: number) => scene.children.filter((o) =>

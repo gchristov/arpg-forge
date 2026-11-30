@@ -77,6 +77,10 @@ export interface ActorAnimator {
   blend: number;
   /** Seconds to blend into a one-off. */
   oneOffBlend: number;
+  /** How quickly it leans in and back: the share of the way it closes in a second, at most all of it in a frame. */
+  leanRate: number;
+  /** The slowest and fastest the `matchPace` clip plays, as times its own pace, so a badly measured clip still looks like walking. */
+  paceRange: [number, number];
 }
 
 /** A model held on one of an actor's bones, such as something carried in a hand. */
@@ -93,15 +97,25 @@ export interface HeldProp {
   offset?: [number, number, number];
 }
 
+/** How a hovering actor floats. */
+export interface HoverLook {
+  /** Tiles above the ground the model floats. */
+  height: number;
+  /** It bobs this many tiles up and down, this many times a second. */
+  bob: { height: number; rate: number };
+  /** Its shadow's radius, as times the actor's, and how dark it is. */
+  shadow: { size: number; opacity: number };
+}
+
 export interface ActorLook {
-  /** Drawn as a faint outline of this colour wherever something nearer hides it, so the player never loses it. */
-  seenThrough?: number;
+  /** Drawn as a faint outline wherever something nearer hides it, so the player never loses it. */
+  seenThrough?: { colour: number; opacity: number };
   /** Colour and size of the simple shape drawn when there's no model, or while it loads. */
   colour: number;
   height: number;
   radius: number;
-  /** Tiles above the ground the model floats, for flying machines and spirits. */
-  hover?: number;
+  /** For flying machines and spirits: how the model floats and the shadow that shows it's off the ground. */
+  hover?: HoverLook;
   /** A model from the game's model library, scaled to `height`. */
   model?: {
     name: string;
@@ -231,8 +245,35 @@ export interface EffectsLook {
   groundCircle?: number;
   /** Things lying on the ground, by the game's name for their kind. */
   items: Record<string, number>;
+  /** The ring shown on the ground where the player taps, in the colour the game shows it in. */
+  marker: MarkerLook;
   /** An arrow on the ground pointing the way somewhere; none if not given. */
-  arrow?: number;
+  arrow?: GoalArrowLook;
+}
+
+/** A ring on the ground that grows and fades. */
+export interface MarkerLook {
+  /** Its inner and outer radius, in tiles. */
+  inner: number;
+  outer: number;
+  /** Seconds it shows for, and how many times its size it grows to as it fades. */
+  seconds: number;
+  growth: number;
+}
+
+/** A chevron flat on the ground beside the viewer, pointing the way to a goal. */
+export interface GoalArrowLook {
+  colour: number;
+  /** How far it lies from the middle of the viewer's body on screen, in tiles at zoom 1, and its length in tiles. */
+  ring: number;
+  length: number;
+  /** How far each of its arms spreads to the side, and how far behind its middle the notch in its back sits, as shares of half its length. */
+  chevron: { spread: number; notch: number };
+  /** It breathes between these opacities, this many times a second. */
+  opacity: [number, number];
+  pulsesPerSecond: number;
+  /** How quickly it swings round to a new heading: most of the way in about this many seconds. */
+  turnSeconds: number;
 }
 
 /** How the camera looks at the world. */
@@ -248,11 +289,18 @@ export interface CameraLook {
    * whose narrow width would otherwise show little either side of the viewer. The same as on a wide screen if not given.
    */
   portrait?: { closeness?: number; fieldOfView?: number };
+  /** Pixels below the middle of the screen the viewer is framed, so more of what's ahead is in view. */
+  screenOffset: number;
+  /** How quickly the camera catches up with the viewer: the share of the way it closes in `t` seconds is `1 - e^(-follow·t)`. */
+  follow: number;
+  /** How the view zooms with the screen: 1 on a screen whose shorter side is `screen` pixels, kept within `range`. */
+  zoom: { screen: number; range: [number, number] };
+  /** At full strength, shake moves the view up to `pixels` each way; it dies down by `decay` a second. */
+  shake: { pixels: number; decay: number };
 }
 
 export interface Look {
-  /** The classic 2:1 isometric camera when not given. */
-  camera?: CameraLook;
+  camera: CameraLook;
   effects: EffectsLook;
   mood(levelId: string): Mood;
   groundColour(kind: number, tx: number, ty: number, levelId: string): number;
