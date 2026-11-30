@@ -32,8 +32,6 @@ const CRACKLE_CHANCE = 0.75;
 /** A kill throws this many droplets at once, from this share of its height, if what was killed spatters. */
 const GUSH_DROPLETS = 13;
 const SPRAY_HEIGHT = 0.45;
-/** Each chimney puffs this often. */
-const SMOKE_SECONDS = 1.6;
 /** Townspeople's names show within this many tiles of the hero. */
 const NAME_RANGE = 5;
 /** Over a weapon lying on the ground: its "!" and its name, in tiles above the ground. */
@@ -65,7 +63,6 @@ export class WorldView {
   private readonly flashes = new Map<number, number>();
   /** Enemies seen winding up an attack, so each wind-up starts its attack animation once. */
   private readonly windingUp = new Set<number>();
-  private nextSmokeAt = 0;
   private stepSeconds = 1 / 60;
   private guideSeconds = 0;
   private readonly guide = new GoalGuide();
@@ -178,7 +175,6 @@ export class WorldView {
    */
   draw(alpha: number, frameSeconds: number, stepSeconds: number): void {
     const { renderer, state, labels, look } = this;
-    this.puffChimneys();
     this.animateWindUps();
     for (const [id, left] of this.flashes) {
       if (left - frameSeconds <= 0) this.flashes.delete(id);
@@ -435,21 +431,6 @@ export class WorldView {
         this.windingUp.add(e.id);
         this.renderer.playActor(String(e.id), 'attack', (state.rules.enemies[e.kind]?.windUp ?? 0.4) * 1.8);
       } else if (e.windUp < 0) this.windingUp.delete(e.id);
-    }
-  }
-
-  /** Smoke drifts from each chimney. */
-  private puffChimneys(): void {
-    const { state } = this;
-    if (state.time < this.nextSmokeAt) return;
-    this.nextSmokeAt = state.time + SMOKE_SECONDS;
-    for (const s of currentLevel(state).level.structures) {
-      if (!s.chimney) continue;
-      const look = this.look.structure(s.kind);
-      const height = look.wallHeight + look.roofHeight + 22 * PX;
-      const vx = (0.05 + Math.random() * 0.2) * 0.7;
-      const vy = -(0.05 + Math.random() * 0.2) * 0.7;
-      this.renderer.effects.smoke(s.chimney.tx + 0.5, s.chimney.ty + 0.5, height, vx, vy, (10 + Math.random() * 8) * PX, this.look.play.smoke, 3.5);
     }
   }
 }

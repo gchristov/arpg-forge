@@ -10,7 +10,7 @@ import { TEST_ENEMIES, TEST_HERO } from './testing';
 function rooms(): GameContent {
   const level = (id: string, rows: string[], to: string, portal: { tx: number; ty: number }): LevelContent => {
     const l: Level = {
-      id, name: id, subtitle: '', outdoor: false, map: mapFromRows(rows), start: { x: 1.5, y: 1.5 },
+      id, name: id, subtitle: '', map: mapFromRows(rows), start: { x: 1.5, y: 1.5 },
       portals: [{ ...portal, to, stepOut: { x: 0, y: -1 } }], lights: [], structures: [],
     };
     return { level: l, spawns: [], camps: [], npcs: [] };

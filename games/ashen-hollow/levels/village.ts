@@ -1,6 +1,5 @@
 import { dist, hash2, lerp, valueNoise } from '../../../engine/core/math';
-import type { Structure } from '../../../engine/world/level';
-import type { Level } from '../rules/level';
+import type { Level, Structure } from '../rules/level';
 import { createTileMap, inBounds, setProp, setSolid, tileIndex, type TileMap } from '../../../engine/world/tile-map';
 import { Ground, Prop } from '../content/tiles';
 
@@ -77,7 +76,6 @@ export function generateVillage(): Village {
     id: 'town',
     name: 'Ashen Hollow',
     subtitle: '',
-    outdoor: true,
     map,
     start: { x: 16.5, y: 22.5 },
     portals: [],

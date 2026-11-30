@@ -26,8 +26,6 @@ export interface PlayLook {
    * the game gives no guidance in the world.
    */
   guide?: { name: number };
-  /** Chimney smoke. */
-  smoke: number;
   explosion: BurstLook;
   /** What a weapon lying on the ground is called, shown over it; its id if not given. */
   weaponName?(weapon: string): string;
@@ -35,6 +33,10 @@ export interface PlayLook {
 
 /** What the game's play draws of an actor on top of the engine's look of it. */
 export interface PlayActorLook extends ActorLook {
+  /** Body size relative to an ordinary actor, 1 if not given: taps reach further and labels sit higher on bigger ones. */
+  scale?: number;
+  /** A light the actor carries, such as a lantern or a glowing eye, which fades as it dies. */
+  light?: { colour: number; radius: number; intensity: number };
   /**
    * What spurts out of it while it's cut into, and gushes and puddles under it when it's killed: oil from a machine,
    * blood from a beast.

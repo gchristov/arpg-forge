@@ -34,27 +34,19 @@ export interface BuildingPart {
  */
 export interface Structure {
   kind: string;
-  name: string;
   x: number;
   y: number;
   width: number;
   depth: number;
   door: { tx: number; ty: number };
   parts?: BuildingPart[];
-  /** Where smoke rises, if anywhere. */
-  chimney?: { tx: number; ty: number };
 }
 
 export interface Level {
   id: string;
-  name: string;
-  subtitle: string;
-  outdoor: boolean;
   map: TileMap;
   start: Vec2;
   portals: Doorway[];
   lights: LevelLight[];
   structures: Structure[];
-  /** The building it's a floor of, by name, for what a building's floors share, such as a game's alarm. */
-  building?: string;
 }
