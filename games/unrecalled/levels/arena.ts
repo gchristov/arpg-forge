@@ -53,7 +53,7 @@ const WAVE_POINTS = ROWS.flatMap((row, ty) => [...row].flatMap((ch, tx) => (ch =
 
 /** The arena's waves (`extensions/waves.ts`): one group first, one more each wave, each a tenth tougher. */
 export const ARENA_WAVES: WaveSettings = {
-  pause: 3, groups: 1, moreEachWave: 1, strengthEachWave: 0.1, kinds: KINDS, points: WAVE_POINTS, minHeroDistance: 6,
+  pause: 5, groups: 1, moreEachWave: 1, strengthEachWave: 0.1, kinds: KINDS, points: WAVE_POINTS, minHeroDistance: 6,
 };
 
 export function buildArena(): LevelContent {
