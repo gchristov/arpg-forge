@@ -538,7 +538,7 @@ export class SceneRenderer {
   /**
    * Walls from the look's kit along the edges where wall tiles meet the floor, if the look draws walls. Returns the
    * walls and the prop kinds they stand in for. Until the panel has loaded there are none, and if it never does, each
-   * wall tile is an error marker.
+   * wall tile facing the floor is an error marker.
    */
   private buildWalls(level: Level): { meshes: THREE.InstancedMesh[]; kinds: ReadonlySet<number> } | null {
     const look = this.look.walls?.(level.id);
@@ -548,9 +548,12 @@ export class SceneRenderer {
     if (panel) return { meshes: this.buildKitWalls(level, look, panel, kinds), kinds };
     if (!this.models.loaded) return { meshes: [], kinds };
     const { map } = level;
+    const isWall = isWallTile(map, kinds);
     const tiles: Vec2[] = [];
-    for (let i = 0; i < map.prop.length; i++) {
-      if (kinds.has(map.prop[i]!)) tiles.push({ x: (i % map.width) + 0.5, y: Math.floor(i / map.width) + 0.5 });
+    for (let ty = 0; ty < map.height; ty++) {
+      for (let tx = 0; tx < map.width; tx++) {
+        if (isWall(tx, ty) && wallFaces(map, isWall, tx, ty).length) tiles.push({ x: tx + 0.5, y: ty + 0.5 });
+      }
     }
     return { meshes: tiles.length ? [errorMarkers(tiles, WALL_MARKER)] : [], kinds };
   }
