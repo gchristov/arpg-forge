@@ -374,6 +374,24 @@ describe('ActorFigure held prop', () => {
   });
 });
 
+describe('ActorFigure channelling', () => {
+  const leanOf = (f: ActorFigure) => f.root.children.find((c) => c.getObjectByName('bone'))!.rotation.x;
+
+  it('leans in as far as the game says only while channelling, and straightens up when it moves', () => {
+    const f = figure({
+      colour: 0, height: 1, radius: 0.3,
+      model: { name: 'm', animations: { idle: 'Idle', move: 'Run', attack: 'Attack', hit: 'Hit', death: 'Death', channel: 'Cut' } },
+    });
+    f.pose(false, false, 0, true, 0.2, 0);
+    run(f, 1);
+    expect(leanOf(f)).toBeCloseTo(0.2);
+    expect(f.activeAnimations()).toEqual(['Cut']);
+    f.pose(true, false, 1, true, 0.2, 0);
+    run(f, 1);
+    expect(leanOf(f)).toBeCloseTo(0);
+  });
+});
+
 describe('ActorFigure parts with looks of their own', () => {
   /** A figure of one box in `material`, dressed by the game if `dress` is given. */
   function partFigure(material: THREE.Material, dress?: NonNullable<ActorLook['model']>['dress']): ActorFigure {

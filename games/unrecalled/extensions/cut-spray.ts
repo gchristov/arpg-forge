@@ -1,6 +1,6 @@
 import type { Game } from '../../../engine/game/game';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
-import type { Look } from '../../../engine/render/look';
+import type { GameLook } from '../play/play-look';
 import { currentLevel } from '../rules/state';
 
 /** The screen rumbles this strongly while U-7 cuts, under the jolt of being hit, and this much harder into a machine that's down. */
@@ -22,7 +22,7 @@ const SPRAY_BURST = 0.16;
 export class CutSpray {
   private untilSpray = 0;
 
-  constructor(private readonly game: Game<UnrecalledPlay>, private readonly look: Look) {}
+  constructor(private readonly game: Game<UnrecalledPlay>, private readonly look: GameLook) {}
 
   draw(frameSeconds: number): void {
     const { state, renderer } = this.game;

@@ -9,7 +9,7 @@ export type ActorMoment = 'attack' | 'cast' | 'hit';
 type BaseName = 'idle' | 'move' | 'channel' | 'death';
 
 const BLEND_SECONDS = 0.15;
-/** How quickly an actor leans into a continuous attack and back. */
+/** How quickly an actor leans in while channelling and back. */
 const LEAN_RATE = 10;
 /** Hovering actors bob this many tiles up and down, this many times a second. */
 const BOB_HEIGHT = 0.07;
@@ -50,6 +50,9 @@ export class ActorFigure {
   private held: { prop: THREE.Object3D; rest: THREE.Vector3; tilesToBone: number } | null = null;
   /** Whether the actor is keeping up a continuous attack. */
   private channelling = false;
+  /** While channelling: how far it leans in, in radians, and how far what it holds shakes each way, in tiles. */
+  private lean = 0;
+  private shake = 0;
   /** What it's drawn holding, by the game's name for it, or null for what it holds of its own. */
   private holding: string | null = null;
   private readonly bones = new Map<string, THREE.Object3D | null>();
@@ -112,12 +115,15 @@ export class ActorFigure {
   }
 
   /**
-   * Sets the ongoing pose: dying wins over moving, which wins over keeping up a continuous attack, which wins over
-   * idling. While channelling, the actor leans in and what it holds buzzes, as far as its look's `channelPose` says. For looks that match their pace, the move
-   * animation plays faster or slower to match `speed`, in tiles a second, so its feet don't slide over the ground.
+   * Sets the ongoing pose: dying wins over moving, which wins over channelling (its `channel` animation), which wins
+   * over idling. While channelling, the actor leans in by `lean` radians and what it holds shakes by `shake` tiles each
+   * way. For looks that match their pace, the move animation plays faster or slower to match `speed`, in tiles a
+   * second, so its feet don't slide over the ground.
    */
-  pose(moving: boolean, dead: boolean, speed?: number, channelling = false): void {
+  pose(moving: boolean, dead: boolean, speed?: number, channelling = false, lean = 0, shake = 0): void {
     this.channelling = channelling && !dead && !moving;
+    this.lean = this.channelling ? lean : 0;
+    this.shake = this.channelling ? shake : 0;
     this.setBase(dead ? 'death' : moving ? 'move' : this.channelling ? 'channel' : 'idle');
     // Already on the move, as when casting while walking: the legs keep going rather than sliding along in the moment.
     if (moving && !dead && this.moment && this.base === this.action('move')) this.runOutOf(this.moment);
@@ -235,14 +241,13 @@ export class ActorFigure {
   update(frameSeconds: number): void {
     this.mixer?.update(frameSeconds);
     if (this.model) {
-      const lean = this.channelling ? this.look.channelPose?.lean ?? 0 : 0;
-      this.model.rotation.x += (lean - this.model.rotation.x) * Math.min(1, frameSeconds * LEAN_RATE);
+      this.model.rotation.x += (this.lean - this.model.rotation.x) * Math.min(1, frameSeconds * LEAN_RATE);
     }
     if (this.held) {
       const { prop, rest, tilesToBone } = this.held;
       prop.position.copy(rest);
-      if (this.channelling && this.look.channelPose) {
-        const buzz = this.look.channelPose.buzz * tilesToBone;
+      if (this.shake > 0) {
+        const buzz = this.shake * tilesToBone;
         prop.position.x += (Math.random() * 2 - 1) * buzz;
         prop.position.y += (Math.random() * 2 - 1) * buzz;
         prop.position.z += (Math.random() * 2 - 1) * buzz;

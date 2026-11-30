@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { hash2, valueNoise } from '../../../engine/core/math';
-import type { ActorLook, Look, Mood, PropLook, StructureLook } from '../../../engine/render/look';
-import type { GameLook } from '../play/play-look';
+import type { Mood, PropLook, StructureLook } from '../../../engine/render/look';
+import type { GameLook, PlayActorLook } from '../play/play-look';
 import { ENEMIES } from '../content/enemies';
 import { Ground, Prop } from '../content/tiles';
 
@@ -98,7 +98,7 @@ const body = (kind: string, remains: { radius: number; colour: number; opacity: 
 };
 
 /** KayKit characters (CC0, see CREDITS.md); `models.json` lists which parts and animations each keeps. */
-const ACTORS: Record<string, ActorLook> = {
+const ACTORS: Record<string, PlayActorLook> = {
   hero: {
     colour: 0x9a8a70, height: 1.15, radius: 0.24,
     model: {
