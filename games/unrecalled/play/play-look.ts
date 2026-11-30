@@ -15,8 +15,6 @@ export interface PlayLook {
   skillLight: number;
   telegraphLight: number;
   bossLight: number;
-  /** Light over a door sealed until its level is cleared. Without it, sealed doors look like any other. */
-  sealedLight?: number;
   /**
    * Lightning of this colour for the hero's skills: bursts arc to every enemy they hit and fork outwards, and skill
    * projectiles crackle as they fly, and bursts swell into a dome of energy in place of their flash. Without it, skills

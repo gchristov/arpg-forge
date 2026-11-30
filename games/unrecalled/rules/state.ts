@@ -260,8 +260,6 @@ export type SimEvent =
   /** Something a game's extensions report, by name, for its story, sounds and labels, such as an alarm sounding. */
   | { type: 'Signal'; name: string; x: number; y: number; enemyId?: number }
   /** The last enemy on the level fell. */
-  | { type: 'LevelCleared'; levelId: string }
-  | { type: 'PortalSealed'; x: number; y: number }
   /** The hero stepped onto a door the story hasn't opened yet. */
   /** The hero walked into a doorway the story keeps locked; told once each time. */
   | { type: 'PortalLocked'; to: string; x: number; y: number }

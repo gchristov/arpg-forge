@@ -11,8 +11,6 @@ import { reached } from './story-steps';
 import { travel } from './travel';
 
 const PORTAL_COOLDOWN_SECONDS = 0.7;
-/** A sealed portal says so again only after this long, rather than every step the hero stands on it. */
-const SEALED_REMINDER_SECONDS = 1.5;
 
 /**
  * How a game advances by one fixed step, returning what happened: the only thing that changes the game state; drawing,
@@ -93,11 +91,6 @@ export function enterPortalUnderHero(state: GameState, events: SimEvent[]): void
       events.push({ type: 'PortalLocked', to: portal.to, x: portal.tx + 0.5, y: portal.ty + 0.5 });
     }
     state.inLockedDoor = doorway;
-    return;
-  }
-  if (portal.sealed && currentLevel(state).enemies.some((e) => !e.dead)) {
-    state.portalCooldown = SEALED_REMINDER_SECONDS;
-    events.push({ type: 'PortalSealed', x: portal.tx + 0.5, y: portal.ty + 0.5 });
     return;
   }
   const back = destination.level.portals.find((p) => p.to === level.id);
