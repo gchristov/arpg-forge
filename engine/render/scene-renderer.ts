@@ -6,8 +6,7 @@ import { inBounds, tileIndex } from '../world/tile-map';
 import { ActorFigure, type ActorMoment } from './actor-figure';
 import { cornerArms } from './corner-arms';
 import { Effects } from './effects';
-import { Flames, type FlameSpot } from './flames';
-import { kitBuilding, type StoreyWindows } from './kit-building';
+import { kitBuilding, type StoreyGlass } from './kit-building';
 import { elevationOf, framing } from './camera-angle';
 import { LightMap } from './light-map';
 import type { CameraLook, Look, PropLook, Surroundings, WallFixture, WallLook } from './look';
@@ -40,6 +39,14 @@ const KIT_WALL_HEIGHT = 3;
 const DOOR_RISE = 1.15;
 /** The turn about the vertical that points a kit corner's two arms, +x and +z, along the given map directions. */
 const KIT_CORNER_TURN: Record<string, number> = { '1,1': 0, '1,-1': Math.PI / 2, '-1,-1': Math.PI, '-1,1': (3 * Math.PI) / 2 };
+
+/** Something a game draws itself and moves every frame, such as its own effects (`SceneRenderer.animate`). */
+export interface Animated {
+  /** Moves it on to the frame drawn at `seconds` on the render clock, `frameSeconds` after the last. */
+  update(seconds: number, frameSeconds: number): void;
+  /** Shows or hides all of it at once, so its shaders compile with a level's before play rather than mid-fight. */
+  setAllVisible?(visible: boolean): void;
+}
 
 /** Draws a level and its actors with Three.js under the game's fixed camera. World tile (x, y) is at (x, 0, y). */
 export class SceneRenderer {
@@ -85,11 +92,10 @@ export class SceneRenderer {
   private levelGroup = new THREE.Group();
   private structures: THREE.Object3D[] = [];
   private levelLights: LevelLight[] = [];
-  /** Each building's windows that start dark, by its index in the level's structures. */
-  private readonly darkWindows = new Map<number, StoreyWindows[]>();
-  /** The marks the game has set on the shown level, which switch on the lights waiting for them. */
-  private levelMarks: Readonly<Record<string, unknown>> = {};
-  private flames: Flames | null = null;
+  /** The glass of each building whose look keeps its windows apart storey by storey, by its index in the level's structures. */
+  private readonly glassByStorey = new Map<number, StoreyGlass[]>();
+  /** What games draw themselves and move every frame. */
+  private readonly animated: Animated[] = [];
   private width = 1;
   private height = 1;
   private pixelsPerUnit = TILE_PIXELS / Math.SQRT2;
@@ -176,11 +182,10 @@ export class SceneRenderer {
     this.levelGroup = new THREE.Group();
     this.scene.add(this.levelGroup);
     this.levelLights = [...level.lights];
-    this.darkWindows.clear();
+    this.glassByStorey.clear();
     this.lightMap.setArea(level.map.width, level.map.height);
 
     const mood = this.look.mood(level.id);
-    this.levelMarks = {};
     this.scene.background = new THREE.Color(mood.background);
     this.scene.environmentIntensity = mood.reflections ?? 0;
     this.spatter.shine(mood.spills?.roughness ?? 1, mood.spills?.reflectivity ?? 0.5);
@@ -219,23 +224,22 @@ export class SceneRenderer {
     this.structures = this.buildStructures(level);
     for (const mesh of this.structures) this.levelGroup.add(mesh);
     this.levelGroup.traverse((o) => this.lightUp(o, true));
-    // Flames give their own light, so they stay out of the light map.
-    this.flames = new Flames(this.flameSpots(level));
-    this.levelGroup.add(this.flames.group);
   }
 
   /**
-   * How lit a storey of a building's dark windows is, from 0 (dark) to 1, by the building's index in the level's
-   * structures and the storey from the ground up.
+   * Adds something a game draws itself to the level shown now, such as its own fires on the level's props; it's freed
+   * with the level when another is shown. It isn't lit by the light map, as something giving its own light needn't be.
    */
-  lightWindows(structureIndex: number, storey: number, amount: number): void {
-    const windows = this.darkWindows.get(structureIndex)?.find((w) => w.storey === storey);
-    if (windows) for (const glass of windows.glass) glass.color.copy(windows.colour).multiplyScalar(amount);
+  addToLevel(object: THREE.Object3D): void {
+    this.levelGroup.add(object);
   }
 
-  /** How many storeys of a building have dark windows. */
-  darkStoreys(structureIndex: number): number {
-    return this.darkWindows.get(structureIndex)?.length ?? 0;
+  /**
+   * The glass of a building's windows, storey by storey from the ground up, by the building's index in the level's
+   * structures, for a game to change how they glow; empty unless its look keeps them apart (`glass.byStorey`).
+   */
+  windowGlass(structureIndex: number): readonly StoreyGlass[] {
+    return this.glassByStorey.get(structureIndex) ?? [];
   }
 
   /** Adds a light for the coming frame only, such as one carried by a fireball or an explosion's flash. */
@@ -389,11 +393,11 @@ export class SceneRenderer {
     if (this.warmUpPending) this.warmUp();
     this.placeCamera();
     this.applyShake(frameSeconds);
+    for (const thing of this.animated) thing.update(seconds, frameSeconds);
     this.updateLightMap(seconds);
     this.updateMarker(frameSeconds);
     this.effects.update(frameSeconds);
     this.spatter.update(frameSeconds);
-    this.flames?.update(seconds, frameSeconds);
     this.removeUnseenActors();
     for (const figure of this.actors.values()) figure.update(frameSeconds);
     this.renderer.render(this.scene, this.camera);
@@ -409,6 +413,7 @@ export class SceneRenderer {
     this.warmUpPending = false;
     this.effects.setAllVisible(true);
     this.spatter.setAllVisible(true);
+    for (const thing of this.animated) thing.setAllVisible?.(true);
     for (const figure of this.actors.values()) figure.setLookOf(0, 0.5);
     this.renderer.compile(this.scene, this.camera);
     // Textures are sent to the GPU the first time they're drawn; a level's and every model's go now, so a big one
@@ -420,6 +425,7 @@ export class SceneRenderer {
     this.renderer.compile(this.scene, this.camera);
     this.effects.setAllVisible(false);
     this.spatter.setAllVisible(false);
+    for (const thing of this.animated) thing.setAllVisible?.(false);
   }
 
   private applyShake(frameSeconds: number): void {
@@ -457,28 +463,25 @@ export class SceneRenderer {
     this.moon.target.position.copy(this.target);
   }
 
-  /** Lights the level's lights whose mark is set. */
-  showLevelMarks(marks: Readonly<Record<string, unknown>>): void {
-    this.levelMarks = marks;
-  }
-
   /** Adds something a game draws itself, such as its own effects, to the scene for good. */
   add(object: THREE.Object3D): void {
     this.scene.add(object);
+  }
+
+  /** Moves something a game draws itself every frame from now on, before the frame's lights are drawn. */
+  animate(thing: Animated): void {
+    this.animated.push(thing);
   }
 
   /** Draws every level light, with its flicker, and this frame's extra glows into the light map. */
   private updateLightMap(seconds: number): void {
     this.lightMap.begin();
     for (const l of this.levelLights) {
-      if (l.onlyWhen !== undefined && !this.levelMarks[l.onlyWhen]) continue;
       const flicker = l.flicker
         ? 1 + Math.sin(seconds * 9 + l.seed) * 0.06 * l.flicker + Math.sin(seconds * 23 + l.seed * 3) * 0.04 * l.flicker
         : 1;
-      // A beacon sweeps past about twice a second, bright when it faces the room and dim between.
-      const pulse = l.pulse ? 0.3 + 0.7 * Math.max(0, Math.sin(seconds * 12 + l.seed)) ** 2 : 1;
       this.glowColour.set(this.look.lightColour(l.colour));
-      this.lightMap.add(l.x, l.y, l.radius * GLOW_REACH * flicker, this.glowColour, l.intensity * GLOW_STRENGTH * pulse);
+      this.lightMap.add(l.x, l.y, l.radius * GLOW_REACH * flicker, this.glowColour, l.intensity * GLOW_STRENGTH);
     }
     for (const g of this.extraGlows) this.lightMap.add(g.x, g.y, g.radius, g.colour, g.intensity);
     this.extraGlows.length = 0;
@@ -689,17 +692,6 @@ export class SceneRenderer {
     return placements.length ? instancedModel(template, fit, placements) : [];
   }
 
-  /** Where the level's props burn, for those whose look has flames. */
-  private flameSpots(level: Level): FlameSpot[] {
-    const { map } = level;
-    const spots: FlameSpot[] = [];
-    for (let i = 0; i < map.prop.length; i++) {
-      const flame = map.prop[i] ? this.look.prop(map.prop[i]!, level.id)?.flame : undefined;
-      if (flame) spots.push({ x: (i % map.width) + 0.5, y: Math.floor(i / map.width) + 0.5, ...flame });
-    }
-    return spots;
-  }
-
   /** Scenery standing in the dark round a level, grouped by kind and drawn like props of that kind. */
   private buildScenery(level: Level, surroundings: Surroundings | null): THREE.InstancedMesh[] {
     const byKind = new Map<number, Vec2[]>();
@@ -804,7 +796,7 @@ export class SceneRenderer {
       if (built) {
         built.group.userData.structureIndex = index;
         this.levelLights.push(...built.lights);
-        this.darkWindows.set(index, built.windows);
+        if (built.glassByStorey.length) this.glassByStorey.set(index, built.glassByStorey);
         return built.group;
       }
       const group = new THREE.Group();

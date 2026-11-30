@@ -65,8 +65,8 @@ export class LinkEffects {
   private readonly handGlow: THREE.Sprite;
 
   constructor(private readonly game: Game<UnrecalledPlay>, private readonly colour: number, private readonly sparkColour: number) {
-    const { effects } = game.renderer;
-    this.lightning = new ForkedLightning(effects.arc.bind(effects));
+    const { lightning } = game.play.view;
+    this.lightning = new ForkedLightning(lightning.strike.bind(lightning));
     const glowing = { color: colour, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending };
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ ...glowing, opacity: 0.85 }));
     this.ring.visible = false;
@@ -93,7 +93,7 @@ export class LinkEffects {
         renderer.playActor(String(state.hero.id), 'attack', 0.6, 'AimOneHanded');
       } else if (e.name === LINK_SIGNALS.finished) {
         renderer.effects.flash(e.x, e.y, 2, this.colour, 0.4);
-        renderer.effects.dome(e.x, e.y, 1.2, this.colour, 0.35);
+        this.game.play.view.domes.show(e.x, e.y, 1.2, this.colour, 0.35);
         this.lightning.burst({ x: e.x, y: e.y, h: CORE_HEIGHT }, this.colour, 0.3, 12, 1.4);
         renderer.shake(0.55);
       }
@@ -182,11 +182,11 @@ export class LinkEffects {
     this.untilSpark -= frameSeconds;
     if (this.untilSpark > 0) return;
     this.untilSpark = BROKEN_SPARK_SECONDS;
-    const { state, renderer } = this.game;
+    const { state, play } = this.game;
     for (const e of currentLevel(state).enemies) {
       if (!isBroken(state, e)) continue;
       const a = Math.random() * Math.PI * 2;
-      renderer.effects.arc(e.x, e.y, CORE_HEIGHT, e.x + Math.cos(a) * 0.45, e.y + Math.sin(a) * 0.45, 0.2 + Math.random() * 0.6, this.sparkColour, 0.12, 0, 0.45);
+      play.view.lightning.strike(e.x, e.y, CORE_HEIGHT, e.x + Math.cos(a) * 0.45, e.y + Math.sin(a) * 0.45, 0.2 + Math.random() * 0.6, this.sparkColour, 0.12, 0, 0.45);
     }
   }
 }

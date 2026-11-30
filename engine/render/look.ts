@@ -15,8 +15,6 @@ export interface PropLook {
   emissive?: number;
   /** Models from the game's library; each tile picks one of `names`, and turns by `turn` radians or at random. */
   model?: { names: string[]; fit: Fit; turn?: number | 'random' };
-  /** Flames burning on top, such as a fire in a barrel: `height` tiles up, about `size` tiles tall. */
-  flame?: { height: number; size: number; colour: number };
 }
 
 export interface StructureLook {
@@ -57,11 +55,11 @@ export interface BuildingKit {
   /** The light inside, seen through the door. */
   inside: number;
   /**
-   * Lit windows: the window piece's glass, by material name, glows `colour` and casts the light `light` outside. With
-   * `dark`, the windows start unlit and cast no light, for the game to light a storey at a time with
-   * `SceneRenderer.lightWindows`.
+   * Lit windows: the window piece's glass, by material name, glows `colour`, and the windows on the ground cast the
+   * light `light` outside, if given. With `byStorey`, each storey's windows are drawn apart, for the game to change
+   * their glass a storey at a time (`SceneRenderer.windowGlass`).
    */
-  glass?: { material: string; colour: number; light: string; dark?: boolean };
+  glass?: { material: string; colour: number; light?: string; byStorey?: boolean };
   /** A lit sign over the door. */
   sign?: number;
   /** A colour the walls, columns, bands and door are multiplied by, so buildings from one kit can each have their own paint. */
@@ -231,8 +229,8 @@ export interface ProjectileLook {
 export interface EffectsLook {
   /** Each kind of projectile the game shows, by its own name for the kind. */
   projectiles: Record<string, ProjectileLook>;
-  /** Circles on the ground, such as warnings of where something will land. */
-  groundCircle: number;
+  /** Circles on the ground, such as warnings of where something will land; none if not given. */
+  groundCircle?: number;
   /** Things lying on the ground, by the game's name for their kind. */
   items: Record<string, number>;
   /** An arrow on the ground pointing the way somewhere; none if not given. */

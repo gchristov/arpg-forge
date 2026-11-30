@@ -9,6 +9,10 @@ import { inBounds, tileIndex } from '../../../engine/world/tile-map';
 import type { ScreenFade } from '../../../engine/ui/fade';
 import type { Project, WorldLabels } from '../../../engine/ui/world-labels';
 import { GoalGuide } from '../../../engine/world/goal-guide';
+import { EnergyDomes } from '../effects/energy-domes';
+import { Flames, flameSpots } from '../effects/flames';
+import { Lightning } from '../effects/lightning';
+import { drawBeacons } from './alarm-beacons';
 
 const HIT_FLASH_SECONDS = 0.12;
 const HERO_FLASH_SECONDS = 0.15;
@@ -45,18 +49,18 @@ const MARK_ABOVE = 0.6;
  */
 const GOAL_NEAR = { doorway: 1.5, actor: 4 };
 
-/** The marks a game has set on the hero's level, by name, which its lights and mood wait for, such as an alarm. */
-export type LevelMarks = (state: GameState) => Readonly<Record<string, unknown>>;
-
-const NO_MARKS: Readonly<Record<string, unknown>> = {};
-export const noMarks: LevelMarks = () => NO_MARKS;
-
 /**
  * Draws the game state each frame and shows the rules' events in the world: actors and their animations, health
- * bars, lights, projectiles, markers, hit flashes, screen shake, explosions and moving between levels. Everything a
- * game names or words, such as sounds, text and its HUD, is left to the game.
+ * bars, lights, projectiles, markers, hit flashes, screen shake, explosions and moving between levels, with the game's
+ * own lightning, domes of energy, fires on props and alarm beacons. Sounds, text and the HUD are left to `main.ts`.
  */
 export class WorldView {
+  /** Lightning strokes, for anything of the game's that crackles. */
+  readonly lightning: Lightning;
+  /** Domes of energy, for bursts. */
+  readonly domes: EnergyDomes;
+  /** The fires on the shown level's props. */
+  private flames: Flames | null = null;
   /** Seconds left of each actor's hit flash, by id. */
   private readonly flashes = new Map<number, number>();
   /** Enemies seen winding up an attack, so each wind-up starts its attack animation once. */
@@ -78,11 +82,17 @@ export class WorldView {
     private readonly labels: WorldLabels,
     private readonly fade: ScreenFade,
     private readonly project: Project,
-    private readonly marksOf: LevelMarks,
+    private readonly alarmSounding: (state: GameState) => boolean,
   ) {
     const { guide } = look.play;
     const { arrow } = look.effects;
     this.guideColours = guide && arrow !== undefined ? { arrow: cssColour(arrow), name: cssColour(guide.name) } : null;
+    this.lightning = new Lightning(renderer);
+    this.domes = new EnergyDomes(renderer);
+    renderer.animate({
+      update: (seconds, frameSeconds) => this.animate(seconds, frameSeconds),
+      setAllVisible: (visible) => this.domes.setAllVisible(visible),
+    });
   }
 
   /** Body size of an actor kind relative to an ordinary one. */
@@ -93,7 +103,11 @@ export class WorldView {
   /** Shows the current level from scratch, for the start and after moving between levels. */
   showCurrentLevel(): void {
     const { renderer, state } = this;
-    renderer.showLevel(currentLevel(state).level);
+    const { level } = currentLevel(state);
+    renderer.showLevel(level);
+    // Flames give their own light, so they stay out of the light map.
+    this.flames = new Flames(flameSpots(level, this.look));
+    renderer.addToLevel(this.flames.group);
     renderer.clearActors();
     renderer.effects.clearDecals();
     const walls = this.blocksSight();
@@ -150,7 +164,7 @@ export class WorldView {
           renderer.shake(0.22);
           if (play.lightning === undefined) renderer.effects.flash(e.x, e.y, e.radius, play.explosion.flash, 0.35);
           else {
-            renderer.effects.dome(e.x, e.y, e.radius, play.lightning, DOME_SECONDS);
+            this.domes.show(e.x, e.y, e.radius, play.lightning, DOME_SECONDS);
             this.lightningBurst(e.x, e.y, e.radius, events, play.lightning);
           }
           break;
@@ -193,11 +207,22 @@ export class WorldView {
         renderer.glow(lerp(e.prevX, e.x, alpha), lerp(e.prevY, e.y, alpha), 2.2, look.play.bossLight, 0.6);
       }
     }
-    renderer.showLevelMarks(this.marksOf(state));
     if (look.play.lightning !== undefined) this.crackleProjectiles(alpha, look.play.lightning);
     renderer.effects.showProjectiles(state.projectiles, alpha);
     renderer.effects.showItems(ls.items, performance.now() / 1000);
     this.showGuide(alpha, frameSeconds);
+  }
+
+  /**
+   * Moves the game's own effects on to the frame drawn at `seconds` on the render clock, and lights the floor's alarm
+   * beacons while its alarm sounds.
+   */
+  private animate(seconds: number, frameSeconds: number): void {
+    this.lightning.update(frameSeconds);
+    this.domes.update(frameSeconds);
+    this.flames?.update(seconds, frameSeconds);
+    const { beacons } = currentLevel(this.state).level;
+    if (beacons && this.alarmSounding(this.state)) drawBeacons(this.renderer, beacons, (name) => this.look.lightColour(name), seconds);
   }
 
   /**
@@ -308,7 +333,7 @@ export class WorldView {
    * and shapes are random, so no two bursts look alike.
    */
   private lightningBurst(x: number, y: number, radius: number, events: SimEvent[], colour: number): void {
-    const { effects } = this.renderer;
+    const { lightning } = this;
     const hits: Array<{ x: number; y: number; h: number }> = [];
     for (const hit of events) {
       if (hit.type !== 'EnemyDamaged' || Math.hypot(hit.x - x, hit.y - y) > radius + 1.5) continue;
@@ -318,13 +343,13 @@ export class WorldView {
     for (const hit of hits) {
       const strikes = 1 + Math.floor(Math.random() * 2);
       for (let k = 0; k < strikes; k++) {
-        effects.arc(x, y, BURST_HEIGHT, hit.x, hit.y, hit.h, colour, 0.12 + Math.random() * 0.12, k * (0.06 + Math.random() * 0.08));
+        lightning.strike(x, y, BURST_HEIGHT, hit.x, hit.y, hit.h, colour, 0.12 + Math.random() * 0.12, k * (0.06 + Math.random() * 0.08));
       }
     }
     for (let k = 1; k < hits.length; k++) {
       const a = hits[k - 1]!;
       const b = hits[k]!;
-      if (Math.random() < 0.4) effects.arc(a.x, a.y, a.h, b.x, b.y, b.h, colour, 0.15 + Math.random() * 0.1, 0.05 + Math.random() * 0.15);
+      if (Math.random() < 0.4) lightning.strike(a.x, a.y, a.h, b.x, b.y, b.h, colour, 0.15 + Math.random() * 0.1, 0.05 + Math.random() * 0.15);
     }
     const bolts = BURST_BOLTS[0] + Math.floor(Math.random() * (BURST_BOLTS[1] - BURST_BOLTS[0] + 1));
     for (let k = 0; k < bolts; k++) {
@@ -341,7 +366,7 @@ export class WorldView {
       const from = radius * 0.9;
       const to = radius * (1.2 + Math.random() * 0.4);
       const h = 0.05 + Math.random() * 0.25;
-      effects.arc(x + Math.cos(around) * from, y + Math.sin(around) * from, h, x + Math.cos(around) * to, y + Math.sin(around) * to, h * 0.5,
+      lightning.strike(x + Math.cos(around) * from, y + Math.sin(around) * from, h, x + Math.cos(around) * to, y + Math.sin(around) * to, h * 0.5,
         colour, 0.08 + Math.random() * 0.08, Math.random() * DOME_SECONDS * 0.6, 0.5);
     }
   }
@@ -366,7 +391,7 @@ export class WorldView {
       eh = Math.max(0.05, dome.h + (eh - dome.h) * pull);
     }
     const life = 0.18 + Math.random() * 0.16;
-    this.renderer.effects.arc(x, y, h, ex, ey, eh, colour, life, delay, width);
+    this.lightning.strike(x, y, h, ex, ey, eh, colour, life, delay, width);
     if (depth >= BRANCH_DEPTH) return;
     const children = depth === 0 ? 1 + Math.floor(Math.random() * 2) : Math.random() < 0.5 ? 1 : 0;
     for (let k = 0; k < children; k++) {
@@ -394,7 +419,7 @@ export class WorldView {
         if (Math.random() > CRACKLE_CHANCE) continue;
         const angle = Math.random() * Math.PI * 2;
         const reach = 0.25 + Math.random() * 0.6;
-        this.renderer.effects.arc(
+        this.lightning.strike(
           x, y, PROJECTILE_HEIGHT, x + Math.cos(angle) * reach, y + Math.sin(angle) * reach,
           PROJECTILE_HEIGHT + (Math.random() - 0.5) * 0.6, colour, 0.05 + Math.random() * 0.07,
         );

@@ -4,7 +4,7 @@ import type { GameContent } from '../rules/content';
 import { createGameState } from '../rules/setup';
 import { jumpToStep, removeEnemies } from '../rules/shortcuts';
 import { currentLevel, type Command, type GameState, type SimEvent } from '../rules/state';
-import { alarmMarks } from '../extensions/calm-machines';
+import { alarmSounding } from '../extensions/calm-machines';
 import { unrecalledStep } from '../step';
 import { ScreenFade } from '../../../engine/ui/fade';
 import type { Level } from '../rules/level';
@@ -66,7 +66,8 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
       jumpToStep(this.state, named >= 0 ? named : Number(startStep));
     }
     if (params.has('noEnemies')) removeEnemies(this.state);
-    this.view = new WorldView(this.state, stage.renderer, unrecalledLook, stage.labels, fade, stage.project, alarmMarks);
+    this.view = new WorldView(this.state, stage.renderer, unrecalledLook, stage.labels, fade, stage.project,
+      (state) => alarmSounding(state, state.levelId));
     const { send } = stage;
     // 1 heals, 2 and space attack, 3 onwards use the skills in order, and Q swaps weapons.
     bindKeys({

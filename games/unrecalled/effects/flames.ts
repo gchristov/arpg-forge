@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { NOISE_GLSL } from './shader-noise';
+import { NOISE_GLSL } from '../../../engine/render/shader-noise';
+import type { Level } from '../../../engine/world/level';
+import type { GameLook } from '../play/play-look';
 
 /** Where a fire burns: on top of a prop, `height` tiles up, with flames about `size` tiles tall. */
 export interface FlameSpot {
@@ -8,6 +10,17 @@ export interface FlameSpot {
   height: number;
   size: number;
   colour: number;
+}
+
+/** Where a level's props burn, for those whose look has flames. */
+export function flameSpots(level: Level, look: Pick<GameLook, 'prop'>): FlameSpot[] {
+  const { map } = level;
+  const spots: FlameSpot[] = [];
+  for (let i = 0; i < map.prop.length; i++) {
+    const flame = map.prop[i] ? look.prop(map.prop[i]!, level.id)?.flame : undefined;
+    if (flame) spots.push({ x: (i % map.width) + 0.5, y: Math.floor(i / map.width) + 0.5, ...flame });
+  }
+  return spots;
 }
 
 const EMBERS_PER_FIRE = 8;
