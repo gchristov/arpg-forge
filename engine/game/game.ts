@@ -1,6 +1,6 @@
 import { advance, createFixedLoop } from '../core/loop';
 import type { Vec2 } from '../core/math';
-import { PointerInput } from '../input/pointer';
+import { PointerInput, type PressClaim } from '../input/pointer';
 import type { Platform } from '../platform/platform';
 import { webPlatform } from '../platform/web';
 import { cameraFromQuery } from '../render/camera-angle';
@@ -22,6 +22,8 @@ export interface Stage<C> {
   readonly params: URLSearchParams;
   /** Queues a command for the next step. */
   send(command: C): void;
+  /** Offers presses on the world to `claim` before they become taps or held pointers, such as for an on-screen stick. */
+  claimPresses(claim: PressClaim): void;
 }
 
 /**
@@ -115,6 +117,7 @@ export class Game<P extends AnyPlay> {
     this.play = setup.play({
       renderer: this.renderer, labels: this.labels, project: this.project, models: this.models, params,
       send: (command) => this.send(command),
+      claimPresses: (claim) => this.pointer.addClaim(claim),
     });
 
     if (debugMode) Object.assign(window, { game: { state: this.play.state, send: (c: CommandOf<P>) => this.send(c), start: () => this.start() } });
