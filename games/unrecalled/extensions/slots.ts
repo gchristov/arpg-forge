@@ -31,6 +31,9 @@ export const SLOT_SIGNALS = { worn: 'partWorn', offered: 'partOffered', left: 'p
 /** U-7's slots, if it wears parts here: only in the practice arena. */
 export const slotsOf = (state: GameState): Slots | undefined => unrecalled(state).slots;
 
+/** Whether U-7 swaps between the weapons it carries: not where it wears parts, since there its arm's part is its weapon. */
+export const swapsWeapons = (state: GameState): boolean => slotsOf(state) === undefined;
+
 /** The command that keeps what's worn (`swap` false) or swaps the offered part in. */
 export const choosePart = (swap: boolean): Command => ({ type: 'choosePart', swap });
 
@@ -71,8 +74,8 @@ export function hasFromParts(state: GameState, parts: Record<string, Part>, what
 /**
  * Before a command reaches U-7: whether it's dealt with here instead. A choice on the keep-or-swap card is; any other
  * command leaves the offered part behind, keeping what's worn, and one for a skill or move U-7 has no part for is
- * dropped (a weapon's own skill, such as the blaster's bolt, it still fires). Where U-7 doesn't wear parts, only a
- * choice is, and it does nothing.
+ * dropped (a weapon's own skill, such as the blaster's bolt, it still fires), as is a swap of weapons. Where U-7
+ * doesn't wear parts, only a choice is, and it does nothing.
  */
 export function slotsCommand(state: GameState, parts: Record<string, Part>, command: Command, events: SimEvent[]): boolean {
   const slots = slotsOf(state);
@@ -85,6 +88,7 @@ export function slotsCommand(state: GameState, parts: Record<string, Part>, comm
     return true;
   }
   if (offered !== null) leave(state, events);
+  if (command.type === 'swapWeapon') return true;
   if (command.type === 'useSkill') {
     const skill = state.rules.hero.skills[command.slot];
     return skill !== undefined && !hasFromParts(state, parts, { skill: skill.id });

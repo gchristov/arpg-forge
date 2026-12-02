@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { EMP_SLOT } from '../content/hero';
 import { DASH_MOVE } from '../extensions/dash';
+import { wearNothing } from '../extensions/slots';
+import { newUnrecalledData } from '../extensions/unrecalled-state';
 import { currentLevel } from '../rules/state';
 import { arena, OPEN_ROOM } from '../rules/testing';
 import { attackAgain, groundDirection, keyCommand, schemeOf } from './controls';
 
 describe('keys', () => {
   const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 });
+  state.game = newUnrecalledData();
 
   it('attack on space, patch on Q, swap weapons on R and the part skills on 1 and 2, in either case', () => {
     expect(keyCommand(' ', state)).toEqual({ type: 'attackNearest' });
@@ -20,6 +23,13 @@ describe('keys', () => {
   it('do nothing for Link with nothing to Link with, nor for keys of no action', () => {
     expect(keyCommand('e', state)).toBe(null);
     expect(keyCommand('x', state)).toBe(null);
+  });
+
+  it('do nothing for a swap where U-7 wears parts, which it changes weapons by', () => {
+    const wearing = arena(OPEN_ROOM, { x: 5.5, y: 5.5 });
+    wearing.game = newUnrecalledData();
+    wearNothing(wearing);
+    expect(keyCommand('r', wearing)).toBe(null);
   });
 });
 

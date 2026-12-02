@@ -9,12 +9,12 @@ import { unrecalledContent } from './content/world';
 import { jumpToStep } from './rules/shortcuts';
 import { stepIndex } from './rules/story-steps';
 import { ARENA_WAVES, readyForPractice } from './levels/arena';
-import { BLOW_SIGNALS, isBlow, type BlastSettings } from './extensions/blaster';
+import type { BlastSettings } from './extensions/blaster';
 import { FLOOR_ORDER } from './levels/foundry';
 import { BODY_PARTS } from './content/parts';
 import { partOf } from './extensions/salvage';
 import { slotsOf, wear } from './extensions/slots';
-import { WAVE_SIGNAL, waveOn } from './extensions/waves';
+import { restLeft, WAVE_SIGNAL, waveOn } from './extensions/waves';
 import { unrecalledStep } from './step';
 
 const DT = 1 / 60;
@@ -200,22 +200,22 @@ describe('Unrecalled scenarios', () => {
 
   it('sends the practice arena\'s machines at U-7 in waves, straight on, without looking it over', () => {
     const state = createGameState(content, 1, 'arena');
-    const events = play(state, 10);
+    const events = play(state, ARENA_WAVES.rest + 6);
     expect(events.some((e) => e.type === 'Signal' && e.name === WAVE_SIGNAL)).toBe(true);
     expect(events.some((e) => e.type === 'Signal' && e.name === 'recognised')).toBe(false);
     expect(events.some((e) => e.type === 'HeroHurt')).toBe(true);
   });
 
-  it('sends the arena\'s waves after a pause, the next only once the last is down, each bigger and tougher', () => {
+  it('sends the arena\'s waves after a rest, the next only once the last is down, each bigger and tougher', () => {
     const state = untouchable(createGameState(content, 1, 'arena'));
     const waveIn = (seconds: number) => play(state, seconds).filter((e) => e.type === 'Signal' && e.name === WAVE_SIGNAL).length;
-    expect(waveIn(ARENA_WAVES.pause - 0.1)).toBe(0);
+    expect(waveIn(ARENA_WAVES.rest - 0.1)).toBe(0);
     expect(waveIn(0.2)).toBe(1);
     const first = currentLevel(state).enemies.filter((e) => !e.dead);
     expect(first.every((e) => e.hunting)).toBe(true);
     expect(waveIn(5)).toBe(0);
     for (const e of first) e.dead = true;
-    expect(waveIn(ARENA_WAVES.pause + 0.1)).toBe(1);
+    expect(waveIn(ARENA_WAVES.rest + 0.1)).toBe(1);
     const second = currentLevel(state).enemies.filter((e) => !e.dead);
     expect(waveOn(state, state.levelId)).toBe(2);
     expect(Math.min(...second.map((e) => e.strength))).toBeGreaterThan(Math.max(...first.map((e) => e.strength)));
@@ -225,7 +225,7 @@ describe('Unrecalled scenarios', () => {
     const state = untouchable(createGameState(content, 3, 'arena'));
     const level = currentLevel(state);
     for (let wave = 0; wave < 6; wave++) {
-      play(state, ARENA_WAVES.pause + 0.1);
+      play(state, ARENA_WAVES.rest + 0.1);
       for (const e of level.enemies.filter((m) => !m.dead)) {
         expect(isBlocked(level.level.map, e.x, e.y, e.r + 0.4)).toBe(false);
         e.dead = true;
@@ -259,7 +259,7 @@ describe('Unrecalled scenarios', () => {
     const ls = currentLevel(state);
     const parts = new Set<string>();
     for (let wave = 0; wave < 4; wave++) {
-      play(state, ARENA_WAVES.pause + 0.1);
+      play(state, ARENA_WAVES.rest + 0.1);
       const standing = ls.enemies.filter((m) => !m.dead);
       for (const e of standing) damageEnemy(state, e, e.hp, false, 0, 0, 0, []);
       play(state, 1 / 60);
@@ -279,7 +279,7 @@ describe('Unrecalled scenarios', () => {
     expect(events.some((e) => e.type === 'EnemyDamaged' && e.enemyId === machine.id)).toBe(true);
   });
 
-  it('tears into a machine with the chainsaw worn, and goes for one the EMP knocked down', () => {
+  it('tears into a machine with the chainsaw worn, and keeps at it once the EMP knocks it down', () => {
     const state = untouchable(arenaWith([]));
     wearingWeaponAndEmp(state, 'chainsaw');
     const ls = currentLevel(state);
@@ -299,17 +299,22 @@ describe('Unrecalled scenarios', () => {
     expect(machine.hp).toBeLessThan(before);
   });
 
-  it('holds the blaster\'s beam on a machine from out of reach, and closes in to strike one the EMP knocked down', () => {
+  it('holds the blaster\'s beam on a machine from out of reach, and on one the EMP knocked down, without dashing in', () => {
     const state = untouchable(arenaWith(PACK));
     wearingWeaponAndEmp(state);
-    const machine = currentLevel(state).enemies[0]!;
-    machine.hp = machine.maxHp = 1e6;
-    const beam = play(state, 3, [{ type: 'attack', enemyId: machine.id }]);
-    expect(beam.some((e) => e.type === 'EnemyDamaged' && e.enemyId === machine.id)).toBe(true);
-    expect(beam.some((e) => e.type === 'Signal' && isBlow(e.name))).toBe(false);
-    machine.stunnedFor = 3;
-    const strikes = play(state, 2.5);
-    expect(strikes.some((e) => e.type === 'Signal' && isBlow(e.name))).toBe(true);
+    const [machine, ...others] = currentLevel(state).enemies;
+    for (const other of others) other.dead = true;
+    machine!.hp = machine!.maxHp = 1e6;
+    machine!.rootedFor = 1e6;
+    const beam = play(state, 3, [{ type: 'attack', enemyId: machine!.id }]);
+    expect(beam.some((e) => e.type === 'EnemyDamaged' && e.enemyId === machine!.id)).toBe(true);
+    const { blast } = state.rules.hero.weapons!.blaster!.attack as { blast: BlastSettings };
+    const { x, y } = state.hero;
+    expect(Math.hypot(machine!.x - x, machine!.y - y)).toBeGreaterThan(blast.range - 1);
+    machine!.stunnedFor = 3;
+    const downed = play(state, 2.5);
+    expect(downed.some((e) => e.type === 'EnemyDamaged' && e.enemyId === machine!.id)).toBe(true);
+    expect(Math.hypot(state.hero.x - x, state.hero.y - y)).toBeLessThan(0.01);
   });
 
   it('fires a bolt straight ahead with the blaster when no machine is near', () => {
@@ -321,41 +326,62 @@ describe('Unrecalled scenarios', () => {
     expect(state.projectiles).toHaveLength(1);
   });
 
-  it('after the EMP, goes for a machine it knocked down and moves on to the next once it falls', () => {
-    const state = untouchable(arenaWith(PACK));
-    wearingWeaponAndEmp(state);
-    const [first, second, ...others] = currentLevel(state).enemies;
-    for (const other of others) other.dead = true;
-    state.hero.x = first!.x - 1.5;
-    state.hero.y = first!.y;
-    second!.x = first!.x + 0.5;
-    second!.y = first!.y + 0.8;
-    // Tough enough to outlast the EMP itself, but not two or three strikes.
-    first!.hp = 30;
-    second!.hp = second!.maxHp = 1e6;
-    const emp = state.rules.hero.skills.findIndex((s) => s.id === 'emp');
-    play(state, 1 / 60, [{ type: 'useSkill', slot: emp }]);
-    expect([first!.id, second!.id]).toContain(state.hero.targetId);
-    const events = play(state, 1.5);
-    expect(events.some((e) => e.type === 'EnemyKilled' && e.enemyId === first!.id)).toBe(true);
-    expect(events.some((e) => e.type === 'Signal' && isBlow(e.name) && e.enemyId === second!.id)).toBe(true);
+  it('only stuns with the EMP: U-7 goes for none of the machines it knocks down by itself, with either weapon', () => {
+    for (const weapon of ['blaster', 'chainsaw']) {
+      const state = untouchable(arenaWith(PACK));
+      wearingWeaponAndEmp(state, weapon);
+      const [first, ...others] = currentLevel(state).enemies;
+      for (const other of others) other.dead = true;
+      state.hero.x = first!.x - 1.5;
+      state.hero.y = first!.y;
+      first!.hp = first!.maxHp = 1e6;
+      const { x, y } = state.hero;
+      play(state, 1 / 60, [{ type: 'useSkill', slot: 0 }]);
+      expect(first!.stunnedFor).toBeGreaterThan(0);
+      const events = play(state, 1.5);
+      expect(state.hero.targetId).toBe(null);
+      expect(Math.hypot(state.hero.x - x, state.hero.y - y)).toBeLessThan(0.01);
+      expect(events.some((e) => e.type === 'EnemyDamaged')).toBe(false);
+    }
   });
 
-  it('strikes a machine that\'s down with a combo of blows in turn, starting afresh on the next machine', () => {
+  it('fires the blaster as U-7 walks, backing off from a machine, and lets go once it is out of range', () => {
     const state = untouchable(arenaWith(PACK));
     wearingWeaponAndEmp(state);
     const [machine, ...others] = currentLevel(state).enemies;
     for (const other of others) other.dead = true;
-    state.hero.x = machine!.x - 0.8;
-    state.hero.y = machine!.y;
     machine!.hp = machine!.maxHp = 1e6;
-    machine!.stunnedFor = 10;
-    state.hero.targetId = machine!.id;
-    const blows = play(state, 3).flatMap((e) => (e.type === 'Signal' && isBlow(e.name) ? [e.name] : []));
-    expect(blows.slice(0, 6)).toEqual([...BLOW_SIGNALS, ...BLOW_SIGNALS]);
+    machine!.rootedFor = 1e6;
+    state.hero.x = machine!.x - 1.5;
+    state.hero.y = machine!.y;
+    play(state, 0.5, [{ type: 'attack', enemyId: machine!.id }]);
+    const { x } = state.hero;
+    const backing = play(state, 0.5, [{ type: 'walk', x: x - 4, y: state.hero.y }]);
+    expect(state.hero.x).toBeLessThan(x - 1);
+    expect(state.hero.targetId).toBe(machine!.id);
+    expect(backing.some((e) => e.type === 'EnemyDamaged' && e.enemyId === machine!.id)).toBe(true);
+    play(state, 2);
+    expect(state.hero.targetId).toBe(null);
+    expect(state.hero.x).toBeCloseTo(x - 4, 1);
   });
 
-  it('siphons charge with the beam, and none with strikes', () => {
+  it('fires the blaster while the stick steers U-7 away with attack held', () => {
+    const state = untouchable(arenaWith(PACK));
+    wearingWeaponAndEmp(state);
+    const [machine, ...others] = currentLevel(state).enemies;
+    for (const other of others) other.dead = true;
+    machine!.hp = machine!.maxHp = 1e6;
+    state.hero.x = machine!.x - 3;
+    const { x } = state.hero;
+    const steering: SimEvent[] = [];
+    for (let i = 0; i < 30; i++) {
+      steering.push(...unrecalledStep(state, { commands: [{ type: 'attackNearest' }], held: null, steer: { x: -1, y: 0 } }, DT));
+    }
+    expect(state.hero.x).toBeLessThan(x - 1);
+    expect(steering.some((e) => e.type === 'EnemyDamaged' && e.enemyId === machine!.id)).toBe(true);
+  });
+
+  it('siphons charge with the beam', () => {
     const state = untouchable(arenaWith(PACK));
     wearingWeaponAndEmp(state);
     const [machine, ...others] = currentLevel(state).enemies;
@@ -368,12 +394,27 @@ describe('Unrecalled scenarios', () => {
     const { blast } = state.rules.hero.weapons!.blaster!.attack as { blast: BlastSettings };
     play(state, 1);
     expect(state.hero.resource).toBeGreaterThanOrEqual(blast.charge * 0.8);
-    machine!.stunnedFor = 3;
-    machine!.hp = 1;
-    const before = state.hero.resource;
-    play(state, 0.6);
-    expect(machine!.dead).toBe(true);
-    expect(state.hero.resource - before).toBeLessThanOrEqual(state.rules.hero.resourceRegen * 0.6 + 0.01);
+  });
+
+  it('rests between the arena\'s waves, patching U-7 up by its share of full health and counting down', () => {
+    const state = createGameState(content, 1, 'arena');
+    const { hero } = state;
+    play(state, ARENA_WAVES.rest + 0.1);
+    expect(waveOn(state, state.levelId)).toBe(1);
+    expect(restLeft(state, state.levelId)).toBe(null);
+    for (const e of currentLevel(state).enemies) e.dead = true;
+    hero.hp = hero.maxHp * 0.2;
+    hero.lastHurtAt = state.time;
+    play(state, 1 / 60);
+    expect(restLeft(state, state.levelId)).toBeCloseTo(ARENA_WAVES.rest, 1);
+    const before = hero.hp;
+    play(state, ARENA_WAVES.rest - 0.2);
+    const regen = state.rules.hero.healthRegen * (ARENA_WAVES.rest - state.rules.hero.healthRegenDelay);
+    expect(hero.hp - before).toBeGreaterThan(hero.maxHp * ARENA_WAVES.restHeal * 0.95);
+    expect(hero.hp - before).toBeLessThan(hero.maxHp * ARENA_WAVES.restHeal + regen);
+    expect(waveOn(state, state.levelId)).toBe(1);
+    play(state, 0.3);
+    expect(waveOn(state, state.levelId)).toBe(2);
   });
 
   it('makes the machines tougher on every floor down, and keeps pace as U-7 levels up', () => {

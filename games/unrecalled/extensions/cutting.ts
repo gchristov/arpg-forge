@@ -4,7 +4,6 @@ import type { Enemy, SimEvent } from '../rules/state';
 import { swingAtNothing } from '../rules/hero';
 import { closeInOn, engage, hasTarget, inReach, type WeaponAttack, type WeaponAttackTurnOn } from '../rules/weapon-attacks';
 import { meleeOf } from '../rules/weapons';
-import { goForNextDowned } from './downed';
 
 /**
  * Damage from cutting is reported this often rather than on every tick, so the target shows one number, one flinch and
@@ -16,15 +15,15 @@ export const CUT_REPORT_SECONDS = 0.4;
  * Cutting rather than swinging, like Pell's chainsaw: while U-7 holds it against the target, a tick of damage lands
  * every `tickSeconds`, without knockback, and the blade holds the target where it is, so it can't back away. Over a
  * second it deals `power` times what swinging every `cooldown` would, and builds `charge` charge for the EMP. A
- * machine that's down (stunned) is run at `downedDash` times U-7's speed and torn into for `downedPower` times the damage, and once one falls, or the EMP goes
- * off, U-7 goes straight for the next machine that's down.
+ * machine that's down (stunned) is run at `downedDash` times U-7's speed and torn into for `downedPower` times the
+ * damage.
  */
 export interface CutSettings {
   tickSeconds: number;
   power: number;
   charge: number;
   downedPower: number;
-  /** How many times its speed U-7 runs in at a machine that's down, as the blaster dashes in. */
+  /** How many times its speed U-7 runs in at a machine that's down. */
   downedDash: number;
 }
 
@@ -71,8 +70,7 @@ function cut({ state, target, dt, events, settings, memory }: WeaponAttackTurnOn
     if (target.hp <= amount) report(memory, target, events);
     hurtEnemy(state, target, amount, 0, 0, 0, events);
   }
-  if (target.dead) goForNextDowned(state);
-  else if (memory.untilReport! <= 0) report(memory, target, events);
+  if (!target.dead && memory.untilReport! <= 0) report(memory, target, events);
 }
 
 function report(memory: Record<string, number>, e: Enemy, events: SimEvent[]): void {

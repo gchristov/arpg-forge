@@ -4,7 +4,7 @@ import { planRoute } from '../../../engine/world/pathfinding';
 import { tileIndex } from '../../../engine/world/tile-map';
 import { aimedEnemy, burst, damageEnemy, findEnemy, nearestEnemy } from './combat';
 import { closeIn, inEngageRange, standFacing } from './hero-chase';
-import { actWithWeapon, stopWeaponAttack } from './weapon-attacks';
+import { actOnTheMove, actWithWeapon, firesOnTheMove, rangeOnTheMove, stopWeaponAttack } from './weapon-attacks';
 import { meleeOf, swapWeapon } from './weapons';
 import { commandReachesHero, startMove, updateMove } from './hero-moves';
 import { reached } from './story-steps';
@@ -34,7 +34,8 @@ export function applyCommand(state: GameState, command: Command, events: SimEven
   if (command.type !== 'useSkill' && command.type !== 'heal' && command.type !== 'useService' && command.type !== 'swapWeapon') hero.interact = null;
   switch (command.type) {
     case 'walk': {
-      hero.targetId = null;
+      // A weapon that fires on the move keeps firing at its target as the hero walks.
+      if (!firesOnTheMove(state)) hero.targetId = null;
       const spot = walkTo(level.map, hero, command, (i) => isPortalTile(state, i));
       if (spot) events.push({ type: 'WalkTargetSet', x: spot.x, y: spot.y });
       state.holdTimer = 0;
@@ -63,9 +64,12 @@ export function applyCommand(state: GameState, command: Command, events: SimEven
       break;
     }
     case 'attackNearest': {
-      const e = findEnemy(state, hero.targetId) ?? aimedEnemy(state, state.rules.hero.attackAssistRange);
-      if (e) target(state, e.id);
-      else if (hero.attackCooldown <= 0 && hero.swing < 0) {
+      // Walking with a weapon that fires on the move, the hero fires at what's in its range and walks on.
+      const onTheMove = walking(state) ? rangeOnTheMove(state) : null;
+      const e = findEnemy(state, hero.targetId) ?? aimedEnemy(state, onTheMove ?? state.rules.hero.attackAssistRange);
+      if (e && onTheMove !== null) hero.targetId = e.id;
+      else if (e) target(state, e.id);
+      else if (onTheMove === null && hero.attackCooldown <= 0 && hero.swing < 0) {
         // Swinging at nothing, the hero stops where they are, rather than sliding along mid-swing.
         hero.targetId = null;
         hero.path = null;
@@ -114,6 +118,9 @@ function target(state: GameState, enemyId: number): void {
   hero.path = null;
   hero.repathTimer = 0;
 }
+
+/** Whether the hero is on its way somewhere, by a walk or the stick. */
+const walking = (state: GameState): boolean => (state.hero.path?.length ?? 0) > 0;
 
 function isPortalTile(state: GameState, index: number): boolean {
   const { level } = currentLevel(state);
@@ -259,7 +266,10 @@ export function updateHeroTimers(state: GameState, dt: number, events: SimEvent[
   }
 }
 
-/** Walking, or chasing and attacking the target: swinging at it, or as the weapon in hand's own attack has it. */
+/**
+ * Walking, or chasing and attacking the target: swinging at it, or as the weapon in hand's own attack has it. A weapon
+ * that fires on the move keeps firing as the hero walks, and lets go of a target out of its range.
+ */
 export function updateHeroMovement(state: GameState, held: { x: number; y: number } | null, dt: number, events: SimEvent[]): void {
   const { hero } = state;
   if (hero.dead) {
@@ -269,7 +279,7 @@ export function updateHeroMovement(state: GameState, held: { x: number; y: numbe
   }
   if (updateMove(state, dt, events)) return;
   const { map } = currentLevel(state).level;
-  if (held && hero.targetId === null) {
+  if (held && (hero.targetId === null || firesOnTheMove(state))) {
     state.holdTimer -= dt;
     if (state.holdTimer <= 0) {
       state.holdTimer = HOLD_RETARGET_SECONDS;
@@ -287,6 +297,11 @@ export function updateHeroMovement(state: GameState, held: { x: number; y: numbe
     stopWeaponAttack(state, events);
     hero.targetId = null;
     hero.moving = false;
+    return;
+  }
+  if (walking(state) && firesOnTheMove(state)) {
+    followPath(map, hero, hero.speed, dt);
+    if (!actOnTheMove(state, e, dt, events)) hero.targetId = null;
     return;
   }
   if (actWithWeapon(state, e, dt, events)) return;

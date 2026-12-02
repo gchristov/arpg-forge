@@ -54,9 +54,12 @@ const KINDS = ['crawler', 'loader', 'sentry'];
 /** Where waves gather in the arena. */
 const WAVE_POINTS = ROWS.flatMap((row, ty) => [...row].flatMap((ch, tx) => (ch === 'C' ? [{ tx, ty }] : [])));
 
-/** The arena's waves (`extensions/waves.ts`): one group first, one more each wave, each a tenth tougher. */
+/**
+ * The arena's waves (`extensions/waves.ts`): one group first, one more each wave, each a tenth tougher, with a rest of
+ * eight seconds between them that patches U-7 up by nearly a third, for salvaging and catching its breath.
+ */
 export const ARENA_WAVES: WaveSettings = {
-  pause: 5, groups: 1, moreEachWave: 1, strengthEachWave: 0.1, kinds: KINDS, points: WAVE_POINTS, minHeroDistance: 6,
+  rest: 8, restHeal: 0.3, groups: 1, moreEachWave: 1, strengthEachWave: 0.1, kinds: KINDS, points: WAVE_POINTS, minHeroDistance: 6,
 };
 
 /**

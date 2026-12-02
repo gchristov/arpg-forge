@@ -28,7 +28,6 @@ import { ARENA, readyForPractice } from './levels/arena';
 import type { GameAction } from './extensions/actions';
 import { AssemblyWakes } from './extensions/assembly-wakes';
 import { BlastEffects } from './extensions/blast-effects';
-import { isBlow } from './extensions/blaster';
 import { canLink, linkCommand, LINK_SIGNALS } from './extensions/link';
 import { linkAction } from './extensions/link-target';
 import { partOf, salvageCommand, SALVAGE_SIGNALS, wreckAt } from './extensions/salvage';
@@ -298,7 +297,7 @@ function playSounds(events: SimEvent[]): void {
         break;
       case 'Signal':
         if (e.name === 'alarm') sfx.siren();
-        if (isBlow(e.name) || e.name === LINK_SIGNALS.finished) sfx.slam();
+        if (e.name === LINK_SIGNALS.finished) sfx.slam();
         if (e.name === LINK_SIGNALS.handIn || e.name === SALVAGE_SIGNALS.started) sfx.crackle();
         if (e.name === SALVAGE_SIGNALS.taken) sfx.cache();
         if (e.name === SLOT_SIGNALS.worn) sfx.swap();
@@ -330,7 +329,6 @@ function playSounds(events: SimEvent[]): void {
 /** Unrecalled's words and banners for the rules' events; the engine shows the rest in the world. */
 function react(events: SimEvent[]): void {
   playSounds(events);
-  blastEffects.react(events);
   linkEffects.react(events);
   if (!practising) story.react(events);
   for (const e of events) {

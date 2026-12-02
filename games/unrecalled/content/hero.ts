@@ -6,8 +6,8 @@ import type { LinkSettings } from '../extensions/link';
 import type { SalvageSettings } from '../extensions/salvage';
 
 /**
- * Hits every machine around U-7 at once, throws them back and knocks them down, for U-7's blaster to finish them:
- * for when machines close in. Expensive, so it's earned by holding the beam. U-7 gets it from its old charging station.
+ * Hits every machine around U-7 at once, throws them back and knocks them down for a few seconds: for when machines
+ * close in. Expensive, so it's earned by holding the beam. U-7 gets it from its old charging station.
  */
 export const EMP: AreaSkill = {
   type: 'area', id: 'emp',
@@ -57,18 +57,13 @@ export const HERO: HeroRules = {
   },
   startingWeapon: 'blaster',
   weapons: {
-    // A beam held on a machine from up to 4.5 tiles that builds charge as it burns, a dash in to finish one that's down,
-    // and a free bolt straight ahead with nothing near. It walks into range itself, so it takes over from further out.
+    // A beam held on a machine from up to 4.5 tiles, standing or walking, that builds charge as it burns, and a free
+    // bolt straight ahead with nothing near. Standing, it walks into range itself, so it takes over from further out.
     blaster: {
       engageRange: 9, reach: 9,
       attack: {
         blast: {
           range: 4.5, power: 3.5, charge: 5, reportSeconds: 0.4, shot: 'bolt',
-          // Left, right, a beat, then a one-armed blast into the core that knocks the machine back.
-          strike: {
-            reach: 0.6, dash: 2,
-            combo: [{ power: 1.8, seconds: 0.12 }, { power: 1.8, seconds: 0.5 }, { power: 4.5, seconds: 0.5, knockback: 1.2 }],
-          },
         } satisfies BlastSettings,
       },
     },

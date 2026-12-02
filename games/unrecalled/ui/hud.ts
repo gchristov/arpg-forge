@@ -1,4 +1,3 @@
-import { reached } from '../rules/story-steps';
 import { currentLevel, type Command, type GameState } from '../rules/state';
 import { Banner } from './banner';
 import { onHudPress } from '../../../engine/ui/hud-button';
@@ -6,24 +5,25 @@ import { type FeedOptions, MessageFeed, type Speaker } from './message-feed';
 import { ShownValues } from '../../../engine/ui/shown-values';
 import { ENEMIES } from '../content/enemies';
 import { EMP_SLOT, WEAPON_NAMES } from '../content/hero';
-import { BODY_PARTS } from '../content/parts';
 import { DASH_MOVE, dashCommand, type DashSettings } from '../extensions/dash';
-import { linkAction, linkActionCommand, type LinkAction } from '../extensions/link-target';
-import { hasFromParts, slotsOf } from '../extensions/slots';
+import { linkActionCommand, type LinkAction } from '../extensions/link-target';
+import { restLeft } from '../extensions/waves';
+import { hudButtons } from './hud-buttons';
 import { PartCard } from './part-card';
 import { SlotStrip } from './slot-strip';
 import { QUEST } from '../story/quest';
+import { restBetweenWaves } from '../story/lines';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
 /**
  * Unrecalled's HUD: the objective at the top left, scrap, level and sound at the top right, the story's lines one at a
  * time above the buttons (where dialogue opens too, so the lines wait for it), health, charge and XP at the bottom left,
- * the buttons (attack, named for the weapon in hand, Link while there's a broken machine to finish or a wreck to
- * salvage, a swap to the next weapon U-7 carries, the EMP, the dash and patch kits), the boss bar, and banners for
- * places. On touch the buttons ring a big attack button under the right thumb; with a mouse they run along the bottom,
- * each with its key (`theme.css`, by `body[data-controls]`). In the practice arena, where U-7 wears parts, the EMP and the dash show only while the parts that give them
- * are worn, with a label for each slot and the keep-or-swap card for a part offered for a full one.
+ * the buttons (attack, named for the weapon in hand, and patch kits always, and the others only while they can be
+ * used: `hud-buttons.ts`), the boss bar, and banners for places and for the rest between waves. On touch the buttons
+ * ring a big attack button under the right thumb; with a mouse they run along the bottom, each with its key
+ * (`theme.css`, by `body[data-controls]`). In the practice arena, where U-7 wears parts, a label shows for each slot,
+ * and the keep-or-swap card for a part offered for a full one.
  */
 export class Hud {
   private readonly shown = new ShownValues();
@@ -89,20 +89,18 @@ export class Hud {
       $('patchN').textContent = String(v);
       $('bPatch').classList.toggle('off', v <= 0);
     });
-    this.link = this.linkButtonShown ? linkAction(state) : null;
+    const buttons = hudButtons(state, { empWithheld: this.empWithheld, linkByButton: this.linkButtonShown });
+    this.link = buttons.link;
     shown.set('link', this.link !== null, (v) => ($('bLink').hidden = !v));
     const weapon = hero.weapon === null ? undefined : WEAPON_NAMES[hero.weapon];
     shown.set('attack', weapon?.attack ?? 'Punch', (v) => ($('attackName').textContent = v));
-    // The swap button names the weapon it swaps to, and shows only once U-7 carries more than one.
-    const next = hero.weapons.length > 1 ? hero.weapons[(hero.weapons.indexOf(hero.weapon ?? '') + 1) % hero.weapons.length]! : '';
-    shown.set('swapTo', next, (v) => {
+    // The swap button names the weapon it swaps to.
+    shown.set('swapTo', buttons.swapTo ?? '', (v) => {
       $('bSwap').hidden = v === '';
       $('swapTo').textContent = WEAPON_NAMES[v]?.name ?? v;
     });
-    const skill = state.rules.hero.skills[EMP_SLOT];
-    const emp = skill && (skill.fromStep === undefined || reached(state, skill.fromStep)) && !this.empWithheld &&
-      hasFromParts(state, BODY_PARTS, { skill: skill.id }) ? skill : undefined;
-    shown.set('hasEmp', Boolean(emp), (v) => ($('bEmp').hidden = !v));
+    const { emp } = buttons;
+    shown.set('hasEmp', emp !== null, (v) => ($('bEmp').hidden = !v));
     if (emp) {
       const recharging = hero.skillCooldowns[EMP_SLOT]! / emp.cooldown;
       shown.set('empOff', recharging > 0 || hero.resource < emp.cost, (v) => $('bEmp').classList.toggle('off', v));
@@ -110,9 +108,8 @@ export class Hud {
       shown.set('empCharge', Math.round((1 - recharging) * 20), (v) => ($('empCd').style.transform = `scaleX(${v / 20})`));
     }
     const dash = state.rules.hero.moves?.[DASH_MOVE] as DashSettings | undefined;
-    const dashes = dash !== undefined && slotsOf(state) !== undefined && hasFromParts(state, BODY_PARTS, { move: DASH_MOVE });
-    shown.set('hasDash', dashes, (v) => ($('bDash').hidden = !v));
-    if (dash && dashes) shown.set('dashOff', hero.resource < dash.cost || hero.move !== null, (v) => $('bDash').classList.toggle('off', v));
+    shown.set('hasDash', buttons.dash, (v) => ($('bDash').hidden = !v));
+    if (dash && buttons.dash) shown.set('dashOff', hero.resource < dash.cost || hero.move !== null, (v) => $('bDash').classList.toggle('off', v));
     this.slotStrip.update(state);
     this.partCard.update(state);
     shown.set('quest', QUEST[state.quest]?.text ?? '', (v) => {
@@ -135,6 +132,13 @@ export class Hud {
       shown.set('boss', Math.round((boss.hp / boss.maxHp) * 100), (v) => ($('bossFill').style.transform = `scaleX(${v / 100})`));
     }
     shown.set('fallen', hero.dead, (v) => ($('fallen').hidden = !v));
+    // Counts down the rest after a wave is cleared; the next wave's own banner takes over from it.
+    const rest = restLeft(state, state.levelId);
+    shown.set('rest', rest === null ? 0 : Math.ceil(rest), (v) => {
+      if (v <= 0) return;
+      const { title, subtitle } = restBetweenWaves(v);
+      this.banner(title, subtitle, Infinity);
+    });
     this.feed.hold(!$('dialog').hidden || !$('log').hidden);
     this.feed.update(performance.now());
   }

@@ -126,7 +126,15 @@ describe('body slots', () => {
     expect(state.hero.move?.name).toBe(DASH_MOVE);
   });
 
-  it('does nothing outside the arena, where U-7 wears no parts: skills work, and a choice is dropped', () => {
+  it('drops a swap of weapons, since the arm part worn is U-7\'s weapon', () => {
+    const state = slotsRoom([]);
+    wear(state, BODY_PARTS, 'blaster', []);
+    state.hero.weapons = ['blaster', 'chainsaw'];
+    expect(ofType(play(state, DT, [{ type: 'swapWeapon' }]), 'WeaponSwapped')).toEqual([]);
+    expect(state.hero.weapon).toBe('blaster');
+  });
+
+  it('does nothing outside the arena, where U-7 wears no parts: skills and swaps work, and a choice is dropped', () => {
     const state = slotsRoom([], false);
     state.hero.weapon = 'blaster';
     state.hero.weapons = ['blaster'];
@@ -134,5 +142,7 @@ describe('body slots', () => {
     expect(ofType(play(state, DT, [{ type: 'useSkill', slot: 0 }]), 'SkillUsed')).toHaveLength(1);
     play(state, DT, [choosePart(true)]);
     expect([state.hero.weapon, state.hero.weapons]).toEqual(['blaster', ['blaster']]);
+    state.hero.weapons = ['blaster', 'chainsaw'];
+    expect(ofType(play(state, DT, [{ type: 'swapWeapon' }]), 'WeaponSwapped')).toHaveLength(1);
   });
 });

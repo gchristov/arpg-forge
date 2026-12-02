@@ -9,11 +9,12 @@ import { readyForPractice } from './levels/arena';
 import { WAVE_SIGNAL } from './extensions/waves';
 import { BODY_PARTS } from './content/parts';
 import { wear } from './extensions/slots';
+import { linkAction, linkActionCommand } from './extensions/link-target';
 
 /**
  * Plays U-7 in the practice arena on its own, bare-handed as it starts there and wearing each of its weapons with the
- * EMP, as a player holding attack would (taking no parts from wrecks), wave after wave until it falls, and
- * prints how far it gets, for tuning combat by numbers. It decides nothing, so it's skipped unless asked for:
+ * EMP, as a player holding attack and finishing broken machines with Link would (taking no parts from wrecks), wave
+ * after wave until it falls, and prints how far it gets, for tuning combat by numbers. It decides nothing, so it's skipped unless asked for:
  * `BALANCE=1 ./tools/node/run.sh npx vitest run games/unrecalled/arena-balance.test.ts`.
  */
 
@@ -94,6 +95,8 @@ function think(state: GameState, emp: number): Command[] {
   const loaderOnUs = near.some((e) => e.kind === 'loader' && dist(hero.x, hero.y, e.x, e.y) < LOADER_WITHIN);
   const empReady = emp >= 0 && hero.resource >= state.rules.hero.skills[emp]!.cost && (hero.skillCooldowns[emp] ?? 0) <= 0;
   if (empReady && (close.length >= CROWD.count || loaderOnUs)) return [{ type: 'useSkill', slot: emp }];
+  const link = linkAction(state);
+  if (link?.does === 'finish' && hero.move === null) return [linkActionCommand(link)];
   const target = currentLevel(state).enemies.find((e) => e.id === hero.targetId);
   if (target && !target.dead) return [];
   // Machines beyond their notice stay put, so it walks over to the nearest, as a player would.

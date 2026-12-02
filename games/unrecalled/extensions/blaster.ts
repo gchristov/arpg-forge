@@ -1,6 +1,6 @@
 import { dist } from '../../../engine/core/math';
 import { chance, range } from '../../../engine/core/rng';
-import { damageEnemy, findEnemy, hurtEnemy } from '../rules/combat';
+import { findEnemy, hurtEnemy } from '../rules/combat';
 import { swingAtNothing, useSkill } from '../rules/hero';
 import { currentLevel, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import {
@@ -9,17 +9,13 @@ import {
 import { meleeOf } from '../rules/weapons';
 import { steerTowards } from '../rules/walking';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
-import { goForNextDowned } from './downed';
 
 /**
- * U-7's hand blaster. Within `range` of a machine it holds a beam on it, which burns `power` times a swing's damage a
- * second and siphons `charge` charge a second out of it into U-7, reported every `reportSeconds`: it's the way to
- * charge up faster than the slow trickle. A machine that's down (stunned) is open: U-7 dashes in at `strike.dash`
- * times its speed and keeps tearing at its core with a combo of powered strikes until it dies or gets up, each blow
- * `power` times a swing, knocking it back `knockback` tiles, with `seconds` before the next. The weapon's
- * `engageRange` should reach past `range`, so U-7 walks into range itself and can dash from further out. With no
- * machine near, attacking uses the skill `shot` instead, such as a bolt fired straight ahead. Whenever U-7 uses a skill
- * that leaves machines down, such as the EMP, it goes for the nearest one, unless it's on one already.
+ * U-7's hand blaster. Within `range` of a machine it holds a beam on it, standing or walking, which burns `power` times
+ * a swing's damage a second and siphons `charge` charge a second out of it into U-7, reported every `reportSeconds`:
+ * it's the way to charge up faster than the slow trickle. Standing, U-7 walks into range itself, so the weapon's
+ * `engageRange` should reach past `range`. With no machine near, attacking uses the skill `shot` instead, such as a
+ * bolt fired straight ahead.
  */
 export interface BlastSettings {
   range: number;
@@ -27,31 +23,12 @@ export interface BlastSettings {
   charge: number;
   reportSeconds: number;
   shot: string;
-  strike: { reach: number; dash: number; combo: Blow[] };
 }
-
-export interface Blow {
-  power: number;
-  seconds: number;
-  knockback?: number;
-}
-
-/** The signals sent for each blow of a combo in turn, for the game to draw and sound. */
-export const BLOW_SIGNALS = ['poweredJab', 'poweredCross', 'poweredFinish'];
-
-export function isBlow(signal: string): boolean {
-  return BLOW_SIGNALS.includes(signal);
-}
-
-/** After a strike U-7 holds still this long, so the blow is seen before it moves on. */
-const HOLD_AFTER_STRIKE = 0.25;
 
 /**
- * Keeps in its memory `beaming` (1 while the beam is on the target, for the look), `untilStrike`, the seconds until it
- * can strike again, `blow`, the combo's next blow, and `comboOn`, the machine it's on, so a new one starts afresh, and
- * like the chainsaw's cut, the beam's damage since it was last reported (`unreported`, `crit`) and the seconds until
- * it's next reported (`untilReport`). It holds U-7 still after a strike with the hero's
- * `attackCooldown`, which outlasts a change of target. See EXTENSIONS.md.
+ * Keeps in its memory `beaming` (1 while the beam is on the target, for the look), and like the chainsaw's cut, the
+ * beam's damage since it was last reported (`unreported`, `crit`) and the seconds until it's next reported
+ * (`untilReport`). See EXTENSIONS.md.
  */
 export const BLAST: WeaponAttack<BlastSettings> = {
   act(turn) {
@@ -66,6 +43,11 @@ export const BLAST: WeaponAttack<BlastSettings> = {
     const target = findEnemy(state, state.hero.engagedId);
     if (target) report(memory, target, events);
   },
+
+  onTheMove: {
+    range: (settings) => settings.range,
+    act: beam,
+  },
 };
 
 /** With no machine near, the `shot` skill, or a swing at nothing if U-7 has no such skill. */
@@ -75,41 +57,24 @@ function fireShot({ state, events, settings }: WeaponAttackTurn<BlastSettings>):
   useSkill(state, slot, events);
 }
 
-function blast({ state, target, dt, events, settings, memory }: WeaponAttackTurnOn<BlastSettings>): void {
+/** Standing: beams the target if it's in range and sight, or walks on into range. */
+function blast(turn: WeaponAttackTurnOn<BlastSettings>): void {
+  const { state, target, dt, events, settings, memory } = turn;
   const { hero } = state;
   const { map } = currentLevel(state).level;
-  memory.beaming = 0;
-  memory.untilStrike = (memory.untilStrike ?? 0) - dt;
-  if (hero.attackCooldown > 0) return;
-  const d = dist(hero.x, hero.y, target.x, target.y);
-  const closeIn = (speed: number): void => {
-    steerTowards(map, hero, target.x, target.y, speed, dt);
-    hero.moving = true;
-  };
-
-  if (target.stunnedFor > 0) {
-    const { strike } = settings;
+  if (dist(hero.x, hero.y, target.x, target.y) > settings.range + target.r || !hasLineOfSight(map, hero.x, hero.y, target.x, target.y)) {
+    memory.beaming = 0;
     report(memory, target, events);
-    if (d > strike.reach + target.r + hero.r) return closeIn(hero.speed * strike.dash);
-    if (memory.untilStrike > 0) return;
-    if (memory.comboOn !== target.id) [memory.comboOn, memory.blow] = [target.id, 0];
-    const index = (memory.blow ?? 0) % strike.combo.length;
-    const blow = strike.combo[index]!;
-    memory.blow = index + 1;
-    memory.untilStrike = blow.seconds;
-    hero.attackCooldown = Math.min(HOLD_AFTER_STRIKE, blow.seconds);
-    events.push({ type: 'Signal', name: BLOW_SIGNALS[index % BLOW_SIGNALS.length]!, x: target.x, y: target.y, enemyId: target.id });
-    const { amount, crit } = roll(state, blow.power);
-    const k = d || 1;
-    damageEnemy(state, target, Math.max(1, Math.round(amount)), crit, (target.x - hero.x) / k, (target.y - hero.y) / k, blow.knockback ?? 0, events);
-    if (target.dead) goForNextDowned(state);
+    steerTowards(map, hero, target.x, target.y, hero.speed, dt);
+    hero.moving = true;
     return;
   }
-  memory.comboOn = -1;
-  if (d > settings.range + target.r || !hasLineOfSight(map, hero.x, hero.y, target.x, target.y)) {
-    report(memory, target, events);
-    return closeIn(hero.speed);
-  }
+  beam(turn);
+}
+
+/** Burns the target and siphons charge out of it for this step. */
+function beam({ state, target, dt, events, settings, memory }: WeaponAttackTurnOn<BlastSettings>): void {
+  const { hero } = state;
   hero.resource = Math.min(hero.maxResource, hero.resource + settings.charge * dt);
   memory.beaming = 1;
   const { amount, crit } = roll(state, settings.power * dt);

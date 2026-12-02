@@ -114,14 +114,15 @@ describe('cutting', () => {
     expect(dealt(true) / dealt(false)).toBeLessThan(2.4);
   });
 
-  it('goes straight on to the next machine that\'s down once one falls', () => {
+  it('stops once its machine falls, going for no other by itself, even one that\'s down', () => {
     const state = holdingSaw(arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'dummy', x: 6.3, y: 5.5 }, { kind: 'dummy', x: 8.5, y: 7.5 }]));
     const [first, second] = currentLevel(state).enemies;
     first!.hp = first!.maxHp = 5;
     second!.stunnedFor = 10;
     run(state, 2, [{ type: 'attack', enemyId: first!.id }]);
     expect(first!.dead).toBe(true);
-    expect(state.hero.targetId).toBe(second!.id);
+    expect(state.hero.targetId).toBe(null);
+    expect(second!.hp).toBe(second!.maxHp);
   });
 
   it('runs in at `downedDash` times its speed at a machine that\'s down, and at its own speed otherwise', () => {

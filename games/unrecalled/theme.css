@@ -81,7 +81,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #bPatch b{display:inline-block;min-width:1.2em;margin-left:4px;color:#7ae08a}
 #bPatch.off{opacity:.45}
 #bSwap{border-color:#e8c870}
-#bLink{border-color:#3ac8ff;color:#8ae8ff;box-shadow:0 0 12px #3ac8ff66}
+/* Link shows only while it can act, and pulses gently so it reads as "now". */
+#bLink{border-color:#3ac8ff;color:#8ae8ff;box-shadow:0 0 12px #3ac8ff66;animation:linkReady 1.1s ease-in-out infinite}
+@keyframes linkReady{50%{border-color:#bff2ff;background:rgba(30,70,90,.9);box-shadow:0 0 22px #3ac8ffcc}}
+@media (prefers-reduced-motion:reduce){#bLink{animation:none}}
 #bSwap .swapIcon{color:#e8c870}
 #bEmp{position:relative;overflow:hidden;border-color:#8ae8ff}
 #bEmp.off,#bDash.off{opacity:.45}
@@ -156,8 +159,10 @@ body[data-controls=pc] .buttons kbd{display:inline-block}
 
 /*
  * Touch: a stick under the left thumb, drawn where it lands (resting faintly above the bars), and the buttons ringed
- * round a big attack button under the right thumb. Sizes go by the screen's shorter side, so on a tablet they're
- * bigger and further in from the edges. --stick-r matches the stick's radius in play/controls.ts.
+ * round a big attack button under the right thumb. Each button keeps its own place whether the others show or not:
+ * those that come and go (Link, the EMP, the dash) right beside attack, and the patch kits always further out, with
+ * the swap, outside the arena, beside them. Sizes go by the screen's shorter side, so on a tablet they're bigger and
+ * further in from the edges. --stick-r matches the stick's radius in play/controls.ts.
  */
 body[data-controls=touch]{
   --edge:clamp(16px,4vmin,48px);

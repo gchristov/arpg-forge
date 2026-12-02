@@ -5,6 +5,7 @@ import { VirtualStick, type StickSettings } from '../../../engine/input/virtual-
 import { EMP_SLOT } from '../content/hero';
 import { dashCommand } from '../extensions/dash';
 import { linkAction, linkActionCommand } from '../extensions/link-target';
+import { swapsWeapons } from '../extensions/slots';
 import type { Command, GameState } from '../rules/state';
 
 /** Phones and tablets play by thumbs, on a stick and buttons; a computer by mouse and keys. */
@@ -22,7 +23,7 @@ const ACTIONS = {
   emp: (): Command => ({ type: 'useSkill', slot: EMP_SLOT }),
   dash: dashCommand,
   patch: (): Command => ({ type: 'heal' }),
-  swap: (): Command => ({ type: 'swapWeapon' }),
+  swap: (state: GameState): Command | null => (swapsWeapons(state) ? { type: 'swapWeapon' } : null),
 } satisfies Record<string, (state: GameState) => Command | null>;
 
 /** The keys, as `KeyboardEvent.key` in lower case: the part skills go 1, 2, 3 in the HUD's order. */
@@ -90,7 +91,10 @@ export class Controls {
     knob: document.querySelector<HTMLElement>('#stick i')!,
   });
   private readonly lastInput = new LastInput(window, likelyInputKind());
-  /** Whether the attack button is held down, which keeps attacking and stands U-7 still to fight. */
+  /**
+   * Whether the attack button is held down, which keeps attacking, and stands U-7 still to fight unless its weapon fires
+   * on the move.
+   */
   attackHeld = false;
 
   constructor(stage: Stage<Command>, state: GameState) {
