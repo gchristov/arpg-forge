@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Vec2 } from '../../../engine/core/math';
 import { arena, OPEN_ROOM } from '../rules/testing';
 import { currentLevel, type GameState, type Npc } from '../rules/state';
-import { tapCommand, type TapView } from './tap-command';
+import { interactionTapCommand, tapCommand, type TapView } from './tap-command';
 
 /** A straight top-down view, 40 screen pixels a tile, with one building covering tiles 10–12 across and down. */
 const PIXELS = 40;
@@ -108,5 +108,28 @@ describe('tapCommand', () => {
 
   it('walks to any other ground tapped', () => {
     expect(tapTile(room(), 3.25, 14.5)).toEqual({ type: 'walk', x: 3.25, y: 14.5 });
+  });
+});
+
+describe('interactionTapCommand', () => {
+  const tap = (state: GameState, x: number, y: number) => interactionTapCommand(state, view, x * PIXELS, y * PIXELS);
+
+  it('talks, reads and opens chests as a tap does', () => {
+    const state = room();
+    currentLevel(state).npcs.push({ ...state.hero, id: 99, kind: 'elder', name: 'Elder', x: 8.5, y: 2.5, placement: 0 } as Npc);
+    currentLevel(state).readables.push({ tx: 15, ty: 6, id: 'notice' });
+    currentLevel(state).containers.push({ tx: 15, ty: 3, gold: 10, healingItems: 0, opened: false });
+    expect(tap(state, 8.5, 2.7)).toEqual({ type: 'talk', npcId: 99 });
+    expect(tap(state, 15.5, 6.7)).toEqual({ type: 'read', index: 0 });
+    expect(tap(state, 15.5, 3.5)).toEqual({ type: 'open', index: 0 });
+  });
+
+  it('neither attacks, walks nor goes through doors and into buildings', () => {
+    const state = room();
+    currentLevel(state).level.portals.push({ tx: 17, ty: 9, to: 'home', stepOut: { x: 0, y: -1 } });
+    expect(tap(state, 5.5, 5.5)).toBe(null);
+    expect(tap(state, 3.25, 14.5)).toBe(null);
+    expect(tap(state, 17.5, 9.5)).toBe(null);
+    expect(tap(state, 11, 11)).toBe(null);
   });
 });

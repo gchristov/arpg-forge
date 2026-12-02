@@ -148,3 +148,52 @@ body.cinematic #feed{bottom:calc(12vh + 16px)}
 body.cinematic .world-text,body.cinematic .world-tag,body.cinematic .world-bar,body.cinematic #top,body.cinematic #hud,body.cinematic #bossbar{opacity:0;transition:opacity .6s;pointer-events:none}
 #end{animation:endIn 2.6s ease both}
 @keyframes endIn{from{opacity:0}}
+
+/* Key hints, shown beside each button while playing by mouse and keys. */
+.buttons kbd{display:none;margin-left:7px;padding:2px 5px;font:700 10px/1 var(--body);letter-spacing:.04em;color:var(--muted);background:#141b22;border:1px solid #4a5a68;border-radius:3px;vertical-align:1px}
+body[data-controls=pc] .buttons kbd{display:inline-block}
+#stick{display:none}
+
+/*
+ * Touch: a stick under the left thumb, drawn where it lands (resting faintly above the bars), and the buttons ringed
+ * round a big attack button under the right thumb. Sizes go by the screen's shorter side, so on a tablet they're
+ * bigger and further in from the edges. --stick-r matches the stick's radius in play/controls.ts.
+ */
+body[data-controls=touch]{
+  --edge:clamp(16px,4vmin,48px);
+  --attack:clamp(84px,21vmin,132px);
+  --small:clamp(52px,12.5vmin,76px);
+  --gap:clamp(8px,2vmin,16px);
+  --ring:calc(var(--attack) / 2 + var(--gap) + var(--small) / 2);
+  --outer:calc(var(--ring) + var(--small) + var(--gap));
+  --cx:calc(var(--edge) + var(--attack) / 2);
+  --cy:calc(env(safe-area-inset-bottom,0px) + var(--edge) + var(--attack) / 2);
+  --stick-r:clamp(44px,12vmin,90px);
+}
+body[data-controls=touch] .buttons button{
+  position:fixed;width:var(--small);height:var(--small);min-width:0;padding:0;border-radius:50%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  font-size:clamp(12px,3.2vmin,16px);line-height:1.05;white-space:nowrap;
+  right:calc(var(--cx) - var(--r) * cos(var(--a)) - var(--small) / 2);
+  bottom:calc(var(--cy) + var(--r) * sin(var(--a)) - var(--small) / 2);
+}
+body[data-controls=touch] #bAttack{right:var(--edge);bottom:calc(env(safe-area-inset-bottom,0px) + var(--edge));width:var(--attack);height:var(--attack);font-size:clamp(16px,4.2vmin,22px);border-width:2px;border-color:#6a7a88;background:rgba(20,28,36,.9)}
+body[data-controls=touch] #bLink{--r:var(--ring);--a:180deg}
+body[data-controls=touch] #bEmp{--r:var(--ring);--a:135deg}
+body[data-controls=touch] #bDash{--r:var(--ring);--a:90deg}
+body[data-controls=touch] #bPatch{--r:var(--outer);--a:150deg}
+body[data-controls=touch] #bSwap{--r:var(--outer);--a:110deg;font-size:clamp(11px,2.8vmin,14px)}
+body[data-controls=touch] #bPatch b{margin:0}
+body[data-controls=touch] #stick{
+  display:block;position:fixed;z-index:1;pointer-events:none;width:calc(var(--stick-r) * 2);height:calc(var(--stick-r) * 2);
+  left:calc(var(--edge) + var(--stick-r));top:calc(100% - env(safe-area-inset-bottom,0px) - 170px - var(--stick-r));
+  transform:translate(-50%,-50%);border-radius:50%;box-sizing:border-box;
+  border:2px solid rgba(138,232,255,.5);background:radial-gradient(rgba(10,14,18,.5),rgba(10,14,18,.2));opacity:.3;transition:opacity .2s;
+}
+#stick i{position:absolute;left:50%;top:50%;width:var(--stick-r);height:var(--stick-r);margin:calc(var(--stick-r) / -2);border-radius:50%;background:rgba(138,232,255,.55);box-shadow:0 0 12px rgba(58,200,255,.5)}
+body[data-controls=touch] #stick.active{opacity:.9;transition:none}
+/* Upright, the lines said and the keep-or-swap card sit above the ring of buttons rather than over it. */
+@media (orientation:portrait){
+  body[data-controls=touch]:not(.cinematic) :is(#feed,#dialog,#partCard){bottom:calc(var(--cy) + var(--outer) + var(--small) / 2 + 8px)}
+}
+body.cinematic[data-controls] #stick{opacity:0}

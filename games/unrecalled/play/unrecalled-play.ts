@@ -1,5 +1,4 @@
 import { lerp, type Vec2 } from '../../../engine/core/math';
-import { bindKeys } from '../../../engine/input/keys';
 import type { GameContent } from '../rules/content';
 import { createGameState } from '../rules/setup';
 import { jumpToStep, removeEnemies } from '../rules/shortcuts';
@@ -9,7 +8,8 @@ import { unrecalledStep } from '../step';
 import { ScreenFade } from '../../../engine/ui/fade';
 import type { Level } from '../rules/level';
 import type { Play, Stage } from '../../../engine/game/game';
-import { tapCommand } from './tap-command';
+import { attackAgain, Controls, groundDirection } from './controls';
+import { interactionTapCommand, tapCommand } from './tap-command';
 import { WorldView } from './world-view';
 import { unrecalledLook } from '../art/look';
 
@@ -30,16 +30,19 @@ export interface GameHooks {
   /** Called when play starts, after the title screen. */
   onStart?(): void;
   /**
-   * Called when a tap on the world is about to become a command, for example to close a dialogue. Returning false
-   * drops the tap, for example while something is open that only its own button closes.
+   * Called when a tap on the world is about to become a command, or the stick starts a push, for example to close a
+   * dialogue. Returning false drops the tap or the push, for example while something is open that only its own button
+   * closes.
    */
   onWorldTap?(): boolean | void;
-  /** Called with the command a tap on the world became, for the game to send its own instead, such as a move on a tapped enemy. */
+  /** Called with the command a tap on the world became, for the game to send its own instead, such as a move on a tapped enemy. Not on touch, where taps only talk, read and open. */
   commandForTap?(command: Command): Command;
 }
 
 /**
- * Unrecalled's play: its rules, drawn by its `WorldView`, with taps on machines, people and things.
+ * Unrecalled's play: its rules, drawn by its `WorldView`, played by the `Controls` of the input used last. With a mouse,
+ * clicks on the ground walk and on machines attack; on touch, the stick walks and the buttons fight, and taps only talk
+ * to people, read things and open chests.
  *
  * `#<level id>` starts in that level, `?step=N` (or the step's name) at step N of the story and `?noEnemies` with no
  * enemies.
@@ -52,6 +55,16 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   private holdWalks = false;
   /** Close up, a building fills much of the screen, so a tap on it is more often meant as a walk past it. */
   private readonly buildingsEnterOnTap = false;
+  readonly controls: Controls;
+  /**
+   * Whether the stick's current push steers U-7: not when it started while something open had to be closed first.
+   * Null until a push starts.
+   */
+  private steers: boolean | null = null;
+  private readonly steer: Vec2 = { x: 0, y: 0 };
+  private readonly east: Vec2 = { x: 0, y: 0 };
+  private readonly south: Vec2 = { x: 0, y: 0 };
+  private readonly at: Vec2 = { x: 0, y: 0 };
 
   constructor(private readonly stage: Stage<Command>, content: GameContent) {
     const fade = new ScreenFade(document.body, FADE_SECONDS, '#000');
@@ -68,15 +81,7 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
     if (params.has('noEnemies')) removeEnemies(this.state);
     this.view = new WorldView(this.state, stage.renderer, unrecalledLook, stage.labels, fade, stage.project, stage.models,
       (state) => alarmSounding(state, state.levelId));
-    const { send } = stage;
-    // 1 heals, 2 and space attack, 3 onwards use the skills in order, and Q swaps weapons.
-    bindKeys({
-      q: () => send({ type: 'swapWeapon' }),
-      '1': () => send({ type: 'heal' }),
-      '2': () => send({ type: 'attackNearest' }),
-      ' ': () => send({ type: 'attackNearest' }),
-      ...Object.fromEntries(content.hero.skills.map((_, slot) => [String(slot + 3), () => send({ type: 'useSkill', slot })])),
-    });
+    this.controls = new Controls(stage, this.state);
   }
 
   listen(hooks: GameHooks): void {
@@ -88,7 +93,8 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   }
 
   step(commands: Command[], held: Vec2 | null, dt: number): SimEvent[] {
-    return unrecalledStep(this.state, { commands, held }, dt);
+    if (this.controls.attackHeld && attackAgain(this.state)) commands.push({ type: 'attackNearest' });
+    return unrecalledStep(this.state, { commands, held, steer: this.steered() }, dt);
   }
 
   react(events: SimEvent[]): void {
@@ -137,12 +143,37 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
     return `${currentLevel(this.state).enemies.filter((e) => !e.dead).length} enemies`;
   }
 
+  /**
+   * The ground direction the stick steers U-7, or null. A push that starts while something open must be closed by its
+   * own button, as for a tap, doesn't steer until the stick is let go; holding the attack button stands U-7 to fight.
+   */
+  private steered(): Vec2 | null {
+    const { stick } = this.controls;
+    if (!stick.active) {
+      this.steers = null;
+      return null;
+    }
+    this.steers ??= this.hooks?.onWorldTap?.() !== false;
+    if (!this.steers || this.controls.attackHeld) return null;
+    const { renderer } = this.stage;
+    const { hero } = this.state;
+    const at = renderer.screenPosition(hero.x, hero.y, 0, this.at);
+    const east = renderer.screenPosition(hero.x + 1, hero.y, 0, this.east);
+    const south = renderer.screenPosition(hero.x, hero.y + 1, 0, this.south);
+    east.x -= at.x;
+    east.y -= at.y;
+    south.x -= at.x;
+    south.y -= at.y;
+    return groundDirection(stick.x, stick.y, east, south, this.steer);
+  }
+
   /** While the rules move between levels taps do nothing, and once the hero has fallen any tap rises again. */
   private commandForTap(x: number, y: number): Command | null {
     const { state, view } = this;
     if (state.transition) return null;
     if (state.hero.dead) return { type: 'respawn' };
     if (this.hooks?.onWorldTap?.() === false) return null;
+    if (this.controls.scheme === 'touch') return interactionTapCommand(state, this.stage.renderer, x, y);
     const command = tapCommand(state, this.stage.renderer, (kind) => view.scaleOf(kind), x, y, this.buildingsEnterOnTap);
     return command && this.hooks?.commandForTap ? this.hooks.commandForTap(command) : command;
   }

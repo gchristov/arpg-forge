@@ -199,6 +199,8 @@ export interface GameState {
   projectiles: Projectile[];
   /** Counts down while the ground is held; the hero re-targets when it runs out. */
   holdTimer: number;
+  /** Whether the player steered the hero last step, so it stops when they let go. */
+  steering: boolean;
   /** Portals don't trigger again right after arriving. */
   portalCooldown: number;
   transition: Transition | null;
@@ -235,6 +237,8 @@ export interface StepInput {
   commands: Command[];
   /** The ground point under a held pointer that started a walk, or null. */
   held: Vec2 | null;
+  /** The ground direction the player steers the hero, up to length 1, such as from an on-screen stick; null when not steering. */
+  steer?: Vec2 | null;
 }
 
 export type RefusalReason = 'noResource' | 'noHealingItems' | 'fullHealth';

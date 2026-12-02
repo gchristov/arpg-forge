@@ -38,6 +38,36 @@ export function nearestEnemy(state: GameState, range: number, needSight = true):
   return best;
 }
 
+/**
+ * How much further than it is an enemy straight behind the hero counts, when aiming: one beside counts half as much
+ * further, so a machine a little further off ahead is chosen over one just behind.
+ */
+const BEHIND_WEIGHT = 1.5;
+
+/**
+ * The enemy an attack aims at: the nearest living one in sight within `range`, preferring those in front of the hero,
+ * as each counts further off the more it's to the side or behind.
+ */
+export function aimedEnemy(state: GameState, range: number): Enemy | null {
+  const { hero } = state;
+  const ls = currentLevel(state);
+  const facing = Math.hypot(hero.facingX, hero.facingY) || 1;
+  let best: Enemy | null = null;
+  let bestScore = Infinity;
+  for (const e of ls.enemies) {
+    if (e.dead) continue;
+    const d = dist(hero.x, hero.y, e.x, e.y);
+    if (d >= range) continue;
+    const ahead = d === 0 ? 1 : ((e.x - hero.x) * hero.facingX + (e.y - hero.y) * hero.facingY) / (d * facing);
+    const score = d * (1 + (BEHIND_WEIGHT * (1 - ahead)) / 2);
+    if (score < bestScore && hasLineOfSight(ls.level.map, hero.x, hero.y, e.x, e.y)) {
+      bestScore = score;
+      best = e;
+    }
+  }
+  return best;
+}
+
 /** Damages an enemy, knocking it back along (kx, ky) unless it's a boss, and wakes it up to chase. */
 export function damageEnemy(
   state: GameState,

@@ -31,6 +31,7 @@ export function createGameState(content: GameContent, seed: number, startLevel =
     hero: newHero(content.hero),
     projectiles: [],
     holdTimer: 0,
+    steering: false,
     portalCooldown: 0,
     transition: null,
   };

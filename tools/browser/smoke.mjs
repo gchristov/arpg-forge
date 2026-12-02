@@ -1,6 +1,7 @@
 // End-to-end smoke test of the built site (dist/) in headless Chromium with WebGL. Every page must load without
 // errors; on each game page the models must load, the title must start the game, and a tap on the ground must move
-// the hero (read through `?debug`'s `window.game`). Desktop and phone sizes run side by side. One screenshot per
+// the hero (read through `?debug`'s `window.game`); in a game walked by an on-screen stick on touch, a click at desktop
+// size and a drag in the screen's left part at phone size. Desktop and phone sizes run side by side. One screenshot per
 // page goes to tools/browser/out/smoke-*.png. Exits non-zero on any failure.
 import { launchBrowser, serveDist } from './browser.mjs';
 
@@ -8,7 +9,7 @@ const PAGES = [
   { path: '/', name: 'home' },
   { path: '/ashen-hollow/?debug', name: 'ashen-hollow', game: true },
   // From the first step: the game opens on a scene that takes no taps.
-  { path: '/unrecalled/?debug&step=1', name: 'unrecalled', game: true },
+  { path: '/unrecalled/?debug&step=1', name: 'unrecalled', game: true, stick: true },
 ];
 const SIZES = [
   { width: 1280, height: 800, label: 'desktop' },
@@ -28,21 +29,26 @@ async function expectSoon(page, what, condition, arg, timeout) {
   }
 }
 
-/** Plays one game page: waits for the models, taps through the title, taps the ground and checks the hero moved. */
-async function playGame(page, size) {
+/**
+ * Plays one game page: waits for the models, taps through the title, then taps the ground and checks the hero moved.
+ * With `stick`, the hero is walked as such a game is played: clicked at desktop size, dragged by touch at phone size.
+ */
+async function playGame(page, size, stick) {
   await expectSoon(page, 'models never finished loading', () => document.querySelector('#title .go')?.textContent !== 'Loading…', null, 60000);
   await page.locator('#title').dispatchEvent('pointerdown');
   await expectSoon(page, 'tapping the title did not start the game', () => window.game && !document.querySelector('#title').checkVisibility(), null, 10000);
   const start = await page.evaluate(() => ({ x: window.game.state.hero.x, y: window.game.state.hero.y }));
-  await page.evaluate(([x, y]) => {
+  const touch = stick && size.label === 'phone';
+  await page.evaluate(([x, y, pointerType, drag]) => {
     const canvas = document.querySelector('canvas');
-    for (const type of ['pointerdown', 'pointerup']) {
-      canvas.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, bubbles: true }));
-    }
-  }, [size.width * 0.7, size.height * 0.4]);
+    const press = (type, px, py) => canvas.dispatchEvent(new PointerEvent(type, { clientX: px, clientY: py, pointerId: 1, pointerType, bubbles: true }));
+    press('pointerdown', x, y);
+    if (drag) for (let i = 1; i <= 5; i++) press('pointermove', x, y - i * 12);
+    else press('pointerup', x, y);
+  }, touch ? [size.width * 0.2, size.height * 0.7, 'touch', true] : [size.width * 0.7, size.height * 0.4, stick ? 'mouse' : '', false]);
   await expectSoon(
     page,
-    'a tap on the ground did not move the hero',
+    touch ? 'a drag of the stick did not move the hero' : 'a tap on the ground did not move the hero',
     ([x, y]) => Math.hypot(window.game.state.hero.x - x, window.game.state.hero.y - y) > 0.5,
     [start.x, start.y],
     15000,
@@ -61,7 +67,7 @@ async function checkSize(size) {
     try {
       const response = await page.goto(`http://localhost:${port}${p.path}`, { waitUntil: 'load' });
       if (!response?.ok()) failures.push(`${label}: HTTP ${response?.status()}`);
-      if (p.game) await playGame(page, size);
+      if (p.game) await playGame(page, size, p.stick);
       await page.screenshot({ path: `tools/browser/out/smoke-${p.name}-${size.label}.png` });
     } catch (e) {
       failures.push(`${label}: ${e.message.split('\n')[0]}`);

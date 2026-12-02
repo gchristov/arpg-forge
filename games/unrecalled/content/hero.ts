@@ -17,6 +17,9 @@ export const EMP: AreaSkill = {
 };
 
 /** A bolt of charge the blaster fires straight ahead when there's no machine near to hold its beam on. */
+/** The EMP's place in U-7's skills. */
+export const EMP_SLOT = 0;
+
 export const BOLT: ProjectileSkill = {
   type: 'projectile', id: 'bolt',
   cost: 0, cooldown: 0.35, speed: 13, lifetime: 0.75, autoAimRange: 0,
@@ -73,7 +76,7 @@ export const HERO: HeroRules = {
     // charge more slowly than the beam, and running in at twice its speed and tearing twice as hard into a machine the EMP has knocked down.
     chainsaw: { attack: { cut: { tickSeconds: 0.1, power: 3.7, charge: 3, downedPower: 2, downedDash: 2 } satisfies CutSettings } },
   },
-  // The EMP first: the HUD's button is for slot 0.
+  // The EMP first: its button and key are for `EMP_SLOT`.
   skills: [{ ...EMP, fromStep: 'charged' }, BOLT],
   heal: { amount: 60, maxItems: 9 },
   attackAssistRange: 7,

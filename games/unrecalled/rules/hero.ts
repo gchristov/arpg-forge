@@ -2,7 +2,7 @@ import { dist } from '../../../engine/core/math';
 import { chance, int } from '../../../engine/core/rng';
 import { planRoute } from '../../../engine/world/pathfinding';
 import { tileIndex } from '../../../engine/world/tile-map';
-import { burst, damageEnemy, findEnemy, nearestEnemy } from './combat';
+import { aimedEnemy, burst, damageEnemy, findEnemy, nearestEnemy } from './combat';
 import { closeIn, inEngageRange, standFacing } from './hero-chase';
 import { actWithWeapon, stopWeaponAttack } from './weapon-attacks';
 import { meleeOf, swapWeapon } from './weapons';
@@ -63,7 +63,7 @@ export function applyCommand(state: GameState, command: Command, events: SimEven
       break;
     }
     case 'attackNearest': {
-      const e = findEnemy(state, hero.targetId) ?? nearestEnemy(state, state.rules.hero.attackAssistRange);
+      const e = findEnemy(state, hero.targetId) ?? aimedEnemy(state, state.rules.hero.attackAssistRange);
       if (e) target(state, e.id);
       else if (hero.attackCooldown <= 0 && hero.swing < 0) {
         // Swinging at nothing, the hero stops where they are, rather than sliding along mid-swing.

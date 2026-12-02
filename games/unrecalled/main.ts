@@ -55,10 +55,14 @@ const { view } = game.play;
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const dialog = new DialogBox({ root: $('dialog'), title: $('dlgT'), text: $('dlgP'), choices: $('dlgO') }, SPEAKING);
 const portraits = new Portraits(async (sitters) => drawPortraits(await game.loadedModels(), sitters));
+const { controls } = game.play;
 const hud = new Hud(
-  (command) => {
-    if (command.type === 'attackNearest') dialog.close();
-    game.send(command);
+  (command) => game.send(command),
+  (held) => {
+    controls.attackHeld = held;
+    if (!held) return;
+    dialog.close();
+    game.send({ type: 'attackNearest' });
   },
   {
     portraitOf: (from) => portraits.of(from),
@@ -66,6 +70,9 @@ const hud = new Hud(
     paceOf: (from) => (from?.voice === 'foundry' ? PRINTING : SPEAKING),
   },
 );
+
+// The HUD, the stick and the buttons follow the kind of input used last (`theme.css`).
+controls.onScheme((scheme) => (document.body.dataset.controls = scheme));
 
 // The practice arena, reached only by its address, is for fighting: no story runs there.
 const practising = state.levelId === ARENA;
@@ -412,10 +419,10 @@ game.run({
     hud.banner(level.name, level.subtitle, 3);
     if (!practising) story.start();
   },
-  // Tapping the world walks away from a conversation, which can be picked up again by talking. Things read and scenes
-  // stay until their own button closes them, and the tap is dropped, so a line can't be lost to a stray tap.
-  // A tap on a machine Link can finish finishes it, and one on a wreck with a part salvages it, unless Link is only by
-  // its button.
+  // Tapping the world or pushing the stick walks away from a conversation, which can be picked up again by talking.
+  // Things read and scenes stay until their own button closes them, and the tap or push is dropped, so a line can't be
+  // lost to a stray tap. With a mouse, a click on a machine Link can finish finishes it, and one on a wreck with a part
+  // salvages it, unless Link is only by its button.
   commandForTap: (command) => {
     if (linkBy === 'button') return command;
     const tapped = command.type === 'attack' ? findEnemy(state, command.enemyId) : null;

@@ -63,6 +63,32 @@ describe('hero melee', () => {
   });
 });
 
+describe('attacking the nearest', () => {
+  /** The hero at (10.5, 10.5) facing east, with a dummy at each of `spots`: the index of the one the attack goes for. */
+  function aimedAt(spots: Array<[number, number]>): number {
+    const state = arena(OPEN_ROOM, { x: 10.5, y: 10.5 }, spots.map(([x, y]) => ({ kind: 'dummy', x, y })));
+    run(state, 1 / 60, [{ type: 'attackNearest' }]);
+    return enemiesOf(state).findIndex((e) => e.id === state.hero.targetId);
+  }
+
+  it('goes for the nearest machine in front of the hero', () => {
+    expect(aimedAt([[14.5, 10.5], [12.5, 10.5]])).toBe(1);
+  });
+
+  it('prefers one ahead to one a little nearer behind, but not to one right behind it', () => {
+    expect(aimedAt([[8.5, 10.5], [13.5, 10.5]])).toBe(1);
+    expect(aimedAt([[9.5, 10.5], [14.5, 10.5]])).toBe(0);
+  });
+
+  it('turns to a machine behind when there is none ahead', () => {
+    expect(aimedAt([[7.5, 10.5]])).toBe(0);
+  });
+
+  it('reaches no further than its assist range', () => {
+    expect(aimedAt([[10.5 + TEST_HERO.attackAssistRange + 0.5, 10.5]])).toBe(-1);
+  });
+});
+
 describe('area skill', () => {
   const PULSE: AreaSkill = {
     type: 'area', id: 'pulse', cost: 20, cooldown: 5, radius: 2.5, damage: [20, 20], damagePerLevel: 0,

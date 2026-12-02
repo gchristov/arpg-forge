@@ -1,6 +1,7 @@
 import { noticeApproaches } from './rules/approach';
 import { moveEnemies, removeFadedEnemies } from './rules/enemies';
 import { applyCommand, updateHeroMovement, updateHeroTimers } from './rules/hero';
+import { steerHero } from './rules/steering';
 import type { GameState, SimEvent, StepInput } from './rules/state';
 import { advanceTransition, beginStep, enterPortalUnderHero, updateWorld, type Step } from './rules/step';
 import { soundAlarms } from './extensions/calm-machines';
@@ -51,6 +52,7 @@ function updateU7(state: GameState, input: StepInput, dt: number, events: SimEve
     applyCommand(state, command, events);
     goForDownedAfterSkill(state, events.slice(from));
   }
+  steerHero(state, input.steer ?? null);
   updateHeroMovement(state, input.held, dt, events);
   takeParts(state, BODY_PARTS, events);
   enterPortalUnderHero(state, events);
