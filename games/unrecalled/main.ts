@@ -40,6 +40,8 @@ import { MachineScans } from './extensions/machine-scans';
 import { Hud } from './ui/hud';
 import { Portraits } from './ui/portraits';
 import { UnrecalledPlay } from './play/unrecalled-play';
+import { hitPunchOf, linkPulsesOnlyForBig } from './play/feel-switches';
+import { hitStopSeconds } from './play/hit-punch';
 
 const game = new Game<UnrecalledPlay>({
   canvas: document.querySelector<HTMLCanvasElement>('#game')!,
@@ -81,6 +83,8 @@ if (practising) readyForPractice(state, params.get('weapon'));
 /** How Link is started, for trying each: by its button, by tapping a broken machine or a wreck, or either (the default). */
 const linkBy = params.get('link') === 'button' || params.get('link') === 'tap' ? params.get('link') : 'both';
 hud.linkButtonShown = linkBy !== 'tap';
+hud.linkPulsesOnlyForBig = linkPulsesOnlyForBig(game.play.switches);
+const punch = hitPunchOf(game.play.switches);
 
 const synth = new Synth();
 // Sound starts off until the player turns it on.
@@ -328,6 +332,7 @@ function playSounds(events: SimEvent[]): void {
 
 /** Unrecalled's words and banners for the rules' events; the engine shows the rest in the world. */
 function react(events: SimEvent[]): void {
+  if (punch) game.pause(hitStopSeconds(state, events, punch));
   playSounds(events);
   linkEffects.react(events);
   if (!practising) story.react(events);

@@ -19,6 +19,9 @@ import { Lightning } from '../effects/lightning';
 import { drawBeacons } from './alarm-beacons';
 import { slotsOf, SLOTS } from '../extensions/slots';
 import { doorSigns } from './door-signs';
+import { isBigMachine } from '../content/enemies';
+import { hitShare, type HitPunch } from './hit-punch';
+import { Recoils } from './recoils';
 
 const HIT_FLASH_SECONDS = 0.12;
 const HERO_FLASH_SECONDS = 0.15;
@@ -59,7 +62,8 @@ const GOAL_NEAR = { doorway: 1.5, actor: 4 };
  * Draws the game state each frame and shows the rules' events in the world: actors and their animations, health
  * bars, lights, projectiles, markers, hit flashes, screen shake, explosions and moving between levels, with the game's
  * own lightning, domes of energy, fires on props, alarm beacons, things on the ground, signs over doors and guide
- * arrow. Sounds, text and the HUD are left to `main.ts`.
+ * arrow. Sounds, text and the HUD are left to `main.ts`. With a `punch`, hits land harder (`hit-punch.ts`), except the
+ * game's freeze, which `main.ts` asks of the engine.
  */
 export class WorldView {
   /** Lightning strokes, for anything of the game's that crackles. */
@@ -85,6 +89,8 @@ export class WorldView {
   private readonly guideColours: { arrow: string; name: string } | null;
   /** The parts the hero wears this frame, by id, kept to save making a list each frame. */
   private readonly heroWears: string[] = [];
+  /** Machines thrown back by a hit, with a `punch`. */
+  private readonly recoils: Recoils | null;
 
   constructor(
     private readonly state: GameState,
@@ -95,7 +101,9 @@ export class WorldView {
     private readonly project: Project,
     private readonly models: ModelLibrary,
     private readonly alarmSounding: (state: GameState) => boolean,
+    private readonly punch: HitPunch | null = null,
   ) {
+    this.recoils = punch ? new Recoils(punch.recoil.seconds) : null;
     const { guide, items } = look.play;
     this.guideColours = guide ? { arrow: cssColour(guide.arrow.colour), name: cssColour(guide.name) } : null;
     this.lightning = new Lightning(renderer);
@@ -160,8 +168,11 @@ export class WorldView {
           renderer.playActor(String(state.hero.id), 'cast', 0.45);
           break;
         case 'EnemyDamaged':
-          renderer.playActor(String(e.enemyId), 'hit', undefined, { yields: true });
-          this.flashes.set(e.enemyId, HIT_FLASH_SECONDS);
+          if (this.punch) this.punchHit(e, this.punch);
+          else {
+            renderer.playActor(String(e.enemyId), 'hit', undefined, { yields: true });
+            this.flashes.set(e.enemyId, HIT_FLASH_SECONDS);
+          }
           renderer.shake(e.crit ? 0.18 : 0.08);
           break;
         case 'HeroHurt':
@@ -170,6 +181,7 @@ export class WorldView {
           renderer.shake(0.25);
           break;
         case 'EnemyKilled': {
+          if (this.punch) renderer.shake(isBigMachine(e.kind) ? this.punch.shake.bigFall : this.punch.shake.fall);
           const { remains, spatter, height, radius } = look.actor(e.kind);
           if (remains) renderer.effects.decal(e.x, e.y, remains.radius, remains.colour, remains.opacity, 40);
           if (spatter) {
@@ -202,6 +214,7 @@ export class WorldView {
       if (left - frameSeconds <= 0) this.flashes.delete(id);
       else this.flashes.set(id, left - frameSeconds);
     }
+    this.recoils?.advance(frameSeconds);
     const ls = currentLevel(state);
     this.stepSeconds = stepSeconds;
     this.drawActor(state.hero, alpha);
@@ -326,9 +339,27 @@ export class WorldView {
     return this.goal.at;
   }
 
+  /**
+   * A hit landing with the impact of `punch`: the machine flinches at once, unless it's winding up an attack, which the
+   * flinch would break off, lights up and is thrown back from U-7 as far as the hit was heavy.
+   */
+  private punchHit(e: Extract<SimEvent, { type: 'EnemyDamaged' }>, punch: HitPunch): void {
+    const { hero } = this.state;
+    const { recoil } = punch;
+    this.renderer.playActor(String(e.enemyId), 'hit', punch.flinchSeconds, { yields: this.windingUp.has(e.enemyId) });
+    this.flashes.set(e.enemyId, punch.flash.seconds);
+    const tiles = Math.min(recoil.most, Math.max(recoil.least, hitShare(this.state, e.enemyId, e.amount) * recoil.perShare));
+    this.recoils?.throw(e.enemyId, e.x - hero.x, e.y - hero.y, tiles);
+  }
+
   private drawActor(actor: Actor & { dead?: boolean }, alpha: number, fade = 1): void {
-    const x = lerp(actor.prevX, actor.x, alpha);
-    const y = lerp(actor.prevY, actor.y, alpha);
+    let x = lerp(actor.prevX, actor.x, alpha);
+    let y = lerp(actor.prevY, actor.y, alpha);
+    if (this.recoils) {
+      const off = this.recoils.offset(actor.id);
+      x += off.x;
+      y += off.y;
+    }
     // How fast it actually moved in the last step: wandering, backing away and chasing all differ.
     const speed = Math.hypot(actor.x - actor.prevX, actor.y - actor.prevY) / this.stepSeconds;
     const look = this.look.actor(actor.kind);
@@ -340,7 +371,7 @@ export class WorldView {
       String(actor.id), actor.kind, x, y, actor.facingX, actor.facingY,
       {
         ...actorPose(look, holding, actor.moving, Boolean(actor.dead), speed, channelling),
-        flash: (this.flashes.get(actor.id) ?? 0) > 0 ? HIT_GLOW : 0, fade, holding,
+        flash: (this.flashes.get(actor.id) ?? 0) > 0 ? (hero || !this.punch ? HIT_GLOW : this.punch.flash.glow) : 0, fade, holding,
         ...(hero ? { wearing: this.partsWorn() } : {}),
       },
     );

@@ -10,18 +10,21 @@ import { WAVE_SIGNAL } from './extensions/waves';
 import { BODY_PARTS } from './content/parts';
 import { wear } from './extensions/slots';
 import { linkAction, linkActionCommand } from './extensions/link-target';
+import { feelSwitches, switchedContent } from './play/feel-switches';
 
 /**
  * Plays U-7 in the practice arena on its own, bare-handed as it starts there and wearing each of its weapons with the
  * EMP, as a player holding attack and finishing broken machines with Link would (taking no parts from wrecks), wave
  * after wave until it falls, and prints how far it gets, for tuning combat by numbers. It decides nothing, so it's skipped unless asked for:
- * `BALANCE=1 ./tools/node/run.sh npx vitest run games/unrecalled/arena-balance.test.ts`.
+ * `BALANCE=1 ./tools/node/run.sh npx vitest run games/unrecalled/arena-balance.test.ts`. `FEEL` plays it with the
+ * arena's feel switches, as the page address gives them: `FEEL=fastKills&quickLink`.
  */
 
 const DT = 1 / 60;
 const THINK_SECONDS = 0.1;
 const SECONDS = 600;
 const SEEDS = [1, 2, 3, 4, 5];
+const SWITCHES = feelSwitches(new URLSearchParams(process.env.FEEL ?? ''));
 /** What U-7 wears for each row: nothing, or an arm part with the EMP on its shoulders. */
 const OUTFITS: Array<{ name: string; parts: string[] }> = [
   { name: 'bare hands', parts: [] },
@@ -47,7 +50,7 @@ interface Run {
 }
 
 function playArena(seed: number, level: number, parts: string[]): Run {
-  const state = createGameState(unrecalledContent(), seed, 'arena');
+  const state = createGameState(switchedContent(unrecalledContent(), SWITCHES), seed, 'arena');
   readyForPractice(state, null);
   for (const part of parts) wear(state, BODY_PARTS, part, []);
   while (state.hero.level < level) gainXp(state, state.hero.xpNext, []);
