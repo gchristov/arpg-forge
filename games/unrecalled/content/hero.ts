@@ -82,8 +82,8 @@ export const HERO: HeroRules = {
     link: { brokenBelow: 0.25, range: 3, lunge: 3.5, reach: 0.15, lungeSeconds: 0.8, seconds: 0.6, heal: 6 } satisfies LinkSettings,
     // Salvage: U-7 dashes to a wreck a few tiles off, and its part comes out as quickly as a finisher's.
     salvage: { range: 3, reach: 0.2, dash: 2.5, approachSeconds: 1, seconds: 0.6 } satisfies SalvageSettings,
-    // The dash on the thrusters worn on U-7's back, in the practice arena: a few tiles in a fifth of a second.
-    dash: { cost: 20, range: 4.5, distance: 3, speed: 4, reach: 0.3, seconds: 0.35 } satisfies DashSettings,
+    // The dash on the thrusters worn on U-7's back, in the practice arena: an evade, a few tiles the way it's going.
+    dash: { cost: 20, distance: 3, speed: 4, seconds: 0.35 } satisfies DashSettings,
   },
   // The Foundry is four floors deep; getting back up at the floor's entrance keeps a death from costing the walk down.
   respawnAt: 'sameLevel',

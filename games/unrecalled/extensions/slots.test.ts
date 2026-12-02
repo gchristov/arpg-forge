@@ -13,7 +13,7 @@ import { newUnrecalledData } from './unrecalled-state';
 const play = (...[state, seconds, commands]: Parameters<typeof run>) => run(state, seconds, commands, unrecalledStep);
 
 const SALVAGE_SETTINGS: SalvageSettings = { range: 3, reach: 0.2, dash: 2.5, approachSeconds: 1, seconds: 0.6 };
-const DASH_SETTINGS: DashSettings = { cost: 20, range: 4.5, distance: 3, speed: 4, reach: 0.3, seconds: 0.35 };
+const DASH_SETTINGS: DashSettings = { cost: 20, distance: 3, speed: 4, seconds: 0.35 };
 
 /**
  * A room where each machine kind's wreck always carries the part of the same name, and U-7, with the weapons and the
