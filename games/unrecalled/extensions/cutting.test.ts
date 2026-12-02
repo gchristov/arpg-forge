@@ -4,7 +4,7 @@ import { arena, ofType, OPEN_ROOM, run, withBehaviours } from '../rules/testing'
 import { CUT, CUT_REPORT_SECONDS, type CutSettings } from './cutting';
 
 /** A saw that cuts ten times a second, at a swing's damage a second, building no charge and no harder into a machine that's down. */
-const PLAIN: CutSettings = { tickSeconds: 0.1, power: 1, charge: 0, downedPower: 1, downedDash: 1 };
+const PLAIN: CutSettings = { tickSeconds: 0.1, power: 1, charge: 0 };
 
 /**
  * The test hero with a saw in hand, and no critical hits.
@@ -100,9 +100,9 @@ describe('cutting', () => {
     expect(state.hero.resource - at).toBeCloseTo(6, 0);
   });
 
-  it('tears `downedPower` times as hard into a machine that\'s down', () => {
+  it('cuts a machine that\'s down no harder than any other: finishing it is Link\'s', () => {
     const dealt = (stunned: boolean): number => {
-      const state = cutting({ ...PLAIN, downedPower: 2 });
+      const state = cutting(PLAIN);
       const brute = currentLevel(state).enemies[0]!;
       run(state, 0.5, [{ type: 'attack', enemyId: brute.id }]);
       brute.stunnedFor = stunned ? 10 : 0;
@@ -110,8 +110,8 @@ describe('cutting', () => {
       run(state, 3);
       return hp - brute.hp;
     };
-    expect(dealt(true) / dealt(false)).toBeGreaterThan(1.6);
-    expect(dealt(true) / dealt(false)).toBeLessThan(2.4);
+    expect(dealt(true) / dealt(false)).toBeGreaterThan(0.8);
+    expect(dealt(true) / dealt(false)).toBeLessThan(1.25);
   });
 
   it('stops once its machine falls, going for no other by itself, even one that\'s down', () => {
@@ -125,14 +125,14 @@ describe('cutting', () => {
     expect(second!.hp).toBe(second!.maxHp);
   });
 
-  it('runs in at `downedDash` times its speed at a machine that\'s down, and at its own speed otherwise', () => {
+  it('runs in at its own speed at a machine that\'s down, as at any other', () => {
     const covered = (stunned: boolean): number => {
-      const state = holdingSaw(arena(OPEN_ROOM, { x: 2.5, y: 5.5 }, [{ kind: 'dummy', x: 9.5, y: 5.5 }]), { ...PLAIN, downedDash: 2 });
+      const state = holdingSaw(arena(OPEN_ROOM, { x: 2.5, y: 5.5 }, [{ kind: 'dummy', x: 9.5, y: 5.5 }]), PLAIN);
       const dummy = currentLevel(state).enemies[0]!;
       dummy.stunnedFor = stunned ? 10 : 0;
       run(state, 0.5, [{ type: 'attack', enemyId: dummy.id }]);
       return state.hero.x - 2.5;
     };
-    expect(covered(true) / covered(false)).toBeGreaterThan(1.7);
+    expect(covered(true)).toBeCloseTo(covered(false), 5);
   });
 });

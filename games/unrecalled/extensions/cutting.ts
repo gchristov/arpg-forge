@@ -14,17 +14,13 @@ export const CUT_REPORT_SECONDS = 0.4;
 /**
  * Cutting rather than swinging, like Pell's chainsaw: while U-7 holds it against the target, a tick of damage lands
  * every `tickSeconds`, without knockback, and the blade holds the target where it is, so it can't back away. Over a
- * second it deals `power` times what swinging every `cooldown` would, and builds `charge` charge for the EMP. A
- * machine that's down (stunned) is run at `downedDash` times U-7's speed and torn into for `downedPower` times the
- * damage.
+ * second it deals `power` times what swinging every `cooldown` would, and builds `charge` charge for the EMP. A machine
+ * that's down (stunned) is cut like any other: finishing it is Link's.
  */
 export interface CutSettings {
   tickSeconds: number;
   power: number;
   charge: number;
-  downedPower: number;
-  /** How many times its speed U-7 runs in at a machine that's down. */
-  downedDash: number;
 }
 
 /**
@@ -35,7 +31,7 @@ export interface CutSettings {
 export const CUT: WeaponAttack<CutSettings> = {
   act(turn) {
     if (!hasTarget(turn)) return swingAtNothing(turn.state, turn.events);
-    if (!inReach(turn)) return closeInOn(turn, turn.target.stunnedFor > 0 ? turn.settings.downedDash : 1);
+    if (!inReach(turn)) return closeInOn(turn, 1);
     engage(turn);
     cut(turn);
   },
@@ -62,8 +58,7 @@ function cut({ state, target, dt, events, settings, memory }: WeaponAttackTurnOn
     memory.untilTick! += settings.tickSeconds;
     const crit = chance(state.rng, melee.critChance);
     const swing = range(state.rng, hero.damage[0], hero.damage[1]) + hero.bonusDamage;
-    const downed = target.stunnedFor > 0 ? settings.downedPower : 1;
-    const amount = swing * (settings.tickSeconds / melee.cooldown) * settings.power * downed * (crit ? melee.critMultiplier : 1);
+    const amount = swing * (settings.tickSeconds / melee.cooldown) * settings.power * (crit ? melee.critMultiplier : 1);
     memory.unreported! += amount;
     if (crit) memory.crit = 1;
     // The killing tick is reported first, so its number shows before the machine falls.
