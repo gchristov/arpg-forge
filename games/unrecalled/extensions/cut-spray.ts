@@ -1,50 +1,50 @@
 import type { Game } from '../../../engine/game/game';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
 import type { GameLook } from '../play/play-look';
-import { currentLevel } from '../rules/state';
+import { currentLevel, type Enemy, type SimEvent } from '../rules/state';
+import { HEAVY_RIP } from './cutting';
 
-/** The screen rumbles this strongly while U-7 cuts, under the jolt of being hit, and this much harder into a machine that's down. */
-const CUT_RUMBLE = 0.1;
-const DOWNED = { rumble: 2, spray: 0.5 };
-/**
- * While U-7 cuts into something that spatters, droplets spurt off about this often, from this share of its height, a
- * burst on this share of spurts.
- */
-const SPRAY_SECONDS = 0.065;
+/** Each rip jolts the screen this much, under the jolt of being hit, and the heavy one at the end of a combo this much. */
+const RIP_RUMBLE = 0.12;
+const HEAVY_RUMBLE = 0.3;
+/** Droplets each rip throws off what spatters, from this share of its height, more from the heavy one and from a machine that's down. */
+const RIP_DROPLETS = 3;
+const HEAVY_DROPLETS = 7;
+const DOWNED_DROPLETS = 2;
 const SPRAY_HEIGHT = 0.45;
-const SPRAY_BURST = 0.16;
 
 /**
- * While U-7 cuts (`cutting.ts`), the screen rumbles, and droplets fly off what's being cut if it spatters: out of the
- * cut, back past the blade and to the sides, harder and twice as often from a machine that's down. Drawn each frame
- * through the game's `draw` hook.
+ * Each rip of U-7's chainsaw (`cutting.ts`) jolts the screen and, from what spatters, throws a spurt of droplets out of
+ * the cut, back past the blade and to the sides: more from the heavy rip that ends a combo, and from a machine that's
+ * down. Shown through the game's `react` hook.
  */
 export class CutSpray {
-  private untilSpray = 0;
-
   constructor(private readonly game: Game<UnrecalledPlay>, private readonly look: GameLook) {}
 
-  draw(frameSeconds: number): void {
+  react(events: SimEvent[]): void {
+    const { state } = this.game;
+    const { hero } = state;
+    if (hero.weapon !== 'chainsaw') return;
+    for (const e of events) {
+      if (e.type !== 'EnemyDamaged' || e.enemyId !== hero.engagedId) continue;
+      const machine = currentLevel(state).enemies.find((m) => m.id === e.enemyId);
+      const heavy = events.some((s) => s.type === 'Signal' && s.name === HEAVY_RIP && s.enemyId === e.enemyId);
+      if (machine) this.spray(machine, heavy);
+    }
+  }
+
+  private spray(e: Enemy, heavy: boolean): void {
     const { state, renderer } = this.game;
     const { hero } = state;
-    const e = hero.engagedId === null ? undefined : currentLevel(state).enemies.find((en) => en.id === hero.engagedId);
-    const downed = hero.weapon === 'chainsaw' && (e?.stunnedFor ?? 0) > 0;
-    if (e) renderer.shake(CUT_RUMBLE * (downed ? DOWNED.rumble : 1));
-    const look = e && this.look.actor(e.kind);
-    if (!e || !look?.spatter) {
-      this.untilSpray = 0;
-      return;
-    }
-    this.untilSpray -= frameSeconds;
+    const downed = e.stunnedFor > 0;
+    renderer.shake(heavy ? HEAVY_RUMBLE : RIP_RUMBLE);
+    const look = this.look.actor(e.kind);
+    if (!look.spatter) return;
     const d = Math.hypot(e.x - hero.x, e.y - hero.y) || 1;
-    while (this.untilSpray <= 0) {
-      // Spurts come unevenly: often one drop, sometimes none, now and then a burst.
-      this.untilSpray += SPRAY_SECONDS * (downed ? DOWNED.spray : 1) * (0.4 + Math.random() * 1.2);
-      const count = Math.random() < SPRAY_BURST ? 3 + Math.floor(Math.random() * 3) : Math.floor(Math.random() * 2.2);
-      // Thrown back out of the cut rather than on through the body, which would hide it.
-      const x = e.x - ((e.x - hero.x) / d) * e.r;
-      const y = e.y - ((e.y - hero.y) / d) * e.r;
-      renderer.spatter.spray(x, y, look.height * SPRAY_HEIGHT, (hero.x - e.x) / d, (hero.y - e.y) / d, look.spatter.colour, count, 1.6);
-    }
+    // Thrown back out of the cut rather than on through the body, which would hide it.
+    const x = e.x - ((e.x - hero.x) / d) * e.r;
+    const y = e.y - ((e.y - hero.y) / d) * e.r;
+    const count = (heavy ? HEAVY_DROPLETS : RIP_DROPLETS) + (downed ? DOWNED_DROPLETS : 0) + Math.floor(Math.random() * 2);
+    renderer.spatter.spray(x, y, look.height * SPRAY_HEIGHT, (hero.x - e.x) / d, (hero.y - e.y) / d, look.spatter.colour, count, 1.6);
   }
 }

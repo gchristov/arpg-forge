@@ -2,12 +2,12 @@ import { isBigMachine } from '../content/enemies';
 import { currentLevel, type GameState, type SimEvent } from '../rules/state';
 
 /**
- * The impact a machine takes from U-7's hits, each kept short so fighting never feels sluggish. The beam and the
- * chainsaw land it once per damage report rather than on every tick.
+ * The impact a machine takes from U-7's hits, each kept short so fighting never feels sluggish: every blaster shot and
+ * chainsaw rip lands it.
  *
  * - `stop`: the whole game freezes for a moment as a machine falls, longer for a big one, and on a strong hit:
- *   one taking at least `strongShare` of its full health at once. Critical hits don't count: the beam rolls for one
- *   every step, so nearly every report of it carries one.
+ *   one taking at least `strongShare` of its full health at once. Critical hits alone don't count: at several hits
+ *   a second, freezing on each would stutter.
  * - `shake`: the screen shakes as a machine falls, harder for a big one.
  * - `flash`: how long a hit machine lights up, and how brightly.
  * - `recoil`: a hit machine is thrown back from U-7 by `perShare` tiles for each share of its full health the hit

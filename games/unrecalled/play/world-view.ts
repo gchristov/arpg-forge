@@ -40,6 +40,10 @@ const DOME_SPARKS = [2, 4] as const;
 /** Skill projectiles fly at this height, and throw off an arc on about this share of frames. */
 const PROJECTILE_HEIGHT = 0.52;
 const CRACKLE_CHANCE = 0.75;
+/** The light a weapon's shot carries as it flies. */
+const SHOT_LIGHT = { radius: 1.4, intensity: 0.8 };
+/** How long an actor's jolt from its own weapon takes to spring back. */
+const KICK_SECONDS = 0.08;
 /** A kill throws this many droplets at once, from this share of its height, if what was killed spatters. */
 const GUSH_DROPLETS = 13;
 const SPRAY_HEIGHT = 0.45;
@@ -91,6 +95,8 @@ export class WorldView {
   private readonly heroWears: string[] = [];
   /** Machines thrown back by a hit, with a `punch`. */
   private readonly recoils: Recoils | null;
+  /** Actors jolted back by their own weapon, such as U-7 firing. */
+  private readonly kicks = new Recoils(KICK_SECONDS);
 
   constructor(
     private readonly state: GameState,
@@ -215,6 +221,7 @@ export class WorldView {
       else this.flashes.set(id, left - frameSeconds);
     }
     this.recoils?.advance(frameSeconds);
+    this.kicks.advance(frameSeconds);
     const ls = currentLevel(state);
     this.stepSeconds = stepSeconds;
     this.drawActor(state.hero, alpha);
@@ -232,6 +239,7 @@ export class WorldView {
     labels.endBars();
     for (const p of state.projectiles) {
       if (p.kind === 'skill') renderer.glow(lerp(p.prevX, p.x, alpha), lerp(p.prevY, p.y, alpha), 2.6, look.play.skillLight, 0.9);
+      if (p.kind === 'weapon') renderer.glow(lerp(p.prevX, p.x, alpha), lerp(p.prevY, p.y, alpha), SHOT_LIGHT.radius, look.play.skillLight, SHOT_LIGHT.intensity);
     }
     for (const e of ls.enemies) {
       if (!e.dead && state.rules.enemies[e.kind]?.boss) {
@@ -339,6 +347,11 @@ export class WorldView {
     return this.goal.at;
   }
 
+  /** Jolts the actor `id` `tiles` along (dx, dy) for the look, springing back at once, such as U-7 as it fires. */
+  kick(id: number, dx: number, dy: number, tiles: number): void {
+    this.kicks.throw(id, dx, dy, tiles);
+  }
+
   /**
    * A hit landing with the impact of `punch`: the machine flinches at once, unless it's winding up an attack, which the
    * flinch would break off, lights up and is thrown back from U-7 as far as the hit was heavy.
@@ -360,6 +373,9 @@ export class WorldView {
       x += off.x;
       y += off.y;
     }
+    const kick = this.kicks.offset(actor.id);
+    x += kick.x;
+    y += kick.y;
     // How fast it actually moved in the last step: wandering, backing away and chasing all differ.
     const speed = Math.hypot(actor.x - actor.prevX, actor.y - actor.prevY) / this.stepSeconds;
     const look = this.look.actor(actor.kind);

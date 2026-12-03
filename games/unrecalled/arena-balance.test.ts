@@ -13,7 +13,7 @@ import { linkAction, linkActionCommand } from './extensions/link-target';
 import { feelSwitches, switchedContent } from './play/feel-switches';
 
 /**
- * Plays U-7 in the practice arena on its own, bare-handed as it starts there and wearing each of its weapons with the
+ * Plays U-7 in the practice arena on its own, with the blaster as it starts there and wearing each of its weapons with the
  * EMP, as a player holding attack and finishing broken machines with Link would (taking no parts from wrecks), wave
  * after wave until it falls, and prints how far it gets, for tuning combat by numbers. It decides nothing, so it's skipped unless asked for:
  * `BALANCE=1 ./tools/node/run.sh npx vitest run games/unrecalled/arena-balance.test.ts`. `FEEL` plays it with the
@@ -25,9 +25,9 @@ const THINK_SECONDS = 0.1;
 const SECONDS = 600;
 const SEEDS = [1, 2, 3, 4, 5];
 const SWITCHES = feelSwitches(new URLSearchParams(process.env.FEEL ?? ''));
-/** What U-7 wears for each row: nothing, or an arm part with the EMP on its shoulders. */
+/** What U-7 wears for each row besides the blaster it starts with: nothing, or an arm part with the EMP on its shoulders. */
 const OUTFITS: Array<{ name: string; parts: string[] }> = [
-  { name: 'bare hands', parts: [] },
+  { name: 'blaster', parts: [] },
   { name: 'blaster + EMP', parts: ['blaster', 'emp'] },
   { name: 'chainsaw + EMP', parts: ['chainsaw', 'emp'] },
 ];
@@ -51,7 +51,7 @@ interface Run {
 
 function playArena(seed: number, level: number, parts: string[]): Run {
   const state = createGameState(switchedContent(unrecalledContent(), SWITCHES), seed, 'arena');
-  readyForPractice(state, null);
+  readyForPractice(state);
   for (const part of parts) wear(state, BODY_PARTS, part, []);
   while (state.hero.level < level) gainXp(state, state.hero.xpNext, []);
   state.hero.hp = state.hero.maxHp;
@@ -125,7 +125,7 @@ function report(outfit: string, level: number, runs: Run[]): string {
 }
 
 describe.skipIf(!process.env.BALANCE)('arena balance', () => {
-  it('prints how far U-7 gets through the arena\'s waves bare-handed and with each weapon at each level', () => {
+  it('prints how far U-7 gets through the arena\'s waves as it starts there and with each weapon at each level', () => {
     const rows = [
       '| U-7 | waves cleared, each run | survived | first 3 waves, s each | damage dealt /s | damage taken /s | EMPs /min | kits used |',
       '|---|---|---|---|---|---|---|---|',

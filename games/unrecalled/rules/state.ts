@@ -110,8 +110,11 @@ export interface Enemy extends Actor {
 }
 
 export interface Projectile {
-  /** `skill` is one of the hero's, cast from slot `slot`; `shot` is an enemy's ranged attack. */
-  kind: 'skill' | 'shot';
+  /**
+   * `skill` is one of the hero's, cast from slot `slot`; `weapon` is a shot from the weapon in the hero's hand, which
+   * hits the first enemy it touches; `shot` is an enemy's ranged attack.
+   */
+  kind: 'skill' | 'weapon' | 'shot';
   slot: number;
   x: number;
   y: number;
@@ -121,6 +124,10 @@ export interface Projectile {
   vy: number;
   life: number;
   damage: number;
+  /** For a weapon's shot: whether it's a critical hit, how far it knocks an enemy back, and the resource the hero gains when it lands. */
+  crit?: boolean;
+  knockback?: number;
+  gain?: number;
 }
 
 /** Gold or a healing item on the ground. Height and fall speed are in tiles. */
@@ -274,6 +281,8 @@ export type SimEvent =
   | { type: 'SkillUsed'; slot: number; skill: string }
   | { type: 'Exploded'; x: number; y: number; radius: number }
   | { type: 'ShotFired'; enemyId: number }
+  /** A shot from the weapon in the hero's hand hit an enemy, or a wall. */
+  | { type: 'ShotLanded'; x: number; y: number; enemyId?: number }
   /** `questBefore` is the quest step just before talking, so the game can tell a first meeting from a later one. */
   | { type: 'Talked'; npcId: number; kind: string; name: string; questBefore: number }
   | { type: 'ServiceUsed'; npcId: number; service: number; x: number; y: number }

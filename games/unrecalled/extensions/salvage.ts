@@ -117,14 +117,11 @@ export function wrecks(rules: WreckRules, byLevel: Record<string, LevelWrecks> =
   };
 }
 
-/**
- * Makes `e` a wreck, once: whether, by the `settings`' chance, it carries a part, and which. While U-7 wears nothing at
- * all, as at the start of the arena, every wreck carries one, so it isn't left fighting bare-handed for long.
- */
+/** Makes `e` a wreck, once: whether, by the `settings`' chance, it carries a part, and which. */
 function wreck(state: GameState, e: Enemy, settings: WreckSettings | undefined): boolean {
   e.memory[WRECKED] = 1;
   if (settings === undefined || settings.parts.length === 0) return false;
-  if (!wearsNothing(state) && !chance(state.rng, settings.chance)) return false;
+  if (!chance(state.rng, settings.chance)) return false;
   const { wreckParts } = unrecalled(state);
   forgetGone(state, wreckParts);
   // A single part needs no pick, so a kind with one draws no more from the random generator than it ever did.
@@ -133,12 +130,6 @@ function wreck(state: GameState, e: Enemy, settings: WreckSettings | undefined):
 }
 
 /** Forgets the parts of wrecks whose bodies are gone from every level. */
-/** Whether U-7 has body slots, as in the arena, and wears nothing in any of them. */
-function wearsNothing(state: GameState): boolean {
-  const { slots } = unrecalled(state);
-  return slots !== undefined && Object.values(slots.worn).every((part) => part === undefined);
-}
-
 function forgetGone(state: GameState, wreckParts: Record<number, string>): void {
   for (const id of Object.keys(wreckParts)) {
     const there = Object.values(state.levels).some((ls) => ls.enemies.some((e) => e.id === Number(id)));

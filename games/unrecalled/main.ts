@@ -28,6 +28,7 @@ import { ARENA, readyForPractice } from './levels/arena';
 import type { GameAction } from './extensions/actions';
 import { AssemblyWakes } from './extensions/assembly-wakes';
 import { BlastEffects } from './extensions/blast-effects';
+import { BLASTER_FIRED } from './extensions/blaster';
 import { canLink, linkCommand, LINK_SIGNALS } from './extensions/link';
 import { linkAction } from './extensions/link-target';
 import { partOf, salvageCommand, SALVAGE_SIGNALS, wreckAt } from './extensions/salvage';
@@ -79,7 +80,7 @@ controls.onScheme((scheme) => (document.body.dataset.controls = scheme));
 const practising = state.levelId === ARENA;
 hud.objectiveShown = !practising;
 const params = new URLSearchParams(location.search);
-if (practising) readyForPractice(state, params.get('weapon'));
+if (practising) readyForPractice(state, params.get('weapon') ?? undefined);
 /** How Link is started, for trying each: by its button, by tapping a broken machine or a wreck, or either (the default). */
 const linkBy = params.get('link') === 'button' || params.get('link') === 'tap' ? params.get('link') : 'both';
 hud.linkButtonShown = linkBy !== 'tap';
@@ -261,7 +262,9 @@ function playSounds(events: SimEvent[]): void {
   for (const e of events) {
     switch (e.type) {
       case 'Swung':
-        if (e.actorId === state.hero.id) sfx.rev();
+        if (e.actorId !== state.hero.id) break;
+        if (state.hero.engagedId === null) sfx.rev();
+        else sfx.rip();
         break;
       case 'EnemyDamaged':
         sfx.clank();
@@ -306,6 +309,7 @@ function playSounds(events: SimEvent[]): void {
         if (e.name === SALVAGE_SIGNALS.taken) sfx.cache();
         if (e.name === SLOT_SIGNALS.worn) sfx.swap();
         if (e.name === DASH_SIGNAL) sfx.zap();
+        if (e.name === BLASTER_FIRED) sfx.blast();
         if (e.name === 'recognised' && scans(e.enemyId)) sfx.scan();
         break;
       case 'EnemyAlerted':
@@ -335,6 +339,8 @@ function react(events: SimEvent[]): void {
   if (punch) game.pause(hitStopSeconds(state, events, punch));
   playSounds(events);
   linkEffects.react(events);
+  blastEffects.react(events);
+  cutSpray.react(events);
   if (!practising) story.react(events);
   for (const e of events) {
     switch (e.type) {
@@ -408,7 +414,6 @@ game.run({
   },
   draw: (alpha, frameSeconds) => {
     machineScans.draw(alpha);
-    cutSpray.draw(frameSeconds);
     blastEffects.draw(frameSeconds);
     linkEffects.draw(frameSeconds, linkAction(state)?.target ?? null);
     // U-7's light is its core's, so it goes out with the core when U-7 falls.

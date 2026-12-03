@@ -13,7 +13,7 @@ const DT = 1 / 60;
 
 function arenaWith(switches: FeelSwitches, seed = 1): GameState {
   const state = createGameState(switchedContent(unrecalledContent(), switches), seed, 'arena');
-  readyForPractice(state, null);
+  readyForPractice(state);
   return state;
 }
 

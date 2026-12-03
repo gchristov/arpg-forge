@@ -26,7 +26,7 @@ describe('the hit punch', () => {
     expect(HIT_PUNCH.stop.bigFall).toBeGreaterThan(HIT_PUNCH.stop.fall);
   });
 
-  it('doesn\'t stop it for a beam or chainsaw report that takes a little, even a critical one', () => {
+  it('doesn\'t stop it for a shot or a rip that takes a little, even a critical one', () => {
     const { state, machine } = arenaWith('loader');
     expect(hitStopSeconds(state, [damaged(machine, 10)], HIT_PUNCH)).toBe(0);
     expect(hitStopSeconds(state, [damaged(machine, 10, true)], HIT_PUNCH)).toBe(0);

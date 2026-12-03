@@ -1,30 +1,32 @@
 import type { Game } from '../../../engine/game/game';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
-import { currentLevel } from '../rules/state';
-import { ForkedLightning } from './forked-lightning';
+import { currentLevel, type SimEvent } from '../rules/state';
+import { BLASTER_FIRED } from './blaster';
+import { ForkedLightning, type Point } from './forked-lightning';
 
-/** The hand U-7 holds out at a machine to fire, by its bone's name, and how high on a machine the beam lands, in tiles. */
+/** The hand U-7 fires from, by its bone's name. */
 const FIRING_HAND = 'hand_l';
-const HIT_HEIGHT = 0.5;
-/** Where the beam leaves from until U-7's model has loaded: ahead of its middle and up, in tiles. */
-const HAND_AHEAD = 0.3;
+/** Where a shot leaves from until U-7's model has loaded, in tiles up. */
 const HAND_HEIGHT = 0.75;
-/** Chance each redraw that a thinner second strand runs alongside the beam. */
-const SECOND_STRAND = 0.4;
-/** The beam is redrawn as a fresh crackling stroke this often, each lasting a little longer, so it never gaps. */
-const BEAM_SECONDS = 0.05;
+/** The flash at U-7's hand as it fires: its size in tiles and how long it lasts. */
+const MUZZLE = { radius: 0.32, seconds: 0.07 };
+/** U-7 jolts back this far, in tiles, with each shot. */
+const KICK = 0.06;
+/** Where a shot lands: the flash's size and how long it lasts, and how many sparks fly off, how far and how high. */
+const IMPACT = { radius: 0.45, seconds: 0.1, sparks: 3, reach: 0.45, height: 0.55 };
+/** A shot in flight trails a crackling streak this long, in tiles, at this height. */
+const TRAIL = { length: 0.55, height: 0.6 };
 /** A downed machine throws a spark about this often. */
 const SPARK_SECONDS = 0.18;
 
 /**
- * Draws U-7's blaster (`blaster.ts`): a forked, crackling beam from its hand to the machine it's held on, crawling over
- * it where it lands, and sparks off machines that are down.
+ * Draws U-7's blaster's shots (`blaster.ts`): a crisp flash at its hand and a jolt back as each one leaves, a crackling
+ * streak behind it as it flies, and a flash and sparks where it lands; and sparks off machines that are down.
  */
 export class BlastEffects {
-  private untilBeam = 0;
   private untilSpark = 0;
-  private readonly hand = { x: 0, y: 0, h: 0 };
-  private readonly hit = { x: 0, y: 0, h: HIT_HEIGHT };
+  private readonly hand: Point = { x: 0, y: 0, h: 0 };
+  private readonly hit: Point = { x: 0, y: 0, h: IMPACT.height };
   private readonly lightning: ForkedLightning;
 
   constructor(private readonly game: Game<UnrecalledPlay>, private readonly colour: number) {
@@ -32,8 +34,15 @@ export class BlastEffects {
     this.lightning = new ForkedLightning(lightning.strike.bind(lightning));
   }
 
+  react(events: SimEvent[]): void {
+    for (const e of events) {
+      if (e.type === 'Signal' && e.name === BLASTER_FIRED) this.fired(e.x, e.y);
+      if (e.type === 'ShotLanded') this.landed(e.x, e.y);
+    }
+  }
+
   draw(frameSeconds: number): void {
-    this.drawBeam(frameSeconds);
+    this.drawTrails();
     this.untilSpark -= frameSeconds;
     if (this.untilSpark > 0) return;
     this.untilSpark = SPARK_SECONDS;
@@ -45,29 +54,45 @@ export class BlastEffects {
     }
   }
 
-  private drawBeam(frameSeconds: number): void {
-    const { state, renderer } = this.game;
+  /** A shot leaving from `x`, `y`, ahead of U-7. */
+  private fired(x: number, y: number): void {
+    const { state, renderer, play } = this.game;
     const { hero } = state;
-    const into = hero.attackMemory.beaming ? hero.engagedId : null;
-    const target = into === null ? undefined : currentLevel(state).enemies.find((e) => e.id === into && !e.dead);
-    this.untilBeam -= frameSeconds;
-    if (!target || this.untilBeam > 0) return;
-    this.untilBeam = BEAM_SECONDS;
-    const seconds = BEAM_SECONDS * 1.6;
     const hand = this.hand;
     if (!renderer.actorBone(String(hero.id), FIRING_HAND, hand)) {
-      const d = Math.hypot(target.x - hero.x, target.y - hero.y) || 1;
-      hand.x = hero.x + ((target.x - hero.x) / d) * HAND_AHEAD;
-      hand.y = hero.y + ((target.y - hero.y) / d) * HAND_AHEAD;
+      hand.x = x;
+      hand.y = y;
       hand.h = HAND_HEIGHT;
     }
+    renderer.effects.flash(hand.x, hand.y, MUZZLE.radius, this.colour, MUZZLE.seconds);
+    this.lightning.crawl(hand, 0.18, this.colour, MUZZLE.seconds * 1.5, 2);
+    play.view.kick(hero.id, hero.x - x, hero.y - y, KICK);
+  }
+
+  private landed(x: number, y: number): void {
+    const { renderer } = this.game;
+    renderer.effects.flash(x, y, IMPACT.radius, this.colour, IMPACT.seconds);
     const hit = this.hit;
-    hit.x = target.x;
-    hit.y = target.y;
-    this.lightning.bolt(hand, hit, this.colour, seconds);
-    if (Math.random() < SECOND_STRAND) this.lightning.bolt(hand, hit, this.colour, seconds, 0.45);
-    this.lightning.crawl(hit, target.r + 0.1, this.colour, seconds, 2);
-    renderer.effects.flash(target.x, target.y, 0.4, this.colour, seconds);
-    this.lightning.crawl(hand, 0.12, this.colour, seconds, 1);
+    hit.x = x;
+    hit.y = y;
+    this.lightning.crawl(hit, 0.25, this.colour, IMPACT.seconds * 1.5, 2);
+    const { lightning } = this.game.play.view;
+    for (let k = 0; k < IMPACT.sparks; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const reach = IMPACT.reach * (0.5 + Math.random() * 0.5);
+      lightning.strike(x, y, IMPACT.height, x + Math.cos(a) * reach, y + Math.sin(a) * reach, IMPACT.height * Math.random(), this.colour, 0.08);
+    }
+  }
+
+  /** A short streak behind each of U-7's shots, laid afresh each frame so it crackles. */
+  private drawTrails(): void {
+    const { lightning } = this.game.play.view;
+    for (const p of this.game.state.projectiles) {
+      if (p.kind !== 'weapon') continue;
+      const speed = Math.hypot(p.vx, p.vy) || 1;
+      const tailX = p.x - (p.vx / speed) * TRAIL.length;
+      const tailY = p.y - (p.vy / speed) * TRAIL.length;
+      lightning.strike(p.x, p.y, TRAIL.height, tailX, tailY, TRAIL.height, this.colour, 0.03, 0, 0.6);
+    }
   }
 }

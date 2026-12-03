@@ -11,7 +11,7 @@ import type { WaveSettings } from '../extensions/waves';
 
 /**
  * A practice arena for trying combat out, reached only at `#arena`: an open hall on the wall kit's grid, U-7 in the
- * middle with nothing but its own hands and Link, and a cache (S) of patch kits. Machines come in waves from the places
+ * middle with its blaster and Link, and a cache (S) of patch kits. Machines come in waves from the places
  * marked C, each wave bigger and tougher than the last, and hunt U-7 down; U-7 wears the parts it takes from their
  * wrecks (`extensions/slots.ts`). No story runs here.
  */
@@ -82,14 +82,18 @@ export function buildArena(): LevelContent {
 /** The story's step by which U-7 has the EMP, which the arena starts at. */
 const ARMED = 'charged';
 
+/** The weapon U-7's arm wears at the start of the arena, unless another is asked for. */
+export const ARENA_WEAPON = 'blaster';
+
 /**
  * Readies U-7 for the arena: as far on as the story gives it the EMP, unless a step was asked for, so the EMP works
- * once it's worn, and wearing parts from then on, starting bare, whatever the story gave it on the way; with the arm
- * part `weapon` already on, if given (such as the chainsaw).
+ * once it's worn, and wearing parts from then on, whatever the story gave it on the way: in its arm the part for
+ * `weapon` (such as the chainsaw), or the blaster if there's none, and nothing in its other slots. Its arm always holds
+ * a weapon from then on, since a part only ever swaps for another.
  */
-export function readyForPractice(state: GameState, weapon: string | null): void {
+export function readyForPractice(state: GameState, weapon: string = ARENA_WEAPON): void {
   if (state.quest < stepIndex(state.rules.quest, ARMED)) jumpToStep(state, stepIndex(state.rules.quest, ARMED));
   wearNothing(state);
-  const part = Object.keys(BODY_PARTS).find((id) => BODY_PARTS[id]!.slot === 'arm' && BODY_PARTS[id]!.weapon === weapon);
-  if (part) wear(state, BODY_PARTS, part, []);
+  const armPart = (w: string) => Object.keys(BODY_PARTS).find((id) => BODY_PARTS[id]!.slot === 'arm' && BODY_PARTS[id]!.weapon === w);
+  wear(state, BODY_PARTS, (armPart(weapon) ?? armPart(ARENA_WEAPON))!, []);
 }

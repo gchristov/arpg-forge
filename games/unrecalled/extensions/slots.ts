@@ -74,7 +74,7 @@ export function hasFromParts(state: GameState, parts: Record<string, Part>, what
 /**
  * Before a command reaches U-7: whether it's dealt with here instead. A choice on the keep-or-swap card is; any other
  * command leaves the offered part behind, keeping what's worn, and one for a skill or move U-7 has no part for is
- * dropped (a weapon's own skill, such as the blaster's bolt, it still fires), as is a swap of weapons. Where U-7
+ * dropped, as is a swap of weapons. Where U-7
  * doesn't wear parts, only a choice is, and it does nothing.
  */
 export function slotsCommand(state: GameState, parts: Record<string, Part>, command: Command, events: SimEvent[]): boolean {

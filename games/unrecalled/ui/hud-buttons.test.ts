@@ -13,10 +13,10 @@ import { hudButtons } from './hud-buttons';
 const content = unrecalledContent();
 const SHOWN = { empWithheld: false, linkByButton: true };
 
-/** The practice arena with U-7 bare and one loader two tiles off, before any wave. */
-function arenaWithLoader(): GameState {
-  const state = createGameState(content, 1, 'arena');
-  readyForPractice(state, null);
+/** The practice arena with U-7 as it starts there and one loader two tiles off, before any wave. */
+function arenaWithLoader(seed = 1): GameState {
+  const state = createGameState(content, seed, 'arena');
+  readyForPractice(state);
   const ls = currentLevel(state);
   ls.enemies.push(makeEnemy(state, 'loader', state.hero.x + 2, state.hero.y, ls.enemyStrength));
   return state;
@@ -24,7 +24,8 @@ function arenaWithLoader(): GameState {
 
 describe('the HUD\'s buttons', () => {
   it('show Link only while it can act: on a broken machine in reach, then on its wreck with a part', () => {
-    const state = arenaWithLoader();
+    // A seed whose loader leaves a part in its wreck.
+    const state = arenaWithLoader(2);
     const loader = currentLevel(state).enemies[0]!;
     expect(hudButtons(state, SHOWN).link).toBe(null);
     loader.hp = loader.maxHp * 0.2;
