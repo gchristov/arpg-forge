@@ -7,7 +7,8 @@ import { LINK_MOVE, linkCommand, type LinkSettings } from '../extensions/link';
 import { WAVE_SIGNAL } from '../extensions/waves';
 import { readyForPractice } from '../levels/arena';
 import { unrecalledStep } from '../step';
-import { feelSwitches, NO_SWITCHES, switchedContent, type FeelSwitches } from './feel-switches';
+import { BLAST_COMBO, feelSwitches, NO_SWITCHES, switchedContent, type FeelSwitches } from './feel-switches';
+import type { BlastSettings } from '../extensions/blaster';
 
 const DT = 1 / 60;
 
@@ -29,7 +30,7 @@ function firstWaveHealth(state: GameState): number[] {
 describe('the feel switches', () => {
   it('are read from the page address, alone or together', () => {
     expect(feelSwitches(new URLSearchParams(''))).toEqual(NO_SWITCHES);
-    expect(feelSwitches(new URLSearchParams('?fastKills&quickLink'))).toEqual({ fastKills: true, hitPunch: false, quickLink: true });
+    expect(feelSwitches(new URLSearchParams('?fastKills&quickLink'))).toEqual({ fastKills: true, hitPunch: false, quickLink: true, blastCombo: false });
   });
 
   it('leave the content as it is with none on', () => {
@@ -49,6 +50,13 @@ describe('the feel switches', () => {
     expect(fastWave).toHaveLength(plainWave.length);
     fastWave.forEach((hp, i) => expect(Math.abs(hp - plainWave[i]! / 2)).toBeLessThanOrEqual(1));
     expect(fast.rules.hero).toBe(plain.rules.hero);
+  });
+
+  it('with blastCombo, give the blaster its combo and change nothing else of it', () => {
+    const plain = unrecalledContent().hero.weapons!.blaster!;
+    const combo = switchedContent(unrecalledContent(), { ...NO_SWITCHES, blastCombo: true }).hero.weapons!.blaster!;
+    expect(combo).toEqual({ ...plain, attack: { blast: { ...(plain.attack!.blast as BlastSettings), combo: BLAST_COMBO } } });
+    expect(feelSwitches(new URLSearchParams('?blastCombo')).blastCombo).toBe(true);
   });
 
   it('with quickLink, halve Link\'s lunge and its time in the core, over the same reach', () => {

@@ -11,7 +11,7 @@ import { knockBack } from './knockback';
 import { dropEnemyLoot, dropItem } from './loot';
 import { meleeOf } from './weapons';
 import type { BurstDamage } from './content';
-import { currentLevel, type Enemy, type GameState, type Projectile, type SimEvent } from './state';
+import { currentLevel, type Enemy, type GameState, type Projectile, type SimEvent, type Splash } from './state';
 
 /** Projectiles hit a body within this distance of its edge. */
 const PROJECTILE_HIT_RADIUS = 0.45;
@@ -181,10 +181,10 @@ export function updateProjectiles(state: GameState, dt: number, events: SimEvent
       if (enemyTouching(state, p.x, p.y)) hit = true;
       const skill = state.rules.hero.skills[p.slot];
       if (hit && skill?.type === 'projectile') burst(state, skill, p.x, p.y, meleeOf(state).knockback, events);
-    } else if (p.kind === 'weapon') {
+    } else if (p.kind === 'weapon' || p.kind === 'blast') {
       const e = enemyTouching(state, p.x, p.y);
       if (e) landShot(state, p, e, events);
-      else if (wall) events.push({ type: 'ShotLanded', x: p.x, y: p.y });
+      else if (wall) events.push({ type: 'ShotLanded', x: p.x, y: p.y, heavy: p.kind === 'blast' });
       if (e) hit = true;
     } else if (!hero.dead && dist(p.x, p.y, hero.x, hero.y) < PROJECTILE_HIT_RADIUS) {
       hurtHero(state, p.damage, events);
@@ -206,7 +206,17 @@ function enemyTouching(state: GameState, x: number, y: number): Enemy | null {
 function landShot(state: GameState, p: Projectile, e: Enemy, events: SimEvent[]): void {
   const { hero } = state;
   const speed = Math.hypot(p.vx, p.vy) || 1;
-  events.push({ type: 'ShotLanded', x: p.x, y: p.y, enemyId: e.id });
+  events.push({ type: 'ShotLanded', x: p.x, y: p.y, heavy: p.kind === 'blast', enemyId: e.id });
   hero.resource = Math.min(hero.maxResource, hero.resource + (p.gain ?? 0));
   damageEnemy(state, e, p.damage, p.crit ?? false, p.vx / speed, p.vy / speed, p.knockback ?? 0, events);
+  if (p.splash) splashAround(state, e, p.damage, p.splash, events);
+}
+
+/** A hit of `damage` on `hit` splashing `splash.share` of it onto every other enemy within `splash.radius` tiles of it, edge to edge. */
+export function splashAround(state: GameState, hit: Enemy, damage: number, splash: Splash, events: SimEvent[]): void {
+  const amount = Math.max(1, Math.round(damage * splash.share));
+  for (const e of currentLevel(state).enemies) {
+    if (e === hit || e.dead || dist(hit.x, hit.y, e.x, e.y) >= splash.radius + hit.r + e.r) continue;
+    damageEnemy(state, e, amount, false, 0, 0, 0, events);
+  }
 }

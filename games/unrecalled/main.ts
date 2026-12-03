@@ -28,7 +28,7 @@ import { ARENA, readyForPractice } from './levels/arena';
 import type { GameAction } from './extensions/actions';
 import { AssemblyWakes } from './extensions/assembly-wakes';
 import { BlastEffects } from './extensions/blast-effects';
-import { BLASTER_FIRED } from './extensions/blaster';
+import { BLASTER_SIGNALS } from './extensions/blaster';
 import { canLink, linkCommand, LINK_SIGNALS } from './extensions/link';
 import { linkAction } from './extensions/link-target';
 import { partOf, salvageCommand, SALVAGE_SIGNALS, wreckAt } from './extensions/salvage';
@@ -309,7 +309,9 @@ function playSounds(events: SimEvent[]): void {
         if (e.name === SALVAGE_SIGNALS.taken) sfx.cache();
         if (e.name === SLOT_SIGNALS.worn) sfx.swap();
         if (e.name === DASH_SIGNAL) sfx.zap();
-        if (e.name === BLASTER_FIRED) sfx.blast();
+        if (e.name === BLASTER_SIGNALS.fired) sfx.blast();
+        if (e.name === BLASTER_SIGNALS.thrust) sfx.thump();
+        if (e.name === BLASTER_SIGNALS.blast) sfx.boom();
         if (e.name === 'recognised' && scans(e.enemyId)) sfx.scan();
         break;
       case 'EnemyAlerted':

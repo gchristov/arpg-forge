@@ -239,7 +239,7 @@ export class WorldView {
     labels.endBars();
     for (const p of state.projectiles) {
       if (p.kind === 'skill') renderer.glow(lerp(p.prevX, p.x, alpha), lerp(p.prevY, p.y, alpha), 2.6, look.play.skillLight, 0.9);
-      if (p.kind === 'weapon') renderer.glow(lerp(p.prevX, p.x, alpha), lerp(p.prevY, p.y, alpha), SHOT_LIGHT.radius, look.play.skillLight, SHOT_LIGHT.intensity);
+      if (p.kind === 'weapon' || p.kind === 'blast') renderer.glow(lerp(p.prevX, p.x, alpha), lerp(p.prevY, p.y, alpha), SHOT_LIGHT.radius, look.play.skillLight, SHOT_LIGHT.intensity);
     }
     for (const e of ls.enemies) {
       if (!e.dead && state.rules.enemies[e.kind]?.boss) {

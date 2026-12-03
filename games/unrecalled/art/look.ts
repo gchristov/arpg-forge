@@ -296,6 +296,8 @@ export const unrecalledLook: GameLook = {
       shot: { shape: 'bolt', colour: 0xffd070, radius: 0.025, length: 0.55, height: 0.52 },
       // U-7's blaster shots: fast, thick and nearly white, so each reads at a glance.
       weapon: { shape: 'bolt', colour: 0xdaf8ff, radius: 0.045, length: 0.7, height: 0.6 },
+      // The blaster combo's blast: a fatter, longer bolt.
+      blast: { shape: 'bolt', colour: 0xf2fdff, radius: 0.09, length: 1.0, height: 0.6 },
     },
     decal: { fadeSeconds: 3 }, flash: { height: 0.4, start: 0.4, opacity: 0.6 },
     spatter: SPATTER,

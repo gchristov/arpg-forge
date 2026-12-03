@@ -249,6 +249,7 @@ export function updateHeroTimers(state: GameState, dt: number, events: SimEvent[
   const { hero } = state;
   const rules = state.rules.hero;
   hero.attackCooldown -= dt;
+  hero.rootedFor = Math.max(0, hero.rootedFor - dt);
   for (let slot = 0; slot < hero.skillCooldowns.length; slot++) {
     hero.skillCooldowns[slot] = Math.max(0, hero.skillCooldowns[slot]! - dt);
   }
@@ -264,6 +265,13 @@ export function updateHeroTimers(state: GameState, dt: number, events: SimEvent[
     }
     if (hero.swing >= 1) hero.swing = -1;
   }
+}
+
+/** Follows the hero's path for this step, unless they're rooted where they stand, keeping the path for after. */
+function walkOn(state: GameState, dt: number): void {
+  const { hero } = state;
+  if (hero.rootedFor > 0) hero.moving = false;
+  else followPath(currentLevel(state).level.map, hero, hero.speed, dt);
 }
 
 /**
@@ -288,7 +296,7 @@ export function updateHeroMovement(state: GameState, held: { x: number; y: numbe
   }
   if (hero.targetId === null) {
     stopWeaponAttack(state, events);
-    followPath(map, hero, hero.speed, dt);
+    walkOn(state, dt);
     updateInteraction(state, events);
     return;
   }
@@ -300,7 +308,7 @@ export function updateHeroMovement(state: GameState, held: { x: number; y: numbe
     return;
   }
   if (walking(state) && firesOnTheMove(state)) {
-    followPath(map, hero, hero.speed, dt);
+    walkOn(state, dt);
     if (!actOnTheMove(state, e, dt, events)) hero.targetId = null;
     return;
   }

@@ -18,6 +18,16 @@ export function unrecalledSounds(s: Synth) {
       s.tone(1250, 0.07, 'square', 0.035, 0.3);
       s.noise(0.04, 0.1, 6500, 2.5);
     },
+    /** The blaster combo's blast: a deeper crack under the snap. */
+    boom: () => {
+      s.tone(180, 0.18, 'sawtooth', 0.06, 0.35);
+      s.noise(0.12, 0.16, 1800, 1.2);
+    },
+    /** The blaster thrust into a machine: a hard metal thump. */
+    thump: () => {
+      s.tone(130, 0.12, 'square', 0.07, 0.5);
+      s.noise(0.08, 0.2, 1200, 1.5);
+    },
     /** A weapon taken in hand: a latch clicking home and a servo whirring. */
     swap: () => {
       s.noise(0.04, 0.16, 3800, 5);
