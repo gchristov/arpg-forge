@@ -205,6 +205,11 @@ export interface MeleeRules {
   critChance: number;
   critMultiplier: number;
   knockback: number;
+  /**
+   * Its own way of attacking, in place of swinging, by name with its settings, as for a weapon: an attack a game defines
+   * in its extensions and hands over in its content's `weaponAttacks`. A weapon with no `attack` of its own uses it too.
+   */
+  attack?: Record<string, unknown>;
 }
 
 /** A weapon the hero can hold: changes to parts of the bare-handed melee attack, and maybe its own way of attacking. */
@@ -234,6 +239,8 @@ export interface HeroRules {
   levelUp: { xpGrowth: number; health: number; resource: number; damage: Range };
   /** The bare-handed melee attack. */
   melee: MeleeRules;
+  /** How fast the hero turns towards where the player steers it, in radians a second; as it walks if not given. */
+  turnSpeed?: number;
   /** The weapon in the hero's hand from the start, by its id in `weapons`; bare hands if not given. */
   startingWeapon?: string;
   /** Weapons the hero can come to hold, by id, each changing parts of the bare-handed melee attack. */

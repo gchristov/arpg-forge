@@ -9,7 +9,7 @@ import { unrecalledContent } from './content/world';
 import { jumpToStep } from './rules/shortcuts';
 import { stepIndex } from './rules/story-steps';
 import { ARENA_WAVES, readyForPractice } from './levels/arena';
-import type { BlastSettings } from './extensions/blaster';
+import { BLASTER_FIRED, type BlastSettings } from './extensions/blaster';
 import { FLOOR_ORDER } from './levels/foundry';
 import { BODY_PARTS } from './content/parts';
 import { partOf } from './extensions/salvage';
@@ -233,18 +233,39 @@ describe('Unrecalled scenarios', () => {
     }
   });
 
-  it('starts U-7 in the practice arena with the blaster in its arm and no EMP, or with the arm part asked for', () => {
+  it('starts U-7 in the practice arena with its fists and no EMP, or with the arm part asked for', () => {
     const state = untouchable(arenaWith(PACK));
     readyForPractice(state);
-    expect([state.hero.weapon, state.hero.weapons, slotsOf(state)!.worn]).toEqual(['blaster', ['blaster'], { arm: 'blaster' }]);
+    expect([state.hero.weapon, state.hero.weapons, slotsOf(state)!.worn]).toEqual([null, [], {}]);
     for (const e of currentLevel(state).enemies) e.dead = true;
     const events = play(state, 1 / 60, [{ type: 'useSkill', slot: 0 }, { type: 'attackNearest' }]);
     expect(events.filter((e) => e.type === 'SkillUsed')).toEqual([]);
-    expect(events.some((e) => e.type === 'Swung')).toBe(false);
+    expect(events.filter((e) => e.type === 'Signal').map((e) => e.name)).toEqual(['jab']);
     readyForPractice(state, 'chainsaw');
     expect([state.hero.weapon, state.hero.weapons]).toEqual(['chainsaw', ['chainsaw']]);
     readyForPractice(state, 'nothing such');
-    expect(state.hero.weapon).toBe('blaster');
+    expect(state.hero.weapon).toBe(null);
+  });
+
+  it('punches a machine through the whole combo with attack held, and stops punching once it wears a weapon', () => {
+    const state = untouchable(arenaWith([]));
+    readyForPractice(state);
+    const ls = currentLevel(state);
+    const machine = makeEnemy(state, 'loader', state.hero.x + 1.4, state.hero.y, ls.enemyStrength);
+    machine.hp = machine.maxHp = 1e6;
+    ls.enemies.push(machine);
+    state.hero.facingX = 1;
+    state.hero.facingY = 0;
+    const events: SimEvent[] = [];
+    for (let i = 0; i < 120; i++) events.push(...unrecalledStep(state, { commands: [{ type: 'attackNearest' }], held: null }, DT));
+    const punches = events.filter((e) => e.type === 'Signal' && ['jab', 'cross', 'finisher'].includes(e.name)).map((e) => e.type === 'Signal' && e.name);
+    expect(punches.slice(0, 4)).toEqual(['jab', 'cross', 'finisher', 'jab']);
+    expect(machine.hp).toBeLessThan(machine.maxHp);
+    wear(state, BODY_PARTS, 'blaster', []);
+    play(state, 1);
+    const armed = play(state, 0.5, [{ type: 'attackNearest' }]);
+    expect(armed.some((e) => e.type === 'Signal' && e.name === 'jab')).toBe(false);
+    expect(armed.some((e) => e.type === 'Signal' && e.name === BLASTER_FIRED)).toBe(true);
   });
 
   it('keeps the story\'s weapons outside the arena: the blaster from the start, the EMP once charged, and no slots', () => {
@@ -255,7 +276,7 @@ describe('Unrecalled scenarios', () => {
     expect(events.some((e) => e.type === 'SkillUsed' && e.skill === 'emp')).toBe(true);
   });
 
-  it("leaves the arena's own parts in its machines' wrecks, enough to fill every slot within a few waves", () => {
+  it("leaves the arena's own parts in its machines' wrecks, enough to fill every slot with parts within a few waves", () => {
     const state = untouchable(createGameState(content, 2, 'arena'));
     readyForPractice(state);
     const ls = currentLevel(state);
@@ -270,7 +291,7 @@ describe('Unrecalled scenarios', () => {
         if (part) parts.add(BODY_PARTS[part]!.slot);
       }
     }
-    expect([...parts].sort()).toEqual(['arm', 'back', 'chest', 'shoulders']);
+    expect([...parts].sort()).toEqual(['arm', 'chest', 'shoulders']);
   });
 
   it('tears into a machine with the chainsaw worn, and keeps at it once the EMP knocks it down', () => {

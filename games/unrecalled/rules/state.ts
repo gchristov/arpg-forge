@@ -50,6 +50,8 @@ export interface Hero extends Actor {
   /** Every weapon the hero carries, by its id, in the order they came; the hero swaps between them. */
   weapons: string[];
   lastHurtAt: number;
+  /** The game time until which nothing can hurt the hero, such as while it dodges. */
+  unharmedUntil: number;
   dead: boolean;
   targetId: number | null;
   repathTimer: number;

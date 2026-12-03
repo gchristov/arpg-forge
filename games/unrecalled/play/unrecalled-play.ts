@@ -5,6 +5,7 @@ import { jumpToStep, removeEnemies } from '../rules/shortcuts';
 import { currentLevel, type Command, type GameState, type SimEvent } from '../rules/state';
 import { alarmSounding } from '../extensions/calm-machines';
 import { firesOnTheMove } from '../rules/weapon-attacks';
+import { punchSettings } from '../extensions/punches';
 import { unrecalledStep } from '../step';
 import { ScreenFade } from '../../../engine/ui/fade';
 import type { Level } from '../rules/level';
@@ -41,9 +42,9 @@ export interface GameHooks {
 }
 
 /**
- * Unrecalled's play: its rules, drawn by its `WorldView`, played by the `Controls` of the input used last. With a mouse,
- * clicks on the ground walk and on machines attack; on touch, the stick walks and the buttons fight, and taps only talk
- * to people, read things and open chests.
+ * Unrecalled's play: its rules, drawn by its `WorldView`, played by the `Controls` of the input used last. With a mouse
+ * and keys, clicks on the ground walk and on machines attack, and WASD walk as the stick does; on touch, the stick walks
+ * and the buttons fight, and taps only talk to people, read things and open chests.
  *
  * `#<level id>` starts in that level, `?step=N` (or the step's name) at step N of the story and `?noEnemies` with no
  * enemies.
@@ -66,6 +67,7 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   private readonly east: Vec2 = { x: 0, y: 0 };
   private readonly south: Vec2 = { x: 0, y: 0 };
   private readonly at: Vec2 = { x: 0, y: 0 };
+  private readonly push: Vec2 = { x: 0, y: 0 };
 
   constructor(private readonly stage: Stage<Command>, content: GameContent) {
     const fade = new ScreenFade(document.body, FADE_SECONDS, '#000');
@@ -145,18 +147,25 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   }
 
   /**
-   * The ground direction the stick steers U-7, or null. A push that starts while something open must be closed by its
-   * own button, as for a tap, doesn't steer until the stick is let go; holding the attack button stands U-7 to fight,
-   * unless its weapon fires on the move.
+   * The ground direction the stick, or else the movement keys, steer U-7, or null. A push that starts while something
+   * open must be closed by its own button, as for a tap, doesn't steer until it's let go; holding attack stands U-7 to
+   * fight, unless its weapon fires on the move or it punches, which steering aims.
    */
   private steered(): Vec2 | null {
-    const { stick } = this.controls;
-    if (!stick.active) {
+    const { controls } = this;
+    const { stick } = controls;
+    const push = stick.active ? this.push : controls.keysPushOf(this.push);
+    if (!push) {
       this.steers = null;
       return null;
     }
+    if (stick.active) {
+      push.x = stick.x;
+      push.y = stick.y;
+    }
     this.steers ??= this.hooks?.onWorldTap?.() !== false;
-    if (!this.steers || (this.controls.attackHeld && !firesOnTheMove(this.state))) return null;
+    const standsToFight = !firesOnTheMove(this.state) && punchSettings(this.state) === null;
+    if (!this.steers || (controls.attackHeld && standsToFight)) return null;
     const { renderer } = this.stage;
     const { hero } = this.state;
     const at = renderer.screenPosition(hero.x, hero.y, 0, this.at);
@@ -166,7 +175,7 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
     east.y -= at.y;
     south.x -= at.x;
     south.y -= at.y;
-    return groundDirection(stick.x, stick.y, east, south, this.steer);
+    return groundDirection(push.x, push.y, east, south, this.steer);
   }
 
   /** While the rules move between levels taps do nothing, and once the hero has fallen any tap rises again. */

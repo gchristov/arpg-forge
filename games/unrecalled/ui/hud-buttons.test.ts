@@ -48,13 +48,12 @@ describe('the HUD\'s buttons', () => {
     expect(hudButtons(arena, SHOWN).swapTo).toBe(null);
   });
 
-  it('show the EMP and the dash in the arena only while the parts that give them are worn', () => {
+  it('show the EMP in the arena only while its part is worn, and the dash always', () => {
     const state = arenaWithLoader();
-    expect(hudButtons(state, SHOWN)).toMatchObject({ emp: null, dash: false });
+    expect(hudButtons(state, SHOWN)).toMatchObject({ emp: null, dash: true });
     wear(state, BODY_PARTS, 'emp', []);
-    wear(state, BODY_PARTS, 'thrusters', []);
     expect(hudButtons(state, SHOWN).emp?.id).toBe('emp');
-    expect(hudButtons(state, SHOWN).dash).toBe(true);
     expect(hudButtons(state, { ...SHOWN, empWithheld: true }).emp).toBe(null);
+    expect(hudButtons(createGameState(content, 1), SHOWN).dash).toBe(true);
   });
 });

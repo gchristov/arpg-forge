@@ -19,7 +19,7 @@ import { UPRIVER } from './story/quest';
 import { RULES } from './story/rules';
 import { THINGS } from './story/things';
 import { VOICES } from './story/voices';
-import { WEAPON_NAMES } from './content/hero';
+import { U7_FIGHTING, WEAPON_NAMES } from './content/hero';
 import { PART_NAMES } from './content/parts';
 import { placeOf, type Place } from './content/places';
 import { unrecalledContent } from './content/world';
@@ -34,6 +34,8 @@ import { linkAction } from './extensions/link-target';
 import { partOf, salvageCommand, SALVAGE_SIGNALS, wreckAt } from './extensions/salvage';
 import { LinkEffects } from './extensions/link-effects';
 import { DASH_SIGNAL } from './extensions/dash';
+import { PunchEffects } from './extensions/punch-effects';
+import { FINISHER_LANDED } from './extensions/punches';
 import { SLOT_SIGNALS } from './extensions/slots';
 import { WAVE_SIGNAL, waveOn } from './extensions/waves';
 import { CutSpray } from './extensions/cut-spray';
@@ -129,6 +131,7 @@ const scans = (enemyId: number | undefined): boolean => enemyId !== undefined &&
 const machineScans = new MachineScans(game, unrecalledLook, SCANNER_EYES, SCAN_COLOUR);
 const cutSpray = new CutSpray(game, unrecalledLook);
 const blastEffects = new BlastEffects(game, CORE_COLOUR);
+const punchEffects = new PunchEffects(game, CORE_COLOUR);
 const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR);
 
 /** Shows conversations and readings in the dialogue box, with a portrait for people and every page kept in the log. */
@@ -305,6 +308,7 @@ function playSounds(events: SimEvent[]): void {
         if (e.name === SALVAGE_SIGNALS.taken) sfx.cache();
         if (e.name === SLOT_SIGNALS.worn) sfx.swap();
         if (e.name === DASH_SIGNAL) sfx.zap();
+        if (e.name === FINISHER_LANDED) sfx.slam();
         if (e.name === BLASTER_FIRED) sfx.blast();
         if (e.name === 'recognised' && scans(e.enemyId)) sfx.scan();
         break;
@@ -334,7 +338,10 @@ function playSounds(events: SimEvent[]): void {
 function react(events: SimEvent[]): void {
   playSounds(events);
   linkEffects.react(events);
+  // The finisher's hit-stop freezes the whole game, picture and rules, for a moment; the rules never know.
+  if (events.some((e) => e.type === 'Signal' && e.name === FINISHER_LANDED)) game.pause(U7_FIGHTING.finisherHitStop);
   blastEffects.react(events);
+  punchEffects.react(events);
   cutSpray.react(events);
   if (!practising) story.react(events);
   for (const e of events) {
@@ -410,6 +417,7 @@ game.run({
   draw: (alpha, frameSeconds) => {
     machineScans.draw(alpha);
     blastEffects.draw(frameSeconds);
+    punchEffects.draw(frameSeconds);
     linkEffects.draw(frameSeconds, linkAction(state)?.target ?? null);
     // U-7's light is its core's, so it goes out with the core when U-7 falls.
     game.renderer.dimViewerLight(heroGlow.draw(state.hero.dead, frameSeconds));

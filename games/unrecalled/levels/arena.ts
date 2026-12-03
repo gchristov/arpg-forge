@@ -11,7 +11,7 @@ import type { WaveSettings } from '../extensions/waves';
 
 /**
  * A practice arena for trying combat out, reached only at `#arena`: an open hall on the wall kit's grid, U-7 in the
- * middle with its blaster and Link, and a cache (S) of patch kits. Machines come in waves from the places
+ * middle with its fists and Link, and a cache (S) of patch kits. Machines come in waves from the places
  * marked C, each wave bigger and tougher than the last, and hunt U-7 down; U-7 wears the parts it takes from their
  * wrecks (`extensions/slots.ts`). No story runs here.
  */
@@ -63,12 +63,12 @@ export const ARENA_WAVES: WaveSettings = {
 };
 
 /**
- * The parts the arena's machines leave in their wrecks, one of a kind's at random, so all four of U-7's slots can be
- * filled within a few waves: crawlers, which come in twos, carry thrusters for its back or plating for its chest;
- * loaders the chainsaw for its arm or the EMP for its shoulders; and sentries the blaster or the EMP.
+ * The parts the arena's machines leave in their wrecks, one of a kind's at random, so every slot with a part for it can
+ * be filled within a few waves: crawlers, which come in twos, carry plating for its chest; loaders the chainsaw for its
+ * arm or the EMP for its shoulders; and sentries the blaster or the EMP.
  */
 export const ARENA_WRECKS: LevelWrecks = {
-  crawler: { parts: ['thrusters', 'plating'], chance: 0.35 },
+  crawler: { parts: ['plating'], chance: 0.35 },
   loader: { parts: ['chainsaw', 'emp'], chance: 0.7 },
   sentry: { parts: ['blaster', 'emp'], chance: 0.6 },
 };
@@ -82,18 +82,15 @@ export function buildArena(): LevelContent {
 /** The story's step by which U-7 has the EMP, which the arena starts at. */
 const ARMED = 'charged';
 
-/** The weapon U-7's arm wears at the start of the arena, unless another is asked for. */
-export const ARENA_WEAPON = 'blaster';
-
 /**
  * Readies U-7 for the arena: as far on as the story gives it the EMP, unless a step was asked for, so the EMP works
- * once it's worn, and wearing parts from then on, whatever the story gave it on the way: in its arm the part for
- * `weapon` (such as the chainsaw), or the blaster if there's none, and nothing in its other slots. Its arm always holds
- * a weapon from then on, since a part only ever swaps for another.
+ * once it's worn, and wearing parts from then on, whatever the story gave it on the way: nothing, so it fights with its
+ * fists, or in its arm the part for `weapon` if there is one, such as the chainsaw. Once its arm wears a weapon it
+ * keeps one, since a part only ever swaps for another.
  */
-export function readyForPractice(state: GameState, weapon: string = ARENA_WEAPON): void {
+export function readyForPractice(state: GameState, weapon?: string): void {
   if (state.quest < stepIndex(state.rules.quest, ARMED)) jumpToStep(state, stepIndex(state.rules.quest, ARMED));
   wearNothing(state);
-  const armPart = (w: string) => Object.keys(BODY_PARTS).find((id) => BODY_PARTS[id]!.slot === 'arm' && BODY_PARTS[id]!.weapon === w);
-  wear(state, BODY_PARTS, (armPart(weapon) ?? armPart(ARENA_WEAPON))!, []);
+  const armPart = Object.keys(BODY_PARTS).find((id) => BODY_PARTS[id]!.slot === 'arm' && BODY_PARTS[id]!.weapon === weapon);
+  if (armPart) wear(state, BODY_PARTS, armPart, []);
 }

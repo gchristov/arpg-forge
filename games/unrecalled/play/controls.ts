@@ -5,6 +5,7 @@ import { VirtualStick, type StickSettings } from '../../../engine/input/virtual-
 import { EMP_SLOT } from '../content/hero';
 import { dashCommand } from '../extensions/dash';
 import { linkAction, linkActionCommand } from '../extensions/link-target';
+import { punchSettings } from '../extensions/punches';
 import { swapsWeapons } from '../extensions/slots';
 import type { Command, GameState } from '../rules/state';
 
@@ -26,15 +27,42 @@ const ACTIONS = {
   swap: (state: GameState): Command | null => (swapsWeapons(state) ? { type: 'swapWeapon' } : null),
 } satisfies Record<string, (state: GameState) => Command | null>;
 
-/** The keys, as `KeyboardEvent.key` in lower case: the part skills go 1, 2, 3 in the HUD's order. */
+/** The keys for actions, as `KeyboardEvent.key` in lower case: the part skills go 1, 2, 3 in the HUD's order. */
 export const KEYS: Record<string, keyof typeof ACTIONS> = {
   ' ': 'attack',
   e: 'link',
   '1': 'emp',
-  '2': 'dash',
+  shift: 'dash',
   q: 'patch',
   r: 'swap',
 };
+
+/**
+ * The keys that walk U-7, as `KeyboardEvent.code`, so they sit in the same place on any keyboard layout: which way each
+ * pushes on screen, y down.
+ */
+export const MOVE_KEYS: Record<string, Vec2> = {
+  KeyW: { x: 0, y: -1 },
+  KeyA: { x: -1, y: 0 },
+  KeyS: { x: 0, y: 1 },
+  KeyD: { x: 1, y: 0 },
+};
+
+/** The push on screen of the movement keys held, of length 1, or (0, 0) for none or keys that cancel out. Writes into `out`. */
+export function keysPush(held: ReadonlySet<string>, out: Vec2): Vec2 {
+  let x = 0;
+  let y = 0;
+  for (const code of held) {
+    const push = MOVE_KEYS[code];
+    if (!push) continue;
+    x += push.x;
+    y += push.y;
+  }
+  const length = Math.hypot(x, y);
+  out.x = length === 0 ? 0 : x / length;
+  out.y = length === 0 ? 0 : y / length;
+  return out;
+}
 
 /** The command a key sends, or null for a key that does nothing or an action with nothing to do. */
 export function keyCommand(key: string, state: GameState): Command | null {
@@ -43,12 +71,14 @@ export function keyCommand(key: string, state: GameState): Command | null {
 }
 
 /**
- * Whether holding the attack button should start another attack this step: once U-7 has no machine to fight and could
- * swing, so it turns to the next machine, or swings at the air while none is near.
+ * Whether holding the attack button should press attack again this step: with its fists, every step U-7 is free,
+ * which throws the next punch as each is over; otherwise once U-7 has no machine to fight and could swing, so it turns
+ * to the next machine, or swings at the air while none is near.
  */
 export function attackAgain(state: GameState): boolean {
   const { hero } = state;
-  return !hero.dead && hero.targetId === null && hero.swing < 0 && hero.attackCooldown <= 0 && hero.move === null;
+  if (hero.dead || hero.move !== null) return false;
+  return punchSettings(state) !== null || (hero.targetId === null && hero.swing < 0 && hero.attackCooldown <= 0);
 }
 
 /**
@@ -83,7 +113,8 @@ export function groundDirection(stickX: number, stickY: number, east: Vec2, sout
 /**
  * Unrecalled's controls besides taps on the world, by the scheme of the input used last: on touch, the stick (a press
  * in the left half, `#stick` drawn where it lands) walks U-7 and holding the attack button keeps attacking; on a
- * computer, `KEYS`. Either way the HUD's buttons work.
+ * computer, `MOVE_KEYS` walk it, `KEYS` act, and holding Space keeps attacking like the button. Either way the HUD's
+ * buttons work.
  */
 export class Controls {
   readonly stick = new VirtualStick(STICK, {
@@ -92,20 +123,46 @@ export class Controls {
   });
   private readonly lastInput = new LastInput(window, likelyInputKind());
   /**
-   * Whether the attack button is held down, which keeps attacking, and stands U-7 still to fight unless its weapon fires
-   * on the move.
+   * Whether the attack button or Space is held down, which keeps attacking, and stands U-7 still to fight unless its
+   * weapon fires on the move; with its fists, steering then only aims its punches.
    */
   attackHeld = false;
+  /** The movement keys held down, by `KeyboardEvent.code`. */
+  private readonly moveKeys = new Set<string>();
 
   constructor(stage: Stage<Command>, state: GameState) {
     stage.claimPresses(this.stick);
     addEventListener('keydown', (e) => {
       // Leaves the browser's own shortcuts, such as reloading, alone.
-      if (e.ctrlKey || e.metaKey || e.altKey || !KEYS[e.key.toLowerCase()]) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (MOVE_KEYS[e.code]) {
+        e.preventDefault();
+        this.moveKeys.add(e.code);
+        return;
+      }
+      if (!KEYS[e.key.toLowerCase()]) return;
       e.preventDefault();
+      // A held key repeats; holding Space keeps attacking through `attackHeld` instead.
+      if (e.repeat) return;
+      if (e.key === ' ') this.attackHeld = true;
       const command = keyCommand(e.key, state);
       if (command) stage.send(command);
     });
+    addEventListener('keyup', (e) => {
+      this.moveKeys.delete(e.code);
+      if (e.key === ' ') this.attackHeld = false;
+    });
+    // Keys let go of while the page is in the background never send their keyup.
+    addEventListener('blur', () => {
+      this.moveKeys.clear();
+      this.attackHeld = false;
+    });
+  }
+
+  /** The push on screen of the movement keys held (see `keysPush`), or null while they push no way. */
+  keysPushOf(out: Vec2): Vec2 | null {
+    keysPush(this.moveKeys, out);
+    return out.x === 0 && out.y === 0 ? null : out;
   }
 
   get scheme(): ControlScheme {

@@ -132,7 +132,7 @@ export function gainXp(state: GameState, amount: number, events: SimEvent[]): vo
 
 export function hurtHero(state: GameState, amount: number, events: SimEvent[]): void {
   const { hero } = state;
-  if (hero.dead || heroUnharmed(state)) return;
+  if (hero.dead || heroUnharmed(state) || state.time < hero.unharmedUntil) return;
   const damage = Math.max(1, Math.round(amount));
   hero.hp -= damage;
   hero.lastHurtAt = state.time;

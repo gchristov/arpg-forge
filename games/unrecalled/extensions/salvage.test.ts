@@ -106,12 +106,12 @@ describe('salvage', () => {
     play(state, DT);
     expect(partOf(state, first!)).toBe('claw');
     kill(state, 1);
-    wrecks({ seconds: 30, most: 15 }, { testRoom: { brute: { parts: ['saw', 'thrusters'], chance: 1 } } })(state);
-    expect(['saw', 'thrusters']).toContain(partOf(state, second!));
+    wrecks({ seconds: 30, most: 15 }, { testRoom: { brute: { parts: ['saw', 'plating'], chance: 1 } } })(state);
+    expect(['saw', 'plating']).toContain(partOf(state, second!));
     const taken = play(state, 2, [salvageCommand(second!.id)]);
     const signal = ofType(taken, 'Signal').find((s) => s.name === SALVAGE_SIGNALS.taken);
     expect(signal?.enemyId).toBe(second!.id);
-    expect(['saw', 'thrusters']).toContain(partOf(state, second!));
+    expect(['saw', 'plating']).toContain(partOf(state, second!));
   });
 
   it('finishes a broken machine before salvaging a wreck', () => {

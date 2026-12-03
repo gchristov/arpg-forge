@@ -1,41 +1,66 @@
 import { describe, expect, it } from 'vitest';
-import { currentLevel, type GameState } from '../rules/state';
+import { hurtHero } from '../rules/combat';
+import type { GameState } from '../rules/state';
 import { arena, DT, ofType, OPEN_ROOM, run, TEST_HERO, withBehaviours } from '../rules/testing';
 import { DASH, dashCommand, DASH_SIGNAL, type DashSettings } from './dash';
+import { newUnrecalledData, unrecalled } from './unrecalled-state';
 
-const DASH_SETTINGS: DashSettings = { cost: 20, distance: 3, speed: 4, seconds: 0.35 };
+const DASH_SETTINGS: DashSettings = { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 };
+const DASH_SECONDS = DASH_SETTINGS.distance / DASH_SETTINGS.speed + 2 * DT;
 
 /** U-7 facing east in an open room, with the dash and these machines. */
-function dashRoom(enemies: Array<{ kind: string; x: number; y: number }>): GameState {
-  return withBehaviours(
+function dashRoom(enemies: Array<{ kind: string; x: number; y: number }> = []): GameState {
+  const state = withBehaviours(
     arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, enemies, 1, { ...TEST_HERO, facingX: 1, facingY: 0, moves: { dash: DASH_SETTINGS } }),
     { heroMoves: { dash: DASH } },
   );
+  state.game = newUnrecalledData();
+  return state;
 }
 
 describe('dash', () => {
-  it('rushes the way U-7 is going for its charge, even with a machine close by, and goes for none', () => {
+  it('rushes a few tiles the way U-7 faces when not moving, for nothing, even with a machine close by, and goes for none', () => {
     const state = dashRoom([{ kind: 'dummy', x: 5.5, y: 9.5 }]);
-    const events = run(state, DASH_SETTINGS.seconds, [dashCommand()]);
+    const events = run(state, DASH_SECONDS, [dashCommand()]);
     expect(ofType(events, 'Signal').map((s) => s.name)).toEqual([DASH_SIGNAL]);
-    expect(state.hero.resource).toBeLessThan(state.hero.maxResource - DASH_SETTINGS.cost + 1);
+    expect(state.hero.resource).toBeGreaterThanOrEqual(TEST_HERO.resource);
     expect(state.hero.x).toBeCloseTo(5.5 + DASH_SETTINGS.distance, 1);
     expect(Math.abs(state.hero.y - 5.5)).toBeLessThan(0.1);
     expect([state.hero.move, state.hero.targetId]).toEqual([null, null]);
   });
 
-  it('rushes a few tiles the way U-7 faces, quicker than walking', () => {
-    const state = dashRoom([]);
-    run(state, DASH_SETTINGS.seconds, [dashCommand()]);
-    expect(state.hero.x).toBeCloseTo(5.5 + DASH_SETTINGS.distance, 1);
-    expect([state.hero.move, state.hero.targetId]).toEqual([null, null]);
+  it('rushes the way the player steers, rather than the way U-7 faces', () => {
+    const state = dashRoom();
+    unrecalled(state).steer = { x: 0, y: 1 };
+    run(state, DASH_SECONDS, [dashCommand()]);
+    expect(state.hero.y).toBeCloseTo(5.5 + DASH_SETTINGS.distance, 1);
+    expect(state.hero.x).toBeCloseTo(5.5, 1);
   });
 
-  it('is refused without the charge for it', () => {
-    const state = dashRoom([]);
-    state.hero.resource = DASH_SETTINGS.cost - 5;
-    const events = run(state, DT, [dashCommand()]);
-    expect(ofType(events, 'Refused')).toHaveLength(1);
-    expect(state.hero.move).toBeNull();
+  it('rushes the way U-7 is walking', () => {
+    const state = dashRoom();
+    state.hero.path = [{ x: 5.5, y: 1.5 }];
+    run(state, DASH_SECONDS, [dashCommand()]);
+    expect(state.hero.y).toBeCloseTo(5.5 - DASH_SETTINGS.distance, 1);
+  });
+
+  it('keeps U-7 from harm for its first moments, and no longer', () => {
+    const state = dashRoom();
+    run(state, DT, [dashCommand()]);
+    hurtHero(state, 10, []);
+    expect(state.hero.hp).toBe(state.hero.maxHp);
+    run(state, DASH_SETTINGS.unharmed);
+    hurtHero(state, 10, []);
+    expect(state.hero.hp).toBe(state.hero.maxHp - 10);
+  });
+
+  it('waits out its cooldown before dashing again', () => {
+    const state = dashRoom();
+    run(state, DASH_SECONDS, [dashCommand()]);
+    const x = state.hero.x;
+    expect(ofType(run(state, DT, [dashCommand()]), 'Signal')).toEqual([]);
+    expect(state.hero.x).toBe(x);
+    run(state, DASH_SETTINGS.cooldown);
+    expect(ofType(run(state, DT, [dashCommand()]), 'Signal').map((s) => s.name)).toEqual([DASH_SIGNAL]);
   });
 });

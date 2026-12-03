@@ -217,7 +217,11 @@ const ACTORS: Record<string, PlayActorLook> = {
     model: {
       name: 'hero',
       animator: ANIMATOR,
-      animations: { idle: 'Idle', move: 'Run', attack: 'Punch', cast: 'Shoot_OneHanded', hit: 'RecieveHit', death: 'Death' },
+      // Its punches (`extensions/punches.ts`): the finisher is the cross slowed to its longer wind-up.
+      animations: {
+        idle: 'Idle', move: 'Run', attack: 'Punch', cast: 'Shoot_OneHanded', hit: 'RecieveHit', death: 'Death',
+        jab: 'Punch', cross: 'PunchCross', finisher: 'PunchCross',
+      },
       holding: {
         // Built into its hand: it holds one arm out at the machine while it shoots (`blast-effects.ts`).
         blaster: { animations: { channel: 'AimOneHanded' } },
@@ -235,7 +239,6 @@ const ACTORS: Record<string, PlayActorLook> = {
       // Kit props stand in until parts are split off the machines' own models.
       worn: {
         emp: { name: 'beacon', bone: 'clavicle_r', length: 0.18, turn: [Math.PI / 2, 0, 0], offset: [0, 0.09, 0.07] },
-        thrusters: { name: 'tank', bone: 'spine_03', length: 0.26, turn: [0, 0, 0], offset: [0, -0.04, -0.12] },
         plating: { name: 'floor-plates', bone: 'spine_02', length: 0.24, turn: [Math.PI / 2, 0, 0], offset: [0, 0.03, 0.1] },
       },
       matchPace: 'move',

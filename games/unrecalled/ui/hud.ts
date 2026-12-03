@@ -5,7 +5,7 @@ import { type FeedOptions, MessageFeed, type Speaker } from './message-feed';
 import { ShownValues } from '../../../engine/ui/shown-values';
 import { ENEMIES } from '../content/enemies';
 import { EMP_SLOT, WEAPON_NAMES } from '../content/hero';
-import { DASH_MOVE, dashCommand, type DashSettings } from '../extensions/dash';
+import { dashCommand, dashCooldownLeft } from '../extensions/dash';
 import { linkActionCommand, type LinkAction } from '../extensions/link-target';
 import { restLeft } from '../extensions/waves';
 import { hudButtons } from './hud-buttons';
@@ -107,9 +107,8 @@ export class Hud {
       // The bar along the button's foot fills back up as the EMP recharges.
       shown.set('empCharge', Math.round((1 - recharging) * 20), (v) => ($('empCd').style.transform = `scaleX(${v / 20})`));
     }
-    const dash = state.rules.hero.moves?.[DASH_MOVE] as DashSettings | undefined;
     shown.set('hasDash', buttons.dash, (v) => ($('bDash').hidden = !v));
-    if (dash && buttons.dash) shown.set('dashOff', hero.resource < dash.cost || hero.move !== null, (v) => $('bDash').classList.toggle('off', v));
+    if (buttons.dash) shown.set('dashOff', dashCooldownLeft(state) > 0 || hero.move !== null, (v) => $('bDash').classList.toggle('off', v));
     this.slotStrip.update(state);
     this.partCard.update(state);
     shown.set('quest', QUEST[state.quest]?.text ?? '', (v) => {

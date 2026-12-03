@@ -13,7 +13,7 @@ import { newUnrecalledData } from './unrecalled-state';
 const play = (...[state, seconds, commands]: Parameters<typeof run>) => run(state, seconds, commands, unrecalledStep);
 
 const SALVAGE_SETTINGS: SalvageSettings = { range: 3, reach: 0.2, dash: 2.5, approachSeconds: 1, seconds: 0.6 };
-const DASH_SETTINGS: DashSettings = { cost: 20, distance: 3, speed: 4, seconds: 0.35 };
+const DASH_SETTINGS: DashSettings = { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 };
 
 /**
  * A room where each machine kind's wreck always carries the part of the same name, and U-7, with the weapons and the
@@ -107,21 +107,18 @@ describe('body slots', () => {
   });
 
   it('fills each slot from its own parts', () => {
-    const state = slotsRoom(['blaster', 'emp', 'thrusters', 'plating']);
+    const state = slotsRoom(['blaster', 'emp', 'plating']);
     const machines = [...currentLevel(state).enemies];
     for (const machine of machines) salvage(state, currentLevel(state).enemies.indexOf(machine));
-    expect(slotsOf(state)!.worn).toEqual({ arm: 'blaster', shoulders: 'emp', back: 'thrusters', chest: 'plating' });
+    expect(slotsOf(state)!.worn).toEqual({ arm: 'blaster', shoulders: 'emp', chest: 'plating' });
   });
 
-  it('uses a skill or move a part gives only while it\'s worn, and the moves U-7 has of its own always', () => {
+  it('uses a skill a part gives only while it\'s worn, and the moves U-7 has of its own, such as the dash, always', () => {
     const state = slotsRoom([]);
-    const bare = play(state, DT, [{ type: 'useSkill', slot: 0 }, { type: 'move', name: DASH_MOVE }]);
-    expect(ofType(bare, 'SkillUsed')).toEqual([]);
+    expect(ofType(play(state, DT, [{ type: 'useSkill', slot: 0 }]), 'SkillUsed')).toEqual([]);
     expect(state.hero.resource).toBe(state.hero.maxResource);
     wear(state, BODY_PARTS, 'emp', []);
-    wear(state, BODY_PARTS, 'thrusters', []);
     expect(ofType(play(state, DT, [{ type: 'useSkill', slot: 0 }]), 'SkillUsed')).toHaveLength(1);
-    expect(state.hero.move).toBeNull();
     play(state, DT, [{ type: 'move', name: DASH_MOVE }]);
     expect(state.hero.move?.name).toBe(DASH_MOVE);
   });

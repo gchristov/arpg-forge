@@ -5,13 +5,13 @@ import { EMP_SLOT } from '../content/hero';
 import { BODY_PARTS } from '../content/parts';
 import { DASH_MOVE } from '../extensions/dash';
 import { linkAction, type LinkAction } from '../extensions/link-target';
-import { hasFromParts, slotsOf, swapsWeapons } from '../extensions/slots';
+import { hasFromParts, swapsWeapons } from '../extensions/slots';
 
 /**
  * The HUD's buttons that come and go, by what U-7 can do now; attack and the patch kits are always there. Link shows
  * only while it can act, the swap only while U-7 carries more than one weapon and swaps them (not in the practice
- * arena, where it changes weapons by salvaging), and the EMP and the dash only while U-7 has them: in the arena, from a
- * part worn.
+ * arena, where it changes weapons by salvaging), and the EMP only while U-7 has it: in the arena, from a part worn. The
+ * dash is always there, wherever U-7 has it.
  */
 export interface HudButtons {
   link: LinkAction | null;
@@ -32,7 +32,6 @@ export function hudButtons(state: GameState, { empWithheld, linkByButton }: { em
   const skill = state.rules.hero.skills[EMP_SLOT];
   const emp = skill && (skill.fromStep === undefined || reached(state, skill.fromStep)) && !empWithheld &&
     hasFromParts(state, BODY_PARTS, { skill: skill.id }) ? skill : null;
-  const dash = state.rules.hero.moves?.[DASH_MOVE] !== undefined && slotsOf(state) !== undefined &&
-    hasFromParts(state, BODY_PARTS, { move: DASH_MOVE });
+  const dash = state.rules.hero.moves?.[DASH_MOVE] !== undefined;
   return { link: linkByButton ? linkAction(state) : null, swapTo, emp, dash };
 }

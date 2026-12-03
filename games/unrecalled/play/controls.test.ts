@@ -1,23 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { EMP_SLOT } from '../content/hero';
 import { DASH_MOVE } from '../extensions/dash';
+import { readyForPractice } from '../levels/arena';
+import { unrecalledContent } from '../content/world';
+import { createGameState } from '../rules/setup';
 import { wearNothing } from '../extensions/slots';
 import { newUnrecalledData } from '../extensions/unrecalled-state';
 import { currentLevel } from '../rules/state';
 import { arena, OPEN_ROOM } from '../rules/testing';
-import { attackAgain, groundDirection, keyCommand, schemeOf } from './controls';
+import { attackAgain, groundDirection, keyCommand, keysPush, schemeOf } from './controls';
 
 describe('keys', () => {
   const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 });
   state.game = newUnrecalledData();
 
-  it('attack on space, patch on Q, swap weapons on R and the part skills on 1 and 2, in either case', () => {
+  it('attack on space, patch on Q, swap weapons on R, the EMP on 1 and dash on Shift, in either case', () => {
     expect(keyCommand(' ', state)).toEqual({ type: 'attackNearest' });
     expect(keyCommand('q', state)).toEqual({ type: 'heal' });
     expect(keyCommand('Q', state)).toEqual({ type: 'heal' });
     expect(keyCommand('r', state)).toEqual({ type: 'swapWeapon' });
     expect(keyCommand('1', state)).toEqual({ type: 'useSkill', slot: EMP_SLOT });
-    expect(keyCommand('2', state)).toEqual({ type: 'move', name: DASH_MOVE });
+    expect(keyCommand('Shift', state)).toEqual({ type: 'move', name: DASH_MOVE });
+    expect(keyCommand('2', state)).toBe(null);
   });
 
   it('do nothing for Link with nothing to Link with, nor for keys of no action', () => {
@@ -52,7 +56,47 @@ describe('the stick', () => {
   });
 });
 
+describe('the movement keys', () => {
+  const push = (...codes: string[]) => keysPush(new Set(codes), { x: 0, y: 0 });
+
+  it('push up, left, down and right on screen, diagonally together, and nowhere when they cancel out', () => {
+    expect([push('KeyW'), push('KeyA'), push('KeyS'), push('KeyD')]).toEqual([
+      { x: 0, y: -1 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 0 },
+    ]);
+    expect(push('KeyW', 'KeyD').x).toBeCloseTo(Math.SQRT1_2);
+    expect(push('KeyW', 'KeyD').y).toBeCloseTo(-Math.SQRT1_2);
+    expect(push('KeyA', 'KeyD', 'KeyE')).toEqual({ x: 0, y: 0 });
+  });
+
+  it('walk U-7 the way they push on screen through the isometric camera, like the stick', () => {
+    // Seen from the south-east corner: one tile east runs down-right on screen and one tile south down-left.
+    const east = { x: 30, y: 15 };
+    const south = { x: -30, y: 15 };
+    const ground = (...codes: string[]) => {
+      const p = push(...codes);
+      return groundDirection(p.x, p.y, east, south, { x: 0, y: 0 });
+    };
+    // Up the screen is north-west on the ground, right is north-east, and down is back south-east.
+    expect(ground('KeyW').x).toBeCloseTo(-Math.SQRT1_2);
+    expect(ground('KeyW').y).toBeCloseTo(-Math.SQRT1_2);
+    expect(ground('KeyD').x).toBeCloseTo(Math.SQRT1_2);
+    expect(ground('KeyD').y).toBeCloseTo(-Math.SQRT1_2);
+    expect(ground('KeyS').x).toBeCloseTo(Math.SQRT1_2);
+    expect(ground('KeyS').y).toBeCloseTo(Math.SQRT1_2);
+  });
+});
+
 describe('holding the attack button', () => {
+  it('with fists, presses every step U-7 is free, so the next punch follows as each is over', () => {
+    const state = createGameState(unrecalledContent(), 1, 'arena');
+    readyForPractice(state);
+    state.hero.targetId = 1;
+    state.hero.attackCooldown = 0.2;
+    expect(attackAgain(state)).toBe(true);
+    state.hero.move = { name: DASH_MOVE, targetId: null, memory: {} };
+    expect(attackAgain(state)).toBe(false);
+  });
+
   it('attacks again once U-7 is free and has nothing to fight, and not while it fights or falls', () => {
     const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'dummy', x: 6.3, y: 5.5 }]);
     expect(attackAgain(state)).toBe(true);
