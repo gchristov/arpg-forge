@@ -2,7 +2,6 @@ import type { Skill } from '../rules/content';
 import type { GameState } from '../rules/state';
 import { reached } from '../rules/story-steps';
 import { EMP_SLOT } from '../content/hero';
-import { isBigMachine } from '../content/enemies';
 import { BODY_PARTS } from '../content/parts';
 import { DASH_MOVE } from '../extensions/dash';
 import { linkAction, type LinkAction } from '../extensions/link-target';
@@ -16,8 +15,6 @@ import { hasFromParts, slotsOf, swapsWeapons } from '../extensions/slots';
  */
 export interface HudButtons {
   link: LinkAction | null;
-  /** Whether Link's button pulses, as a nudge to press it now. */
-  linkPulses: boolean;
   /** The weapon the swap button swaps to. */
   swapTo: string | null;
   emp: Skill | null;
@@ -26,13 +23,9 @@ export interface HudButtons {
 
 /**
  * Which of the HUD's buttons show now. `empWithheld` keeps the EMP's hidden while the scene that gives it plays, and
- * `linkByButton` is false while Link is only by tapping. Link's button pulses whenever it shows, unless
- * `linkPulsesOnlyForBig`, when finishing a machine only pulses for a big one.
+ * `linkByButton` is false while Link is only by tapping.
  */
-export function hudButtons(
-  state: GameState,
-  { empWithheld, linkByButton, linkPulsesOnlyForBig = false }: { empWithheld: boolean; linkByButton: boolean; linkPulsesOnlyForBig?: boolean },
-): HudButtons {
+export function hudButtons(state: GameState, { empWithheld, linkByButton }: { empWithheld: boolean; linkByButton: boolean }): HudButtons {
   const { hero } = state;
   const { weapons } = hero;
   const swapTo = swapsWeapons(state) && weapons.length > 1 ? weapons[(weapons.indexOf(hero.weapon ?? '') + 1) % weapons.length]! : null;
@@ -41,7 +34,5 @@ export function hudButtons(
     hasFromParts(state, BODY_PARTS, { skill: skill.id }) ? skill : null;
   const dash = state.rules.hero.moves?.[DASH_MOVE] !== undefined && slotsOf(state) !== undefined &&
     hasFromParts(state, BODY_PARTS, { move: DASH_MOVE });
-  const link = linkByButton ? linkAction(state) : null;
-  const linkPulses = link !== null && (!linkPulsesOnlyForBig || link.does !== 'finish' || isBigMachine(link.target.kind));
-  return { link, linkPulses, swapTo, emp, dash };
+  return { link: linkByButton ? linkAction(state) : null, swapTo, emp, dash };
 }

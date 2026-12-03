@@ -28,7 +28,7 @@ import { ARENA, readyForPractice } from './levels/arena';
 import type { GameAction } from './extensions/actions';
 import { AssemblyWakes } from './extensions/assembly-wakes';
 import { BlastEffects } from './extensions/blast-effects';
-import { BLASTER_SIGNALS } from './extensions/blaster';
+import { BLASTER_FIRED } from './extensions/blaster';
 import { canLink, linkCommand, LINK_SIGNALS } from './extensions/link';
 import { linkAction } from './extensions/link-target';
 import { partOf, salvageCommand, SALVAGE_SIGNALS, wreckAt } from './extensions/salvage';
@@ -41,8 +41,6 @@ import { MachineScans } from './extensions/machine-scans';
 import { Hud } from './ui/hud';
 import { Portraits } from './ui/portraits';
 import { UnrecalledPlay } from './play/unrecalled-play';
-import { hitPunchOf, linkPulsesOnlyForBig } from './play/feel-switches';
-import { hitStopSeconds } from './play/hit-punch';
 
 const game = new Game<UnrecalledPlay>({
   canvas: document.querySelector<HTMLCanvasElement>('#game')!,
@@ -84,8 +82,6 @@ if (practising) readyForPractice(state, params.get('weapon') ?? undefined);
 /** How Link is started, for trying each: by its button, by tapping a broken machine or a wreck, or either (the default). */
 const linkBy = params.get('link') === 'button' || params.get('link') === 'tap' ? params.get('link') : 'both';
 hud.linkButtonShown = linkBy !== 'tap';
-hud.linkPulsesOnlyForBig = linkPulsesOnlyForBig(game.play.switches);
-const punch = hitPunchOf(game.play.switches);
 
 const synth = new Synth();
 // Sound starts off until the player turns it on.
@@ -309,9 +305,7 @@ function playSounds(events: SimEvent[]): void {
         if (e.name === SALVAGE_SIGNALS.taken) sfx.cache();
         if (e.name === SLOT_SIGNALS.worn) sfx.swap();
         if (e.name === DASH_SIGNAL) sfx.zap();
-        if (e.name === BLASTER_SIGNALS.fired) sfx.blast();
-        if (e.name === BLASTER_SIGNALS.thrust) sfx.thump();
-        if (e.name === BLASTER_SIGNALS.blast) sfx.boom();
+        if (e.name === BLASTER_FIRED) sfx.blast();
         if (e.name === 'recognised' && scans(e.enemyId)) sfx.scan();
         break;
       case 'EnemyAlerted':
@@ -338,7 +332,6 @@ function playSounds(events: SimEvent[]): void {
 
 /** Unrecalled's words and banners for the rules' events; the engine shows the rest in the world. */
 function react(events: SimEvent[]): void {
-  if (punch) game.pause(hitStopSeconds(state, events, punch));
   playSounds(events);
   linkEffects.react(events);
   blastEffects.react(events);

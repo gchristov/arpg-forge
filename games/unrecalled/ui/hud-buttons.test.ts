@@ -38,25 +38,6 @@ describe('the HUD\'s buttons', () => {
     expect(hudButtons(state, SHOWN).link).toBe(null);
   });
 
-  it('pulse Link for every machine it can finish, or with linkPulsesOnlyForBig only for big ones, and for every wreck', () => {
-    const state = arenaWithLoader();
-    const ls = currentLevel(state);
-    const loader = ls.enemies[0]!;
-    const crawler = makeEnemy(state, 'crawler', state.hero.x - 1.5, state.hero.y, ls.enemyStrength);
-    ls.enemies.push(crawler);
-    const BIG_ONLY = { ...SHOWN, linkPulsesOnlyForBig: true };
-    crawler.hp = 1;
-    expect(hudButtons(state, BIG_ONLY)).toMatchObject({ link: { does: 'finish', target: crawler }, linkPulses: false });
-    expect(hudButtons(state, SHOWN)).toMatchObject({ link: { does: 'finish', target: crawler }, linkPulses: true });
-    loader.hp = 1;
-    state.hero.targetId = loader.id;
-    expect(hudButtons(state, BIG_ONLY)).toMatchObject({ link: { does: 'finish', target: loader }, linkPulses: true });
-    ls.enemies.splice(ls.enemies.indexOf(crawler), 1);
-    damageEnemy(state, loader, loader.hp, false, 0, 0, 0, []);
-    unrecalledStep(state, { commands: [], held: null }, 1 / 60);
-    expect(hudButtons(state, BIG_ONLY)).toMatchObject({ link: { does: 'salvage', target: loader }, linkPulses: true });
-  });
-
   it('show the swap with more than one weapon in the story, and never in the arena, where parts are weapons', () => {
     const story = createGameState(content, 1);
     expect(hudButtons(story, SHOWN).swapTo).toBe(null);

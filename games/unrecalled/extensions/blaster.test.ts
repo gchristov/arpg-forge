@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { currentLevel, type GameState, type SimEvent } from '../rules/state';
 import { arena, DT, ofType, OPEN_ROOM, run, withBehaviours } from '../rules/testing';
-import { BLAST, BLASTER_SIGNALS, type BlastSettings } from './blaster';
+import { BLAST, BLASTER_FIRED, type BlastSettings } from './blaster';
 
 /** Three shots a second at a swing's damage, from up to 4.5 tiles, flying 18 tiles a second and giving 2 charge each. */
 const PLAIN: BlastSettings = { range: 4.5, shotsPerSecond: 3, speed: 18, power: 1, knockback: 0, charge: 2 };
@@ -27,7 +27,7 @@ function shooting(settings?: BlastSettings): GameState {
   return state;
 }
 
-const fired = (events: SimEvent[]) => ofType(events, 'Signal').filter((s) => s.name === BLASTER_SIGNALS.fired);
+const fired = (events: SimEvent[]) => ofType(events, 'Signal').filter((s) => s.name === BLASTER_FIRED);
 
 describe('the blaster', () => {
   it('fires `shotsPerSecond` shots a second at its target, standing', () => {

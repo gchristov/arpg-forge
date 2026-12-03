@@ -13,8 +13,6 @@ import { attackAgain, Controls, groundDirection } from './controls';
 import { interactionTapCommand, tapCommand } from './tap-command';
 import { WorldView } from './world-view';
 import { unrecalledLook } from '../art/look';
-import { ARENA } from '../levels/arena';
-import { feelSwitches, hitPunchOf, NO_SWITCHES, switchedContent, type FeelSwitches } from './feel-switches';
 
 /** How long the screen takes to fade to black or back, moving between levels. */
 const FADE_SECONDS = 0.3;
@@ -48,14 +46,11 @@ export interface GameHooks {
  * to people, read things and open chests.
  *
  * `#<level id>` starts in that level, `?step=N` (or the step's name) at step N of the story and `?noEnemies` with no
- * enemies. In the practice arena, `?fastKills`, `?hitPunch` and `?quickLink` switch on other settings for how fighting
- * feels (`feel-switches.ts`).
+ * enemies.
  */
 export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   readonly state: GameState;
   readonly view: WorldView;
-  /** The feel switches on, read once at the start. */
-  readonly switches: FeelSwitches;
   private hooks: GameHooks | null = null;
   /** Holding the pointer keeps walking only when the press started a walk. */
   private holdWalks = false;
@@ -77,8 +72,7 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
     const { params } = stage;
     const jumpTo = location.hash.slice(1);
     const startLevel = content.levels.some((l) => l.level.id === jumpTo) ? jumpTo : content.startLevel;
-    this.switches = startLevel === ARENA ? feelSwitches(params) : NO_SWITCHES;
-    this.state = createGameState(switchedContent(content, this.switches), (Math.random() * 2 ** 32) >>> 0, startLevel);
+    this.state = createGameState(content, (Math.random() * 2 ** 32) >>> 0, startLevel);
     const startStep = params.get('step');
     // A step by its name or its number: `?step=sawFound` or `?step=5`. A name no step has is left alone.
     const named = this.state.rules.quest.findIndex((s) => s.id === startStep);
@@ -87,7 +81,7 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
     }
     if (params.has('noEnemies')) removeEnemies(this.state);
     this.view = new WorldView(this.state, stage.renderer, unrecalledLook, stage.labels, fade, stage.project, stage.models,
-      (state) => alarmSounding(state, state.levelId), hitPunchOf(this.switches));
+      (state) => alarmSounding(state, state.levelId));
     this.controls = new Controls(stage, this.state);
   }
 

@@ -37,8 +37,6 @@ export class Hud {
   objectiveShown = true;
   /** Whether Link has a button, shown while there's a broken machine to finish or a wreck to salvage. */
   linkButtonShown = true;
-  /** Whether Link's button pulses only for big machines it can finish, rather than for every one. */
-  linkPulsesOnlyForBig = false;
   /** What the Link button does, as of the last update. */
   private link: LinkAction | null = null;
 
@@ -91,12 +89,9 @@ export class Hud {
       $('patchN').textContent = String(v);
       $('bPatch').classList.toggle('off', v <= 0);
     });
-    const buttons = hudButtons(state, {
-      empWithheld: this.empWithheld, linkByButton: this.linkButtonShown, linkPulsesOnlyForBig: this.linkPulsesOnlyForBig,
-    });
+    const buttons = hudButtons(state, { empWithheld: this.empWithheld, linkByButton: this.linkButtonShown });
     this.link = buttons.link;
     shown.set('link', this.link !== null, (v) => ($('bLink').hidden = !v));
-    shown.set('linkPulses', buttons.linkPulses, (v) => $('bLink').classList.toggle('still', !v));
     const weapon = hero.weapon === null ? undefined : WEAPON_NAMES[hero.weapon];
     shown.set('attack', weapon?.attack ?? 'Punch', (v) => ($('attackName').textContent = v));
     // The swap button names the weapon it swaps to.

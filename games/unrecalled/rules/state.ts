@@ -33,8 +33,6 @@ export interface Hero extends Actor {
   /** Extra melee damage, for example from upgrades bought from a vendor. */
   bonusDamage: number;
   attackCooldown: number;
-  /** Seconds the hero stays where it stands, though still free to attack, such as for a thrust. */
-  rootedFor: number;
   /** Seconds until each skill, by slot, can be used again. */
   skillCooldowns: number[];
   swing: Swing;
@@ -114,9 +112,9 @@ export interface Enemy extends Actor {
 export interface Projectile {
   /**
    * `skill` is one of the hero's, cast from slot `slot`; `weapon` is a shot from the weapon in the hero's hand, which
-   * hits the first enemy it touches, and `blast` a heavier one; `shot` is an enemy's ranged attack.
+   * hits the first enemy it touches; `shot` is an enemy's ranged attack.
    */
-  kind: 'skill' | 'weapon' | 'blast' | 'shot';
+  kind: 'skill' | 'weapon' | 'shot';
   slot: number;
   x: number;
   y: number;
@@ -130,13 +128,6 @@ export interface Projectile {
   crit?: boolean;
   knockback?: number;
   gain?: number;
-  /** For a weapon's shot that splashes: other enemies within `radius` tiles of where it lands take `share` of its damage. */
-  splash?: Splash;
-}
-
-export interface Splash {
-  radius: number;
-  share: number;
 }
 
 /** Gold or a healing item on the ground. Height and fall speed are in tiles. */
@@ -290,8 +281,8 @@ export type SimEvent =
   | { type: 'SkillUsed'; slot: number; skill: string }
   | { type: 'Exploded'; x: number; y: number; radius: number }
   | { type: 'ShotFired'; enemyId: number }
-  /** A shot from the weapon in the hero's hand hit an enemy, or a wall; `heavy` for a blast. */
-  | { type: 'ShotLanded'; x: number; y: number; heavy: boolean; enemyId?: number }
+  /** A shot from the weapon in the hero's hand hit an enemy, or a wall. */
+  | { type: 'ShotLanded'; x: number; y: number; enemyId?: number }
   /** `questBefore` is the quest step just before talking, so the game can tell a first meeting from a later one. */
   | { type: 'Talked'; npcId: number; kind: string; name: string; questBefore: number }
   | { type: 'ServiceUsed'; npcId: number; service: number; x: number; y: number }

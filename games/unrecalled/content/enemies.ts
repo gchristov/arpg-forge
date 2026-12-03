@@ -36,9 +36,3 @@ export const ENEMIES: Record<string, UnrecalledEnemy> = {
     xp: 250, drops: { gold: [120, 160], healingChance: 1, extraHealingItems: 1 }, radius: 0.62, boss: true, groupSize: 1,
   },
 };
-
-/** Machines of a kind with at least this much health are big ones, such as loaders and the boss. */
-const BIG_MACHINE_HP = 100;
-
-/** Whether machines of `kind` are big ones, by their kind's own health. */
-export const isBigMachine = (kind: string): boolean => (ENEMIES[kind]?.hp ?? 0) >= BIG_MACHINE_HP;
