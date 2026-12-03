@@ -5,7 +5,7 @@ import { jumpToStep, removeEnemies } from '../rules/shortcuts';
 import { currentLevel, type Command, type GameState, type SimEvent } from '../rules/state';
 import { alarmSounding } from '../extensions/calm-machines';
 import { firesOnTheMove } from '../rules/weapon-attacks';
-import { punchSettings } from '../extensions/punches';
+import { basicAttackSettings, swingReady } from '../extensions/basic-attack';
 import { unrecalledStep } from '../step';
 import { ScreenFade } from '../../../engine/ui/fade';
 import type { Level } from '../rules/level';
@@ -55,6 +55,8 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   private hooks: GameHooks | null = null;
   /** Holding the pointer keeps walking only when the press started a walk. */
   private holdWalks = false;
+  /** The machine a held click is on, which swings at it again each time U-7 can, as holding attack does. */
+  private holdAttacksOn: number | null = null;
   /** Close up, a building fills much of the screen, so a tap on it is more often meant as a walk past it. */
   private readonly buildingsEnterOnTap = false;
   readonly controls: Controls;
@@ -97,6 +99,9 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
 
   step(commands: Command[], held: Vec2 | null, dt: number): SimEvent[] {
     if (this.controls.attackHeld && attackAgain(this.state)) commands.push({ type: 'attackNearest' });
+    else if (this.holdAttacksOn !== null && this.state.hero.targetId === null && swingReady(this.state)) {
+      commands.push({ type: 'attack', enemyId: this.holdAttacksOn });
+    }
     return unrecalledStep(this.state, { commands, held, steer: this.steered() }, dt);
   }
 
@@ -132,10 +137,12 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   tap(x: number, y: number): Command | null {
     const command = this.commandForTap(x, y);
     this.holdWalks = command?.type === 'walk';
+    this.holdAttacksOn = command?.type === 'attack' ? command.enemyId : null;
     return command;
   }
 
   held(screen: Vec2 | null): Vec2 | null {
+    if (!screen) this.holdAttacksOn = null;
     if (!screen || !this.holdWalks) return null;
     const picked = this.stage.renderer.pick(screen.x, screen.y);
     if (!picked || ('structure' in picked && this.buildingsEnterOnTap)) return null;
@@ -149,7 +156,7 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   /**
    * The ground direction the stick, or else the movement keys, steer U-7, or null. A push that starts while something
    * open must be closed by its own button, as for a tap, doesn't steer until it's let go; holding attack stands U-7 to
-   * fight, unless its weapon fires on the move or it punches, which steering aims.
+   * fight, unless its weapon fires on the move or it swings its basic attack, which steering aims.
    */
   private steered(): Vec2 | null {
     const { controls } = this;
@@ -164,7 +171,7 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
       push.y = stick.y;
     }
     this.steers ??= this.hooks?.onWorldTap?.() !== false;
-    const standsToFight = !firesOnTheMove(this.state) && punchSettings(this.state) === null;
+    const standsToFight = !firesOnTheMove(this.state) && basicAttackSettings(this.state) === null;
     if (!this.steers || (controls.attackHeld && standsToFight)) return null;
     const { renderer } = this.stage;
     const { hero } = this.state;

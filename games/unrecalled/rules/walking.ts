@@ -74,14 +74,3 @@ export function walkTo(
   w.path = route;
   return spot;
 }
-
-/** Turns a walker's facing towards the direction (`x`, `y`) by at most `radians`, the shorter way round. */
-export function turnTowards(w: Walker, x: number, y: number, radians: number): void {
-  if (x === 0 && y === 0) return;
-  const from = Math.atan2(w.facingY, w.facingX);
-  const to = Math.atan2(y, x);
-  const turn = Math.atan2(Math.sin(to - from), Math.cos(to - from));
-  const angle = Math.abs(turn) <= radians ? to : from + Math.sign(turn) * radians;
-  w.facingX = Math.cos(angle);
-  w.facingY = Math.sin(angle);
-}

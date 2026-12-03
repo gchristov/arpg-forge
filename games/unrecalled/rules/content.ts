@@ -239,8 +239,6 @@ export interface HeroRules {
   levelUp: { xpGrowth: number; health: number; resource: number; damage: Range };
   /** The bare-handed melee attack. */
   melee: MeleeRules;
-  /** How fast the hero turns towards where the player steers it, in radians a second; as it walks if not given. */
-  turnSpeed?: number;
   /** The weapon in the hero's hand from the start, by its id in `weapons`; bare hands if not given. */
   startingWeapon?: string;
   /** Weapons the hero can come to hold, by id, each changing parts of the bare-handed melee attack. */

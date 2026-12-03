@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mapFromRows } from '../../../engine/world/testing';
 import { isBlocked } from '../../../engine/world/collision';
-import { followPath, steerTowards, turnTowards, walkTo, type Walker } from './walking';
+import { followPath, steerTowards, walkTo, type Walker } from './walking';
 
 const walker = (x: number, y: number): Walker => ({ x, y, r: 0.28, facingX: 0, facingY: 1, moving: false, path: null });
 const DT = 1 / 60;
@@ -63,18 +63,5 @@ describe('walking a route', () => {
     const before = w.path;
     expect(walkTo(map, w, { x: 4.5, y: 0.5 })).toBeNull();
     expect(w.path).toBe(before);
-  });
-});
-
-describe('turnTowards', () => {
-  it('turns the shorter way round by at most the angle given, and faces the way once within it', () => {
-    const w = walker(0, 0);
-    turnTowards(w, 1, 0, Math.PI / 4);
-    expect(Math.atan2(w.facingY, w.facingX)).toBeCloseTo(Math.PI / 4);
-    turnTowards(w, 1, 0, Math.PI / 4);
-    expect([w.facingX, w.facingY]).toEqual([1, 0]);
-    turnTowards(w, 0, -3, Math.PI);
-    expect(w.facingX).toBeCloseTo(0);
-    expect(w.facingY).toBeCloseTo(-1);
   });
 });

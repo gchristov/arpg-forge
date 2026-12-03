@@ -4,6 +4,7 @@ import { currentLevel, type GameState, type LevelState, type SimEvent } from '..
 import type { StepAction } from '../rules/step-actions';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 import { ARENA } from '../levels/arena';
+import { LAB } from '../levels/lab';
 import { unrecalled } from './unrecalled-state';
 import { TAG } from '../story/quest';
 
@@ -28,8 +29,9 @@ const ALARM_CALL_RADIUS = 8;
  */
 const QUIET_TAGS: readonly string[] = [TAG.raider];
 
-/** Whether a floor's machines come for U-7 on sight: while its alarm sounds, and always in the practice arena. */
-const isAlarmed = (state: GameState, level: LevelState): boolean => alarmSounding(state, level.level.id) || level.level.id === ARENA;
+/** Whether a floor's machines come for U-7 on sight: while its alarm sounds, and always in the practice arena and lab. */
+const isAlarmed = (state: GameState, level: LevelState): boolean =>
+  alarmSounding(state, level.level.id) || level.level.id === ARENA || level.level.id === LAB;
 
 /** Whether the alarm is sounding on this floor. */
 export const alarmSounding = (state: GameState, levelId: string): boolean => unrecalled(state).alarmed[levelId] === true;

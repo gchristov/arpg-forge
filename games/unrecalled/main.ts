@@ -19,12 +19,13 @@ import { UPRIVER } from './story/quest';
 import { RULES } from './story/rules';
 import { THINGS } from './story/things';
 import { VOICES } from './story/voices';
-import { U7_FIGHTING, WEAPON_NAMES } from './content/hero';
+import { WEAPON_NAMES } from './content/hero';
 import { PART_NAMES } from './content/parts';
 import { placeOf, type Place } from './content/places';
 import { unrecalledContent } from './content/world';
 import { drawPortraits } from './ui/portrait-drawing';
 import { ARENA, readyForPractice } from './levels/arena';
+import { LAB, readyForLab } from './levels/lab';
 import type { GameAction } from './extensions/actions';
 import { AssemblyWakes } from './extensions/assembly-wakes';
 import { BlastEffects } from './extensions/blast-effects';
@@ -34,8 +35,8 @@ import { linkAction } from './extensions/link-target';
 import { partOf, salvageCommand, SALVAGE_SIGNALS, wreckAt } from './extensions/salvage';
 import { LinkEffects } from './extensions/link-effects';
 import { DASH_SIGNAL } from './extensions/dash';
-import { PunchEffects } from './extensions/punch-effects';
-import { FINISHER_LANDED } from './extensions/punches';
+import { SwingEffects } from './extensions/swing-effects';
+import { basicAttackSettings, SWING_SIGNALS } from './extensions/basic-attack';
 import { SLOT_SIGNALS } from './extensions/slots';
 import { WAVE_SIGNAL, waveOn } from './extensions/waves';
 import { CutSpray } from './extensions/cut-spray';
@@ -43,6 +44,8 @@ import { MachineScans } from './extensions/machine-scans';
 import { Hud } from './ui/hud';
 import { Portraits } from './ui/portraits';
 import { UnrecalledPlay } from './play/unrecalled-play';
+import { feelTunables } from './play/tuning';
+import { TuningPanel } from '../../engine/ui/tuning-panel';
 
 const game = new Game<UnrecalledPlay>({
   canvas: document.querySelector<HTMLCanvasElement>('#game')!,
@@ -76,11 +79,15 @@ const hud = new Hud(
 // The HUD, the stick and the buttons follow the kind of input used last (`theme.css`).
 controls.onScheme((scheme) => (document.body.dataset.controls = scheme));
 
-// The practice arena, reached only by its address, is for fighting: no story runs there.
-const practising = state.levelId === ARENA;
+// The practice arena and the feel lab, reached only by their addresses, are for fighting: no story runs there.
+const practising = state.levelId === ARENA || state.levelId === LAB;
 hud.objectiveShown = !practising;
 const params = new URLSearchParams(location.search);
-if (practising) readyForPractice(state, params.get('weapon') ?? undefined);
+const weapon = params.get('weapon') ?? undefined;
+if (state.levelId === ARENA) readyForPractice(state, weapon);
+if (state.levelId === LAB) readyForLab(state, weapon);
+// With `?debug`, a panel of sliders tunes how fighting feels while it's played.
+if (params.has('debug')) new TuningPanel(document.body, 'Tuning', feelTunables(state));
 /** How Link is started, for trying each: by its button, by tapping a broken machine or a wreck, or either (the default). */
 const linkBy = params.get('link') === 'button' || params.get('link') === 'tap' ? params.get('link') : 'both';
 hud.linkButtonShown = linkBy !== 'tap';
@@ -131,7 +138,7 @@ const scans = (enemyId: number | undefined): boolean => enemyId !== undefined &&
 const machineScans = new MachineScans(game, unrecalledLook, SCANNER_EYES, SCAN_COLOUR);
 const cutSpray = new CutSpray(game, unrecalledLook);
 const blastEffects = new BlastEffects(game, CORE_COLOUR);
-const punchEffects = new PunchEffects(game, CORE_COLOUR);
+const swingEffects = new SwingEffects(game, CORE_COLOUR);
 const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR);
 
 /** Shows conversations and readings in the dialogue box, with a portrait for people and every page kept in the log. */
@@ -308,7 +315,6 @@ function playSounds(events: SimEvent[]): void {
         if (e.name === SALVAGE_SIGNALS.taken) sfx.cache();
         if (e.name === SLOT_SIGNALS.worn) sfx.swap();
         if (e.name === DASH_SIGNAL) sfx.zap();
-        if (e.name === FINISHER_LANDED) sfx.slam();
         if (e.name === BLASTER_FIRED) sfx.blast();
         if (e.name === 'recognised' && scans(e.enemyId)) sfx.scan();
         break;
@@ -338,10 +344,10 @@ function playSounds(events: SimEvent[]): void {
 function react(events: SimEvent[]): void {
   playSounds(events);
   linkEffects.react(events);
-  // The finisher's hit-stop freezes the whole game, picture and rules, for a moment; the rules never know.
-  if (events.some((e) => e.type === 'Signal' && e.name === FINISHER_LANDED)) game.pause(U7_FIGHTING.finisherHitStop);
+  // A blow's hit-stop freezes the whole game, picture and rules, for a moment; the rules never know.
+  if (events.some((e) => e.type === 'Signal' && e.name === SWING_SIGNALS.landed)) game.pause(basicAttackSettings(state)?.hitStop ?? 0);
   blastEffects.react(events);
-  punchEffects.react(events);
+  swingEffects.react(events);
   cutSpray.react(events);
   if (!practising) story.react(events);
   for (const e of events) {
@@ -417,7 +423,7 @@ game.run({
   draw: (alpha, frameSeconds) => {
     machineScans.draw(alpha);
     blastEffects.draw(frameSeconds);
-    punchEffects.draw(frameSeconds);
+    swingEffects.draw(frameSeconds);
     linkEffects.draw(frameSeconds, linkAction(state)?.target ?? null);
     // U-7's light is its core's, so it goes out with the core when U-7 falls.
     game.renderer.dimViewerLight(heroGlow.draw(state.hero.dead, frameSeconds));

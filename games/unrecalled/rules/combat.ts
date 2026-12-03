@@ -13,6 +13,9 @@ import { meleeOf } from './weapons';
 import type { BurstDamage } from './content';
 import { currentLevel, type Enemy, type GameState, type Projectile, type SimEvent } from './state';
 
+/** On a deathless level, an enemy's health refills once it would drop below this share of its most. */
+export const DEATHLESS_FLOOR = 0.1;
+
 /** Projectiles hit a body within this distance of its edge. */
 const PROJECTILE_HIT_RADIUS = 0.45;
 
@@ -95,7 +98,8 @@ export function hurtEnemy(state: GameState, e: Enemy, amount: number, kx: number
   brain.hurt?.({ state, level, enemy: e, type, events, settings, memory: e.memory });
   hurtWithAbilities(state, level, e, type, events);
   if (!type.boss && knockback > 0) knockBack(e, kx, ky, knockback);
-  if (e.hp <= 0) killEnemy(state, e, events);
+  if (level.level.deathless && e.hp < e.maxHp * DEATHLESS_FLOOR) e.hp = e.maxHp;
+  else if (e.hp <= 0) killEnemy(state, e, events);
 }
 
 function killEnemy(state: GameState, e: Enemy, events: SimEvent[]): void {
@@ -137,7 +141,8 @@ export function hurtHero(state: GameState, amount: number, events: SimEvent[]): 
   hero.hp -= damage;
   hero.lastHurtAt = state.time;
   events.push({ type: 'HeroHurt', amount: damage, x: hero.x, y: hero.y });
-  if (hero.hp <= 0) {
+  if (hero.hp < 1 && currentLevel(state).level.deathless) hero.hp = 1;
+  else if (hero.hp <= 0) {
     hero.hp = 0;
     hero.dead = true;
     hero.path = null;

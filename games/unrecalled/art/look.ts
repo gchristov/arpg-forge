@@ -52,6 +52,7 @@ const FLOOR_STYLES: Record<string, { panel: string; plate: string | null }> = {
   sorting: { panel: 'wall-astra', plate: 'floor-metal' },
   gallery: { panel: 'wall-window', plate: 'floor-dark' },
   arena: { panel: 'wall', plate: 'floor-plates' },
+  lab: { panel: 'wall', plate: 'floor-plates' },
   upriver: { panel: 'wall', plate: null },
   control: { panel: 'wall-divided', plate: 'floor-squares' },
 };
@@ -217,11 +218,8 @@ const ACTORS: Record<string, PlayActorLook> = {
     model: {
       name: 'hero',
       animator: ANIMATOR,
-      // Its punches (`extensions/punches.ts`): the finisher is the cross slowed to its longer wind-up.
-      animations: {
-        idle: 'Idle', move: 'Run', attack: 'Punch', cast: 'Shoot_OneHanded', hit: 'RecieveHit', death: 'Death',
-        jab: 'Punch', cross: 'PunchCross', finisher: 'PunchCross',
-      },
+      // Its basic attack (`extensions/basic-attack.ts`) plays `attack` for each swing.
+      animations: { idle: 'Idle', move: 'Run', attack: 'Punch', cast: 'Shoot_OneHanded', hit: 'RecieveHit', death: 'Death' },
       holding: {
         // Built into its hand: it holds one arm out at the machine while it shoots (`blast-effects.ts`).
         blaster: { animations: { channel: 'AimOneHanded' } },

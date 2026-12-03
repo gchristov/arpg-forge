@@ -1,8 +1,8 @@
 import type { AreaSkill, HeroRules } from '../rules/content';
+import type { BasicAttackSettings } from '../extensions/basic-attack';
 import type { BlastSettings } from '../extensions/blaster';
 import type { CutSettings } from '../extensions/cutting';
 import type { DashSettings } from '../extensions/dash';
-import type { PunchSettings } from '../extensions/punches';
 import type { LinkSettings } from '../extensions/link';
 import type { SalvageSettings } from '../extensions/salvage';
 
@@ -25,29 +25,17 @@ export const EMP_SLOT = 0;
  * How U-7 fights with its fists and dodges, every number in one place for tuning: seconds, and tiles from U-7's edge to
  * a machine's edge (U-7 stands 1.2 tiles tall; a tile is about a metre and a half).
  *
- * - `punches` (`extensions/punches.ts`): a combo of a quick jab that barely moves the machine, a stepping cross that
- *   lunges in after it, and a heavy finisher with a long, glowing wind-up that throws the machine back and knocks it
- *   down. `power` multiplies a roll of U-7's damage, `knockback` and `lunge` are in tiles.
- * - `dash` (`extensions/dash.ts`): always at hand; it cancels a punch's wind-up or recovery.
- * - `turnSpeed`: how fast U-7 turns to where it's steered, in radians a second; punches turn it at once.
- * - `finisherHitStop`: how long the whole game freezes as the finisher lands.
+ * - `basicAttack` (`extensions/basic-attack.ts`): Diablo III's way, a swing the moment attack is pressed and another
+ *   every `swingSeconds` while it's held, each hitting every machine in a wide arc ahead with a small knock and a
+ *   brief freeze of the whole game. U-7 stands only for the blow, then walks freely.
+ * - `dash` (`extensions/dash.ts`): always at hand; it cancels a swing.
  */
 export const U7_FIGHTING = {
-  punches: {
-    jab: { startup: 0.08, active: 0.08, recovery: 0.12, power: 1, knockback: 0.05, lunge: 0.25 },
-    cross: { startup: 0.12, active: 0.08, recovery: 0.18, power: 1.4, knockback: 0.15, lunge: 0.6 },
-    finisher: { startup: 0.32, active: 0.1, recovery: 0.35, power: 2.6, knockback: 1.4, lunge: 0.4, stagger: 0.6 },
-    buffer: 0.2,
-    resetAfter: 0.5,
-    aim: { cone: 110, range: 2 },
-    reach: 1.2,
-    arc: 140,
-    gapCloser: { upTo: 3, lunge: 2.4 },
-    charge: 2.5,
-  } satisfies PunchSettings,
+  basicAttack: {
+    swingSeconds: 0.45, startup: 0.03, rooted: 0.15, reach: 1.2, arc: 120, aim: { cone: 120, range: 2.5 },
+    power: 1.2, knockback: 0.15, hitStop: 0.04, charge: 2.5,
+  } satisfies BasicAttackSettings,
   dash: { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 } satisfies DashSettings,
-  turnSpeed: 18,
-  finisherHitStop: 0.08,
 };
 
 /** What U-7's weapons are called, and what attacking with each is called, on the HUD and over a dropped one. */
@@ -75,13 +63,12 @@ export const HERO: HeroRules = {
   healthRegen: 2,
   healthRegenDelay: 5,
   levelUp: { xpGrowth: 1.5, health: 12, resource: 6, damage: [2, 3] },
-  // Bare-handed it punches; the rest is for the chainsaw revving at thin air and for critical hits.
+  // Bare-handed it swings its basic attack; the rest is for the chainsaw revving at thin air and for critical hits.
   melee: {
     cooldown: 0.55, swingSeconds: 0.3, reach: 1.35, engageRange: 1.0,
     critChance: 0.12, critMultiplier: 1.8, knockback: 0.18,
-    attack: { punches: U7_FIGHTING.punches },
+    attack: { basicAttack: U7_FIGHTING.basicAttack },
   },
-  turnSpeed: U7_FIGHTING.turnSpeed,
   startingWeapon: 'blaster',
   weapons: {
     // The basic attack: three quick shots a second at a machine up to 4.5 tiles off, standing or walking, about 27

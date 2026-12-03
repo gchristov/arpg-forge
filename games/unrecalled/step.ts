@@ -8,20 +8,21 @@ import { advanceTransition, beginStep, enterPortalUnderHero, updateWorld, type S
 import { soundAlarms } from './extensions/calm-machines';
 import { wrecks, type WreckRules } from './extensions/salvage';
 import { slotsCommand, takeParts } from './extensions/slots';
-import { punchCommand, updatePunches } from './extensions/punches';
+import { basicAttackCommand, updateBasicAttack } from './extensions/basic-attack';
 import { unrecalled } from './extensions/unrecalled-state';
-import { turnTowards } from './rules/walking';
 import { waves } from './extensions/waves';
 import { BODY_PARTS } from './content/parts';
 import { ARENA, ARENA_WAVES, ARENA_WRECKS } from './levels/arena';
+import { keepLabCharged } from './levels/lab';
 
 /** A wreck carrying a part stays half a minute, at most fifteen at once. */
 export const WRECK_RULES: WreckRules = { seconds: 30, most: 15 };
 
 /**
- * Unrecalled's rules each step: the engine's, with U-7 wearing parts in its body slots where it does and punching with
- * its fists, and the machines' alarm, the arena's waves and wrecks of the fallen by `wreckRules` (with the arena's own
- * parts) once the machines have moved, before the dead whose fade is over are cleared away.
+ * Unrecalled's rules each step: the engine's, with U-7 wearing parts in its body slots where it does and swinging its
+ * basic attack, its charge kept full in the feel lab, and the machines' alarm, the arena's waves and wrecks of the
+ * fallen by `wreckRules` (with the arena's own parts) once the machines have moved, before the dead whose fade is over
+ * are cleared away.
  */
 export function unrecalledStepWith(wreckRules: WreckRules): Step {
   const sendWaves = waves({ [ARENA]: ARENA_WAVES });
@@ -29,6 +30,7 @@ export function unrecalledStepWith(wreckRules: WreckRules): Step {
   return (state, input, dt) => {
     const events = beginStep(state, dt);
     updateU7(state, input, dt, events);
+    keepLabCharged(state);
     moveEnemies(state, dt, events);
     soundAlarms(state, events);
     sendWaves(state, dt, events);
@@ -42,8 +44,8 @@ export function unrecalledStepWith(wreckRules: WreckRules): Step {
 export const unrecalledStep = unrecalledStepWith(WRECK_RULES);
 
 /**
- * The engine's `updateHero`, with U-7's body slots taking their commands and the parts it salvages, its punches taking
- * attack presses and walking's place while one is thrown, and U-7 turning towards where it's steered at its own pace.
+ * The engine's `updateHero`, with U-7's body slots taking their commands and the parts it salvages, its basic attack
+ * taking attack presses and walking's place while it swings, and U-7 facing the way it walks at once.
  */
 function updateU7(state: GameState, input: StepInput, dt: number, events: SimEvent[]): void {
   updateHeroTimers(state, dt, events);
@@ -52,23 +54,27 @@ function updateU7(state: GameState, input: StepInput, dt: number, events: SimEve
   const { hero } = state;
   rememberSteer(state, steer);
   for (const command of input.commands) {
-    if (!slotsCommand(state, BODY_PARTS, command, events) && !punchCommand(state, command, events)) applyCommand(state, command, events);
+    if (!slotsCommand(state, BODY_PARTS, command, events) && !basicAttackCommand(state, command, events)) applyCommand(state, command, events);
   }
-  if (!updatePunches(state, dt, events)) {
-    const facingX = hero.facingX;
-    const facingY = hero.facingY;
+  if (!updateBasicAttack(state, dt, events)) {
+    const { x, y } = hero;
     steerHero(state, steer);
     updateHeroMovement(state, input.held, dt, events);
-    const { turnSpeed } = state.rules.hero;
-    if (turnSpeed !== undefined && state.steering && steer && hero.move === null && hero.targetId === null) {
-      hero.facingX = facingX;
-      hero.facingY = facingY;
-      turnTowards(hero, steer.x, steer.y, turnSpeed * dt);
-    }
+    if (hero.moving && hero.move === null) faceTheWayMoved(hero, x, y);
   }
   takeParts(state, BODY_PARTS, events);
   enterPortalUnderHero(state, events);
   noticeApproaches(state, events);
+}
+
+/** U-7 faces the way it moved this step from (`x`, `y`), at once rather than turning towards it. */
+function faceTheWayMoved(hero: GameState['hero'], x: number, y: number): void {
+  const dx = hero.x - x;
+  const dy = hero.y - y;
+  const length = Math.hypot(dx, dy);
+  if (length === 0) return;
+  hero.facingX = dx / length;
+  hero.facingY = dy / length;
 }
 
 function rememberSteer(state: GameState, steer: Vec2 | null): void {

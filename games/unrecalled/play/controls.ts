@@ -3,9 +3,9 @@ import type { Stage } from '../../../engine/game/game';
 import { LastInput, likelyInputKind, type InputKind } from '../../../engine/input/last-input';
 import { VirtualStick, type StickSettings } from '../../../engine/input/virtual-stick';
 import { EMP_SLOT } from '../content/hero';
+import { basicAttackSettings } from '../extensions/basic-attack';
 import { dashCommand } from '../extensions/dash';
 import { linkAction, linkActionCommand } from '../extensions/link-target';
-import { punchSettings } from '../extensions/punches';
 import { swapsWeapons } from '../extensions/slots';
 import type { Command, GameState } from '../rules/state';
 
@@ -72,13 +72,13 @@ export function keyCommand(key: string, state: GameState): Command | null {
 
 /**
  * Whether holding the attack button should press attack again this step: with its fists, every step U-7 is free,
- * which throws the next punch as each is over; otherwise once U-7 has no machine to fight and could swing, so it turns
+ * which swings again as soon as it can and stands it still until then; otherwise once U-7 has no machine to fight and could swing, so it turns
  * to the next machine, or swings at the air while none is near.
  */
 export function attackAgain(state: GameState): boolean {
   const { hero } = state;
   if (hero.dead || hero.move !== null) return false;
-  return punchSettings(state) !== null || (hero.targetId === null && hero.swing < 0 && hero.attackCooldown <= 0);
+  return basicAttackSettings(state) !== null || (hero.targetId === null && hero.swing < 0 && hero.attackCooldown <= 0);
 }
 
 /**
@@ -124,7 +124,7 @@ export class Controls {
   private readonly lastInput = new LastInput(window, likelyInputKind());
   /**
    * Whether the attack button or Space is held down, which keeps attacking, and stands U-7 still to fight unless its
-   * weapon fires on the move; with its fists, steering then only aims its punches.
+   * weapon fires on the move; with its fists, steering then only aims its swings.
    */
   attackHeld = false;
   /** The movement keys held down, by `KeyboardEvent.code`. */

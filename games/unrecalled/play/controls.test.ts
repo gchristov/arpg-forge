@@ -87,7 +87,7 @@ describe('the movement keys', () => {
 });
 
 describe('holding the attack button', () => {
-  it('with fists, presses every step U-7 is free, so the next punch follows as each is over', () => {
+  it('with fists, presses every step U-7 is free, so the next swing follows as soon as it can', () => {
     const state = createGameState(unrecalledContent(), 1, 'arena');
     readyForPractice(state);
     state.hero.targetId = 1;

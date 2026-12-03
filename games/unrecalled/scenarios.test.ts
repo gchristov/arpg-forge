@@ -10,6 +10,9 @@ import { jumpToStep } from './rules/shortcuts';
 import { stepIndex } from './rules/story-steps';
 import { ARENA_WAVES, readyForPractice } from './levels/arena';
 import { BLASTER_FIRED, type BlastSettings } from './extensions/blaster';
+import { SWING_SIGNALS } from './extensions/basic-attack';
+import { LAB, readyForLab } from './levels/lab';
+import { linkCommand, LINK_SIGNALS } from './extensions/link';
 import { FLOOR_ORDER } from './levels/foundry';
 import { BODY_PARTS } from './content/parts';
 import { partOf } from './extensions/salvage';
@@ -240,14 +243,14 @@ describe('Unrecalled scenarios', () => {
     for (const e of currentLevel(state).enemies) e.dead = true;
     const events = play(state, 1 / 60, [{ type: 'useSkill', slot: 0 }, { type: 'attackNearest' }]);
     expect(events.filter((e) => e.type === 'SkillUsed')).toEqual([]);
-    expect(events.filter((e) => e.type === 'Signal').map((e) => e.name)).toEqual(['jab']);
+    expect(events.filter((e) => e.type === 'Signal').map((e) => e.name)).toEqual([SWING_SIGNALS.swung]);
     readyForPractice(state, 'chainsaw');
     expect([state.hero.weapon, state.hero.weapons]).toEqual(['chainsaw', ['chainsaw']]);
     readyForPractice(state, 'nothing such');
     expect(state.hero.weapon).toBe(null);
   });
 
-  it('punches a machine through the whole combo with attack held, and stops punching once it wears a weapon', () => {
+  it('swings at a machine again and again with attack held, and stops swinging once it wears a weapon', () => {
     const state = untouchable(arenaWith([]));
     readyForPractice(state);
     const ls = currentLevel(state);
@@ -258,13 +261,12 @@ describe('Unrecalled scenarios', () => {
     state.hero.facingY = 0;
     const events: SimEvent[] = [];
     for (let i = 0; i < 120; i++) events.push(...unrecalledStep(state, { commands: [{ type: 'attackNearest' }], held: null }, DT));
-    const punches = events.filter((e) => e.type === 'Signal' && ['jab', 'cross', 'finisher'].includes(e.name)).map((e) => e.type === 'Signal' && e.name);
-    expect(punches.slice(0, 4)).toEqual(['jab', 'cross', 'finisher', 'jab']);
+    expect(events.filter((e) => e.type === 'Signal' && e.name === SWING_SIGNALS.swung).length).toBeGreaterThanOrEqual(4);
     expect(machine.hp).toBeLessThan(machine.maxHp);
     wear(state, BODY_PARTS, 'blaster', []);
     play(state, 1);
     const armed = play(state, 0.5, [{ type: 'attackNearest' }]);
-    expect(armed.some((e) => e.type === 'Signal' && e.name === 'jab')).toBe(false);
+    expect(armed.some((e) => e.type === 'Signal' && e.name === SWING_SIGNALS.swung)).toBe(false);
     expect(armed.some((e) => e.type === 'Signal' && e.name === BLASTER_FIRED)).toBe(true);
   });
 
@@ -459,5 +461,31 @@ describe('Unrecalled scenarios', () => {
     expect(state.hero.level).toBe(2);
     // Five percent stronger, give or take rounding.
     expect(Math.abs(loader.maxHp - before * 1.05)).toBeLessThanOrEqual(1);
+  });
+
+  it('keeps the feel lab\'s machine and U-7 standing whatever they take, the machine fighting back all along', () => {
+    const state = createGameState(content, 1, LAB);
+    readyForLab(state);
+    const [machine] = currentLevel(state).enemies;
+    const events = play(state, 60);
+    expect(events.filter((e) => e.type === 'HeroHurt').length).toBeGreaterThan(5);
+    expect([state.hero.dead, state.hero.hp >= 1]).toEqual([false, true]);
+    for (let i = 0; i < 20; i++) damageEnemy(state, machine!, machine!.maxHp / 3, false, 0, 0, 0, []);
+    expect(machine!.dead).toBe(false);
+    expect(machine!.hp).toBeGreaterThan(machine!.maxHp * 0.1);
+  });
+
+  it('lets Link finish the feel lab\'s machine, which gets straight back up, and the EMP go off whenever it\'s ready', () => {
+    const state = untouchable(createGameState(content, 1, LAB));
+    readyForLab(state);
+    const [machine] = currentLevel(state).enemies;
+    machine!.hp = machine!.maxHp * 0.2;
+    const linked = play(state, 3, [linkCommand(machine!.id)]);
+    expect(linked.some((e) => e.type === 'Signal' && e.name === LINK_SIGNALS.finished)).toBe(true);
+    expect([machine!.dead, machine!.hp]).toEqual([false, machine!.maxHp]);
+    for (let i = 0; i < 3; i++) {
+      const burst = play(state, 1, [{ type: 'useSkill', slot: 0 }]);
+      expect(burst.some((e) => e.type === 'SkillUsed' && e.skill === 'emp')).toBe(true);
+    }
   });
 });
