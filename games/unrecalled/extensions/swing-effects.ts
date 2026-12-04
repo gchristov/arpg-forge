@@ -40,7 +40,8 @@ const DOME_LIGHT = { reach: 1.8, intensity: 1.6 };
  * A strike of a blow comes down from this far out from the machine's edge, in tiles, and this high, onto its body
  * within this share of its radius of its middle.
  */
-const STRIKE_FROM = { out: [0.3, 0.8], up: [1.5, 2.1], onto: 0.5 } as const;
+/** How far round the machine's middle a strike lands, in tiles. */
+const STRIKE_SCATTER = 0.25;
 
 /** How U-7's fist crackles with charge: its look, its colour and what to do as a charge fizzles out, such as a sound. */
 export interface ChargeStyle {
@@ -107,7 +108,7 @@ export class SwingEffects {
         light.intensity = brightness * DOME_LIGHT.intensity;
         light.left = light.seconds = seconds;
       },
-      strike: (x, y, h, radius, delay) => strikeDown(view.branching, x, y, h, radius, colour, delay),
+      strike: (x, y, h, radius, toX, toY, delay) => strikeOnto(view.branching, x, y, h, radius, toX, toY, colour, delay),
       sparks: (x, y, h, dirX, dirY, count, spread) => sparks.burst(x, y, h, dirX, dirY, count, colour, spread),
       arcs: (x, y, h, radius, count, seconds, delay) => lightning.crawl({ x, y, h }, radius, colour, seconds, count, delay),
       dust: (x, y, size, thickness, seconds) => dust.show(x, y, size, thickness, dustColour, seconds),
@@ -226,25 +227,21 @@ export class SwingEffects {
 }
 
 /**
- * One of the EMP's branching bolts striking down onto a machine's body, `radius` tiles wide, from somewhere above and
- * round it, after waiting `delay` seconds.
+ * One of the EMP's branching bolts from the middle of a dome at (x, y), `radius` tiles across and `h` up, onto a
+ * machine's body somewhere round (toX, toY), branching inside the dome as the EMP's do.
  */
-function strikeDown(
-  branching: BranchingLightning, x: number, y: number, h: number, radius: number, colour: number, delay: number,
+function strikeOnto(
+  branching: BranchingLightning, x: number, y: number, h: number, radius: number, toX: number, toY: number, colour: number,
+  delay: number,
 ): void {
   const around = Math.random() * Math.PI * 2;
-  const out = radius + between(STRIKE_FROM.out);
-  const fromX = x + Math.cos(around) * out;
-  const fromY = y + Math.sin(around) * out;
-  const fromH = between(STRIKE_FROM.up);
-  const onto = Math.random() * Math.PI * 2;
-  const toX = x + Math.cos(onto) * radius * STRIKE_FROM.onto * Math.random();
-  const toY = y + Math.sin(onto) * radius * STRIKE_FROM.onto * Math.random();
-  const dx = toX - fromX;
-  const dy = toY - fromY;
-  const dh = h - fromH;
-  const length = Math.hypot(dx, dy, dh);
-  branching.branch(null, fromX, fromY, fromH, dx / length, dy / length, dh / length, length, 1, delay, colour);
+  const aimX = toX + Math.cos(around) * STRIKE_SCATTER * Math.random();
+  const aimY = toY + Math.sin(around) * STRIKE_SCATTER * Math.random();
+  const dx = aimX - x;
+  const dy = aimY - y;
+  const dh = (Math.random() - 0.5) * 0.3;
+  const length = Math.hypot(dx, dy, dh) || 1;
+  branching.branch({ x, y, h, radius }, x, y, h, dx / length, dy / length, dh / length, Math.max(length, radius * 0.6), 1, delay, colour);
 }
 
 const between = (range: readonly [number, number]): number => range[0] + Math.random() * (range[1] - range[0]);

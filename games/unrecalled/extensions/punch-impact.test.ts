@@ -55,12 +55,12 @@ describe('a blow landing', () => {
     expect(impactOf({ ...LOOK, domeBrightness: 0 }).domes).toEqual([]);
   });
 
-  it('strikes the EMP\'s bolts down onto the machine, as many as its setting, one after another', () => {
+  it('strikes the EMP\'s bolts from the dome\'s middle onto the machine, inside the dome, as many as its setting, one after another', () => {
     for (const n of [1, 4, 9]) {
       const { strikes } = impactOf({ ...LOOK, strikes: n });
       expect(strikes).toHaveLength(n);
-      for (const [x, y, , radius] of strikes) expect([x, y, radius]).toEqual([5 + MACHINE.r, 3, MACHINE.r]);
-      const delays = strikes.map((s) => s[4]!);
+      for (const [x, y, , radius, toX, toY] of strikes) expect([x, y, radius, toX, toY]).toEqual([5, 3, LOOK.domeSize / 2, 5 + MACHINE.r, 3]);
+      const delays = strikes.map((s) => s[6]!);
       expect(delays[0]).toBe(0);
       for (let k = 1; k < n; k++) expect(delays[k]).toBeGreaterThan(delays[k - 1]!);
       expect(delays[n - 1]).toBeLessThan(0.3);

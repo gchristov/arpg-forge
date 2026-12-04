@@ -6,7 +6,7 @@ import { SWING_SIGNALS } from './basic-attack';
  *
  * - `domeSize`: how wide the small EMP's dome of energy is where the blow struck, in tiles across.
  * - `domeBrightness`: how bright the dome and its light are, 1 at the EMP's own.
- * - `strikes`: how many of the EMP's branching bolts strike down onto the machine from above and round it.
+ * - `strikes`: how many of the EMP's branching bolts strike from the dome's middle onto the machine, inside the dome.
  * - `sparks`: how many sparks fly off the machine, onwards along the blow.
  * - `arcs`: how many arcs crackle over the machine.
  * - `dust`: how thick the ring of dust kicked up round the machine's feet is, 1 at its look's own.
@@ -30,7 +30,7 @@ export interface PunchImpactLook {
 
 /** The dome is quick: gone in this long. */
 const DOME_SECONDS = 0.25;
-/** Strikes land on the machine's body this high, each this long after the last, crackling for about a fifth of a second. */
+/** Strikes leave the dome's middle and land on the machine's body this high, each this long after the last, crackling for about a fifth of a second. */
 const STRIKES = { height: 0.5, stagger: 0.03 };
 /** Sparks fly off from a fist's height, fanning out up to this far each side of the blow, in radians. */
 const SPARKS = { height: 0.65, spread: 0.9 };
@@ -55,10 +55,11 @@ export interface ImpactDrawing {
   /** The EMP's dome, `size` tiles across, at `brightness`, for `seconds`, with its light. */
   dome(x: number, y: number, size: number, brightness: number, seconds: number): void;
   /**
-   * One of the EMP's branching bolts striking down from above and round a machine onto its body, `radius` tiles
-   * wide, `height` tiles up, after waiting `delay` seconds.
+   * One of the EMP's branching bolts, after waiting `delay` seconds: from the middle of the dome at (x, y), `radius`
+   * tiles across and `height` tiles up, onto the machine's body round (toX, toY), kept inside the dome, as the EMP's
+   * bolts are.
    */
-  strike(x: number, y: number, height: number, radius: number, delay: number): void;
+  strike(x: number, y: number, height: number, radius: number, toX: number, toY: number, delay: number): void;
   sparks(x: number, y: number, height: number, dirX: number, dirY: number, count: number, spread: number): void;
   /** `count` arcs crackling round a point, `radius` tiles across, for `seconds` after waiting `delay` seconds. */
   arcs(x: number, y: number, height: number, radius: number, count: number, seconds: number, delay: number): void;
@@ -82,8 +83,8 @@ export interface Struck {
 
 /**
  * Each blow of U-7's basic attack landing like a small EMP (`basic-attack.ts`'s `swingLanded` signal, at the point
- * struck and with the way the blow went): the EMP's dome where it struck; its branching bolts striking down onto the
- * machine from above and round it; sparks flying off onwards; arcs crawling over the machine; dust kicked up round its
+ * struck and with the way the blow went): the EMP's dome where it struck; its branching bolts striking from the dome's
+ * middle onto the machine, inside the dome; sparks flying off onwards; arcs crawling over the machine; dust kicked up round its
  * feet; the view kicked along the blow and shaken; and the machine rocked away from it, flashing white. The rules'
  * knock-back slides it back, and the game's hit-stop comes with every hit.
  */
@@ -115,7 +116,8 @@ export class PunchImpact {
     const middleY = y + dirY * machine.r;
     if (look.machineFlash > 0) drawing.flash(machine.id, look.machineFlash, FLASH_SECONDS);
     const strikes = Math.round(look.strikes);
-    for (let k = 0; k < strikes; k++) drawing.strike(middleX, middleY, STRIKES.height, machine.r, k * STRIKES.stagger);
+    const domeRadius = Math.max(look.domeSize / 2, machine.r);
+    for (let k = 0; k < strikes; k++) drawing.strike(x, y, STRIKES.height, domeRadius, middleX, middleY, k * STRIKES.stagger);
     const arcs = Math.round(look.arcs);
     const wave = ARCS.seconds / ARCS.waves;
     for (let w = 0; arcs > 0 && w < ARCS.waves; w++) {
