@@ -28,25 +28,86 @@ export function unrecalledSounds(s: Synth) {
       s.noise(0.14, 0.07, 700, 0.9);
       s.noise(0.08, 0.04, 1800, 1.4, 0.03);
     },
-    /** U-7's fist charging as it winds up a blow, over `seconds`: a whine rising in pitch and loudness to the blow. */
-    windUp: (seconds: number) => {
+    /**
+     * U-7's fist charging as it winds up a blow, over `seconds`: a whine rising in pitch and loudness to the blow, under
+     * an electric buzz and a crackle of snaps coming thicker and louder as it charges. Returns what cuts it short, for
+     * a charge that fizzles out.
+     */
+    windUp: (seconds: number): (() => void) => {
       const ac = s.context;
-      if (!ac || s.muted) return;
+      if (!ac || s.muted) return () => {};
       const t = ac.currentTime;
+      const end = t + seconds;
       const out = ac.createGain();
       out.gain.setValueAtTime(0.0001, t);
-      out.gain.exponentialRampToValueAtTime(0.07, t + seconds);
-      out.gain.exponentialRampToValueAtTime(0.0001, t + seconds + 0.05);
+      out.gain.exponentialRampToValueAtTime(0.07, end);
+      out.gain.exponentialRampToValueAtTime(0.0001, end + 0.05);
       out.connect(ac.destination);
+      const sources: AudioScheduledSourceNode[] = [];
       for (const [type, from, to] of [['sawtooth', 160, 900], ['sine', 320, 1800]] as const) {
         const whine = ac.createOscillator();
         whine.type = type;
         whine.frequency.setValueAtTime(from, t);
-        whine.frequency.exponentialRampToValueAtTime(to, t + seconds);
+        whine.frequency.exponentialRampToValueAtTime(to, end);
         whine.connect(out);
-        whine.start(t);
-        whine.stop(t + seconds + 0.06);
+        sources.push(whine);
       }
+      // The buzz: a mains-like hum through a band of its harsh upper notes, swelling as it charges.
+      const electric = ac.createGain();
+      electric.gain.setValueAtTime(1, t);
+      electric.gain.setValueAtTime(1, end);
+      electric.gain.exponentialRampToValueAtTime(0.0001, end + 0.04);
+      electric.connect(ac.destination);
+      const hum = ac.createOscillator();
+      hum.type = 'sawtooth';
+      hum.frequency.setValueAtTime(110, t);
+      hum.frequency.linearRampToValueAtTime(150, end);
+      const band = ac.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = 1400;
+      band.Q.value = 1.5;
+      const buzz = ac.createGain();
+      buzz.gain.setValueAtTime(0.004, t);
+      buzz.gain.linearRampToValueAtTime(0.05, end);
+      hum.connect(band).connect(buzz).connect(electric);
+      sources.push(hum);
+      // The crackle: hissing noise let through only in short snaps, ever closer together and louder towards the blow.
+      const hiss = ac.createBufferSource();
+      hiss.buffer = s.whiteNoise(ac);
+      hiss.loop = true;
+      const high = ac.createBiquadFilter();
+      high.type = 'highpass';
+      high.frequency.value = 3000;
+      const snaps = ac.createGain();
+      snaps.gain.setValueAtTime(0, t);
+      const count = Math.max(3, Math.round(seconds * 90));
+      for (let k = 0; k < count; k++) {
+        // Even steps in the square of time, so they come thicker towards the end, each nudged off its step.
+        const at = t + seconds * Math.sqrt((k + Math.random() * 0.8) / count);
+        const loud = 0.05 + 0.2 * ((at - t) / seconds);
+        snaps.gain.setValueAtTime(loud * (0.5 + Math.random() * 0.5), at);
+        snaps.gain.setTargetAtTime(0, at + 0.002, 0.004);
+      }
+      hiss.connect(high).connect(snaps).connect(electric);
+      sources.push(hiss);
+      for (const source of sources) {
+        source.start(t);
+        source.stop(end + 0.06);
+      }
+      return () => {
+        const now = ac.currentTime;
+        if (now >= end) return;
+        for (const gain of [out.gain, electric.gain]) {
+          gain.cancelScheduledValues(now);
+          gain.setTargetAtTime(0, now, 0.008);
+        }
+        for (const source of sources) source.stop(now + 0.05);
+      };
+    },
+    /** A charge in U-7's fist fizzling out: a short spit of snapping crackle and a buzz dying away. */
+    fizzle: () => {
+      [0, 0.02, 0.045, 0.08].forEach((d, i) => s.noise(0.03, 0.14 - i * 0.025, 5200, 3, d));
+      s.tone(140, 0.14, 'sawtooth', 0.04, 0.6);
     },
     /**
      * U-7's fist landing on a machine: a deep boom under a heavy, low thump falling away under a sharp crack, and a

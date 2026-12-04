@@ -1,6 +1,7 @@
 import { inGroup, tunable, type Tunable } from '../../../engine/ui/tuning-panel';
 import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-attack';
 import type { DashSettings } from '../extensions/dash';
+import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 import { LAB_MACHINE } from '../levels/lab';
 import type { GameState } from '../rules/state';
@@ -10,9 +11,9 @@ import type { GameState } from '../rules/state';
  * takes effect from the next step: U-7's basic attack, its walking and dash, and the feel lab's machine. U-7's walk
  * speed is its own, set from its rules as it starts. Under Impact, how hard a blow lands: its look (`impact`), from
  * the fist's glow as it winds up to the machine's flash, which applies from the next swing, and its hit-stop and
- * knock-back.
+ * knock-back. Under Charge, how the fist crackles as it winds up (`charge`), from the next swing.
  */
-export function feelTunables(state: GameState, impact: PunchImpactLook): Tunable[] {
+export function feelTunables(state: GameState, impact: PunchImpactLook, charge: PunchChargeLook): Tunable[] {
   const { hero, rules } = state;
   const attack = rules.hero.melee.attack?.[BASIC_ATTACK] as BasicAttackSettings | undefined;
   const dash = rules.hero.moves?.dash as DashSettings | undefined;
@@ -59,6 +60,13 @@ export function feelTunables(state: GameState, impact: PunchImpactLook): Tunable
       ...(attack ? [tunable('machine knock-back', attack, 'knockback', { min: 0, max: 4, step: 0.05 })] : []),
       tunable('machine jolt', impact, 'jolt', { min: 0, max: 8, step: 0.05 }),
       tunable('machine flash', impact, 'machineFlash', { min: 0, max: 8, step: 0.1 }),
+    ]),
+    ...inGroup('Charge', [
+      tunable('charge arcs', charge, 'arcs', { min: 0, max: 20, step: 1 }),
+      tunable('charge arc length', charge, 'arcLength', { min: 0, max: 1.2, step: 0.01 }),
+      tunable('charge flicker', charge, 'flicker', { min: 0, max: 1, step: 0.05 }),
+      tunable('charge sparks', charge, 'windUpSparks', { min: 0, max: 40, step: 1 }),
+      tunable('discharge bolt', charge, 'discharge', { min: 0, max: 3, step: 0.05 }),
     ]),
   ];
 }

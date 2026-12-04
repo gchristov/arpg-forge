@@ -28,8 +28,13 @@ export interface PunchImpactLook {
 const BURST = { height: 0.65, seconds: 0.2 };
 /** Sparks fan out up to this far each side of the blow, in radians. */
 const SPARK_SPREAD = 0.9;
-/** Arcs crackle round the machine's middle, this high, a little wider than its body, for this long. */
-const ARCS = { height: 0.55, reach: 1.3, seconds: 0.18 };
+/**
+ * Arcs crackle round the machine's middle, this high, a little wider than its body, for this long, in this many waves
+ * one after another, each struck afresh somewhere else on it so they crawl over its body.
+ */
+const ARCS = { height: 0.55, reach: 1.3, seconds: 0.3, waves: 4 };
+/** Each wave of arcs lasts this many times its share of their time, so the waves overlap. */
+const ARC_OVERLAP = 1.5;
 /** How long the view takes to settle after a kick. */
 const KICK_SECONDS = 0.14;
 /** A jolt of 1 pushes a machine this far and tilts it this far, for this long before it rights itself. */
@@ -41,7 +46,8 @@ const FLASH_SECONDS = 0.05;
 export interface ImpactDrawing {
   burst(x: number, y: number, height: number, size: number, brightness: number, seconds: number): void;
   sparks(x: number, y: number, height: number, dirX: number, dirY: number, count: number, spread: number): void;
-  arcs(x: number, y: number, height: number, radius: number, count: number, seconds: number): void;
+  /** `count` arcs crackling round a point, `radius` tiles across, for `seconds` after waiting `delay` seconds. */
+  arcs(x: number, y: number, height: number, radius: number, count: number, seconds: number, delay: number): void;
   kickView(dirX: number, dirY: number, tiles: number, seconds: number): void;
   /** Pushes the machine `id` `tiles` along (`dirX`, `dirY`), springing back, and tilts it `radians` forward. */
   jolt(id: number, dirX: number, dirY: number, tiles: number, radians: number, seconds: number): void;
@@ -60,7 +66,7 @@ export interface Struck {
 /**
  * Each blow of U-7's basic attack landing with weight (`basic-attack.ts`'s `swingLanded` signal, at the point struck
  * and with the way the blow went): a burst of energy where it struck, a flash and a shock ring over the ground; sparks
- * flying off onwards; arcs crackling over the machine; the view kicked along the blow; and the machine rocked away from
+ * flying off onwards; arcs crawling over the machine; the view kicked along the blow; and the machine rocked away from
  * it, flashing white. The rules' knock-back slides it back, and the game's hit-stop comes with every hit.
  */
 export class PunchImpact {
@@ -89,7 +95,10 @@ export class PunchImpact {
     const arcs = Math.round(look.arcs);
     const middleX = x + dirX * machine.r;
     const middleY = y + dirY * machine.r;
-    if (arcs > 0) drawing.arcs(middleX, middleY, ARCS.height, machine.r * ARCS.reach, arcs, ARCS.seconds);
+    const wave = ARCS.seconds / ARCS.waves;
+    for (let w = 0; arcs > 0 && w < ARCS.waves; w++) {
+      drawing.arcs(middleX, middleY, ARCS.height, machine.r * ARCS.reach, arcs, wave * ARC_OVERLAP, w * wave);
+    }
     if (look.jolt <= 0) return;
     // Away from the blow: back if it faces U-7, forward if hit from behind, hardly at all from the side.
     const facing = machine.facingX * dirX + machine.facingY * dirY;

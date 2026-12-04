@@ -10,6 +10,7 @@ import { WEAPON_NAMES } from '../content/hero';
 import { Ground, Prop } from '../content/tiles';
 import { coreGlow } from '../extensions/core-glow';
 import { glassShine } from '../extensions/glass-shine';
+import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 
 /**
@@ -27,6 +28,10 @@ export const BROKEN_SPARK_COLOUR = 0xffa040;
 export const PUNCH_IMPACT: PunchImpactLook = {
   burstSize: 2.6, burstBrightness: 3, sparks: 28, arcs: 5, screenKick: 0.22, jolt: 1.8, machineFlash: 3, fistGlow: 1,
 };
+/** How U-7's fist crackles with charge as it winds up a blow; tuned live with `?debug`'s panel. */
+export const PUNCH_CHARGE: PunchChargeLook = { arcs: 6, arcLength: 0.35, flicker: 0.6, windUpSparks: 8, discharge: 1 };
+/** The blue-white of electricity, that the charge's arcs crackle in and its glow is tinted towards. */
+export const CHARGE_COLOUR = 0xc4ecff;
 /**
  * How far into U-7's `Punch` clip its fist is out furthest, as a share of the clip: 0.24 s of its 0.9 s. Measured by
  * playing the clip from `hero.glb` headless and sampling it 120 times, for the moment `hand_l` (the clip jabs with the

@@ -55,6 +55,17 @@ describe('a blow landing', () => {
     expect(arc![3]).toBeGreaterThan(MACHINE.r);
   });
 
+  it('crawls its arcs over the machine in waves, each struck afresh, over about a third of a second', () => {
+    const { arcs } = impactOf(LOOK);
+    expect(arcs.length).toBeGreaterThan(1);
+    const delays = arcs.map((a) => a[6]!);
+    expect(delays[0]).toBe(0);
+    for (let k = 1; k < delays.length; k++) expect(delays[k]).toBeGreaterThan(delays[k - 1]!);
+    const last = arcs[arcs.length - 1]!;
+    expect(last[6]! + last[5]!).toBeGreaterThanOrEqual(0.28);
+    expect(last[6]! + last[5]!).toBeLessThanOrEqual(0.4);
+  });
+
   it('kicks the view along the blow as far as its setting, once for a blow that lands on several machines', () => {
     const other: Struck = { ...MACHINE, id: 8 };
     const both: SimEvent[] = [BLOW, { ...BLOW, enemyId: other.id, dirX: 0, dirY: 1 }];
