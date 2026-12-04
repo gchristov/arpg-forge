@@ -17,8 +17,8 @@ import { steeredWay, unrecalled } from './unrecalled-state';
  * - `rooted`: how long U-7 stands still after the blow; it can walk again after, though not swing until `swingSeconds`.
  * - `reach` and `arc`: the blow hits every machine within `reach` in an arc `arc` degrees wide ahead of U-7.
  * - `aim`: each press of attack turns U-7 at once to the nearest machine in sight within `range` and a cone `cone`
- *   degrees wide ahead of it (the way the player steers, or else the way it faces), walking into `reach` of it first
- *   if it's further.
+ *   degrees wide ahead of it (the way the player steers, or else the way it faces), or with none there, the nearest
+ *   within `range` any way round it, walking into `reach` of it first if it's further.
  * - `power`: times a roll of U-7's damage; `knockback`: tiles each machine hit is pushed back.
  * - `hitStop`: how long the whole game freezes as a blow lands.
  * - `charge`: what each machine hit earns for the EMP.
@@ -133,7 +133,7 @@ export function basicAttackCommand(state: GameState, command: Command, events: S
 }
 
 /**
- * A press of attack, once U-7 can swing: at `at` or else the nearest machine ahead, at once if it's in reach, or
+ * A press of attack, once U-7 can swing: at `at` or else the nearest machine ahead, or any way round U-7, at once if it's in reach, or
  * walking into reach of it first; with none, at the air ahead. Until it can, U-7 stands still this step, waiting to
  * swing again.
  */
@@ -150,7 +150,7 @@ export function press(state: GameState, at: Enemy | null, events: SimEvent[]): v
     attack.waiting = true;
     return;
   }
-  const target = at ?? softLock(state, aheadOf(state), settings.aim.range, settings.aim.cone);
+  const target = at ?? aimAt(state, settings);
   if (target && edgeGap(hero, target) > settings.reach) {
     faceTowards(hero, target);
     hero.targetId = target.id;
@@ -264,6 +264,15 @@ export function inArc(hero: Hero, aimX: number, aimY: number, e: Enemy, reach: n
 }
 
 /** The nearest living machine in sight within `range` of U-7's edge and a cone `degrees` wide along `ahead`. */
+/**
+ * The machine a press of attack aims at: the nearest in the cone ahead, so steering chooses between machines, or else
+ * the nearest any way round U-7, so it never punches the air with a machine beside or behind it.
+ */
+function aimAt(state: GameState, settings: BasicAttackSettings): Enemy | null {
+  const ahead = aheadOf(state);
+  return softLock(state, ahead, settings.aim.range, settings.aim.cone) ?? softLock(state, ahead, settings.aim.range, 360);
+}
+
 export function softLock(state: GameState, ahead: { x: number; y: number }, range: number, degrees: number): Enemy | null {
   const { hero } = state;
   const { map } = currentLevel(state).level;

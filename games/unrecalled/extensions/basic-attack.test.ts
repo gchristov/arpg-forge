@@ -189,9 +189,25 @@ describe('the basic attack', () => {
     expect(damage(events, north!).length).toBeGreaterThan(0);
   });
 
-  it('punches the air where U-7 stands with no machine in the cone and range', () => {
+  it('turns U-7 at once to a machine behind it within range, with none ahead, and punches it', () => {
+    const { state, dummies: [behind] } = ring([{ x: -apart(1), y: 0 }]);
+    const events = play(state, 0.1, [PRESS]);
+    expect(swings(events)[0]?.enemyId).toBe(behind!.id);
+    expect([state.hero.facingX, state.hero.facingY]).toEqual([-1, 0]);
+    expect(damage(events, behind!)).toEqual([10]);
+  });
+
+  it('prefers a machine in the cone ahead to a nearer one behind', () => {
+    const { state, dummies: [ahead, behind] } = ring([{ x: apart(1), y: 0 }, { x: -apart(0.4), y: 0 }]);
+    const events = play(state, DT, [PRESS]);
+    expect(swings(events)[0]?.enemyId).toBe(ahead!.id);
+    expect(damage(events, behind!)).toEqual([]);
+  });
+
+  it('punches the air where U-7 stands with no machine within range any way round it', () => {
     const close = { ...SETTINGS, reach: 0.35 };
-    const { state, dummies: [far, behind] } = ring([{ x: apart(close.aim.range + 0.5), y: 0 }, { x: -apart(1), y: 0 }], close);
+    const out = apart(close.aim.range + 0.5);
+    const { state, dummies: [far, behind] } = ring([{ x: out, y: 0 }, { x: -out, y: 0 }], close);
     const events = play(state, 1, [PRESS]);
     expect(swings(events)).toHaveLength(1);
     expect(ofType(events, 'Signal').map((s) => s.name)).toContain(SWING_SIGNALS.missed);
