@@ -33,8 +33,8 @@ export const EMP_SLOT = 0;
  */
 export const U7_FIGHTING = {
   basicAttack: {
-    swingSeconds: 0.45, windUp: 0.18, rooted: 0.12, reach: 0.35, arc: 120, aim: { cone: 120, range: 2.5 },
-    power: 1.2, knockback: 0.6, hitStop: 0.09, charge: 2.5,
+    swingSeconds: 0.45, windUp: 0.24, rooted: 0.12, reach: 0.35, arc: 120, aim: { cone: 120, range: 2.5 },
+    power: 1.2, knockback: 0.6, hitStop: 0.12, charge: 2.5, stepIn: 0.15, recoil: 0.1,
   } satisfies BasicAttackSettings,
   dash: { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 } satisfies DashSettings,
 };

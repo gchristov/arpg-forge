@@ -1,5 +1,6 @@
 import { dist } from '../../../engine/core/math';
 import { chance, range } from '../../../engine/core/rng';
+import { moveBody } from '../../../engine/world/collision';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 import { damageEnemy } from '../rules/combat';
 import { commandReachesHero } from '../rules/hero-moves';
@@ -22,6 +23,8 @@ import { steeredWay, unrecalled } from './unrecalled-state';
  * - `power`: times a roll of U-7's damage; `knockback`: tiles each machine hit is pushed back.
  * - `hitStop`: how long the whole game freezes as a blow lands.
  * - `charge`: what each machine hit earns for the EMP.
+ * - `stepIn`: tiles U-7 steps forward into the blow over its wind-up, planting its weight.
+ * - `recoil`: tiles U-7 is thrown back by a blow that lands, over the time it stands after it.
  */
 export interface BasicAttackSettings {
   swingSeconds: number;
@@ -34,6 +37,8 @@ export interface BasicAttackSettings {
   knockback: number;
   hitStop: number;
   charge: number;
+  stepIn: number;
+  recoil: number;
 }
 
 /** The basic attack's name, as the bare-handed attack in U-7's rules calls it. */
@@ -47,12 +52,17 @@ export const BASIC_ATTACK = 'basicAttack';
  */
 export const SWING_SIGNALS = { swung: 'swung', landed: 'swingLanded', missed: 'swingMissed' } as const;
 
-/** A swing under way: how long since the press, where it aims, and whether its blow has struck. */
+/**
+ * A swing under way: how long since the press, where it aims, whether its blow has struck, how long after the press it
+ * did, and whether it landed.
+ */
 export interface Swing {
   seconds: number;
   aimX: number;
   aimY: number;
   struck: boolean;
+  struckAt: number;
+  landed: boolean;
 }
 
 /**
@@ -176,8 +186,10 @@ export function updateBasicAttack(state: GameState, dt: number, events: SimEvent
   if (!free) attack.swing = null;
   const swing = attack.swing;
   if (swing && settings) {
+    const before = swing.seconds;
     if (!swing.struck && swing.seconds >= settings.windUp) strike(state, settings, swing, events);
     swing.seconds += dt;
+    plantWeight(state, settings, swing, before);
     if (swing.struck && swing.seconds >= settings.windUp + settings.rooted) attack.swing = null;
   }
   if (attack.swing !== null || waiting) return 'stand';
@@ -196,7 +208,7 @@ function startSwing(state: GameState, settings: BasicAttackSettings, target: Ene
   hero.path = null;
   hero.moving = false;
   const attack = basicAttackOf(state);
-  attack.swing = { seconds: 0, aimX: hero.facingX, aimY: hero.facingY, struck: false };
+  attack.swing = { seconds: 0, aimX: hero.facingX, aimY: hero.facingY, struck: false, struckAt: 0, landed: false };
   // Never again before this blow has struck, however short the time between swings is set.
   attack.readyAt = state.time + Math.max(settings.swingSeconds, settings.windUp + settings.rooted);
   events.push({
@@ -225,6 +237,7 @@ function strike(state: GameState, settings: BasicAttackSettings, swing: Swing, e
   const { hero } = state;
   const melee = meleeOf(state);
   swing.struck = true;
+  swing.struckAt = swing.seconds;
   let landed = false;
   for (const e of currentLevel(state).enemies) {
     if (e.dead || !inArc(hero, swing.aimX, swing.aimY, e, settings.reach, settings.arc)) continue;
@@ -237,7 +250,31 @@ function strike(state: GameState, settings: BasicAttackSettings, swing: Swing, e
     events.push(blowLanded(hero, swing, e));
     damageEnemy(state, e, amount, crit, (e.x - hero.x) / d, (e.y - hero.y) / d, settings.knockback, events);
   }
+  swing.landed = landed;
   if (!landed) events.push({ type: 'Signal', name: SWING_SIGNALS.missed, x: hero.x, y: hero.y });
+}
+
+/**
+ * U-7 putting its weight into a swing, this step, from `before` seconds into it to now: stepping forward along its aim
+ * over the wind-up, then, after a blow that lands, thrown back from the blow to the swing's end. Walls stop it as any
+ * move.
+ */
+function plantWeight(state: GameState, settings: BasicAttackSettings, swing: Swing, before: number): void {
+  const { windUp, rooted } = settings;
+  const forward = settings.stepIn * (shareBy(swing.seconds, 0, windUp) - shareBy(before, 0, windUp));
+  const standing = windUp + rooted - swing.struckAt;
+  const back = swing.landed
+    ? settings.recoil * (shareBy(swing.seconds, swing.struckAt, standing) - shareBy(before, swing.struckAt, standing))
+    : 0;
+  const along = forward - back;
+  if (along === 0) return;
+  moveBody(currentLevel(state).level.map, state.hero, swing.aimX * along, swing.aimY * along);
+}
+
+/** How much of a stretch `length` seconds long from `start` is over at `t`, from 0 to 1; one of no length is over once passed. */
+function shareBy(t: number, start: number, length: number): number {
+  if (length <= 0) return t > start ? 1 : 0;
+  return Math.min(1, Math.max(0, (t - start) / length));
 }
 
 /** A blow landing on `e`: where on its edge it struck and the way it went, from U-7 to it, or the swing's aim on top of it. */

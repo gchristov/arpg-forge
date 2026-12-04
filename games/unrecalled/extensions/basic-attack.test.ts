@@ -10,7 +10,7 @@ import { newUnrecalledData } from './unrecalled-state';
 
 const SETTINGS: BasicAttackSettings = {
   swingSeconds: 0.45, windUp: 0, rooted: 0.15, reach: 1.2, arc: 120, aim: { cone: 120, range: 2.5 },
-  power: 1, knockback: 0.1, hitStop: 0.04, charge: 2,
+  power: 1, knockback: 0.1, hitStop: 0.04, charge: 2, stepIn: 0, recoil: 0,
 };
 const DASH_SETTINGS: DashSettings = { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 };
 const PRESS: Command = { type: 'attackNearest' };
@@ -250,6 +250,35 @@ describe('the basic attack', () => {
     expect(state.hero.y - HERO_Y).toBeGreaterThan(2);
     expect(state.hero.move?.name ?? null).not.toBe(DASH_MOVE);
     expect(swings(play(state, DT, [PRESS]))).toHaveLength(1);
+  });
+
+  it('steps U-7 forward into the blow by its step-in over the wind-up, the same every time', () => {
+    const settings = { ...SETTINGS, windUp: 0.24, stepIn: 0.15 };
+    const at = () => {
+      const { state } = ring([{ x: apart(0.3), y: 0 }], settings);
+      const halfway = play(state, 0.12, [PRESS]);
+      const mid = state.hero.x;
+      const landed = play(state, 0.12 + 2 * DT);
+      return { mid, x: state.hero.x, y: state.hero.y, landed: halfway.concat(landed) };
+    };
+    const first = at();
+    expect(first.mid - HERO_X).toBeGreaterThan(0.03);
+    expect(first.mid - HERO_X).toBeLessThan(0.12);
+    expect(first.x - HERO_X).toBeCloseTo(0.15, 9);
+    expect(first.y).toBeCloseTo(HERO_Y, 9);
+    expect(ofType(first.landed, 'Signal').map((s) => s.name)).toContain(SWING_SIGNALS.landed);
+    const again = at();
+    expect([again.mid, again.x]).toEqual([first.mid, first.x]);
+  });
+
+  it('throws U-7 back by its recoil after a blow that lands, and not after a miss', () => {
+    const settings = { ...SETTINGS, windUp: 0.24, stepIn: 0.15, recoil: 0.15 };
+    const { state } = ring([{ x: apart(0.3), y: 0 }], settings);
+    play(state, 0.24 + settings.rooted + 2 * DT, [PRESS]);
+    expect(state.hero.x).toBeCloseTo(HERO_X, 9);
+    const missed = ring([], settings).state;
+    play(missed, 0.24 + settings.rooted + 2 * DT, [PRESS]);
+    expect(missed.hero.x - HERO_X).toBeCloseTo(0.15, 9);
   });
 
   it('faces the way U-7 walks at once', () => {
