@@ -23,6 +23,22 @@ export function unrecalledSounds(s: Synth) {
       s.noise(0.04, 0.16, 3800, 5);
       s.tone(420, 0.14, 'square', 0.03, 1.8, 0.04);
     },
+    /** U-7's fist swung at nothing: a short rush of air. */
+    whoosh: () => {
+      s.noise(0.14, 0.07, 700, 0.9);
+      s.noise(0.08, 0.04, 1800, 1.4, 0.03);
+    },
+    /**
+     * U-7's fist landing on a machine: a heavy, low thump falling away under a sharp crack, and a fizz of the energy it
+     * lets out.
+     */
+    punch: () => {
+      s.tone(130, 0.2, 'sine', 0.32, 0.32);
+      s.tone(70, 0.24, 'triangle', 0.16, 0.6);
+      s.noise(0.05, 0.3, 2400, 0.8);
+      s.tone(1800, 0.03, 'square', 0.03, 0.4);
+      s.noise(0.12, 0.08, 6500, 2, 0.02);
+    },
     /** The wrench, or a bolt, on a machine's casing. */
     clank: () => {
       s.tone(880, 0.08, 'square', 0.035, 0.7);

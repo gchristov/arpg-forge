@@ -10,6 +10,7 @@ import { WEAPON_NAMES } from '../content/hero';
 import { Ground, Prop } from '../content/tiles';
 import { coreGlow } from '../extensions/core-glow';
 import { glassShine } from '../extensions/glass-shine';
+import type { PunchImpactLook } from '../extensions/punch-impact';
 
 /**
  * Unrecalled's look, for now its base: every model drawn as its kit made it, under plain light. The game's own look
@@ -22,6 +23,8 @@ const colour = new THREE.Color();
 export const CORE_COLOUR = 0x3ac8ff;
 /** The sparks a broken machine throws off its core. */
 export const BROKEN_SPARK_COLOUR = 0xffa040;
+/** How hard U-7's fists land, in U-7's core colour; tuned live with `?debug`'s panel. */
+export const PUNCH_IMPACT: PunchImpactLook = { burstSize: 1.6, burstBrightness: 1.5, sparks: 14, arcs: 3, screenKick: 0.1, jolt: 1 };
 
 /**
  * Plain, even light, like a model viewer's, on every level. The only light of the game's own is U-7's core, carried

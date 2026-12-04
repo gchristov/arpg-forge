@@ -20,6 +20,7 @@ import { drawBeacons } from './alarm-beacons';
 import { slotsOf, SLOTS } from '../extensions/slots';
 import { doorSigns } from './door-signs';
 import { Recoils } from './recoils';
+import { Tilts } from './tilts';
 
 const HIT_FLASH_SECONDS = 0.12;
 const HERO_FLASH_SECONDS = 0.15;
@@ -90,8 +91,10 @@ export class WorldView {
   private readonly guideColours: { arrow: string; name: string } | null;
   /** The parts the hero wears this frame, by id, kept to save making a list each frame. */
   private readonly heroWears: string[] = [];
-  /** Actors jolted back by their own weapon, such as U-7 firing. */
+  /** Actors jolted, such as U-7 by its own weapon firing, or a machine by a blow. */
   private readonly kicks = new Recoils(KICK_SECONDS);
+  /** Actors rocked by a blow. */
+  private readonly tilts = new Tilts();
 
   constructor(
     private readonly state: GameState,
@@ -210,6 +213,7 @@ export class WorldView {
       else this.flashes.set(id, left - frameSeconds);
     }
     this.kicks.advance(frameSeconds);
+    this.tilts.advance(frameSeconds);
     const ls = currentLevel(state);
     this.stepSeconds = stepSeconds;
     this.drawActor(state.hero, alpha);
@@ -335,9 +339,17 @@ export class WorldView {
     return this.goal.at;
   }
 
-  /** Jolts the actor `id` `tiles` along (dx, dy) for the look, springing back at once, such as U-7 as it fires. */
+  /**
+   * Jolts the actor `id` `tiles` along (dx, dy) for the look, springing back at once, such as U-7 as it fires or a
+   * machine struck.
+   */
   kick(id: number, dx: number, dy: number, tiles: number): void {
     this.kicks.throw(id, dx, dy, tiles);
+  }
+
+  /** Leans the actor `id` forward by `radians` (back, below 0) for `seconds`, such as a machine rocked by a blow. */
+  tilt(id: number, radians: number, seconds: number): void {
+    this.tilts.tilt(id, radians, seconds);
   }
 
   private drawActor(actor: Actor & { dead?: boolean }, alpha: number, fade = 1): void {
@@ -353,10 +365,12 @@ export class WorldView {
     const hero = actor === this.state.hero;
     const channelling = hero && this.state.hero.engagedId !== null;
     const holding = hero ? this.state.hero.weapon : null;
+    const pose = actorPose(look, holding, actor.moving, Boolean(actor.dead), speed, channelling);
     this.renderer.setActor(
       String(actor.id), actor.kind, x, y, actor.facingX, actor.facingY,
       {
-        ...actorPose(look, holding, actor.moving, Boolean(actor.dead), speed, channelling),
+        ...pose,
+        lean: (pose.lean ?? 0) + this.tilts.of(actor.id),
         flash: (this.flashes.get(actor.id) ?? 0) > 0 ? HIT_GLOW : 0, fade, holding,
         ...(hero ? { wearing: this.partsWorn() } : {}),
       },

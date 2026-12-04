@@ -38,8 +38,12 @@ export interface BasicAttackSettings {
 /** The basic attack's name, as the bare-handed attack in U-7's rules calls it. */
 export const BASIC_ATTACK = 'basicAttack';
 
-/** The signals sent as U-7 swings, and as a blow lands on at least one machine, for the look, the hit-stop and sound. */
-export const SWING_SIGNALS = { swung: 'swung', landed: 'swingLanded' } as const;
+/**
+ * The signals sent as U-7 swings, as its blow lands on each machine it hits, and as a blow hits nothing, for the look,
+ * the hit-stop and sound. A landed blow's signal is at the point it struck, on the machine's edge facing U-7, with the
+ * way the blow went (`dirX`, `dirY`, a unit vector) and the machine's id.
+ */
+export const SWING_SIGNALS = { swung: 'swung', landed: 'swingLanded', missed: 'swingMissed' } as const;
 
 /** A swing under way: how long since the press, where it aims, and whether its blow has struck. */
 export interface Swing {
@@ -203,9 +207,18 @@ function strike(state: GameState, settings: BasicAttackSettings, swing: Swing, e
     const amount = Math.max(1, Math.round(roll * settings.power * (crit ? melee.critMultiplier : 1)));
     const d = dist(hero.x, hero.y, e.x, e.y) || 1;
     hero.resource = Math.min(hero.maxResource, hero.resource + settings.charge);
+    events.push(blowLanded(hero, swing, e));
     damageEnemy(state, e, amount, crit, (e.x - hero.x) / d, (e.y - hero.y) / d, settings.knockback, events);
   }
-  if (landed) events.push({ type: 'Signal', name: SWING_SIGNALS.landed, x: hero.x, y: hero.y });
+  if (!landed) events.push({ type: 'Signal', name: SWING_SIGNALS.missed, x: hero.x, y: hero.y });
+}
+
+/** A blow landing on `e`: where on its edge it struck and the way it went, from U-7 to it, or the swing's aim on top of it. */
+function blowLanded(hero: Hero, swing: Swing, e: Enemy): SimEvent {
+  const d = dist(hero.x, hero.y, e.x, e.y);
+  const dirX = d > 0 ? (e.x - hero.x) / d : swing.aimX;
+  const dirY = d > 0 ? (e.y - hero.y) / d : swing.aimY;
+  return { type: 'Signal', name: SWING_SIGNALS.landed, x: e.x - dirX * e.r, y: e.y - dirY * e.r, enemyId: e.id, dirX, dirY };
 }
 
 /** How far apart two bodies' edges are. */

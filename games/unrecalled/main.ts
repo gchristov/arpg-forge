@@ -10,7 +10,7 @@ import { ConversationView } from './story/runner/conversation-view';
 import { StoryRunner } from './story/runner/story-runner';
 import { DialogBox } from './ui/dialog-box';
 import { PRINTING, SPEAKING } from './ui/typewriter';
-import { BROKEN_SPARK_COLOUR, CORE_COLOUR, heroGlow, MODEL_URLS, SCAN_COLOUR, SCANNER_EYES, unrecalledLook } from './art/look';
+import { BROKEN_SPARK_COLOUR, CORE_COLOUR, heroGlow, MODEL_URLS, PUNCH_IMPACT, SCAN_COLOUR, SCANNER_EYES, unrecalledLook } from './art/look';
 import { chainsawEngine } from './audio/chainsaw';
 import { unrecalledSounds } from './audio/sounds';
 import { ENDING, levelUp, MACHINE_SCANS, scrapDropped, waveArrived } from './story/lines';
@@ -87,7 +87,7 @@ const weapon = params.get('weapon') ?? undefined;
 if (state.levelId === ARENA) readyForPractice(state, weapon);
 if (state.levelId === LAB) readyForLab(state, weapon);
 // With `?debug`, a panel of sliders tunes how fighting feels while it's played.
-if (params.has('debug')) new TuningPanel(document.body, 'Tuning', feelTunables(state));
+if (params.has('debug')) new TuningPanel(document.body, 'Tuning', feelTunables(state, PUNCH_IMPACT));
 /** How Link is started, for trying each: by its button, by tapping a broken machine or a wreck, or either (the default). */
 const linkBy = params.get('link') === 'button' || params.get('link') === 'tap' ? params.get('link') : 'both';
 hud.linkButtonShown = linkBy !== 'tap';
@@ -138,7 +138,7 @@ const scans = (enemyId: number | undefined): boolean => enemyId !== undefined &&
 const machineScans = new MachineScans(game, unrecalledLook, SCANNER_EYES, SCAN_COLOUR);
 const cutSpray = new CutSpray(game, unrecalledLook);
 const blastEffects = new BlastEffects(game, CORE_COLOUR);
-const swingEffects = new SwingEffects(game, CORE_COLOUR);
+const swingEffects = new SwingEffects(game, CORE_COLOUR, PUNCH_IMPACT);
 const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR);
 
 /** Shows conversations and readings in the dialogue box, with a portrait for people and every page kept in the log. */
@@ -265,6 +265,9 @@ $('end').addEventListener('pointerdown', (e) => {
 
 /** Unrecalled's sounds for the rules' events. */
 function playSounds(events: SimEvent[]): void {
+  // A blow of U-7's fists has its own sound, once however many machines it lands on, in place of their clanks.
+  const punched = events.some((e) => e.type === 'Signal' && e.name === SWING_SIGNALS.landed);
+  if (punched) sfx.punch();
   for (const e of events) {
     switch (e.type) {
       case 'Swung':
@@ -273,7 +276,7 @@ function playSounds(events: SimEvent[]): void {
         else sfx.rip();
         break;
       case 'EnemyDamaged':
-        sfx.clank();
+        if (!punched) sfx.clank();
         break;
       case 'HeroHurt':
         sfx.hurt();
@@ -316,6 +319,7 @@ function playSounds(events: SimEvent[]): void {
         if (e.name === SLOT_SIGNALS.worn) sfx.swap();
         if (e.name === DASH_SIGNAL) sfx.zap();
         if (e.name === BLASTER_FIRED) sfx.blast();
+        if (e.name === SWING_SIGNALS.missed) sfx.whoosh();
         if (e.name === 'recognised' && scans(e.enemyId)) sfx.scan();
         break;
       case 'EnemyAlerted':

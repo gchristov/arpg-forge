@@ -68,6 +68,27 @@ describe('the basic attack', () => {
     expect(machine!.x - x).toBeLessThan(0.3);
   });
 
+  it('reports each blow at the point it struck, on the machine facing U-7, with the way it went', () => {
+    const { state, dummies: [ahead, below] } = ring([{ x: apart(0.4), y: 0 }, { x: 0.3, y: apart(0.4) }], { ...SETTINGS, arc: 360 });
+    // Where they stood as the blow struck, before it knocked them back.
+    const stood = [ahead!, below!].map((m) => ({ x: m.x, y: m.y, r: m.r }));
+    const landed = ofType(play(state, DT, [PRESS]), 'Signal').filter((s) => s.name === SWING_SIGNALS.landed);
+    expect(landed.map((s) => s.enemyId)).toEqual([ahead!.id, below!.id]);
+    for (const [blow, machine] of [[landed[0]!, stood[0]!], [landed[1]!, stood[1]!]] as const) {
+      const d = Math.hypot(machine.x - HERO_X, machine.y - HERO_Y);
+      expect(blow.dirX).toBeCloseTo((machine.x - HERO_X) / d, 9);
+      expect(blow.dirY).toBeCloseTo((machine.y - HERO_Y) / d, 9);
+      expect(Math.hypot(blow.x - machine.x, blow.y - machine.y)).toBeCloseTo(machine.r, 9);
+      expect(Math.hypot(blow.x - HERO_X, blow.y - HERO_Y)).toBeCloseTo(d - machine.r, 9);
+    }
+  });
+
+  it('reports a swing that hits nothing as a miss, and one that lands as no miss', () => {
+    const names = (offsets: Vec2[]) => ofType(play(ring(offsets).state, DT, [PRESS]), 'Signal').map((s) => s.name);
+    expect(names([])).toEqual([SWING_SIGNALS.swung, SWING_SIGNALS.missed]);
+    expect(names([{ x: apart(0.4), y: 0 }])).toEqual([SWING_SIGNALS.swung, SWING_SIGNALS.landed]);
+  });
+
   it('strikes after its startup when it has one', () => {
     const { state, dummies: [machine] } = ring([{ x: apart(0.5), y: 0 }], { ...SETTINGS, startup: 0.05 });
     expect(damage(play(state, 0.03, [PRESS]), machine!)).toEqual([]);

@@ -261,8 +261,11 @@ export type SimEvent =
   | { type: 'EnemyDamaged'; enemyId: number; amount: number; crit: boolean; x: number; y: number }
   | { type: 'EnemyKilled'; enemyId: number; kind: string; x: number; y: number; boss: boolean }
   | { type: 'EnemyAlerted'; enemyId: number; boss: boolean }
-  /** Something a game's extensions report, by name, for its story, sounds and labels, such as an alarm sounding. */
-  | { type: 'Signal'; name: string; x: number; y: number; enemyId?: number }
+  /**
+   * Something a game's extensions report, by name, for its story, sounds and labels, such as an alarm sounding; the way
+   * it went (`dirX`, `dirY`, a unit vector) if it has one, such as a blow.
+   */
+  | { type: 'Signal'; name: string; x: number; y: number; enemyId?: number; dirX?: number; dirY?: number }
   /** The last enemy on the level fell. */
   /** The hero stepped onto a door the story hasn't opened yet. */
   /** The hero walked into a doorway the story keeps locked; told once each time. */
