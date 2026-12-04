@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tunable, tuningJson, type Tunable } from './tuning-panel';
+import { groupRuns, inGroup, tunable, tuningJson, type Tunable } from './tuning-panel';
 
 describe('tuning', () => {
   it('reads and changes the number a tunable is bound to, in place', () => {
@@ -22,5 +22,17 @@ describe('tuning', () => {
     ];
     tunables[2]!.set(12);
     expect(JSON.parse(tuningJson(tunables))).toEqual({ 'walk speed': 3, reach: 1.2, damage: 12 });
+  });
+
+  it('shows tunables in runs of their group, in order', () => {
+    const settings = { a: 1, b: 2, c: 3 };
+    const range = { min: 0, max: 5, step: 1 };
+    const runs = groupRuns([
+      tunable('a', settings, 'a', range),
+      ...inGroup('Impact', [tunable('b', settings, 'b', range), tunable('c', settings, 'c', range)]),
+    ]);
+    expect(runs.map((r) => [r.group, r.tunables.map((t) => t.label)])).toEqual([[undefined, ['a']], ['Impact', ['b', 'c']]]);
+    runs[1]!.tunables[0]!.set(4);
+    expect(settings.b).toBe(4);
   });
 });

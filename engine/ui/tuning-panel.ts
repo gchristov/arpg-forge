@@ -1,6 +1,10 @@
-/** A number that can be tuned live: its label, the slider's range and step, and how to read and change it. */
+/**
+ * A number that can be tuned live: its label, the slider's range and step, how to read and change it, and the group
+ * the panel shows it under, if any.
+ */
 export interface Tunable {
   label: string;
+  group?: string;
   min: number;
   max: number;
   step: number;
@@ -18,6 +22,22 @@ export function tunable<K extends string>(
   return { label, ...range, get: () => object[key], set: (value) => (object[key] = value) };
 }
 
+/** The same tunables, each shown under `group`. */
+export function inGroup(group: string, tunables: readonly Tunable[]): Tunable[] {
+  return tunables.map((t) => ({ ...t, group }));
+}
+
+/** Tunables in runs of the same group, in order, as the panel shows them under each group's heading. */
+export function groupRuns(tunables: readonly Tunable[]): Array<{ group: string | undefined; tunables: Tunable[] }> {
+  const runs: Array<{ group: string | undefined; tunables: Tunable[] }> = [];
+  for (const t of tunables) {
+    const last = runs[runs.length - 1];
+    if (last && last.group === t.group) last.tunables.push(t);
+    else runs.push({ group: t.group, tunables: [t] });
+  }
+  return runs;
+}
+
 /** Every tunable's value now, by its label, as JSON. */
 export function tuningJson(tunables: readonly Tunable[]): string {
   return JSON.stringify(Object.fromEntries(tunables.map((t) => [t.label, t.get()])), null, 2);
@@ -27,8 +47,8 @@ export function tuningJson(tunables: readonly Tunable[]): string {
 const decimalsOf = (step: number): number => Math.max(0, Math.ceil(-Math.log10(step)));
 
 /**
- * A debug panel of sliders that change numbers while the game runs, one per tunable, each showing its value; changes
- * apply at once. It opens and closes from a small button, starting closed, and its Copy button copies every value as
+ * A debug panel of sliders that change numbers while the game runs, one per tunable, each showing its value, under
+ * its group's heading; changes apply at once. It opens and closes from a small button, starting closed, and its Copy button copies every value as
  * JSON (`tuningJson`). Keys pressed while it has focus stay in it rather than reaching the game.
  */
 export class TuningPanel {
@@ -45,7 +65,10 @@ export class TuningPanel {
     const toggle = button(title);
     toggle.style.cssText += 'display:block;width:100%;text-align:left;padding:6px 8px';
     toggle.addEventListener('click', () => (body.style.display = body.style.display === 'none' ? 'block' : 'none'));
-    for (const t of tunables) body.appendChild(slider(t));
+    for (const run of groupRuns(tunables)) {
+      if (run.group !== undefined) body.appendChild(heading(run.group));
+      for (const t of run.tunables) body.appendChild(slider(t));
+    }
     const copy = button('Copy');
     copy.addEventListener('click', () => void navigator.clipboard?.writeText(tuningJson(this.tunables)));
     body.appendChild(copy);
@@ -59,6 +82,13 @@ function button(text: string): HTMLButtonElement {
   b.textContent = text;
   b.style.cssText = 'font:inherit;color:inherit;background:rgba(255,255,255,.1);border:0;border-radius:3px;padding:2px 8px;cursor:pointer';
   return b;
+}
+
+function heading(text: string): HTMLElement {
+  const h = document.createElement('div');
+  h.textContent = text;
+  h.style.cssText = 'margin:10px 0 2px;font-weight:bold;color:#fff;border-bottom:1px solid rgba(255,255,255,.2)';
+  return h;
 }
 
 function slider(t: Tunable): HTMLElement {

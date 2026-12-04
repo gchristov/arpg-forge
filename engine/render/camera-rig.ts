@@ -14,6 +14,8 @@ export class CameraRig {
   private readonly shakeOffset = { x: 0, y: 0 };
   private readonly shakeClock: ShakeClock;
   private readonly up = new THREE.Vector3();
+  /** A kick under way: how far along the ground what's shown is pushed, and its seconds left of `seconds`. */
+  private readonly kickBy = { x: 0, y: 0, left: 0, seconds: 0 };
 
   constructor(
     private readonly look: CameraLook,
@@ -35,6 +37,17 @@ export class CameraRig {
     this.shakeAmount = Math.max(this.shakeAmount, amount);
   }
 
+  /**
+   * Pushes what's shown `tiles` along (`dx`, `dy`) on the ground at once, easing back over `seconds`, such as with a
+   * blow; a new kick takes over from one under way.
+   */
+  kick(dx: number, dy: number, tiles: number, seconds: number): void {
+    const length = Math.hypot(dx, dy) || 1;
+    this.kickBy.x = (dx / length) * tiles;
+    this.kickBy.y = (dy / length) * tiles;
+    this.kickBy.left = this.kickBy.seconds = seconds;
+  }
+
   /** Stands `camera` `distance` back from the target, with `pixelsPerUnit` screen pixels to a world unit, and shakes it. */
   place(camera: THREE.Camera, distance: number, pixelsPerUnit: number, frameSeconds: number): void {
     camera.position.copy(this.target).addScaledVector(this.viewDirection, distance);
@@ -42,6 +55,7 @@ export class CameraRig {
     camera.updateMatrixWorld();
     this.up.setFromMatrixColumn(camera.matrixWorld, 1);
     camera.position.addScaledVector(this.up, this.look.screenOffset / pixelsPerUnit);
+    this.placeKick(camera, frameSeconds);
     camera.updateMatrixWorld();
     if (this.shakeAmount <= 0) {
       this.shakeClock.reset();
@@ -56,5 +70,15 @@ export class CameraRig {
     camera.position.y += this.shakeOffset.y * reach;
     camera.updateMatrixWorld();
     this.shakeAmount = Math.max(0, this.shakeAmount - frameSeconds * this.look.shake.decay);
+  }
+
+  /** Moves the camera against the kick, so what's shown moves with it, easing back as it runs out. */
+  private placeKick(camera: THREE.Camera, frameSeconds: number): void {
+    const kick = this.kickBy;
+    if (kick.left <= 0) return;
+    const share = (kick.left / kick.seconds) ** 2;
+    camera.position.x -= kick.x * share;
+    camera.position.z -= kick.y * share;
+    kick.left -= frameSeconds;
   }
 }

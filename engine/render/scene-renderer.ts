@@ -360,6 +360,11 @@ export class SceneRenderer {
     this.rig.shake(amount);
   }
 
+  /** Pushes the view `tiles` along (`dx`, `dy`) on the ground at once, easing back over `seconds` (`CameraRig.kick`). */
+  kick(dx: number, dy: number, tiles: number, seconds: number): void {
+    this.rig.kick(dx, dy, tiles, seconds);
+  }
+
   /**
    * What's under a screen position: a structure (by its index in the level), with the point on the ground it hides
    * there, or else a point on the ground.
