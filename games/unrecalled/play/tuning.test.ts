@@ -30,8 +30,8 @@ describe('the tuning panel', () => {
     const tunables = feelTunables(state, impact, { ...PUNCH_CHARGE });
     const group = groupRuns(tunables).find((run) => run.group === 'Impact')!;
     expect(group.tunables.map((t) => t.label)).toEqual([
-      'fist glow', 'burst size', 'burst brightness', 'spark count', 'arc count', 'hit-stop seconds', 'screen kick',
-      'machine knock-back', 'machine jolt', 'machine flash',
+      'dome size', 'dome brightness', 'strike bolts', 'arc count', 'spark count', 'dust', 'hit-stop seconds', 'screen kick',
+      'screen shake', 'step-in', 'U-7 recoil', 'machine knock-back', 'machine jolt', 'machine flash',
     ]);
     for (const t of group.tunables) {
       expect(t.min).toBe(0);
@@ -40,13 +40,19 @@ describe('the tuning panel', () => {
     }
     const set = (label: string, value: number) => tunables.find((t) => t.label === label)!.set(value);
     const settings = state.rules.hero.melee.attack![BASIC_ATTACK] as BasicAttackSettings;
-    const hitStop = settings.hitStop;
+    const before = { ...settings };
     set('spark count', 0);
+    set('strike bolts', 7);
+    set('dome size', 2);
+    set('dust', 0);
+    set('screen shake', 0.6);
     set('machine jolt', 2.5);
-    set('machine flash', 5);
     set('hit-stop seconds', 0.1);
-    expect([impact.sparks, impact.jolt, impact.machineFlash, settings.hitStop]).toEqual([0, 2.5, 5, 0.1]);
-    settings.hitStop = hitStop;
+    set('step-in', 0.3);
+    set('U-7 recoil', 0.2);
+    expect([impact.sparks, impact.strikes, impact.domeSize, impact.dust, impact.screenShake, impact.jolt]).toEqual([0, 7, 2, 0, 0.6, 2.5]);
+    expect([settings.hitStop, settings.stepIn, settings.recoil]).toEqual([0.1, 0.3, 0.2]);
+    Object.assign(settings, before);
   });
 
   it('lists how the fist crackles under Charge, each slider from 0, changing the look in place', () => {
@@ -55,7 +61,7 @@ describe('the tuning panel', () => {
     const tunables = feelTunables(state, { ...PUNCH_IMPACT }, charge);
     const group = groupRuns(tunables).find((run) => run.group === 'Charge')!;
     expect(group.tunables.map((t) => t.label)).toEqual([
-      'charge arcs', 'charge arc length', 'charge flicker', 'charge sparks', 'discharge bolt',
+      'fist glow', 'charge arcs', 'charge arc length', 'charge flicker', 'charge sparks', 'discharge bolt',
     ]);
     for (const t of group.tunables) expect([t.label, t.min]).toEqual([t.label, 0]);
     expect(group.tunables.find((t) => t.label === 'charge flicker')!.max).toBe(1);

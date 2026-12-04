@@ -10,7 +10,7 @@ import { ConversationView } from './story/runner/conversation-view';
 import { StoryRunner } from './story/runner/story-runner';
 import { DialogBox } from './ui/dialog-box';
 import { PRINTING, SPEAKING } from './ui/typewriter';
-import { BROKEN_SPARK_COLOUR, CHARGE_COLOUR, CORE_COLOUR, heroGlow, MODEL_URLS, PUNCH_CHARGE, PUNCH_CLIP_IMPACT, PUNCH_IMPACT, SCAN_COLOUR, SCANNER_EYES, unrecalledLook } from './art/look';
+import { BROKEN_SPARK_COLOUR, CHARGE_COLOUR, CORE_COLOUR, heroGlow, MODEL_URLS, PUNCH_CHARGE, PUNCH_CLIP_IMPACT, PUNCH_DUST_COLOUR, PUNCH_IMPACT, SCAN_COLOUR, SCANNER_EYES, unrecalledLook } from './art/look';
 import { chainsawEngine } from './audio/chainsaw';
 import { unrecalledSounds } from './audio/sounds';
 import { ENDING, levelUp, MACHINE_SCANS, scrapDropped, waveArrived } from './story/lines';
@@ -147,7 +147,7 @@ const swingEffects = new SwingEffects(game, CORE_COLOUR, PUNCH_IMPACT, PUNCH_CLI
     stopWindUp();
     sfx.fizzle();
   },
-});
+}, PUNCH_DUST_COLOUR);
 const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR);
 
 /** Shows conversations and readings in the dialogue box, with a portrait for people and every page kept in the log. */

@@ -6,7 +6,7 @@ import type { Point } from './forked-lightning';
 import { chargeArcLength, chargeArcs, chargeFlicker, flickerBounds, PunchCharge, type PunchChargeLook } from './punch-charge';
 
 const HERO = 1;
-const LOOK: PunchChargeLook = { arcs: 6, arcLength: 0.35, flicker: 0.6, windUpSparks: 8, discharge: 1 };
+const LOOK: PunchChargeLook = { fistGlow: 1, arcs: 6, arcLength: 0.35, flicker: 0.6, windUpSparks: 8, discharge: 1 };
 const FIST: Point = { x: 2, y: 3, h: 0.7 };
 const ELBOW: Point = { x: 1.8, y: 3, h: 0.8 };
 const swung: SimEvent = { type: 'Signal', name: SWING_SIGNALS.swung, x: 2, y: 3, actorId: HERO, seconds: 0.2 };

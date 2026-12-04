@@ -11,6 +11,7 @@ import { inBounds, tileIndex } from '../../../engine/world/tile-map';
 import type { ScreenFade } from '../../../engine/ui/fade';
 import type { Project, WorldLabels } from '../../../engine/ui/world-labels';
 import { GoalGuide } from '../../../engine/world/goal-guide';
+import { BranchingLightning } from '../effects/branching-lightning';
 import { EnergyDomes } from '../effects/energy-domes';
 import { Flames, flameSpots } from '../effects/flames';
 import { GoalArrow } from '../effects/goal-arrow';
@@ -29,9 +30,8 @@ const HIT_GLOW = 0.8;
 /** Lightning: where a burst's arcs start and where they reach an enemy, in tiles above the ground. */
 const BURST_HEIGHT = 0.6;
 const BODY_HEIGHT = 0.5;
-/** How many main bolts a burst grows, at least and at most, and how many levels of branches they sprout. */
+/** How many main bolts a burst grows, at least and at most. */
 const BURST_BOLTS = [3, 5] as const;
-const BRANCH_DEPTH = 2;
 /** How long a burst's dome of energy lasts. */
 const DOME_SECONDS = 0.6;
 /** Sparks spitting out along the ground from a burst's dome. */
@@ -70,6 +70,8 @@ const GOAL_NEAR = { doorway: 1.5, actor: 4 };
 export class WorldView {
   /** Lightning strokes, for anything of the game's that crackles. */
   readonly lightning: Lightning;
+  /** The EMP's branching lightning, made of `lightning`'s strokes. */
+  readonly branching: BranchingLightning;
   /** Domes of energy, for bursts. */
   readonly domes: EnergyDomes;
   /** The fires on the shown level's props. */
@@ -111,6 +113,7 @@ export class WorldView {
     const { guide, items } = look.play;
     this.guideColours = guide ? { arrow: cssColour(guide.arrow.colour), name: cssColour(guide.name) } : null;
     this.lightning = new Lightning(renderer);
+    this.branching = new BranchingLightning(this.lightning);
     this.domes = new EnergyDomes(renderer);
     this.items = new GroundItems(renderer, items);
     this.arrow = guide ? new GoalArrow(renderer, guide.arrow, renderer.elevation) : null;
@@ -431,8 +434,8 @@ export class WorldView {
       const around = Math.random() * Math.PI * 2;
       const up = 0.15 + Math.random() * 0.9;
       const dome = { x, y, h: BURST_HEIGHT, radius };
-      this.branch(dome, x, y, BURST_HEIGHT, Math.cos(around) * Math.cos(up), Math.sin(around) * Math.cos(up), Math.sin(up),
-        radius * (0.55 + Math.random() * 0.35), 1, 0, Math.random() * 0.12, colour);
+      this.branching.branch(dome, x, y, BURST_HEIGHT, Math.cos(around) * Math.cos(up), Math.sin(around) * Math.cos(up), Math.sin(up),
+        radius * (0.55 + Math.random() * 0.35), 1, Math.random() * 0.12, colour);
     }
     const sparks = DOME_SPARKS[0] + Math.floor(Math.random() * (DOME_SPARKS[1] - DOME_SPARKS[0] + 1));
     for (let k = 0; k < sparks; k++) {
@@ -442,44 +445,6 @@ export class WorldView {
       const h = 0.05 + Math.random() * 0.25;
       lightning.strike(x + Math.cos(around) * from, y + Math.sin(around) * from, h, x + Math.cos(around) * to, y + Math.sin(around) * to, h * 0.5,
         colour, 0.08 + Math.random() * 0.08, Math.random() * DOME_SECONDS * 0.6, 0.5);
-    }
-  }
-
-  /**
-   * One stroke of branching lightning, heading along (dx, dy, dh) from a point, kept inside the burst's dome and above
-   * the ground. Strokes sprout thinner, shorter branches partway along, like real lightning.
-   */
-  private branch(
-    dome: { x: number; y: number; h: number; radius: number },
-    x: number, y: number, h: number, dx: number, dy: number, dh: number,
-    length: number, width: number, depth: number, delay: number, colour: number,
-  ): void {
-    let ex = x + dx * length;
-    let ey = y + dy * length;
-    let eh = Math.max(0.05, h + dh * length);
-    const reach = Math.hypot(ex - dome.x, ey - dome.y, eh - dome.h);
-    if (reach > dome.radius * 0.95) {
-      const pull = (dome.radius * 0.95) / reach;
-      ex = dome.x + (ex - dome.x) * pull;
-      ey = dome.y + (ey - dome.y) * pull;
-      eh = Math.max(0.05, dome.h + (eh - dome.h) * pull);
-    }
-    const life = 0.18 + Math.random() * 0.16;
-    this.lightning.strike(x, y, h, ex, ey, eh, colour, life, delay, width);
-    if (depth >= BRANCH_DEPTH) return;
-    const children = depth === 0 ? 1 + Math.floor(Math.random() * 2) : Math.random() < 0.5 ? 1 : 0;
-    for (let k = 0; k < children; k++) {
-      const t = 0.3 + Math.random() * 0.55;
-      // Off at an angle from the parent, then renormalised.
-      let cx = dx + (Math.random() - 0.5) * 1.6;
-      let cy = dy + (Math.random() - 0.5) * 1.6;
-      let ch = dh + (Math.random() - 0.3) * 0.8;
-      const n = Math.hypot(cx, cy, ch) || 1;
-      cx /= n;
-      cy /= n;
-      ch /= n;
-      this.branch(dome, x + (ex - x) * t, y + (ey - y) * t, h + (eh - h) * t, cx, cy, ch,
-        length * (0.4 + Math.random() * 0.25), width * 0.6, depth + 1, delay + t * 0.04, colour);
     }
   }
 

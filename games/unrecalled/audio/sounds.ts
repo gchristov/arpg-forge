@@ -1,5 +1,8 @@
 import type { Synth } from '../../../engine/audio/synth';
 
+/** A heavy steel plate's ring: each partial's pitch, how long it rings and how loud it starts. */
+const CLANG = [[176, 0.5, 0.075], [418, 0.4, 0.05], [731, 0.3, 0.035], [1129, 0.2, 0.022]] as const;
+
 /** Unrecalled's sound recipes: metal, servos, sparks and sirens, all made by the synth rather than recorded. */
 export function unrecalledSounds(s: Synth) {
   return {
@@ -110,17 +113,18 @@ export function unrecalledSounds(s: Synth) {
       s.tone(140, 0.14, 'sawtooth', 0.04, 0.6);
     },
     /**
-     * U-7's fist landing on a machine: a deep boom under a heavy, low thump falling away under a sharp crack, and a
-     * fizz of the energy it lets out.
+     * U-7's fist landing on a machine: a deep boom with a sub-bass drop under a heavy, low thump, a sharp crack, a heavy
+     * steel clang ringing out over it (a struck plate's partials, out of tune with each other as metal's are), and a fizz
+     * of the energy it lets out.
      */
     punch: () => {
-      s.tone(52, 0.45, 'sine', 0.4, 0.55);
-      s.noise(0.3, 0.3, 120, 0.7);
-      s.tone(130, 0.2, 'sine', 0.32, 0.32);
-      s.tone(70, 0.24, 'triangle', 0.16, 0.6);
-      s.noise(0.05, 0.3, 2400, 0.8);
-      s.tone(1800, 0.03, 'square', 0.03, 0.4);
-      s.noise(0.12, 0.08, 6500, 2, 0.02);
+      s.tone(40, 0.6, 'sine', 0.45, 0.6);
+      s.tone(80, 0.32, 'sine', 0.36, 0.45);
+      s.noise(0.38, 0.34, 85, 0.7);
+      s.tone(58, 0.3, 'triangle', 0.2, 0.6);
+      s.noise(0.05, 0.26, 1900, 0.8);
+      for (const [frequency, seconds, volume] of CLANG) s.tone(frequency, seconds, 'triangle', volume, 0.985, 0.004);
+      s.noise(0.1, 0.07, 6500, 2, 0.02);
     },
     /** The wrench, or a bolt, on a machine's casing. */
     clank: () => {

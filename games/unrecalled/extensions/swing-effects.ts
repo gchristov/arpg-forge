@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import { createRng, next } from '../../../engine/core/rng';
 import type { Game } from '../../../engine/game/game';
+import type { BranchingLightning } from '../effects/branching-lightning';
+import { DustRings } from '../effects/dust-rings';
 import { FistGlow, type ArmPoint } from '../effects/fist-glow';
-import { ImpactBursts } from '../effects/impact-bursts';
 import { Sparks } from '../effects/sparks';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
 import { currentLevel, type SimEvent } from '../rules/state';
 import { basicAttackSettings, SWING_SIGNALS, swingUnderWay } from './basic-attack';
 import { DASH_MOVE } from './dash';
 import { ForkedLightning } from './forked-lightning';
+import { HAND_CURRENT } from './link-effects';
 import { PunchCharge, type ChargeDrawing, type PunchChargeLook } from './punch-charge';
 import { PunchImpact, type ImpactDrawing, type PunchImpactLook } from './punch-impact';
 import { PunchWindUp } from './punch-wind-up';
@@ -23,14 +25,22 @@ const ELBOW = 'lowerarm_l';
 /**
  * The fist's glow over a wind-up, from its start to the blow: how big it is across, in tiles, how bright, how far its
  * light reaches and how strong that is, each at a fist glow of 1; and from what share of the way it turns white-hot.
+ * At full charge it matches Link's hand marking a machine.
  */
-const FIST_GLOW = { size: [0.08, 0.28], brightness: [0.6, 3.2], reach: [0.5, 1.8], light: [0.4, 3], whiteFrom: 0.45 } as const;
+const FIST_GLOW = { size: [0.2, 0.7], brightness: [0.5, 1.2], reach: [0.5, 1.8], light: [0.4, 3], whiteFrom: 0.45 } as const;
 /** The fist's glow is tinted this share of the way from U-7's core colour to the charge's blue-white. */
 const CHARGE_TINT = 0.3;
 /** The discharge bolt is this thick at a brightness of 1. */
 const DISCHARGE_WIDTH = 1.4;
 /** Seeds the look's own random numbers for the charge, apart from the rules'. */
 const CHARGE_SEED = 528;
+/** The light a blow's dome throws on the floor and round it: how far it reaches against the dome's size, and how strong it is. */
+const DOME_LIGHT = { reach: 1.8, intensity: 1.6 };
+/**
+ * A strike of a blow comes down from this far out from the machine's edge, in tiles, and this high, onto its body
+ * within this share of its radius of its middle.
+ */
+const STRIKE_FROM = { out: [0.3, 0.8], up: [1.5, 2.1], onto: 0.5 } as const;
 
 /** How U-7's fist crackles with charge: its look, its colour and what to do as a charge fizzles out, such as a sound. */
 export interface ChargeStyle {
@@ -40,10 +50,11 @@ export interface ChargeStyle {
 }
 
 /**
- * Draws U-7's basic attack (`basic-attack.ts`) and dash (`dash.ts`): each swing winds up U-7's fist, glowing brighter
- * and hotter (`punch-wind-up.ts`) with a flicker and crackling with electric charge (`punch-charge.ts`), and plays its `attack` clip so the fist is out furthest (`clipImpact` of the way
- * through) as the blow lands, the rest of it over what's left of the time between swings; each blow lands with its
- * impact (`punch-impact.ts`); and the dash leaves a fading streak of light behind U-7.
+ * Draws U-7's basic attack (`basic-attack.ts`) and dash (`dash.ts`): each swing charges U-7's fist the way Link's hand
+ * glows, brighter and hotter (`punch-wind-up.ts`) with a flicker, Link's current crawling over it and crackling with
+ * electric charge (`punch-charge.ts`), and plays its `attack` clip so the fist is out furthest (`clipImpact` of the
+ * way through) as the blow lands, the rest of it over what's left of the time between swings; each blow lands with its
+ * impact, a small EMP (`punch-impact.ts`); and the dash leaves a fading streak of light behind U-7.
  */
 export class SwingEffects {
   private readonly streak = Array.from({ length: STREAK_GLOWS }, () => ({ x: 0, y: 0, age: Infinity }));
@@ -55,36 +66,53 @@ export class SwingEffects {
   private readonly glowColour: number;
   private readonly fist: ArmPoint = { x: 0, y: 0, h: 0 };
   private readonly elbow: ArmPoint = { x: 0, y: 0, h: 0 };
+  private readonly lightning: ForkedLightning;
+  private untilCurrent = 0;
+  /** The last blow's dome's light: where, how big, how bright, and how long it has left of `seconds`. */
+  private readonly domeLight = { x: 0, y: 0, reach: 0, intensity: 0, left: 0, seconds: 1 };
 
   constructor(
     private readonly game: Game<UnrecalledPlay>,
     private readonly colour: number,
-    private readonly look: PunchImpactLook,
+    look: PunchImpactLook,
     private readonly clipImpact: number,
-    style: ChargeStyle,
+    private readonly style: ChargeStyle,
+    dustColour: number,
   ) {
     const { renderer } = game;
-    const bursts = new ImpactBursts(renderer);
+    const dust = new DustRings(renderer);
     const sparks = new Sparks(renderer);
     this.fistGlow = new FistGlow(renderer);
     this.windUp = new PunchWindUp(game.state.hero.id);
     renderer.animate({
       update: (_, frameSeconds) => {
-        bursts.update(frameSeconds);
+        dust.update(frameSeconds);
         sparks.update(frameSeconds);
       },
       setAllVisible: (visible) => {
-        bursts.setAllVisible(visible);
+        dust.setAllVisible(visible);
         if (!visible) this.fistGlow.hide();
       },
     });
     const { view } = game.play;
     const lightning = new ForkedLightning(view.lightning.strike.bind(view.lightning));
+    this.lightning = lightning;
     const drawing: ImpactDrawing = {
-      burst: (x, y, h, size, brightness, seconds) => bursts.show(x, y, h, size, brightness, colour, seconds),
+      dome: (x, y, size, brightness, seconds) => {
+        view.domes.show(x, y, size / 2, colour, seconds, brightness);
+        const light = this.domeLight;
+        light.x = x;
+        light.y = y;
+        light.reach = size * DOME_LIGHT.reach;
+        light.intensity = brightness * DOME_LIGHT.intensity;
+        light.left = light.seconds = seconds;
+      },
+      strike: (x, y, h, radius, delay) => strikeDown(view.branching, x, y, h, radius, colour, delay),
       sparks: (x, y, h, dirX, dirY, count, spread) => sparks.burst(x, y, h, dirX, dirY, count, colour, spread),
       arcs: (x, y, h, radius, count, seconds, delay) => lightning.crawl({ x, y, h }, radius, colour, seconds, count, delay),
+      dust: (x, y, size, thickness, seconds) => dust.show(x, y, size, thickness, dustColour, seconds),
       kickView: (dirX, dirY, tiles, seconds) => renderer.kick(dirX, dirY, tiles, seconds),
+      shakeView: (amount) => renderer.shake(amount),
       jolt: (id, dirX, dirY, tiles, radians, seconds) => {
         view.kick(id, dirX, dirY, tiles);
         view.tilt(id, radians, seconds);
@@ -129,6 +157,7 @@ export class SwingEffects {
     const { state, renderer } = this.game;
     const { hero } = state;
     this.drawWindUp(frameSeconds);
+    this.drawDomeLight(frameSeconds);
     if (hero.move?.name === DASH_MOVE) {
       const glow = this.streak[this.nextGlow]!;
       glow.x = hero.x;
@@ -143,12 +172,21 @@ export class SwingEffects {
     }
   }
 
+  private drawDomeLight(frameSeconds: number): void {
+    const light = this.domeLight;
+    if (light.left <= 0) return;
+    const fade = light.left / light.seconds;
+    this.game.renderer.glow(light.x, light.y, light.reach, this.colour, light.intensity * fade * fade);
+    light.left -= frameSeconds;
+  }
+
   /**
    * U-7's fist glowing as it winds up, growing and turning white-hot with an unsteady flicker, crackling with charge,
    * and dying away, fizzling out, if the blow doesn't land.
    */
   private drawWindUp(frameSeconds: number): void {
-    const { windUp, charge, fistGlow, fist, elbow, look } = this;
+    const { windUp, charge, fistGlow, fist, elbow } = this;
+    const { look } = this.style;
     const { state, renderer } = this.game;
     const id = String(state.hero.id);
     const found = renderer.actorBone(id, FIST, fist) && renderer.actorBone(id, ELBOW, elbow);
@@ -158,7 +196,10 @@ export class SwingEffects {
     }
     windUp.advance(frameSeconds);
     const k = windUp.charge;
-    if (found && windUp.windingUp) charge.crackle(frameSeconds, k, fist, elbow);
+    if (found && windUp.windingUp) {
+      charge.crackle(frameSeconds, k, fist, elbow);
+      this.crawlCurrent(frameSeconds);
+    }
     const flicker = charge.flicker(frameSeconds);
     const shown = windUp.shown * look.fistGlow * flicker;
     if (shown <= 0 || !found) {
@@ -174,4 +215,36 @@ export class SwingEffects {
       at(FIST_GLOW.reach), at(FIST_GLOW.light) * shown,
     );
   }
+
+  /** Link's little current crawling over the fist while it charges, in U-7's core colour. */
+  private crawlCurrent(frameSeconds: number): void {
+    this.untilCurrent -= frameSeconds;
+    if (this.untilCurrent > 0) return;
+    this.untilCurrent = HAND_CURRENT.seconds;
+    this.lightning.crawl(this.fist, HAND_CURRENT.radius, this.colour, HAND_CURRENT.seconds * 1.4, HAND_CURRENT.strokes);
+  }
 }
+
+/**
+ * One of the EMP's branching bolts striking down onto a machine's body, `radius` tiles wide, from somewhere above and
+ * round it, after waiting `delay` seconds.
+ */
+function strikeDown(
+  branching: BranchingLightning, x: number, y: number, h: number, radius: number, colour: number, delay: number,
+): void {
+  const around = Math.random() * Math.PI * 2;
+  const out = radius + between(STRIKE_FROM.out);
+  const fromX = x + Math.cos(around) * out;
+  const fromY = y + Math.sin(around) * out;
+  const fromH = between(STRIKE_FROM.up);
+  const onto = Math.random() * Math.PI * 2;
+  const toX = x + Math.cos(onto) * radius * STRIKE_FROM.onto * Math.random();
+  const toY = y + Math.sin(onto) * radius * STRIKE_FROM.onto * Math.random();
+  const dx = toX - fromX;
+  const dy = toY - fromY;
+  const dh = h - fromH;
+  const length = Math.hypot(dx, dy, dh);
+  branching.branch(null, fromX, fromY, fromH, dx / length, dy / length, dh / length, length, 1, delay, colour);
+}
+
+const between = (range: readonly [number, number]): number => range[0] + Math.random() * (range[1] - range[0]);

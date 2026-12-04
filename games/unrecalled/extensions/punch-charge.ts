@@ -5,6 +5,8 @@ import type { Point } from './forked-lightning';
 /**
  * How U-7's fist crackles with electric charge as it winds up a blow, for the look only; each at 0 is off:
  *
+ * - `fistGlow`: how bright Link's glow over the fist and forearm burns as it winds up (`swing-effects.ts`), 1 at its
+ *   look's own.
  * - `arcs`: how many arcs crackle round the fist and forearm at full charge; fewer, and shorter, as it starts.
  * - `arcLength`: how far an arc at full charge jumps, in tiles.
  * - `flicker`: how unsteady the fist's glow is, from 0 (a smooth glow) to 1.
@@ -12,6 +14,7 @@ import type { Point } from './forked-lightning';
  * - `discharge`: how bright the bolt is that the charge goes into the machine with as the blow lands.
  */
 export interface PunchChargeLook {
+  fistGlow: number;
   arcs: number;
   arcLength: number;
   flicker: number;

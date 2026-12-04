@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { softGlow } from './soft-glow';
 
 /** A point in the world, in tiles along the ground (`x`, `y`) and up (`h`). */
 export interface ArmPoint {
@@ -7,10 +8,13 @@ export interface ArmPoint {
   h: number;
 }
 
-/** The forearm's glow is this share of the fist's thickness. */
-const FOREARM_THICKNESS = 0.55;
-/** The white-hot middle of the fist is this share of its glow's size. */
-const CORE_SIZE = 0.45;
+/**
+ * The forearm glows in smaller glows along it, at these shares of the way from the elbow to the fist, each this share
+ * of the fist's size and brightness.
+ */
+const ALONG_ARM = [0.3, 0.55, 0.8] as const;
+const ARM_SIZE = [0.45, 0.55, 0.7] as const;
+const ARM_BRIGHTNESS = 0.55;
 
 /** What the glow is drawn in and lit through, such as the game's renderer. */
 export interface GlowWorld {
@@ -19,21 +23,18 @@ export interface GlowWorld {
 }
 
 /**
- * A glow over a fist and its forearm: a bright ball round the fist with a white-hot middle, a long glow along the
- * forearm from the elbow, both additive, and a light on what's round it through the light map.
+ * Link's glow over a fist and its forearm: the soft glow Link's hand burns with (`soft-glow.ts`) round the fist, and
+ * smaller ones along the forearm from the elbow, with a light on what's round it through the light map.
  */
 export class FistGlow {
-  private readonly fist = new THREE.Mesh(BALL, glowing());
-  private readonly core = new THREE.Mesh(BALL, glowing());
-  private readonly forearm = new THREE.Mesh(BALL, glowing());
+  private readonly fist = new THREE.Sprite(softGlow(0xffffff));
+  private readonly arm = ALONG_ARM.map(() => new THREE.Sprite(softGlow(0xffffff)));
   private readonly colour = new THREE.Color();
-  private readonly elbowAt = new THREE.Vector3();
 
   constructor(private readonly world: GlowWorld) {
-    for (const mesh of [this.fist, this.core, this.forearm]) {
-      mesh.visible = false;
-      mesh.frustumCulled = false;
-      world.add(mesh);
+    for (const sprite of [this.fist, ...this.arm]) {
+      sprite.visible = false;
+      world.add(sprite);
     }
   }
 
@@ -46,32 +47,26 @@ export class FistGlow {
     lightReach: number, lightIntensity: number,
   ): void {
     const tint = this.colour.set(colour).lerp(WHITE, whiteness).multiplyScalar(brightness);
-    const { fist, core, forearm } = this;
+    const { fist } = this;
     fist.position.set(hand.x, hand.h, hand.y);
-    fist.scale.setScalar(size / 2);
+    fist.scale.setScalar(size);
     fist.material.color.copy(tint);
-    core.position.copy(fist.position);
-    core.scale.setScalar((size / 2) * CORE_SIZE);
-    core.material.color.setScalar(brightness * (0.5 + whiteness));
-    this.elbowAt.set(elbow.x, elbow.h, elbow.y);
-    const length = this.elbowAt.distanceTo(fist.position);
-    forearm.position.copy(this.elbowAt).lerp(fist.position, 0.5);
-    forearm.lookAt(fist.position);
-    forearm.scale.set((size / 2) * FOREARM_THICKNESS, (size / 2) * FOREARM_THICKNESS, Math.max(length / 2, size / 4));
-    forearm.material.color.copy(tint).multiplyScalar(0.6);
-    fist.visible = core.visible = forearm.visible = true;
+    fist.visible = true;
+    for (let k = 0; k < this.arm.length; k++) {
+      const sprite = this.arm[k]!;
+      const t = ALONG_ARM[k]!;
+      sprite.position.set(elbow.x + (hand.x - elbow.x) * t, elbow.h + (hand.h - elbow.h) * t, elbow.y + (hand.y - elbow.y) * t);
+      sprite.scale.setScalar(size * ARM_SIZE[k]!);
+      sprite.material.color.copy(tint).multiplyScalar(ARM_BRIGHTNESS);
+      sprite.visible = true;
+    }
     this.world.glow(hand.x, hand.y, lightReach, colour, lightIntensity);
   }
 
   hide(): void {
-    this.fist.visible = this.core.visible = this.forearm.visible = false;
+    this.fist.visible = false;
+    for (const sprite of this.arm) sprite.visible = false;
   }
 }
 
-const BALL = new THREE.SphereGeometry(1, 16, 10);
 const WHITE = new THREE.Color(0xffffff);
-
-/** Additive, so the glow brightens what's behind it, and a darker colour reads as fainter. */
-function glowing(): THREE.MeshBasicMaterial {
-  return new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-}
