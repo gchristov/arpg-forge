@@ -89,21 +89,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #bEmp{position:relative;overflow:hidden;border-color:#8ae8ff}
 #bEmp.off,#bDash.off{opacity:.45}
 #bDash{border-color:#8ae8ff}
-#slots{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin-top:8px;padding:6px 8px;background:var(--panel);border:1px solid #2a3440;border-radius:3px;font:600 13px/1.2 var(--body);text-shadow:0 1px 3px #000}
-#slots span{display:contents}
-#slots b{font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#a9b6c2;font-size:10px;line-height:16px}
-#slots i{font-style:normal;color:var(--signal);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#slots .empty i{color:var(--muted)}
-#partCard{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);transform:translateX(-50%);width:min(320px,calc(100% - 32px));box-sizing:border-box;background:rgba(10,14,18,.92);border:1px solid #3a4a58;border-left:3px solid var(--signal);border-radius:6px;padding:12px 14px;pointer-events:auto;z-index:2}
-#partCard .t{font:700 12px/1 var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--signal);margin-bottom:10px}
-#partCard .pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
-#partCard .pick div{display:grid;gap:4px;font:600 15px/1.2 var(--body)}
-#partCard .pick b{font:700 10px/1 var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-#partCard .offered span{color:#8ae8ff}
-#partCard .choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#partCard .choices button{font:600 15px/1 var(--body);color:var(--ink);background:var(--panel);border:1px solid #3a4a58;border-radius:6px;padding:12px 10px}
-#partCard #cardSwap{border-color:#8ae8ff;color:#8ae8ff}
-@media (max-width:440px){#partCard{bottom:calc(env(safe-area-inset-bottom,0px) + 176px)}}
 #bEmp .cooldown{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#8ae8ff;transform-origin:left}
 #banner{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);width:calc(100% - 32px);text-align:center;pointer-events:none;opacity:0;transition:opacity .4s}
 #banner.show{opacity:1}
@@ -161,7 +146,7 @@ body[data-controls=pc] .buttons kbd{display:inline-block}
  * Touch: a stick under the left thumb, drawn where it lands (resting faintly above the bars), and the buttons ringed
  * round a big attack button under the right thumb. Each button keeps its own place whether the others show or not:
  * those that come and go (Link, the EMP, the dash) right beside attack, and the patch kits always further out, with
- * the swap, outside the arena, beside them. Sizes go by the screen's shorter side, so on a tablet they're bigger and
+ * the swap beside them. Sizes go by the screen's shorter side, so on a tablet they're bigger and
  * further in from the edges. --stick-r matches the stick's radius in play/controls.ts.
  */
 body[data-controls=touch]{
@@ -197,8 +182,8 @@ body[data-controls=touch] #stick{
 }
 #stick i{position:absolute;left:50%;top:50%;width:var(--stick-r);height:var(--stick-r);margin:calc(var(--stick-r) / -2);border-radius:50%;background:rgba(138,232,255,.55);box-shadow:0 0 12px rgba(58,200,255,.5)}
 body[data-controls=touch] #stick.active{opacity:.9;transition:none}
-/* Upright, the lines said and the keep-or-swap card sit above the ring of buttons rather than over it. */
+/* Upright, the lines said and dialogue sit above the ring of buttons rather than over it. */
 @media (orientation:portrait){
-  body[data-controls=touch]:not(.cinematic) :is(#feed,#dialog,#partCard){bottom:calc(var(--cy) + var(--outer) + var(--small) / 2 + 8px)}
+  body[data-controls=touch]:not(.cinematic) :is(#feed,#dialog){bottom:calc(var(--cy) + var(--outer) + var(--small) / 2 + 8px)}
 }
 body.cinematic[data-controls] #stick{opacity:0}

@@ -3,17 +3,14 @@ import { roomFromRows, type RoomKey } from '../rules/rooms';
 import { jumpToStep } from '../rules/shortcuts';
 import type { GameState } from '../rules/state';
 import { stepIndex } from '../rules/story-steps';
-import { BODY_PARTS } from '../content/parts';
+import { carry } from '../rules/weapons';
 import { Ground, Prop } from '../content/tiles';
-import type { LevelWrecks } from '../extensions/salvage';
-import { wear, wearNothing } from '../extensions/slots';
 import type { WaveSettings } from '../extensions/waves';
 
 /**
  * A practice arena for trying combat out, reached only at `#arena`: an open hall on the wall kit's grid, U-7 in the
- * middle with its fists and Link, and a cache (S) of patch kits. Machines come in waves from the places
- * marked C, each wave bigger and tougher than the last, and hunt U-7 down; U-7 wears the parts it takes from their
- * wrecks (`extensions/slots.ts`). No story runs here.
+ * middle with its fists and the EMP, and a cache (S) of patch kits and Pell's chainsaw, to take up. Machines come in
+ * waves from the places marked C, each wave bigger and tougher than the last, and hunt U-7 down. No story runs here.
  */
 const ROWS = [
   '#################################',
@@ -42,7 +39,7 @@ const KEY: Record<string, RoomKey> = {
   '.': {},
   C: {},
   '@': { heroStart: true },
-  S: { prop: Prop.Cache, solid: true, container: { gold: 0, healingItems: 3 } },
+  S: { prop: Prop.Cache, solid: true, container: { gold: 0, healingItems: 3, weapon: 'chainsaw' } },
   '#': { prop: Prop.Wall, frontProp: Prop.WallLow, solid: true },
   L: { prop: Prop.WallLight, solid: true, light: { radius: 3.6, intensity: 0.9, colour: 'cyan', flicker: 0.3, lean: 0.7 } },
 };
@@ -54,23 +51,9 @@ const KINDS = ['crawler', 'loader', 'sentry'];
 /** Where waves gather in the arena. */
 const WAVE_POINTS = ROWS.flatMap((row, ty) => [...row].flatMap((ch, tx) => (ch === 'C' ? [{ tx, ty }] : [])));
 
-/**
- * The arena's waves (`extensions/waves.ts`): one group first, one more each wave, each a tenth tougher, with a rest of
- * eight seconds between them that patches U-7 up by nearly a third, for salvaging and catching its breath.
- */
+/** The arena's waves (`extensions/waves.ts`): two groups first, one more each wave, each a tenth tougher. */
 export const ARENA_WAVES: WaveSettings = {
-  rest: 8, restHeal: 0.3, groups: 1, moreEachWave: 1, strengthEachWave: 0.1, kinds: KINDS, points: WAVE_POINTS, minHeroDistance: 6,
-};
-
-/**
- * The parts the arena's machines leave in their wrecks, one of a kind's at random, so every slot with a part for it can
- * be filled within a few waves: crawlers, which come in twos, carry plating for its chest; loaders the chainsaw for its
- * arm or the EMP for its shoulders; and sentries the blaster or the EMP.
- */
-export const ARENA_WRECKS: LevelWrecks = {
-  crawler: { parts: ['plating'], chance: 0.35 },
-  loader: { parts: ['chainsaw', 'emp'], chance: 0.7 },
-  sentry: { parts: ['blaster', 'emp'], chance: 0.6 },
+  pause: 3, groups: 2, moreEachWave: 1, strengthEachWave: 0.1, kinds: KINDS, points: WAVE_POINTS, minHeroDistance: 6,
 };
 
 export function buildArena(): LevelContent {
@@ -83,14 +66,23 @@ export function buildArena(): LevelContent {
 const ARMED = 'charged';
 
 /**
- * Readies U-7 for the arena: as far on as the story gives it the EMP, unless a step was asked for, so the EMP works
- * once it's worn, and wearing parts from then on, whatever the story gave it on the way: nothing, so it fights with its
- * fists, or in its arm the part for `weapon` if there is one, such as the chainsaw. Once its arm wears a weapon it
- * keeps one, since a part only ever swaps for another.
+ * Readies U-7 for the arena: as far on as the story gives it the EMP, unless a step was asked for, with its fists and
+ * `weapon` too, in hand, if given (such as the chainsaw, which is otherwise in the arena's cache).
  */
-export function readyForPractice(state: GameState, weapon?: string): void {
+export function readyForPractice(state: GameState, weapon: string | null): void {
   if (state.quest < stepIndex(state.rules.quest, ARMED)) jumpToStep(state, stepIndex(state.rules.quest, ARMED));
-  wearNothing(state);
-  const armPart = Object.keys(BODY_PARTS).find((id) => BODY_PARTS[id]!.slot === 'arm' && BODY_PARTS[id]!.weapon === weapon);
-  if (armPart) wear(state, BODY_PARTS, armPart, []);
+  armForPractice(state, weapon);
+}
+
+/**
+ * Puts U-7's fists up, whatever the story gave it on the way, with `weapon` in hand as well if given, and takes that
+ * weapon out of any cache so it isn't there twice.
+ */
+export function armForPractice(state: GameState, weapon: string | null): void {
+  const { hero } = state;
+  hero.weapon = null;
+  hero.weapons = [];
+  if (weapon === null || !state.rules.hero.weapons?.[weapon]) return;
+  carry(state, weapon);
+  for (const ls of Object.values(state.levels)) for (const c of ls.containers) if (c.weapon === weapon) delete c.weapon;
 }

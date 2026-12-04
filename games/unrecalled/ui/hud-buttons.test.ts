@@ -4,9 +4,7 @@ import { createGameState } from '../rules/setup';
 import { makeEnemy } from '../rules/spawning';
 import { currentLevel, type GameState } from '../rules/state';
 import { unrecalledContent } from '../content/world';
-import { BODY_PARTS } from '../content/parts';
 import { readyForPractice } from '../levels/arena';
-import { wear } from '../extensions/slots';
 import { unrecalledStep } from '../step';
 import { hudButtons } from './hud-buttons';
 
@@ -16,7 +14,7 @@ const SHOWN = { empWithheld: false, linkByButton: true };
 /** The practice arena with U-7 as it starts there and one loader two tiles off, before any wave. */
 function arenaWithLoader(seed = 1): GameState {
   const state = createGameState(content, seed, 'arena');
-  readyForPractice(state);
+  readyForPractice(state, null);
   const ls = currentLevel(state);
   ls.enemies.push(makeEnemy(state, 'loader', state.hero.x + 2, state.hero.y, ls.enemyStrength));
   return state;
@@ -38,22 +36,17 @@ describe('the HUD\'s buttons', () => {
     expect(hudButtons(state, SHOWN).link).toBe(null);
   });
 
-  it('show the swap with more than one weapon in the story, and never in the arena, where parts are weapons', () => {
-    const story = createGameState(content, 1);
-    expect(hudButtons(story, SHOWN).swapTo).toBe(null);
-    story.hero.weapons = ['blaster', 'chainsaw'];
-    expect(hudButtons(story, SHOWN).swapTo).toBe('chainsaw');
-    const arena = arenaWithLoader();
-    arena.hero.weapons = ['blaster', 'chainsaw'];
-    expect(hudButtons(arena, SHOWN).swapTo).toBe(null);
+  it('show the swap only while U-7 carries more than one weapon', () => {
+    const state = createGameState(content, 1);
+    expect(hudButtons(state, SHOWN).swapTo).toBe(null);
+    state.hero.weapons = ['blaster', 'chainsaw'];
+    expect(hudButtons(state, SHOWN).swapTo).toBe('chainsaw');
   });
 
-  it('show the EMP in the arena only while its part is worn, and the dash always', () => {
+  it('show the EMP once the story has given it, unless the scene that gives it is playing, and the dash always', () => {
+    expect(hudButtons(createGameState(content, 1), SHOWN)).toMatchObject({ emp: null, dash: true });
     const state = arenaWithLoader();
-    expect(hudButtons(state, SHOWN)).toMatchObject({ emp: null, dash: true });
-    wear(state, BODY_PARTS, 'emp', []);
     expect(hudButtons(state, SHOWN).emp?.id).toBe('emp');
     expect(hudButtons(state, { ...SHOWN, empWithheld: true }).emp).toBe(null);
-    expect(hudButtons(createGameState(content, 1), SHOWN).dash).toBe(true);
   });
 });

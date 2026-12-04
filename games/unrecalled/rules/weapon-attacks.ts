@@ -1,7 +1,5 @@
-import { dist } from '../../../engine/core/math';
-import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 import { closeIn, inEngageRange, standFacing } from './hero-chase';
-import { currentLevel, type Enemy, type GameState, type SimEvent } from './state';
+import type { Enemy, GameState, SimEvent } from './state';
 import { meleeOf } from './weapons';
 
 /** What a weapon's own attack gets each time it acts. */
@@ -37,14 +35,6 @@ export interface WeaponAttack<Settings = never> {
   act(turn: WeaponAttackTurn<Settings>): void;
   /** When the hero stops keeping up an attack, by walking off, losing the target, falling or changing weapon, before the memory is emptied. */
   stop?(turn: Omit<WeaponAttackTurn<Settings>, 'target' | 'dt'>): void;
-  /**
-   * For a weapon that fires as the hero walks, rather than standing them still to fight: keeping it up on a target in
-   * sight within `range` tiles of its edge while they walk on, each step. A weapon without it roots the hero.
-   */
-  onTheMove?: {
-    range(settings: Settings): number;
-    act(turn: WeaponAttackTurnOn<Settings>): void;
-  };
 }
 
 /** The attack of the weapon in the hero's hand, or of their bare hands, and its settings, if it has its own. */
@@ -67,35 +57,6 @@ export function actWithWeapon(state: GameState, target: Enemy | null, dt: number
   const own = attackInHand(state);
   if (!own) return false;
   own.attack.act({ state, target, dt, events, settings: own.settings, memory: state.hero.attackMemory });
-  return true;
-}
-
-/** How far off the weapon in hand keeps up its attack as the hero walks, or null if it stands them still to fight. */
-export function rangeOnTheMove(state: GameState): number | null {
-  const own = attackInHand(state);
-  return own?.attack.onTheMove ? own.attack.onTheMove.range(own.settings) : null;
-}
-
-/** Whether the weapon in hand keeps up its attack as the hero walks. */
-export const firesOnTheMove = (state: GameState): boolean => rangeOnTheMove(state) !== null;
-
-/**
- * Keeps up the weapon in hand's attack on `target` while the hero walks, if it fires on the move and the target is in
- * its range and in sight: whether it did. Otherwise any attack kept up stops.
- */
-export function actOnTheMove(state: GameState, target: Enemy, dt: number, events: SimEvent[]): boolean {
-  const { hero } = state;
-  const own = attackInHand(state);
-  const onTheMove = own?.attack.onTheMove;
-  const inRange = onTheMove !== undefined && dist(hero.x, hero.y, target.x, target.y) <= onTheMove.range(own!.settings) + target.r &&
-    hasLineOfSight(currentLevel(state).level.map, hero.x, hero.y, target.x, target.y);
-  if (!inRange) {
-    stopWeaponAttack(state, events);
-    return false;
-  }
-  if (hero.engagedId !== target.id) stopWeaponAttack(state, events);
-  hero.engagedId = target.id;
-  onTheMove.act({ state, target, dt, events, settings: own!.settings, memory: hero.attackMemory });
   return true;
 }
 

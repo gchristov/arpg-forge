@@ -300,7 +300,6 @@ export function inArc(hero: Hero, aimX: number, aimY: number, e: Enemy, reach: n
   return angleOff(aimX, aimY, e.x - hero.x, e.y - hero.y, d) <= (degrees * DEGREES) / 2 + Math.asin(Math.min(1, e.r / d));
 }
 
-/** The nearest living machine in sight within `range` of U-7's edge and a cone `degrees` wide along `ahead`. */
 /**
  * The machine a press of attack aims at: the nearest in the cone ahead, so steering chooses between machines, or else
  * the nearest any way round U-7, so it never punches the air with a machine beside or behind it.
@@ -310,6 +309,7 @@ function aimAt(state: GameState, settings: BasicAttackSettings): Enemy | null {
   return softLock(state, ahead, settings.aim.range, settings.aim.cone) ?? softLock(state, ahead, settings.aim.range, 360);
 }
 
+/** The nearest living machine in sight within `range` of U-7's edge and a cone `degrees` wide along `ahead`. */
 export function softLock(state: GameState, ahead: { x: number; y: number }, range: number, degrees: number): Enemy | null {
   const { hero } = state;
   const { map } = currentLevel(state).level;

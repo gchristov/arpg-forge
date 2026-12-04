@@ -19,17 +19,16 @@ import { UPRIVER } from './story/quest';
 import { RULES } from './story/rules';
 import { THINGS } from './story/things';
 import { VOICES } from './story/voices';
-import { WEAPON_NAMES } from './content/hero';
-import { PART_NAMES } from './content/parts';
+import { PART_NAMES, WEAPON_NAMES } from './content/hero';
 import { placeOf, type Place } from './content/places';
 import { unrecalledContent } from './content/world';
 import { drawPortraits } from './ui/portrait-drawing';
-import { ARENA, readyForPractice } from './levels/arena';
-import { LAB, readyForLab } from './levels/lab';
+import { ARENA, armForPractice, readyForPractice } from './levels/arena';
+import { LAB } from './levels/lab';
 import type { GameAction } from './extensions/actions';
 import { AssemblyWakes } from './extensions/assembly-wakes';
 import { BlastEffects } from './extensions/blast-effects';
-import { BLASTER_FIRED } from './extensions/blaster';
+import { isBlow } from './extensions/blaster';
 import { canLink, linkCommand, LINK_SIGNALS } from './extensions/link';
 import { linkAction } from './extensions/link-target';
 import { partOf, salvageCommand, SALVAGE_SIGNALS, wreckAt } from './extensions/salvage';
@@ -37,7 +36,6 @@ import { LinkEffects } from './extensions/link-effects';
 import { DASH_SIGNAL } from './extensions/dash';
 import { SwingEffects } from './extensions/swing-effects';
 import { basicAttackSettings, SWING_SIGNALS } from './extensions/basic-attack';
-import { SLOT_SIGNALS } from './extensions/slots';
 import { WAVE_SIGNAL, waveOn } from './extensions/waves';
 import { CutSpray } from './extensions/cut-spray';
 import { MachineScans } from './extensions/machine-scans';
@@ -83,9 +81,9 @@ controls.onScheme((scheme) => (document.body.dataset.controls = scheme));
 const practising = state.levelId === ARENA || state.levelId === LAB;
 hud.objectiveShown = !practising;
 const params = new URLSearchParams(location.search);
-const weapon = params.get('weapon') ?? undefined;
+const weapon = params.get('weapon');
 if (state.levelId === ARENA) readyForPractice(state, weapon);
-if (state.levelId === LAB) readyForLab(state, weapon);
+if (state.levelId === LAB) armForPractice(state, weapon);
 // With `?debug`, a panel of sliders tunes how fighting feels while it's played.
 if (params.has('debug')) new TuningPanel(document.body, 'Tuning', feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE));
 /** How Link is started, for trying each: by its button, by tapping a broken machine or a wreck, or either (the default). */
@@ -280,9 +278,7 @@ function playSounds(events: SimEvent[]): void {
   for (const e of events) {
     switch (e.type) {
       case 'Swung':
-        if (e.actorId !== state.hero.id) break;
-        if (state.hero.engagedId === null) sfx.rev();
-        else sfx.rip();
+        if (e.actorId === state.hero.id) sfx.rev();
         break;
       case 'EnemyDamaged':
         if (!punched) sfx.clank();
@@ -322,12 +318,10 @@ function playSounds(events: SimEvent[]): void {
         break;
       case 'Signal':
         if (e.name === 'alarm') sfx.siren();
-        if (e.name === LINK_SIGNALS.finished) sfx.slam();
+        if (isBlow(e.name) || e.name === LINK_SIGNALS.finished) sfx.slam();
         if (e.name === LINK_SIGNALS.handIn || e.name === SALVAGE_SIGNALS.started) sfx.crackle();
         if (e.name === SALVAGE_SIGNALS.taken) sfx.cache();
-        if (e.name === SLOT_SIGNALS.worn) sfx.swap();
         if (e.name === DASH_SIGNAL) sfx.zap();
-        if (e.name === BLASTER_FIRED) sfx.blast();
         if (e.name === SWING_SIGNALS.missed) sfx.whoosh();
         if (e.name === SWING_SIGNALS.swung && e.actorId === state.hero.id && (e.seconds ?? 0) > 0) stopWindUp = sfx.windUp(e.seconds!);
         if (e.name === 'recognised' && scans(e.enemyId)) sfx.scan();
@@ -357,12 +351,11 @@ function playSounds(events: SimEvent[]): void {
 /** Unrecalled's words and banners for the rules' events; the engine shows the rest in the world. */
 function react(events: SimEvent[]): void {
   playSounds(events);
+  blastEffects.react(events);
   linkEffects.react(events);
   // A blow's hit-stop freezes the whole game, picture and rules, for a moment; the rules never know.
   if (events.some((e) => e.type === 'Signal' && e.name === SWING_SIGNALS.landed)) game.pause(basicAttackSettings(state)?.hitStop ?? 0);
-  blastEffects.react(events);
   swingEffects.react(events);
-  cutSpray.react(events);
   if (!practising) story.react(events);
   for (const e of events) {
     switch (e.type) {
@@ -380,12 +373,10 @@ function react(events: SimEvent[]): void {
       case 'Signal': {
         const kind = kindOf(e.enemyId);
         if (e.name === 'recognised' && kind && scans(e.enemyId)) labels.text(e.x, e.y, 70 * PX * view.scaleOf(kind), MACHINE_SCANS, '#ff8a6a', 15);
-        const wreck = e.name === SALVAGE_SIGNALS.taken ? currentLevel(state).enemies.find((w) => w.id === e.enemyId) : undefined;
-        if (wreck) {
-          const part = partOf(state, wreck);
-          labels.text(e.x, e.y, 60 * PX * view.scaleOf(wreck.kind), `+ ${PART_NAMES[part ?? ''] ?? part}`, '#8ae8ff', 16);
+        if (e.name === SALVAGE_SIGNALS.taken && kind) {
+          const part = partOf(state, kind);
+          labels.text(e.x, e.y, 60 * PX * view.scaleOf(kind), `+ ${PART_NAMES[part ?? ''] ?? part}`, '#8ae8ff', 16);
         }
-        if (e.name === SLOT_SIGNALS.left) labels.text(e.x, e.y, 60 * PX, 'Left behind', '#8a98a6', 13);
         if (e.name === WAVE_SIGNAL) {
           const { title, subtitle } = waveArrived(waveOn(state, state.levelId) || 1);
           hud.banner(title, subtitle, 1.5);
@@ -436,6 +427,7 @@ game.run({
   },
   draw: (alpha, frameSeconds) => {
     machineScans.draw(alpha);
+    cutSpray.draw(frameSeconds);
     blastEffects.draw(frameSeconds);
     swingEffects.draw(frameSeconds);
     linkEffects.draw(frameSeconds, linkAction(state)?.target ?? null);

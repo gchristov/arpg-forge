@@ -112,36 +112,6 @@ describe('weapons', () => {
     expect(ofType(events, 'Swung').some((s) => s.actorId === state.hero.id)).toBe(true);
   });
 
-  it('keeps up a weapon\'s attack as the hero walks if it fires on the move, letting go once out of its range', () => {
-    const hits: number[] = [];
-    const press = pressing(() => {});
-    const gun: WeaponAttack<{ range: number }> = {
-      ...press,
-      onTheMove: { range: (settings) => settings.range, act: ({ target }) => void hits.push(target.id) },
-    };
-    const state = withBehaviours(arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'dummy', x: 8.5, y: 5.5 }]), { weaponAttacks: { gun } });
-    state.rules.hero = { ...state.rules.hero, weapons: { gun: { attack: { gun: { range: 4 } } } } };
-    state.hero.weapon = 'gun';
-    const dummy = currentLevel(state).enemies[0]!;
-    state.hero.targetId = dummy.id;
-    run(state, 0.5, [{ type: 'walk', x: 5.5, y: 1.5 }]);
-    expect(hits.length).toBeGreaterThan(20);
-    expect([state.hero.targetId, state.hero.engagedId]).toEqual([dummy.id, dummy.id]);
-    expect(state.hero.y).toBeLessThan(5);
-    run(state, 3, [{ type: 'walk', x: 1.5, y: 1.5 }]);
-    expect([state.hero.targetId, state.hero.engagedId]).toEqual([null, null]);
-    expect(Math.hypot(state.hero.x - 1.5, state.hero.y - 1.5)).toBeLessThan(0.1);
-  });
-
-  it('lets go of the target as the hero walks if the weapon in hand roots them to fight', () => {
-    const state = withBehaviours(arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'dummy', x: 6.3, y: 5.5 }]), { weaponAttacks: { press: pressing(() => {}) } });
-    state.rules.hero = { ...state.rules.hero, weapons: { press: { attack: { press: {} } } } };
-    state.hero.weapon = 'press';
-    run(state, 0.5, [{ type: 'attack', enemyId: currentLevel(state).enemies[0]!.id }]);
-    run(state, 0.1, [{ type: 'walk', x: 5.5, y: 1.5 }]);
-    expect([state.hero.targetId, state.hero.engagedId]).toEqual([null, null]);
-  });
-
   it('moves the quest on when something is used', () => {
     const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 });
     state.rules.quest = [{}, { reachedBy: { type: 'use', id: 'breaker' } }];

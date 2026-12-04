@@ -4,7 +4,6 @@ import { DASH_MOVE } from '../extensions/dash';
 import { readyForPractice } from '../levels/arena';
 import { unrecalledContent } from '../content/world';
 import { createGameState } from '../rules/setup';
-import { wearNothing } from '../extensions/slots';
 import { newUnrecalledData } from '../extensions/unrecalled-state';
 import { currentLevel } from '../rules/state';
 import { arena, OPEN_ROOM } from '../rules/testing';
@@ -27,13 +26,6 @@ describe('keys', () => {
   it('do nothing for Link with nothing to Link with, nor for keys of no action', () => {
     expect(keyCommand('e', state)).toBe(null);
     expect(keyCommand('x', state)).toBe(null);
-  });
-
-  it('do nothing for a swap where U-7 wears parts, which it changes weapons by', () => {
-    const wearing = arena(OPEN_ROOM, { x: 5.5, y: 5.5 });
-    wearing.game = newUnrecalledData();
-    wearNothing(wearing);
-    expect(keyCommand('r', wearing)).toBe(null);
   });
 });
 
@@ -89,7 +81,7 @@ describe('the movement keys', () => {
 describe('holding the attack button', () => {
   it('with fists, presses every step U-7 is free, so the next swing follows as soon as it can', () => {
     const state = createGameState(unrecalledContent(), 1, 'arena');
-    readyForPractice(state);
+    readyForPractice(state, null);
     state.hero.targetId = 1;
     state.hero.attackCooldown = 0.2;
     expect(attackAgain(state)).toBe(true);

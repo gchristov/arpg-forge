@@ -18,7 +18,6 @@ import { GoalArrow } from '../effects/goal-arrow';
 import { GroundItems } from '../effects/ground-items';
 import { Lightning } from '../effects/lightning';
 import { drawBeacons } from './alarm-beacons';
-import { slotsOf, SLOTS } from '../extensions/slots';
 import { doorSigns } from './door-signs';
 import { Recoils } from './recoils';
 import { Tilts } from './tilts';
@@ -39,9 +38,7 @@ const DOME_SPARKS = [2, 4] as const;
 /** Skill projectiles fly at this height, and throw off an arc on about this share of frames. */
 const PROJECTILE_HEIGHT = 0.52;
 const CRACKLE_CHANCE = 0.75;
-/** The light a weapon's shot carries as it flies. */
-const SHOT_LIGHT = { radius: 1.4, intensity: 0.8 };
-/** How long an actor's jolt from its own weapon takes to spring back. */
+/** How long an actor's jolt takes to spring back. */
 const KICK_SECONDS = 0.08;
 /** A kill throws this many droplets at once, from this share of its height, if what was killed spatters. */
 const GUSH_DROPLETS = 13;
@@ -93,9 +90,7 @@ export class WorldView {
   /** The goal as last worked out, kept until the quest or level changes; an actor goal follows the actor. */
   private goal: { quest: number; levelId: string; at: QuestGoal | null } | null = null;
   private readonly guideColours: { arrow: string; name: string } | null;
-  /** The parts the hero wears this frame, by id, kept to save making a list each frame. */
-  private readonly heroWears: string[] = [];
-  /** Actors jolted, such as U-7 by its own weapon firing, or a machine by a blow. */
+  /** Actors jolted, such as a machine by a blow. */
   private readonly kicks = new Recoils(KICK_SECONDS);
   /** Actors rocked by a blow. */
   private readonly tilts = new Tilts();
@@ -240,7 +235,6 @@ export class WorldView {
     labels.endBars();
     for (const p of state.projectiles) {
       if (p.kind === 'skill') renderer.glow(lerp(p.prevX, p.x, alpha), lerp(p.prevY, p.y, alpha), 2.6, look.play.skillLight, 0.9);
-      if (p.kind === 'weapon') renderer.glow(lerp(p.prevX, p.x, alpha), lerp(p.prevY, p.y, alpha), SHOT_LIGHT.radius, look.play.skillLight, SHOT_LIGHT.intensity);
     }
     for (const e of ls.enemies) {
       if (!e.dead && state.rules.enemies[e.kind]?.boss) {
@@ -349,8 +343,8 @@ export class WorldView {
   }
 
   /**
-   * Jolts the actor `id` `tiles` along (dx, dy) for the look, springing back at once, such as U-7 as it fires or a
-   * machine struck.
+   * Jolts the actor `id` `tiles` along (dx, dy) for the look, springing back at once, such as a machine struck by a
+   * blow.
    */
   kick(id: number, dx: number, dy: number, tiles: number): void {
     this.kicks.throw(id, dx, dy, tiles);
@@ -386,22 +380,9 @@ export class WorldView {
         ...pose,
         lean: (pose.lean ?? 0) + this.tilts.of(actor.id),
         flash: this.brightFlashes.get(actor.id)?.glow ?? ((this.flashes.get(actor.id) ?? 0) > 0 ? HIT_GLOW : 0), fade, holding,
-        ...(hero ? { wearing: this.partsWorn() } : {}),
       },
     );
     if (light && fade > 0) this.renderer.glow(x, y, light.radius, light.colour, light.intensity * fade);
-  }
-
-  /** The parts the hero wears in its slots, if it wears any; its arm's weapon is drawn as what it holds. */
-  private partsWorn(): readonly string[] {
-    const { heroWears } = this;
-    heroWears.length = 0;
-    const slots = slotsOf(this.state);
-    for (const slot of SLOTS) {
-      const part = slots?.worn[slot];
-      if (part !== undefined) heroWears.push(part);
-    }
-    return heroWears;
   }
 
   /**

@@ -11,16 +11,6 @@ export function unrecalledSounds(s: Synth) {
       s.tone(70, 0.4, 'sawtooth', 0.05, 2.4);
       s.noise(0.3, 0.06, 1800, 1.2);
     },
-    /** The chainsaw ripping into a machine: a short snarl of the engine and the chain biting. */
-    rip: () => {
-      s.tone(95, 0.16, 'sawtooth', 0.06, 1.8);
-      s.noise(0.12, 0.12, 2400, 1.5);
-    },
-    /** A blaster shot: a crisp snap with a bright edge, dropping fast. */
-    blast: () => {
-      s.tone(1250, 0.07, 'square', 0.035, 0.3);
-      s.noise(0.04, 0.1, 6500, 2.5);
-    },
     /** A weapon taken in hand: a latch clicking home and a servo whirring. */
     swap: () => {
       s.noise(0.04, 0.16, 3800, 5);

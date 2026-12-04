@@ -4,7 +4,6 @@ import { createGameState } from '../rules/setup';
 import { jumpToStep, removeEnemies } from '../rules/shortcuts';
 import { currentLevel, type Command, type GameState, type SimEvent } from '../rules/state';
 import { alarmSounding } from '../extensions/calm-machines';
-import { firesOnTheMove } from '../rules/weapon-attacks';
 import { basicAttackSettings, swingReady } from '../extensions/basic-attack';
 import { unrecalledStep } from '../step';
 import { ScreenFade } from '../../../engine/ui/fade';
@@ -156,7 +155,7 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   /**
    * The ground direction the stick, or else the movement keys, steer U-7, or null. A push that starts while something
    * open must be closed by its own button, as for a tap, doesn't steer until it's let go; holding attack stands U-7 to
-   * fight, unless its weapon fires on the move or it swings its basic attack, which steering aims.
+   * fight, unless it swings its basic attack, which steering aims.
    */
   private steered(): Vec2 | null {
     const { controls } = this;
@@ -171,8 +170,7 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
       push.y = stick.y;
     }
     this.steers ??= this.hooks?.onWorldTap?.() !== false;
-    const standsToFight = !firesOnTheMove(this.state) && basicAttackSettings(this.state) === null;
-    if (!this.steers || (controls.attackHeld && standsToFight)) return null;
+    if (!this.steers || (controls.attackHeld && basicAttackSettings(this.state) === null)) return null;
     const { renderer } = this.stage;
     const { hero } = this.state;
     const at = renderer.screenPosition(hero.x, hero.y, 0, this.at);

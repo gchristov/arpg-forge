@@ -11,5 +11,4 @@ export const ENDING = {
 export const MACHINE_SCANS = 'SCANNING… ONE OF OURS';
 export const levelUp = (level: number) => `Level ${level}`;
 export const waveArrived = (wave: number) => ({ title: `Wave ${wave}`, subtitle: wave === 1 ? 'Machines incoming' : 'More of them' });
-export const restBetweenWaves = (seconds: number) => ({ title: 'Rest', subtitle: `Next wave in ${seconds}` });
 export const scrapDropped = (amount: number) => `I went down, and lost ${amount} scrap getting back up.`;

@@ -11,7 +11,7 @@ import { knockBack } from './knockback';
 import { dropEnemyLoot, dropItem } from './loot';
 import { meleeOf } from './weapons';
 import type { BurstDamage } from './content';
-import { currentLevel, type Enemy, type GameState, type Projectile, type SimEvent } from './state';
+import { currentLevel, type Enemy, type GameState, type SimEvent } from './state';
 
 /** On a deathless level, an enemy's health refills once it would drop below this share of its most. */
 export const DEATHLESS_FLOOR = 0.1;
@@ -180,38 +180,17 @@ export function updateProjectiles(state: GameState, dt: number, events: SimEvent
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     p.life -= dt;
-    const wall = isSolidAt(map, p.x, p.y);
-    let hit = wall || p.life <= 0;
+    let hit = isSolidAt(map, p.x, p.y) || p.life <= 0;
     if (p.kind === 'skill') {
-      if (enemyTouching(state, p.x, p.y)) hit = true;
+      for (const e of currentLevel(state).enemies) {
+        if (!e.dead && dist(p.x, p.y, e.x, e.y) < PROJECTILE_HIT_RADIUS + e.r) hit = true;
+      }
       const skill = state.rules.hero.skills[p.slot];
       if (hit && skill?.type === 'projectile') burst(state, skill, p.x, p.y, meleeOf(state).knockback, events);
-    } else if (p.kind === 'weapon') {
-      const e = enemyTouching(state, p.x, p.y);
-      if (e) landShot(state, p, e, events);
-      else if (wall) events.push({ type: 'ShotLanded', x: p.x, y: p.y });
-      if (e) hit = true;
     } else if (!hero.dead && dist(p.x, p.y, hero.x, hero.y) < PROJECTILE_HIT_RADIUS) {
       hurtHero(state, p.damage, events);
       hit = true;
     }
     if (hit) state.projectiles.splice(k, 1);
   }
-}
-
-/** The first living enemy a projectile at `x`, `y` touches, if any. */
-function enemyTouching(state: GameState, x: number, y: number): Enemy | null {
-  for (const e of currentLevel(state).enemies) {
-    if (!e.dead && dist(x, y, e.x, e.y) < PROJECTILE_HIT_RADIUS + e.r) return e;
-  }
-  return null;
-}
-
-/** A weapon's shot landing on `e`: its damage, a knock the way the shot flew, and the resource it gives the hero. */
-function landShot(state: GameState, p: Projectile, e: Enemy, events: SimEvent[]): void {
-  const { hero } = state;
-  const speed = Math.hypot(p.vx, p.vy) || 1;
-  events.push({ type: 'ShotLanded', x: p.x, y: p.y, enemyId: e.id });
-  hero.resource = Math.min(hero.maxResource, hero.resource + (p.gain ?? 0));
-  damageEnemy(state, e, p.damage, p.crit ?? false, p.vx / speed, p.vy / speed, p.knockback ?? 0, events);
 }

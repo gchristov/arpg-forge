@@ -7,12 +7,8 @@ import { ENEMIES } from '../content/enemies';
 import { EMP_SLOT, WEAPON_NAMES } from '../content/hero';
 import { dashCommand, dashCooldownLeft } from '../extensions/dash';
 import { linkActionCommand, type LinkAction } from '../extensions/link-target';
-import { restLeft } from '../extensions/waves';
 import { hudButtons } from './hud-buttons';
-import { PartCard } from './part-card';
-import { SlotStrip } from './slot-strip';
 import { QUEST } from '../story/quest';
-import { restBetweenWaves } from '../story/lines';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
@@ -20,17 +16,13 @@ const $ = (id: string): HTMLElement => document.getElementById(id)!;
  * Unrecalled's HUD: the objective at the top left, scrap, level and sound at the top right, the story's lines one at a
  * time above the buttons (where dialogue opens too, so the lines wait for it), health, charge and XP at the bottom left,
  * the buttons (attack, named for the weapon in hand, and patch kits always, and the others only while they can be
- * used: `hud-buttons.ts`), the boss bar, and banners for places and for the rest between waves. On touch the buttons
- * ring a big attack button under the right thumb; with a mouse they run along the bottom, each with its key
- * (`theme.css`, by `body[data-controls]`). In the practice arena, where U-7 wears parts, a label shows for each slot,
- * and the keep-or-swap card for a part offered for a full one.
+ * used: `hud-buttons.ts`), the boss bar, and banners for places. On touch the buttons ring a big attack button under
+ * the right thumb; with a mouse they run along the bottom, each with its key (`theme.css`, by `body[data-controls]`).
  */
 export class Hud {
   private readonly shown = new ShownValues();
   private readonly bannerBox = new Banner({ root: $('banner'), title: $('bannerT'), subtitle: $('bannerS') });
   private readonly feed: MessageFeed;
-  private readonly slotStrip = new SlotStrip($('slots'));
-  private readonly partCard: PartCard;
   /** Keeps the EMP's button hidden even once U-7 has it, while the scene that gives it plays. */
   empWithheld = false;
   /** Whether the objective shows at the top left: not in the practice arena, where no story runs. */
@@ -43,10 +35,6 @@ export class Hud {
   /** `holdAttack` hears the attack button pressed and let go: holding it keeps attacking. */
   constructor(send: (command: Command) => void, holdAttack: (held: boolean) => void, feed: FeedOptions) {
     this.feed = new MessageFeed($('feed'), feed);
-    this.partCard = new PartCard(
-      { root: $('partCard'), slot: $('cardSlot'), worn: $('cardWorn'), offered: $('cardOffered'), keep: $('cardKeep'), swap: $('cardSwap') },
-      send,
-    );
     // The log lists every line and page so far, for one missed or closed too soon.
     $('logOpen').addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -109,8 +97,6 @@ export class Hud {
     }
     shown.set('hasDash', buttons.dash, (v) => ($('bDash').hidden = !v));
     if (buttons.dash) shown.set('dashOff', dashCooldownLeft(state) > 0 || hero.move !== null, (v) => $('bDash').classList.toggle('off', v));
-    this.slotStrip.update(state);
-    this.partCard.update(state);
     shown.set('quest', QUEST[state.quest]?.text ?? '', (v) => {
       $('quest').textContent = v;
       // A new objective lights up for a moment, so it's noticed without a banner.
@@ -131,13 +117,6 @@ export class Hud {
       shown.set('boss', Math.round((boss.hp / boss.maxHp) * 100), (v) => ($('bossFill').style.transform = `scaleX(${v / 100})`));
     }
     shown.set('fallen', hero.dead, (v) => ($('fallen').hidden = !v));
-    // Counts down the rest after a wave is cleared; the next wave's own banner takes over from it.
-    const rest = restLeft(state, state.levelId);
-    shown.set('rest', rest === null ? 0 : Math.ceil(rest), (v) => {
-      if (v <= 0) return;
-      const { title, subtitle } = restBetweenWaves(v);
-      this.banner(title, subtitle, Infinity);
-    });
     this.feed.hold(!$('dialog').hidden || !$('log').hidden);
     this.feed.update(performance.now());
   }

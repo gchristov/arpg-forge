@@ -6,7 +6,6 @@ import { EMP_SLOT } from '../content/hero';
 import { basicAttackSettings } from '../extensions/basic-attack';
 import { dashCommand } from '../extensions/dash';
 import { linkAction, linkActionCommand } from '../extensions/link-target';
-import { swapsWeapons } from '../extensions/slots';
 import type { Command, GameState } from '../rules/state';
 
 /** Phones and tablets play by thumbs, on a stick and buttons; a computer by mouse and keys. */
@@ -24,7 +23,7 @@ const ACTIONS = {
   emp: (): Command => ({ type: 'useSkill', slot: EMP_SLOT }),
   dash: dashCommand,
   patch: (): Command => ({ type: 'heal' }),
-  swap: (state: GameState): Command | null => (swapsWeapons(state) ? { type: 'swapWeapon' } : null),
+  swap: (): Command => ({ type: 'swapWeapon' }),
 } satisfies Record<string, (state: GameState) => Command | null>;
 
 /** The keys for actions, as `KeyboardEvent.key` in lower case: the part skills go 1, 2, 3 in the HUD's order. */
@@ -123,8 +122,8 @@ export class Controls {
   });
   private readonly lastInput = new LastInput(window, likelyInputKind());
   /**
-   * Whether the attack button or Space is held down, which keeps attacking, and stands U-7 still to fight unless its
-   * weapon fires on the move; with its fists, steering then only aims its swings.
+   * Whether the attack button or Space is held down, which keeps attacking, and stands U-7 still to fight; with its
+   * fists, steering then only aims its swings.
    */
   attackHeld = false;
   /** The movement keys held down, by `KeyboardEvent.code`. */

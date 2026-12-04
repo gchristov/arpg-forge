@@ -240,10 +240,10 @@ const ACTORS: Record<string, PlayActorLook> = {
       // Its basic attack (`extensions/basic-attack.ts`) plays `attack` for each swing.
       animations: { idle: 'Idle', move: 'Run', attack: 'Punch', cast: 'Shoot_OneHanded', hit: 'RecieveHit', death: 'Death' },
       holding: {
-        // Built into its hand: it holds one arm out at the machine while it shoots (`blast-effects.ts`).
+        // Built into its hand: it holds one arm out at the machine while it shoots, and strikes bare-handed (`blast-effects.ts`).
         blaster: { animations: { channel: 'AimOneHanded' } },
-        // At rest the chainsaw hangs at U-7's side; it's held out ahead in both hands while cutting, thrust in with a
-        // jab for each rip, and revved with a jab at thin air.
+        // At rest the chainsaw hangs at U-7's side; it's held out ahead in both hands while cutting, and
+        // revved with a jab at thin air.
         chainsaw: {
           // Moved so its rear handle, not the middle of its body, sits in the palm.
           held: {
@@ -251,12 +251,6 @@ const ACTORS: Record<string, PlayActorLook> = {
           },
           animations: { idle: 'IdleLoop', attack: 'PunchCross', channel: 'PistolIdle' },
         },
-      },
-      // The parts it wears in the practice arena (`extensions/slots.ts`), by their ids; its arm's are what it's holding.
-      // Kit props stand in until parts are split off the machines' own models.
-      worn: {
-        emp: { name: 'beacon', bone: 'clavicle_r', length: 0.18, turn: [Math.PI / 2, 0, 0], offset: [0, 0.09, 0.07] },
-        plating: { name: 'floor-plates', bone: 'spine_02', length: 0.24, turn: [Math.PI / 2, 0, 0], offset: [0, 0.03, 0.1] },
       },
       matchPace: 'move',
       dress: dressHero,
@@ -314,8 +308,6 @@ export const unrecalledLook: GameLook = {
     projectiles: {
       skill: { shape: 'orb', colour: 0x8ae8ff, radius: 0.15, height: 0.52 },
       shot: { shape: 'bolt', colour: 0xffd070, radius: 0.025, length: 0.55, height: 0.52 },
-      // U-7's blaster shots: fast, thick and nearly white, so each reads at a glance.
-      weapon: { shape: 'bolt', colour: 0xdaf8ff, radius: 0.045, length: 0.7, height: 0.6 },
     },
     decal: { fadeSeconds: 3 }, flash: { height: 0.4, start: 0.4, opacity: 0.6 },
     spatter: SPATTER,
