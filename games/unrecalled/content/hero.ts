@@ -1,6 +1,8 @@
 import type { AreaSkill, HeroRules, ProjectileSkill } from '../rules/content';
+import type { BasicAttackSettings } from '../extensions/basic-attack';
 import type { BlastSettings } from '../extensions/blaster';
 import type { CutSettings } from '../extensions/cutting';
+import type { DashSettings } from '../extensions/dash';
 import type { LinkSettings } from '../extensions/link';
 import type { SalvageSettings } from '../extensions/salvage';
 
@@ -22,11 +24,27 @@ export const BOLT: ProjectileSkill = {
   radius: 0.7, damage: [8, 12], damagePerLevel: 1, critChance: 0.1, critMultiplier: 1.5,
 };
 
+/** The EMP's place in U-7's skills. */
+export const EMP_SLOT = 0;
+
 /**
- * U-7's numbers. It fights with its blaster, and Pell's chainsaw too once it has it, swapping between them; the
- * resource is charge, for the EMP, and healing items are patch kits.
+ * How U-7 fights with its fists and dodges, every number in one place for tuning: seconds, and tiles from U-7's edge to
+ * a machine's edge (U-7 stands 1.2 tiles tall; a tile is about a metre and a half).
+ *
+ * - `basicAttack` (`extensions/basic-attack.ts`): Diablo III's way, a swing the moment attack is pressed and another
+ *   every `swingSeconds` while it's held, each winding up its fist, then hitting every machine in a wide arc ahead
+ *   with a knock and a brief freeze of the whole game. A press walks U-7 up close to the machine it aims at first.
+ *   U-7 stands only for the swing, then walks freely.
+ * - `dash` (`extensions/dash.ts`): always at hand; it cancels a swing.
  */
-/** What U-7's weapons are called, and what attacking with each is called, on the HUD and over a dropped one. */
+export const U7_FIGHTING = {
+  basicAttack: {
+    swingSeconds: 0.45, windUp: 0.24, rooted: 0.12, reach: 0.35, arc: 120, aim: { cone: 120, range: 2.5 },
+    power: 1.2, knockback: 0.6, hitStop: 0.12, charge: 2.5, stepIn: 0.15, recoil: 0.1,
+  } satisfies BasicAttackSettings,
+  dash: { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 } satisfies DashSettings,
+};
+
 /** What the parts machines leave in their wrecks are called, by id, when one is taken. */
 export const PART_NAMES: Record<string, string> = {
   plating: 'Crawler plating',
@@ -34,11 +52,16 @@ export const PART_NAMES: Record<string, string> = {
   optics: 'Sentry optics',
 };
 
+/** What U-7's weapons are called, and what attacking with each is called, on the HUD and over a dropped one. */
 export const WEAPON_NAMES: Record<string, { name: string; attack: string }> = {
   blaster: { name: 'Blaster', attack: 'Blast' },
   chainsaw: { name: 'Chainsaw', attack: 'Cut' },
 };
 
+/**
+ * U-7's numbers. It fights with its fists until it has a weapon in hand: in the story its blaster, and Pell's chainsaw
+ * too once it has it, swapping between them; the resource is charge, for the EMP, and healing items are patch kits.
+ */
 export const HERO: HeroRules = {
   radius: 0.28,
   speed: 3.7,
@@ -49,14 +72,17 @@ export const HERO: HeroRules = {
   damage: [5, 9],
   xpForLevel2: 60,
   healingItems: 3,
-  // Holding the blaster's beam on a machine siphons charge out of it; on its own charge only trickles back.
+  // Holding the blaster's beam on a machine siphons charge out of it, and each blow of U-7's fists earns some; on its
+  // own charge only trickles back.
   resourceRegen: 1,
   healthRegen: 2,
   healthRegenDelay: 5,
   levelUp: { xpGrowth: 1.5, health: 12, resource: 6, damage: [2, 3] },
+  // Bare-handed it swings its basic attack; the rest is for the chainsaw revving at thin air and for critical hits.
   melee: {
     cooldown: 0.55, swingSeconds: 0.3, reach: 1.35, engageRange: 1.0,
     critChance: 0.12, critMultiplier: 1.8, knockback: 0.18,
+    attack: { basicAttack: U7_FIGHTING.basicAttack },
   },
   startingWeapon: 'blaster',
   weapons: {
@@ -79,7 +105,7 @@ export const HERO: HeroRules = {
     // charge more slowly than the beam, and running in at twice its speed and tearing twice as hard into a machine the EMP has knocked down.
     chainsaw: { attack: { cut: { tickSeconds: 0.1, power: 3.7, charge: 3, downedPower: 2, downedDash: 2 } satisfies CutSettings } },
   },
-  // The EMP first: the HUD's button is for slot 0.
+  // The EMP first, at `EMP_SLOT`: the HUD's button and key are for it.
   skills: [{ ...EMP, fromStep: 'charged' }, BOLT],
   heal: { amount: 60, maxItems: 9 },
   attackAssistRange: 7,
@@ -90,6 +116,7 @@ export const HERO: HeroRules = {
     link: { brokenBelow: 0.25, range: 3, lunge: 3.5, reach: 0.15, lungeSeconds: 0.8, seconds: 0.6, heal: 6 } satisfies LinkSettings,
     // Salvage: U-7 dashes to a wreck a few tiles off, and its part comes out as quickly as a finisher's.
     salvage: { range: 3, reach: 0.2, dash: 2.5, approachSeconds: 1, seconds: 0.6 } satisfies SalvageSettings,
+    dash: U7_FIGHTING.dash,
   },
   // The Foundry is four floors deep; getting back up at the floor's entrance keeps a death from costing the walk down.
   respawnAt: 'sameLevel',

@@ -50,6 +50,8 @@ export interface Hero extends Actor {
   /** Every weapon the hero carries, by its id, in the order they came; the hero swaps between them. */
   weapons: string[];
   lastHurtAt: number;
+  /** The game time until which nothing can hurt the hero, such as while it dodges. */
+  unharmedUntil: number;
   dead: boolean;
   targetId: number | null;
   repathTimer: number;
@@ -199,6 +201,8 @@ export interface GameState {
   projectiles: Projectile[];
   /** Counts down while the ground is held; the hero re-targets when it runs out. */
   holdTimer: number;
+  /** Whether the player steered the hero last step, so it stops when they let go. */
+  steering: boolean;
   /** Portals don't trigger again right after arriving. */
   portalCooldown: number;
   transition: Transition | null;
@@ -233,6 +237,8 @@ export interface StepInput {
   commands: Command[];
   /** The ground point under a held pointer that started a walk, or null. */
   held: Vec2 | null;
+  /** The ground direction the player steers the hero, up to length 1, such as from an on-screen stick; null when not steering. */
+  steer?: Vec2 | null;
 }
 
 export type RefusalReason = 'noResource' | 'noHealingItems' | 'fullHealth';
@@ -246,8 +252,15 @@ export type SimEvent =
   | { type: 'EnemyDamaged'; enemyId: number; amount: number; crit: boolean; x: number; y: number }
   | { type: 'EnemyKilled'; enemyId: number; kind: string; x: number; y: number; boss: boolean }
   | { type: 'EnemyAlerted'; enemyId: number; boss: boolean }
-  /** Something a game's extensions report, by name, for its story, sounds and labels, such as an alarm sounding. */
-  | { type: 'Signal'; name: string; x: number; y: number; enemyId?: number }
+  /**
+   * Something a game's extensions report, by name, for its story, sounds and labels, such as an alarm sounding; the way
+   * it went (`dirX`, `dirY`, a unit vector) if it has one, such as a blow, the actor it's about (`actorId`) and how
+   * long it lasts (`seconds`), such as a wind-up.
+   */
+  | {
+    type: 'Signal'; name: string; x: number; y: number; enemyId?: number; dirX?: number; dirY?: number; actorId?: number;
+    seconds?: number;
+  }
   /** The last enemy on the level fell. */
   /** The hero stepped onto a door the story hasn't opened yet. */
   /** The hero walked into a doorway the story keeps locked; told once each time. */

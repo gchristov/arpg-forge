@@ -10,6 +10,7 @@ import { ModelLibrary } from '../render/models';
 import { SceneRenderer } from '../render/scene-renderer';
 import { WorldLabels, type FloatingTextLook, type Project } from '../ui/world-labels';
 import type { Level, LevelLight } from '../world/level';
+import { Pause } from './pause';
 
 /** What the engine gives a game's play to work with: what it draws on, and how it sends the player's commands. */
 export interface Stage<C> {
@@ -102,6 +103,7 @@ export class Game<P extends AnyPlay> {
   private cutting = false;
   private readonly models = new ModelLibrary();
   private readonly viewerAt: Vec2 = { x: 0, y: 0 };
+  private readonly stops = new Pause();
 
   constructor(setup: GameSetup<P>) {
     const params = new URLSearchParams(location.search);
@@ -165,6 +167,14 @@ export class Game<P extends AnyPlay> {
     this.cutting = true;
   }
 
+  /**
+   * Stops the game for `seconds`, rules and picture alike, such as for a brief freeze as a heavy blow lands; input is
+   * kept for when it goes on. A shorter stop doesn't cut short a longer one under way.
+   */
+  pause(seconds: number): void {
+    this.stops.stopFor(seconds);
+  }
+
   /** The game's models once they have loaded, for a game to draw them in its own ways, such as speakers' portraits. */
   async loadedModels(): Promise<ModelLibrary> {
     await this.modelsLoaded;
@@ -189,17 +199,18 @@ export class Game<P extends AnyPlay> {
     if (!this.started) this.pending.length = 0;
     const held = play.held(this.pointer.held());
     const t0 = performance.now();
+    const seconds = this.stops.pass(frameSeconds);
     const alpha = this.started
-      ? advance(loop, frameSeconds, (dt) => this.react(play.step(this.pending.splice(0), held, dt)))
+      ? advance(loop, seconds, (dt) => this.react(play.step(this.pending.splice(0), held, dt)))
       : 1;
     const t1 = performance.now();
-    play.draw(alpha, frameSeconds, loop.stepSeconds);
+    play.draw(alpha, seconds, loop.stepSeconds);
     const viewer = play.viewer(alpha, this.viewerAt);
-    renderer.follow(this.cameraFocus?.x ?? viewer.x, this.cameraFocus?.y ?? viewer.y, frameSeconds, this.cutting);
+    renderer.follow(this.cameraFocus?.x ?? viewer.x, this.cameraFocus?.y ?? viewer.y, seconds, this.cutting);
     this.cutting = false;
     renderer.lightViewer(viewer.x, viewer.y);
-    renderer.render(now / 1000, frameSeconds);
-    this.labels.update(this.project, frameSeconds);
+    renderer.render(now / 1000 - this.stops.stoppedSeconds, seconds);
+    this.labels.update(this.project, seconds);
     play.afterFrame();
     if (debug) {
       const { calls, triangles } = renderer.stats();

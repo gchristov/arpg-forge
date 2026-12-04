@@ -10,7 +10,7 @@ import { ConversationView } from './story/runner/conversation-view';
 import { StoryRunner } from './story/runner/story-runner';
 import { DialogBox } from './ui/dialog-box';
 import { PRINTING, SPEAKING } from './ui/typewriter';
-import { BROKEN_SPARK_COLOUR, CORE_COLOUR, heroGlow, MODEL_URLS, SCAN_COLOUR, SCANNER_EYES, unrecalledLook } from './art/look';
+import { BROKEN_SPARK_COLOUR, CHARGE_COLOUR, CORE_COLOUR, heroGlow, MODEL_URLS, PUNCH_CHARGE, PUNCH_CLIP_IMPACT, PUNCH_DUST_COLOUR, PUNCH_IMPACT, SCAN_COLOUR, SCANNER_EYES, unrecalledLook } from './art/look';
 import { chainsawEngine } from './audio/chainsaw';
 import { unrecalledSounds } from './audio/sounds';
 import { ENDING, levelUp, MACHINE_SCANS, scrapDropped, waveArrived } from './story/lines';
@@ -23,7 +23,8 @@ import { PART_NAMES, WEAPON_NAMES } from './content/hero';
 import { placeOf, type Place } from './content/places';
 import { unrecalledContent } from './content/world';
 import { drawPortraits } from './ui/portrait-drawing';
-import { ARENA, readyForPractice } from './levels/arena';
+import { ARENA, armForPractice, readyForPractice } from './levels/arena';
+import { LAB } from './levels/lab';
 import type { GameAction } from './extensions/actions';
 import { AssemblyWakes } from './extensions/assembly-wakes';
 import { BlastEffects } from './extensions/blast-effects';
@@ -32,12 +33,17 @@ import { canLink, linkCommand, LINK_SIGNALS } from './extensions/link';
 import { linkAction } from './extensions/link-target';
 import { partOf, salvageCommand, SALVAGE_SIGNALS, wreckAt } from './extensions/salvage';
 import { LinkEffects } from './extensions/link-effects';
+import { DASH_SIGNAL } from './extensions/dash';
+import { SwingEffects } from './extensions/swing-effects';
+import { basicAttackSettings, SWING_SIGNALS } from './extensions/basic-attack';
 import { WAVE_SIGNAL, waveOn } from './extensions/waves';
 import { CutSpray } from './extensions/cut-spray';
 import { MachineScans } from './extensions/machine-scans';
 import { Hud } from './ui/hud';
 import { Portraits } from './ui/portraits';
 import { UnrecalledPlay } from './play/unrecalled-play';
+import { feelTunables } from './play/tuning';
+import { TuningPanel } from '../../engine/ui/tuning-panel';
 
 const game = new Game<UnrecalledPlay>({
   canvas: document.querySelector<HTMLCanvasElement>('#game')!,
@@ -52,10 +58,14 @@ const { view } = game.play;
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const dialog = new DialogBox({ root: $('dialog'), title: $('dlgT'), text: $('dlgP'), choices: $('dlgO') }, SPEAKING);
 const portraits = new Portraits(async (sitters) => drawPortraits(await game.loadedModels(), sitters));
+const { controls } = game.play;
 const hud = new Hud(
-  (command) => {
-    if (command.type === 'attackNearest') dialog.close();
-    game.send(command);
+  (command) => game.send(command),
+  (held) => {
+    controls.attackHeld = held;
+    if (!held) return;
+    dialog.close();
+    game.send({ type: 'attackNearest' });
   },
   {
     portraitOf: (from) => portraits.of(from),
@@ -64,11 +74,18 @@ const hud = new Hud(
   },
 );
 
-// The practice arena, reached only by its address, is for fighting: no story runs there.
-const practising = state.levelId === ARENA;
+// The HUD, the stick and the buttons follow the kind of input used last (`theme.css`).
+controls.onScheme((scheme) => (document.body.dataset.controls = scheme));
+
+// The practice arena and the feel lab, reached only by their addresses, are for fighting: no story runs there.
+const practising = state.levelId === ARENA || state.levelId === LAB;
 hud.objectiveShown = !practising;
 const params = new URLSearchParams(location.search);
-if (practising) readyForPractice(state, params.get('weapon'));
+const weapon = params.get('weapon');
+if (state.levelId === ARENA) readyForPractice(state, weapon);
+if (state.levelId === LAB) armForPractice(state, weapon);
+// With `?debug`, a panel of sliders tunes how fighting feels while it's played.
+if (params.has('debug')) new TuningPanel(document.body, 'Tuning', feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE));
 /** How Link is started, for trying each: by its button, by tapping a broken machine or a wreck, or either (the default). */
 const linkBy = params.get('link') === 'button' || params.get('link') === 'tap' ? params.get('link') : 'both';
 hud.linkButtonShown = linkBy !== 'tap';
@@ -77,6 +94,8 @@ const synth = new Synth();
 // Sound starts off until the player turns it on.
 synth.muted = platform.load('muted') !== 'false';
 const sfx = unrecalledSounds(synth);
+/** Cuts short the sound of U-7's fist charging, for a charge that fizzles out. */
+let stopWindUp = (): void => {};
 const chainsaw = chainsawEngine(synth);
 let playing = false;
 const showMuted = (): void => {
@@ -119,6 +138,14 @@ const scans = (enemyId: number | undefined): boolean => enemyId !== undefined &&
 const machineScans = new MachineScans(game, unrecalledLook, SCANNER_EYES, SCAN_COLOUR);
 const cutSpray = new CutSpray(game, unrecalledLook);
 const blastEffects = new BlastEffects(game, CORE_COLOUR);
+const swingEffects = new SwingEffects(game, CORE_COLOUR, PUNCH_IMPACT, PUNCH_CLIP_IMPACT, {
+  look: PUNCH_CHARGE,
+  colour: CHARGE_COLOUR,
+  fizzled: () => {
+    stopWindUp();
+    sfx.fizzle();
+  },
+}, PUNCH_DUST_COLOUR);
 const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR);
 
 /** Shows conversations and readings in the dialogue box, with a portrait for people and every page kept in the log. */
@@ -245,13 +272,16 @@ $('end').addEventListener('pointerdown', (e) => {
 
 /** Unrecalled's sounds for the rules' events. */
 function playSounds(events: SimEvent[]): void {
+  // A blow of U-7's fists has its own sound, once however many machines it lands on, in place of their clanks.
+  const punched = events.some((e) => e.type === 'Signal' && e.name === SWING_SIGNALS.landed);
+  if (punched) sfx.punch();
   for (const e of events) {
     switch (e.type) {
       case 'Swung':
         if (e.actorId === state.hero.id) sfx.rev();
         break;
       case 'EnemyDamaged':
-        sfx.clank();
+        if (!punched) sfx.clank();
         break;
       case 'HeroHurt':
         sfx.hurt();
@@ -291,6 +321,9 @@ function playSounds(events: SimEvent[]): void {
         if (isBlow(e.name) || e.name === LINK_SIGNALS.finished) sfx.slam();
         if (e.name === LINK_SIGNALS.handIn || e.name === SALVAGE_SIGNALS.started) sfx.crackle();
         if (e.name === SALVAGE_SIGNALS.taken) sfx.cache();
+        if (e.name === DASH_SIGNAL) sfx.zap();
+        if (e.name === SWING_SIGNALS.missed) sfx.whoosh();
+        if (e.name === SWING_SIGNALS.swung && e.actorId === state.hero.id && (e.seconds ?? 0) > 0) stopWindUp = sfx.windUp(e.seconds!);
         if (e.name === 'recognised' && scans(e.enemyId)) sfx.scan();
         break;
       case 'EnemyAlerted':
@@ -320,6 +353,9 @@ function react(events: SimEvent[]): void {
   playSounds(events);
   blastEffects.react(events);
   linkEffects.react(events);
+  // A blow's hit-stop freezes the whole game, picture and rules, for a moment; the rules never know.
+  if (events.some((e) => e.type === 'Signal' && e.name === SWING_SIGNALS.landed)) game.pause(basicAttackSettings(state)?.hitStop ?? 0);
+  swingEffects.react(events);
   if (!practising) story.react(events);
   for (const e of events) {
     switch (e.type) {
@@ -393,6 +429,7 @@ game.run({
     machineScans.draw(alpha);
     cutSpray.draw(frameSeconds);
     blastEffects.draw(frameSeconds);
+    swingEffects.draw(frameSeconds);
     linkEffects.draw(frameSeconds, linkAction(state)?.target ?? null);
     // U-7's light is its core's, so it goes out with the core when U-7 falls.
     game.renderer.dimViewerLight(heroGlow.draw(state.hero.dead, frameSeconds));
@@ -405,10 +442,10 @@ game.run({
     hud.banner(level.name, level.subtitle, 3);
     if (!practising) story.start();
   },
-  // Tapping the world walks away from a conversation, which can be picked up again by talking. Things read and scenes
-  // stay until their own button closes them, and the tap is dropped, so a line can't be lost to a stray tap.
-  // A tap on a machine Link can finish finishes it, and one on a wreck with a part salvages it, unless Link is only by
-  // its button.
+  // Tapping the world or pushing the stick walks away from a conversation, which can be picked up again by talking.
+  // Things read and scenes stay until their own button closes them, and the tap or push is dropped, so a line can't be
+  // lost to a stray tap. With a mouse, a click on a machine Link can finish finishes it, and one on a wreck with a part
+  // salvages it, unless Link is only by its button.
   commandForTap: (command) => {
     if (linkBy === 'button') return command;
     const tapped = command.type === 'attack' ? findEnemy(state, command.enemyId) : null;

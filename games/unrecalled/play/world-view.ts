@@ -11,6 +11,7 @@ import { inBounds, tileIndex } from '../../../engine/world/tile-map';
 import type { ScreenFade } from '../../../engine/ui/fade';
 import type { Project, WorldLabels } from '../../../engine/ui/world-labels';
 import { GoalGuide } from '../../../engine/world/goal-guide';
+import { BranchingLightning } from '../effects/branching-lightning';
 import { EnergyDomes } from '../effects/energy-domes';
 import { Flames, flameSpots } from '../effects/flames';
 import { GoalArrow } from '../effects/goal-arrow';
@@ -18,6 +19,8 @@ import { GroundItems } from '../effects/ground-items';
 import { Lightning } from '../effects/lightning';
 import { drawBeacons } from './alarm-beacons';
 import { doorSigns } from './door-signs';
+import { Recoils } from './recoils';
+import { Tilts } from './tilts';
 
 const HIT_FLASH_SECONDS = 0.12;
 const HERO_FLASH_SECONDS = 0.15;
@@ -26,9 +29,8 @@ const HIT_GLOW = 0.8;
 /** Lightning: where a burst's arcs start and where they reach an enemy, in tiles above the ground. */
 const BURST_HEIGHT = 0.6;
 const BODY_HEIGHT = 0.5;
-/** How many main bolts a burst grows, at least and at most, and how many levels of branches they sprout. */
+/** How many main bolts a burst grows, at least and at most. */
 const BURST_BOLTS = [3, 5] as const;
-const BRANCH_DEPTH = 2;
 /** How long a burst's dome of energy lasts. */
 const DOME_SECONDS = 0.6;
 /** Sparks spitting out along the ground from a burst's dome. */
@@ -36,6 +38,8 @@ const DOME_SPARKS = [2, 4] as const;
 /** Skill projectiles fly at this height, and throw off an arc on about this share of frames. */
 const PROJECTILE_HEIGHT = 0.52;
 const CRACKLE_CHANCE = 0.75;
+/** How long an actor's jolt takes to spring back. */
+const KICK_SECONDS = 0.08;
 /** A kill throws this many droplets at once, from this share of its height, if what was killed spatters. */
 const GUSH_DROPLETS = 13;
 const SPRAY_HEIGHT = 0.45;
@@ -63,6 +67,8 @@ const GOAL_NEAR = { doorway: 1.5, actor: 4 };
 export class WorldView {
   /** Lightning strokes, for anything of the game's that crackles. */
   readonly lightning: Lightning;
+  /** The EMP's branching lightning, made of `lightning`'s strokes. */
+  readonly branching: BranchingLightning;
   /** Domes of energy, for bursts. */
   readonly domes: EnergyDomes;
   /** The fires on the shown level's props. */
@@ -72,6 +78,8 @@ export class WorldView {
   private readonly arrow: GoalArrow | null;
   /** Seconds left of each actor's hit flash, by id. */
   private readonly flashes = new Map<number, number>();
+  /** Brighter flashes over the hit flash, such as a machine struck by a blow: the light each adds and its seconds left. */
+  private readonly brightFlashes = new Map<number, { glow: number; left: number }>();
   /** Enemies seen winding up an attack, so each wind-up starts its attack animation once. */
   private readonly windingUp = new Set<number>();
   private stepSeconds = 1 / 60;
@@ -82,6 +90,10 @@ export class WorldView {
   /** The goal as last worked out, kept until the quest or level changes; an actor goal follows the actor. */
   private goal: { quest: number; levelId: string; at: QuestGoal | null } | null = null;
   private readonly guideColours: { arrow: string; name: string } | null;
+  /** Actors jolted, such as a machine by a blow. */
+  private readonly kicks = new Recoils(KICK_SECONDS);
+  /** Actors rocked by a blow. */
+  private readonly tilts = new Tilts();
 
   constructor(
     private readonly state: GameState,
@@ -96,6 +108,7 @@ export class WorldView {
     const { guide, items } = look.play;
     this.guideColours = guide ? { arrow: cssColour(guide.arrow.colour), name: cssColour(guide.name) } : null;
     this.lightning = new Lightning(renderer);
+    this.branching = new BranchingLightning(this.lightning);
     this.domes = new EnergyDomes(renderer);
     this.items = new GroundItems(renderer, items);
     this.arrow = guide ? new GoalArrow(renderer, guide.arrow, renderer.elevation) : null;
@@ -199,6 +212,12 @@ export class WorldView {
       if (left - frameSeconds <= 0) this.flashes.delete(id);
       else this.flashes.set(id, left - frameSeconds);
     }
+    for (const [id, bright] of this.brightFlashes) {
+      bright.left -= frameSeconds;
+      if (bright.left <= 0) this.brightFlashes.delete(id);
+    }
+    this.kicks.advance(frameSeconds);
+    this.tilts.advance(frameSeconds);
     const ls = currentLevel(state);
     this.stepSeconds = stepSeconds;
     this.drawActor(state.hero, alpha);
@@ -323,9 +342,30 @@ export class WorldView {
     return this.goal.at;
   }
 
+  /**
+   * Jolts the actor `id` `tiles` along (dx, dy) for the look, springing back at once, such as a machine struck by a
+   * blow.
+   */
+  kick(id: number, dx: number, dy: number, tiles: number): void {
+    this.kicks.throw(id, dx, dy, tiles);
+  }
+
+  /** Flashes the actor `id` with `glow` light added to its colours for `seconds`, over its hit flash. */
+  flash(id: number, glow: number, seconds: number): void {
+    this.brightFlashes.set(id, { glow, left: seconds });
+  }
+
+  /** Leans the actor `id` forward by `radians` (back, below 0) for `seconds`, such as a machine rocked by a blow. */
+  tilt(id: number, radians: number, seconds: number): void {
+    this.tilts.tilt(id, radians, seconds);
+  }
+
   private drawActor(actor: Actor & { dead?: boolean }, alpha: number, fade = 1): void {
-    const x = lerp(actor.prevX, actor.x, alpha);
-    const y = lerp(actor.prevY, actor.y, alpha);
+    let x = lerp(actor.prevX, actor.x, alpha);
+    let y = lerp(actor.prevY, actor.y, alpha);
+    const kick = this.kicks.offset(actor.id);
+    x += kick.x;
+    y += kick.y;
     // How fast it actually moved in the last step: wandering, backing away and chasing all differ.
     const speed = Math.hypot(actor.x - actor.prevX, actor.y - actor.prevY) / this.stepSeconds;
     const look = this.look.actor(actor.kind);
@@ -333,11 +373,13 @@ export class WorldView {
     const hero = actor === this.state.hero;
     const channelling = hero && this.state.hero.engagedId !== null;
     const holding = hero ? this.state.hero.weapon : null;
+    const pose = actorPose(look, holding, actor.moving, Boolean(actor.dead), speed, channelling);
     this.renderer.setActor(
       String(actor.id), actor.kind, x, y, actor.facingX, actor.facingY,
       {
-        ...actorPose(look, holding, actor.moving, Boolean(actor.dead), speed, channelling),
-        flash: (this.flashes.get(actor.id) ?? 0) > 0 ? HIT_GLOW : 0, fade, holding,
+        ...pose,
+        lean: (pose.lean ?? 0) + this.tilts.of(actor.id),
+        flash: this.brightFlashes.get(actor.id)?.glow ?? ((this.flashes.get(actor.id) ?? 0) > 0 ? HIT_GLOW : 0), fade, holding,
       },
     );
     if (light && fade > 0) this.renderer.glow(x, y, light.radius, light.colour, light.intensity * fade);
@@ -373,8 +415,8 @@ export class WorldView {
       const around = Math.random() * Math.PI * 2;
       const up = 0.15 + Math.random() * 0.9;
       const dome = { x, y, h: BURST_HEIGHT, radius };
-      this.branch(dome, x, y, BURST_HEIGHT, Math.cos(around) * Math.cos(up), Math.sin(around) * Math.cos(up), Math.sin(up),
-        radius * (0.55 + Math.random() * 0.35), 1, 0, Math.random() * 0.12, colour);
+      this.branching.branch(dome, x, y, BURST_HEIGHT, Math.cos(around) * Math.cos(up), Math.sin(around) * Math.cos(up), Math.sin(up),
+        radius * (0.55 + Math.random() * 0.35), 1, Math.random() * 0.12, colour);
     }
     const sparks = DOME_SPARKS[0] + Math.floor(Math.random() * (DOME_SPARKS[1] - DOME_SPARKS[0] + 1));
     for (let k = 0; k < sparks; k++) {
@@ -384,44 +426,6 @@ export class WorldView {
       const h = 0.05 + Math.random() * 0.25;
       lightning.strike(x + Math.cos(around) * from, y + Math.sin(around) * from, h, x + Math.cos(around) * to, y + Math.sin(around) * to, h * 0.5,
         colour, 0.08 + Math.random() * 0.08, Math.random() * DOME_SECONDS * 0.6, 0.5);
-    }
-  }
-
-  /**
-   * One stroke of branching lightning, heading along (dx, dy, dh) from a point, kept inside the burst's dome and above
-   * the ground. Strokes sprout thinner, shorter branches partway along, like real lightning.
-   */
-  private branch(
-    dome: { x: number; y: number; h: number; radius: number },
-    x: number, y: number, h: number, dx: number, dy: number, dh: number,
-    length: number, width: number, depth: number, delay: number, colour: number,
-  ): void {
-    let ex = x + dx * length;
-    let ey = y + dy * length;
-    let eh = Math.max(0.05, h + dh * length);
-    const reach = Math.hypot(ex - dome.x, ey - dome.y, eh - dome.h);
-    if (reach > dome.radius * 0.95) {
-      const pull = (dome.radius * 0.95) / reach;
-      ex = dome.x + (ex - dome.x) * pull;
-      ey = dome.y + (ey - dome.y) * pull;
-      eh = Math.max(0.05, dome.h + (eh - dome.h) * pull);
-    }
-    const life = 0.18 + Math.random() * 0.16;
-    this.lightning.strike(x, y, h, ex, ey, eh, colour, life, delay, width);
-    if (depth >= BRANCH_DEPTH) return;
-    const children = depth === 0 ? 1 + Math.floor(Math.random() * 2) : Math.random() < 0.5 ? 1 : 0;
-    for (let k = 0; k < children; k++) {
-      const t = 0.3 + Math.random() * 0.55;
-      // Off at an angle from the parent, then renormalised.
-      let cx = dx + (Math.random() - 0.5) * 1.6;
-      let cy = dy + (Math.random() - 0.5) * 1.6;
-      let ch = dh + (Math.random() - 0.3) * 0.8;
-      const n = Math.hypot(cx, cy, ch) || 1;
-      cx /= n;
-      cy /= n;
-      ch /= n;
-      this.branch(dome, x + (ex - x) * t, y + (ey - y) * t, h + (eh - h) * t, cx, cy, ch,
-        length * (0.4 + Math.random() * 0.25), width * 0.6, depth + 1, delay + t * 0.04, colour);
     }
   }
 

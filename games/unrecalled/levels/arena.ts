@@ -9,8 +9,8 @@ import type { WaveSettings } from '../extensions/waves';
 
 /**
  * A practice arena for trying combat out, reached only at `#arena`: an open hall on the wall kit's grid, U-7 in the
- * middle with the blaster and the EMP, and a cache (S) of patch kits and Pell's chainsaw, to swap to. Machines come in waves from the places marked C,
- * each wave bigger and tougher than the last, and hunt U-7 down. No story runs here.
+ * middle with its fists and the EMP, and a cache (S) of patch kits and Pell's chainsaw, to take up. Machines come in
+ * waves from the places marked C, each wave bigger and tougher than the last, and hunt U-7 down. No story runs here.
  */
 const ROWS = [
   '#################################',
@@ -66,16 +66,22 @@ export function buildArena(): LevelContent {
 const ARMED = 'charged';
 
 /**
- * Readies U-7 for the arena: as far on as the story gives it the EMP, unless a step was asked for, with only the
- * weapon it starts with, whatever the story gave it on the way, and `weapon` too, in hand, if given (such as the
- * chainsaw, which is otherwise in the arena's cache).
+ * Readies U-7 for the arena: as far on as the story gives it the EMP, unless a step was asked for, with its fists and
+ * `weapon` too, in hand, if given (such as the chainsaw, which is otherwise in the arena's cache).
  */
 export function readyForPractice(state: GameState, weapon: string | null): void {
   if (state.quest < stepIndex(state.rules.quest, ARMED)) jumpToStep(state, stepIndex(state.rules.quest, ARMED));
+  armForPractice(state, weapon);
+}
+
+/**
+ * Puts U-7's fists up, whatever the story gave it on the way, with `weapon` in hand as well if given, and takes that
+ * weapon out of any cache so it isn't there twice.
+ */
+export function armForPractice(state: GameState, weapon: string | null): void {
   const { hero } = state;
-  const start = state.rules.hero.startingWeapon ?? null;
-  hero.weapon = start;
-  hero.weapons = start === null ? [] : [start];
+  hero.weapon = null;
+  hero.weapons = [];
   if (weapon === null || !state.rules.hero.weapons?.[weapon]) return;
   carry(state, weapon);
   for (const ls of Object.values(state.levels)) for (const c of ls.containers) if (c.weapon === weapon) delete c.weapon;

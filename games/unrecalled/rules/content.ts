@@ -205,6 +205,11 @@ export interface MeleeRules {
   critChance: number;
   critMultiplier: number;
   knockback: number;
+  /**
+   * Its own way of attacking, in place of swinging, by name with its settings, as for a weapon: an attack a game defines
+   * in its extensions and hands over in its content's `weaponAttacks`. A weapon with no `attack` of its own uses it too.
+   */
+  attack?: Record<string, unknown>;
 }
 
 /** A weapon the hero can hold: changes to parts of the bare-handed melee attack, and maybe its own way of attacking. */

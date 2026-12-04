@@ -10,6 +10,8 @@ import { WEAPON_NAMES } from '../content/hero';
 import { Ground, Prop } from '../content/tiles';
 import { coreGlow } from '../extensions/core-glow';
 import { glassShine } from '../extensions/glass-shine';
+import type { PunchChargeLook } from '../extensions/punch-charge';
+import type { PunchImpactLook } from '../extensions/punch-impact';
 
 /**
  * Unrecalled's look, for now its base: every model drawn as its kit made it, under plain light. The game's own look
@@ -22,6 +24,23 @@ const colour = new THREE.Color();
 export const CORE_COLOUR = 0x3ac8ff;
 /** The sparks a broken machine throws off its core. */
 export const BROKEN_SPARK_COLOUR = 0xffa040;
+/** How hard U-7's fists land, in U-7's core colour; tuned live with `?debug`'s panel. */
+export const PUNCH_IMPACT: PunchImpactLook = {
+  domeSize: 1.3, domeBrightness: 1.6, strikes: 4, sparks: 28, arcs: 5, dust: 1, screenKick: 0.22, screenShake: 0.35,
+  jolt: 1.8, machineFlash: 3,
+};
+/** How U-7's fist crackles with charge as it winds up a blow; tuned live with `?debug`'s panel. */
+export const PUNCH_CHARGE: PunchChargeLook = { fistGlow: 1, arcs: 6, arcLength: 0.35, flicker: 0.6, windUpSparks: 8, discharge: 1 };
+/** The dust a blow kicks up off the floor round a machine's feet. */
+export const PUNCH_DUST_COLOUR = 0x5a5650;
+/** The blue-white of electricity, that the charge's arcs crackle in and its glow is tinted towards. */
+export const CHARGE_COLOUR = 0xc4ecff;
+/**
+ * How far into U-7's `Punch` clip its fist is out furthest, as a share of the clip: 0.24 s of its 0.9 s. Measured by
+ * playing the clip from `hero.glb` headless and sampling it 120 times, for the moment `hand_l` (the clip jabs with the
+ * left) is furthest ahead of `spine_02` along the way the model faces.
+ */
+export const PUNCH_CLIP_IMPACT = 0.24 / 0.9;
 
 /**
  * Plain, even light, like a model viewer's, on every level. The only light of the game's own is U-7's core, carried
@@ -52,6 +71,7 @@ const FLOOR_STYLES: Record<string, { panel: string; plate: string | null }> = {
   sorting: { panel: 'wall-astra', plate: 'floor-metal' },
   gallery: { panel: 'wall-window', plate: 'floor-dark' },
   arena: { panel: 'wall', plate: 'floor-plates' },
+  lab: { panel: 'wall', plate: 'floor-plates' },
   upriver: { panel: 'wall', plate: null },
   control: { panel: 'wall-divided', plate: 'floor-squares' },
 };
@@ -217,6 +237,7 @@ const ACTORS: Record<string, PlayActorLook> = {
     model: {
       name: 'hero',
       animator: ANIMATOR,
+      // Its basic attack (`extensions/basic-attack.ts`) plays `attack` for each swing.
       animations: { idle: 'Idle', move: 'Run', attack: 'Punch', cast: 'Shoot_OneHanded', hit: 'RecieveHit', death: 'Death' },
       holding: {
         // Built into its hand: it holds one arm out at the machine while it shoots, and strikes bare-handed (`blast-effects.ts`).

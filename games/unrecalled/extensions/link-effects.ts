@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Game } from '../../../engine/game/game';
+import { softGlow } from '../effects/soft-glow';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
 import { currentLevel, type Enemy, type SimEvent } from '../rules/state';
 import { ForkedLightning } from './forked-lightning';
@@ -25,13 +26,17 @@ const MARKED_GLOW = 0.7;
 const LINKED_GLOW = 1.2;
 /**
  * The hand's glow: how wide it is in tiles while a machine is marked and while it's in a core, how far it swells with
- * each pulse, how much light it throws on the floor and round it, and how often a little current crawls over it.
+ * each pulse, and how much light it throws on the floor and round it.
  */
 const HAND_GLOW_SIZE = 0.7;
 const HAND_GLOW_LINKED_SIZE = 1;
 const HAND_PULSE = 0.18;
 const HAND_LIGHT = 1.1;
-const HAND_SPARK_SECONDS = 0.12;
+/**
+ * The little current crawling over the hand while it glows: how often it's laid afresh, in seconds, in how many strokes,
+ * over how many tiles round the hand; the punch's charge crackles over U-7's fist the same way.
+ */
+export const HAND_CURRENT = { seconds: 0.12, strokes: 2, radius: 0.14 } as const;
 /** How quickly the hand's glow comes up when a machine is marked and dies away when none is, a second. */
 const HAND_FADE_RATE = 8;
 /**
@@ -70,7 +75,7 @@ export class LinkEffects {
     const glowing = { color: colour, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending };
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ ...glowing, opacity: 0.85 }));
     this.ring.visible = false;
-    this.handGlow = new THREE.Sprite(new THREE.SpriteMaterial({ ...glowing, map: glowTexture() }));
+    this.handGlow = new THREE.Sprite(softGlow(colour));
     this.handGlow.visible = false;
     game.renderer.add(this.ring);
     game.renderer.add(this.handGlow);
@@ -143,8 +148,8 @@ export class LinkEffects {
     this.game.renderer.glow(hand.x, hand.y, 1.2, this.colour, HAND_LIGHT * handStrength);
     this.untilHandSpark -= frameSeconds;
     if (this.untilHandSpark > 0 || !marked) return;
-    this.untilHandSpark = HAND_SPARK_SECONDS;
-    this.lightning.crawl(hand, 0.14, this.colour, HAND_SPARK_SECONDS * 1.4, 2);
+    this.untilHandSpark = HAND_CURRENT.seconds;
+    this.lightning.crawl(hand, HAND_CURRENT.radius, this.colour, HAND_CURRENT.seconds * 1.4, HAND_CURRENT.strokes);
   }
 
   /** Where U-7's left hand is, or a little ahead of it towards `toward` until its model has loaded. */
@@ -189,22 +194,4 @@ export class LinkEffects {
       play.view.lightning.strike(e.x, e.y, CORE_HEIGHT, e.x + Math.cos(a) * 0.45, e.y + Math.sin(a) * 0.45, 0.2 + Math.random() * 0.6, this.sparkColour, 0.12, 0, 0.45);
     }
   }
-}
-
-/** A soft round glow, white at its middle and fading to nothing at its edge, for tinting by a sprite's colour. */
-function glowTexture(): THREE.Texture {
-  const size = 64;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const g = canvas.getContext('2d')!;
-  const gradient = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  gradient.addColorStop(0, 'rgba(255,255,255,1)');
-  gradient.addColorStop(0.18, 'rgba(255,255,255,0.95)');
-  gradient.addColorStop(0.45, 'rgba(255,255,255,0.35)');
-  gradient.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gradient;
-  g.fillRect(0, 0, size, size);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
 }
