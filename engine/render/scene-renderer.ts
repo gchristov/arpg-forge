@@ -331,6 +331,11 @@ export class SceneRenderer {
     this.actors.get(id)?.play(name, seconds, options);
   }
 
+  /** Stretches the one-off clip playing on an actor so the rest of it lasts `seconds` (`ActorFigure.retime`). */
+  retimeActor(id: string, seconds: number): void {
+    this.actors.get(id)?.retime(seconds);
+  }
+
   /** Removes every actor's figure, for example when a different level is shown. */
   clearActors(): void {
     for (const figure of this.actors.values()) this.removeFigure(figure);

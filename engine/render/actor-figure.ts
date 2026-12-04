@@ -178,6 +178,17 @@ export class ActorFigure {
     if (from && from !== action) action.crossFadeFrom(from, this.animator.oneOffBlend, false);
   }
 
+  /**
+   * Stretches the one-off playing now so the rest of it lasts `seconds`, such as a blow's follow-through played at
+   * another pace than its wind-up.
+   */
+  retime(seconds: number): void {
+    const moment = this.moment;
+    if (!moment || seconds <= 0) return;
+    const left = moment.getClip().duration - moment.time;
+    if (left > 0) moment.timeScale = left / seconds;
+  }
+
   /** `flash` is light added to the actor's colours, such as when it's hit; `fade` from 1 to 0 fades it out. */
   setLookOf(flash: number, fade: number): void {
     for (const m of this.materials) {
