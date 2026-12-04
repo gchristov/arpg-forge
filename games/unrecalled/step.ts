@@ -56,9 +56,11 @@ function updateU7(state: GameState, input: StepInput, dt: number, events: SimEve
   for (const command of input.commands) {
     if (!slotsCommand(state, BODY_PARTS, command, events) && !basicAttackCommand(state, command, events)) applyCommand(state, command, events);
   }
-  if (!updateBasicAttack(state, dt, events)) {
+  const footing = updateBasicAttack(state, dt, events);
+  if (footing !== 'stand') {
     const { x, y } = hero;
-    steerHero(state, steer);
+    // A press of attack walking U-7 into reach goes the way it aimed, along the steering, rather than steering letting go.
+    steerHero(state, footing === 'closeIn' ? null : steer);
     updateHeroMovement(state, input.held, dt, events);
     if (hero.moving && hero.move === null) faceTheWayMoved(hero, x, y);
   }

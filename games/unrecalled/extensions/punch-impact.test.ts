@@ -3,7 +3,9 @@ import type { SimEvent } from '../rules/state';
 import { SWING_SIGNALS } from './basic-attack';
 import { PunchImpact, type ImpactDrawing, type PunchImpactLook, type Struck } from './punch-impact';
 
-const LOOK: PunchImpactLook = { burstSize: 1.6, burstBrightness: 1.5, sparks: 14, arcs: 3, screenKick: 0.1, jolt: 1 };
+const LOOK: PunchImpactLook = {
+  burstSize: 1.6, burstBrightness: 1.5, sparks: 14, arcs: 3, screenKick: 0.1, jolt: 1, machineFlash: 3, fistGlow: 1,
+};
 /** A machine east of U-7, facing back at it. */
 const MACHINE: Struck = { id: 7, facingX: -1, facingY: 0, r: 0.4 };
 const BLOW: SimEvent = { type: 'Signal', name: SWING_SIGNALS.landed, x: 5, y: 3, enemyId: MACHINE.id, dirX: 1, dirY: 0 };
@@ -12,6 +14,7 @@ const BLOW: SimEvent = { type: 'Signal', name: SWING_SIGNALS.landed, x: 5, y: 3,
 function impactOf(look: PunchImpactLook, events: SimEvent[] = [BLOW], machines: Struck[] = [MACHINE]) {
   const drawn = {
     bursts: [] as number[][], sparks: [] as number[][], arcs: [] as number[][], kicks: [] as number[][], jolts: [] as number[][],
+    flashes: [] as number[][],
   };
   const drawing: ImpactDrawing = {
     burst: (...a) => drawn.bursts.push(a),
@@ -19,6 +22,7 @@ function impactOf(look: PunchImpactLook, events: SimEvent[] = [BLOW], machines: 
     arcs: (...a) => drawn.arcs.push(a),
     kickView: (...a) => drawn.kicks.push(a),
     jolt: (...a) => drawn.jolts.push(a),
+    flash: (...a) => drawn.flashes.push(a),
   };
   new PunchImpact(look, drawing).react(events, machines);
   return drawn;
@@ -40,8 +44,8 @@ describe('a blow landing', () => {
       expect(sparks[0]![5]).toBe(n);
       expect(arcs[0]![4]).toBe(n);
     }
-    const none = impactOf({ ...LOOK, sparks: 0, arcs: 0, burstSize: 0, screenKick: 0, jolt: 0 });
-    expect([none.sparks, none.arcs, none.bursts, none.kicks, none.jolts]).toEqual([[], [], [], [], []]);
+    const none = impactOf({ ...LOOK, sparks: 0, arcs: 0, burstSize: 0, screenKick: 0, jolt: 0, machineFlash: 0 });
+    expect([none.sparks, none.arcs, none.bursts, none.kicks, none.jolts, none.flashes]).toEqual([[], [], [], [], [], []]);
     expect(impactOf({ ...LOOK, burstBrightness: 0 }).bursts).toEqual([]);
   });
 
@@ -74,10 +78,20 @@ describe('a blow landing', () => {
     expect(fromBehind![4]).toBeCloseTo(-one![4]!, 9);
   });
 
+  it('flashes the machine it struck as bright as its setting, for a moment', () => {
+    for (const glow of [1, 3, 6]) {
+      const { flashes } = impactOf({ ...LOOK, machineFlash: glow });
+      expect(flashes).toHaveLength(1);
+      expect(flashes[0]!.slice(0, 2)).toEqual([MACHINE.id, glow]);
+      expect(flashes[0]![2]).toBeLessThanOrEqual(0.1);
+    }
+  });
+
   it('draws nothing for a miss, and only the burst, sparks and kick for a machine no longer there', () => {
-    const { bursts, sparks, arcs, kicks, jolts } = impactOf(LOOK, [{ ...BLOW, name: SWING_SIGNALS.missed }]);
-    expect([bursts, sparks, arcs, kicks, jolts]).toEqual([[], [], [], [], []]);
+    const { bursts, sparks, arcs, kicks, jolts, flashes } = impactOf(LOOK, [{ ...BLOW, name: SWING_SIGNALS.missed }]);
+    expect([bursts, sparks, arcs, kicks, jolts, flashes]).toEqual([[], [], [], [], [], []]);
     const gone = impactOf(LOOK, [BLOW], []);
-    expect([gone.bursts.length, gone.sparks.length, gone.kicks.length, gone.arcs.length, gone.jolts.length]).toEqual([1, 1, 1, 0, 0]);
+    expect([gone.bursts.length, gone.sparks.length, gone.kicks.length, gone.arcs.length, gone.jolts.length, gone.flashes.length])
+      .toEqual([1, 1, 1, 0, 0, 0]);
   });
 });

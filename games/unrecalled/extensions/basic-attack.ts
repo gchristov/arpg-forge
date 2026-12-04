@@ -13,18 +13,19 @@ import { steeredWay, unrecalled } from './unrecalled-state';
  * U-7's basic attack, in seconds, and tiles from U-7's edge to a machine's edge:
  *
  * - `swingSeconds`: one swing at most this often, whether attack is pressed again or held.
- * - `startup`: from the press to the blow.
- * - `rooted`: how long U-7 stands still from the press; it can walk again after, though not swing until `swingSeconds`.
+ * - `windUp`: from the start of a swing to its blow, which U-7 stands still for.
+ * - `rooted`: how long U-7 stands still after the blow; it can walk again after, though not swing until `swingSeconds`.
  * - `reach` and `arc`: the blow hits every machine within `reach` in an arc `arc` degrees wide ahead of U-7.
- * - `aim`: each swing turns U-7 at once to the nearest machine in sight within `range` and a cone `cone` degrees wide
- *   ahead of it: the way the player steers, or else the way it faces.
+ * - `aim`: each press of attack turns U-7 at once to the nearest machine in sight within `range` and a cone `cone`
+ *   degrees wide ahead of it (the way the player steers, or else the way it faces), walking into `reach` of it first
+ *   if it's further.
  * - `power`: times a roll of U-7's damage; `knockback`: tiles each machine hit is pushed back.
  * - `hitStop`: how long the whole game freezes as a blow lands.
  * - `charge`: what each machine hit earns for the EMP.
  */
 export interface BasicAttackSettings {
   swingSeconds: number;
-  startup: number;
+  windUp: number;
   rooted: number;
   reach: number;
   arc: number;
@@ -39,9 +40,10 @@ export interface BasicAttackSettings {
 export const BASIC_ATTACK = 'basicAttack';
 
 /**
- * The signals sent as U-7 swings, as its blow lands on each machine it hits, and as a blow hits nothing, for the look,
- * the hit-stop and sound. A landed blow's signal is at the point it struck, on the machine's edge facing U-7, with the
- * way the blow went (`dirX`, `dirY`, a unit vector) and the machine's id.
+ * The signals sent as U-7 starts a swing, as its blow lands on each machine it hits, and as a blow hits nothing, for
+ * the look, the hit-stop and sound. A swing's signal carries U-7's id (`actorId`) and how long its wind-up lasts
+ * (`seconds`), until the blow. A landed blow's signal is at the point it struck, on the machine's edge facing U-7, with
+ * the way the blow went (`dirX`, `dirY`, a unit vector) and the machine's id.
  */
 export const SWING_SIGNALS = { swung: 'swung', landed: 'swingLanded', missed: 'swingMissed' } as const;
 
@@ -54,16 +56,24 @@ export interface Swing {
 }
 
 /**
- * Where the basic attack is: the swing under way, the game time U-7 can next swing, and whether a press came this step
- * before it could, which stands U-7 still waiting for it.
+ * Where the basic attack is: the swing under way, the game time U-7 can next swing, whether a press came this step
+ * before it could, which stands U-7 still waiting for it, and whether a press this step sent U-7 walking into reach of
+ * a machine, which steering doesn't cancel that step.
  */
 export interface BasicAttack {
   swing: Swing | null;
   readyAt: number;
   waiting: boolean;
+  closingIn: boolean;
 }
 
-export const newBasicAttack = (): BasicAttack => ({ swing: null, readyAt: 0, waiting: false });
+export const newBasicAttack = (): BasicAttack => ({ swing: null, readyAt: 0, waiting: false, closingIn: false });
+
+/**
+ * What U-7 does about walking this step, for its step: stand still for a swing or a press waiting for one, walk into
+ * reach of a machine a press aimed at, or walk freely.
+ */
+export type SwingFooting = 'stand' | 'closeIn' | 'free';
 
 const DEGREES = Math.PI / 180;
 
@@ -85,8 +95,9 @@ export function swingReady(state: GameState): boolean {
 export const swingUnderWay = (state: GameState): Swing | null => basicAttackOf(state).swing;
 
 /**
- * The basic attack on a machine U-7 was sent to attack, such as by a click on it: it walks into reach, then swings at
- * it once it can, and once only, so a single click is a single swing. Holding the click sends the attack again.
+ * The basic attack on a machine U-7 was sent to attack, such as by a click on it or a press of attack aimed at it: it
+ * walks into reach, then swings at it once it can, and once only, so a single click is a single swing. Holding the
+ * click, or attack, sends the attack again.
  */
 export const BASIC: WeaponAttack<BasicAttackSettings> = {
   act(turn) {
@@ -122,8 +133,9 @@ export function basicAttackCommand(state: GameState, command: Command, events: S
 }
 
 /**
- * A press of attack: a swing at once if U-7 can swing, at `at` or else the nearest machine ahead; otherwise U-7 stands
- * still this step, waiting to swing again.
+ * A press of attack, once U-7 can swing: at `at` or else the nearest machine ahead, at once if it's in reach, or
+ * walking into reach of it first; with none, at the air ahead. Until it can, U-7 stands still this step, waiting to
+ * swing again.
  */
 export function press(state: GameState, at: Enemy | null, events: SimEvent[]): void {
   const settings = basicAttackSettings(state);
@@ -138,33 +150,44 @@ export function press(state: GameState, at: Enemy | null, events: SimEvent[]): v
     attack.waiting = true;
     return;
   }
-  startSwing(state, settings, at, events);
+  const target = at ?? softLock(state, aheadOf(state), settings.aim.range, settings.aim.cone);
+  if (target && edgeGap(hero, target) > settings.reach) {
+    faceTowards(hero, target);
+    hero.targetId = target.id;
+    attack.closingIn = true;
+    return;
+  }
+  startSwing(state, settings, target, events);
 }
 
 /**
- * Each step, before U-7 walks: the swing under way, if any, its blow striking once `startup` is over. Whether U-7
- * stands still this step instead of walking: while a swing roots it, or while a press waits for the next swing.
+ * Each step, before U-7 walks: the swing under way, if any, its blow striking once its wind-up is over and the swing
+ * ending `rooted` after. What U-7 does about walking this step.
  */
-export function updateBasicAttack(state: GameState, dt: number, events: SimEvent[]): boolean {
+export function updateBasicAttack(state: GameState, dt: number, events: SimEvent[]): SwingFooting {
   const attack = basicAttackOf(state);
   const settings = basicAttackSettings(state);
   const { hero } = state;
   const free = settings !== null && !hero.dead && hero.move === null;
   const waiting = attack.waiting && free;
+  const closingIn = attack.closingIn && free;
   attack.waiting = false;
+  attack.closingIn = false;
   if (!free) attack.swing = null;
   const swing = attack.swing;
-  if (!swing || !settings) return waiting;
-  if (!swing.struck && swing.seconds >= settings.startup) strike(state, settings, swing, events);
-  swing.seconds += dt;
-  if (swing.struck && swing.seconds >= settings.rooted) attack.swing = null;
-  return attack.swing !== null || waiting;
+  if (swing && settings) {
+    if (!swing.struck && swing.seconds >= settings.windUp) strike(state, settings, swing, events);
+    swing.seconds += dt;
+    if (swing.struck && swing.seconds >= settings.windUp + settings.rooted) attack.swing = null;
+  }
+  if (attack.swing !== null || waiting) return 'stand';
+  return closingIn ? 'closeIn' : 'free';
 }
 
-function startSwing(state: GameState, settings: BasicAttackSettings, at: Enemy | null, events: SimEvent[]): void {
+/** Starts a swing at `target`, or the air ahead with none: its wind-up, then its blow. */
+function startSwing(state: GameState, settings: BasicAttackSettings, target: Enemy | null, events: SimEvent[]): void {
   const { hero } = state;
   const ahead = aheadOf(state);
-  const target = at ?? softLock(state, ahead, settings.aim.range, settings.aim.cone);
   if (target) faceTowards(hero, target);
   else {
     hero.facingX = ahead.x;
@@ -174,8 +197,12 @@ function startSwing(state: GameState, settings: BasicAttackSettings, at: Enemy |
   hero.moving = false;
   const attack = basicAttackOf(state);
   attack.swing = { seconds: 0, aimX: hero.facingX, aimY: hero.facingY, struck: false };
-  attack.readyAt = state.time + settings.swingSeconds;
-  events.push({ type: 'Signal', name: SWING_SIGNALS.swung, x: hero.x, y: hero.y, ...(target ? { enemyId: target.id } : {}) });
+  // Never again before this blow has struck, however short the time between swings is set.
+  attack.readyAt = state.time + Math.max(settings.swingSeconds, settings.windUp + settings.rooted);
+  events.push({
+    type: 'Signal', name: SWING_SIGNALS.swung, x: hero.x, y: hero.y, actorId: hero.id, seconds: settings.windUp,
+    ...(target ? { enemyId: target.id } : {}),
+  });
 }
 
 /** The way a swing goes before it's aimed at a machine: the way the player steers, or else the way U-7 faces. */

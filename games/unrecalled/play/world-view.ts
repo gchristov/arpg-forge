@@ -79,6 +79,8 @@ export class WorldView {
   private readonly arrow: GoalArrow | null;
   /** Seconds left of each actor's hit flash, by id. */
   private readonly flashes = new Map<number, number>();
+  /** Brighter flashes over the hit flash, such as a machine struck by a blow: the light each adds and its seconds left. */
+  private readonly brightFlashes = new Map<number, { glow: number; left: number }>();
   /** Enemies seen winding up an attack, so each wind-up starts its attack animation once. */
   private readonly windingUp = new Set<number>();
   private stepSeconds = 1 / 60;
@@ -211,6 +213,10 @@ export class WorldView {
     for (const [id, left] of this.flashes) {
       if (left - frameSeconds <= 0) this.flashes.delete(id);
       else this.flashes.set(id, left - frameSeconds);
+    }
+    for (const [id, bright] of this.brightFlashes) {
+      bright.left -= frameSeconds;
+      if (bright.left <= 0) this.brightFlashes.delete(id);
     }
     this.kicks.advance(frameSeconds);
     this.tilts.advance(frameSeconds);
@@ -347,6 +353,11 @@ export class WorldView {
     this.kicks.throw(id, dx, dy, tiles);
   }
 
+  /** Flashes the actor `id` with `glow` light added to its colours for `seconds`, over its hit flash. */
+  flash(id: number, glow: number, seconds: number): void {
+    this.brightFlashes.set(id, { glow, left: seconds });
+  }
+
   /** Leans the actor `id` forward by `radians` (back, below 0) for `seconds`, such as a machine rocked by a blow. */
   tilt(id: number, radians: number, seconds: number): void {
     this.tilts.tilt(id, radians, seconds);
@@ -371,7 +382,7 @@ export class WorldView {
       {
         ...pose,
         lean: (pose.lean ?? 0) + this.tilts.of(actor.id),
-        flash: (this.flashes.get(actor.id) ?? 0) > 0 ? HIT_GLOW : 0, fade, holding,
+        flash: this.brightFlashes.get(actor.id)?.glow ?? ((this.flashes.get(actor.id) ?? 0) > 0 ? HIT_GLOW : 0), fade, holding,
         ...(hero ? { wearing: this.partsWorn() } : {}),
       },
     );

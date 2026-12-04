@@ -10,6 +10,8 @@ import { SWING_SIGNALS } from './basic-attack';
  * - `arcs`: how many arcs crackle over the machine.
  * - `screenKick`: how far the view is pushed along the blow, in tiles.
  * - `jolt`: how hard the machine is rocked: pushed `JOLT.tiles` tiles along the blow and tilted `JOLT.radians` away.
+ * - `machineFlash`: how much light the machine struck flashes with for an instant, white-hot well above 1.
+ * - `fistGlow`: how bright U-7's fist glows as it winds up (`punch-wind-up.ts`), 1 at its look's own.
  */
 export interface PunchImpactLook {
   burstSize: number;
@@ -18,6 +20,8 @@ export interface PunchImpactLook {
   arcs: number;
   screenKick: number;
   jolt: number;
+  machineFlash: number;
+  fistGlow: number;
 }
 
 /** A blow's burst stands at a fist's height, in tiles, and lasts this long. */
@@ -30,6 +34,8 @@ const ARCS = { height: 0.55, reach: 1.3, seconds: 0.18 };
 const KICK_SECONDS = 0.14;
 /** A jolt of 1 pushes a machine this far and tilts it this far, for this long before it rights itself. */
 const JOLT = { tiles: 0.12, radians: 0.35, seconds: 0.1 };
+/** A struck machine's flash lasts a frame or two. */
+const FLASH_SECONDS = 0.05;
 
 /** What a blow's impact is drawn with: Unrecalled's own effects and the renderer, or a test's stand-ins. */
 export interface ImpactDrawing {
@@ -39,6 +45,8 @@ export interface ImpactDrawing {
   kickView(dirX: number, dirY: number, tiles: number, seconds: number): void;
   /** Pushes the machine `id` `tiles` along (`dirX`, `dirY`), springing back, and tilts it `radians` forward. */
   jolt(id: number, dirX: number, dirY: number, tiles: number, radians: number, seconds: number): void;
+  /** Adds `glow` light to the machine `id`'s colours for `seconds`. */
+  flash(id: number, glow: number, seconds: number): void;
 }
 
 /** A machine a blow can land on: where it faces and how big it is. */
@@ -53,7 +61,7 @@ export interface Struck {
  * Each blow of U-7's basic attack landing with weight (`basic-attack.ts`'s `swingLanded` signal, at the point struck
  * and with the way the blow went): a burst of energy where it struck, a flash and a shock ring over the ground; sparks
  * flying off onwards; arcs crackling over the machine; the view kicked along the blow; and the machine rocked away from
- * it. The rules' knock-back slides it back, and the engine's hit flash and the game's hit-stop come with every hit.
+ * it, flashing white. The rules' knock-back slides it back, and the game's hit-stop comes with every hit.
  */
 export class PunchImpact {
   constructor(private readonly look: PunchImpactLook, private readonly drawing: ImpactDrawing) {}
@@ -77,6 +85,7 @@ export class PunchImpact {
     const sparks = Math.round(look.sparks);
     if (sparks > 0) drawing.sparks(x, y, BURST.height, dirX, dirY, sparks, SPARK_SPREAD);
     if (!machine) return;
+    if (look.machineFlash > 0) drawing.flash(machine.id, look.machineFlash, FLASH_SECONDS);
     const arcs = Math.round(look.arcs);
     const middleX = x + dirX * machine.r;
     const middleY = y + dirY * machine.r;

@@ -8,8 +8,9 @@ import type { GameState } from '../rules/state';
 /**
  * The numbers of how fighting feels that `?debug`'s tuning panel changes live, in the state's own rules, so a change
  * takes effect from the next step: U-7's basic attack, its walking and dash, and the feel lab's machine. U-7's walk
- * speed is its own, set from its rules as it starts. Under Impact, how hard a blow lands: its look (`impact`), which
- * applies from the next blow, and its hit-stop and knock-back.
+ * speed is its own, set from its rules as it starts. Under Impact, how hard a blow lands: its look (`impact`), from
+ * the fist's glow as it winds up to the machine's flash, which applies from the next swing, and its hit-stop and
+ * knock-back.
  */
 export function feelTunables(state: GameState, impact: PunchImpactLook): Tunable[] {
   const { hero, rules } = state;
@@ -20,9 +21,9 @@ export function feelTunables(state: GameState, impact: PunchImpactLook): Tunable
     ...(attack
       ? [
           tunable('swing seconds', attack, 'swingSeconds', { min: 0.15, max: 1.2, step: 0.01 }),
-          tunable('swing startup', attack, 'startup', { min: 0, max: 0.3, step: 0.01 }),
+          tunable('wind-up seconds', attack, 'windUp', { min: 0, max: 0.5, step: 0.01 }),
           tunable('swing rooted', attack, 'rooted', { min: 0, max: 0.6, step: 0.01 }),
-          tunable('swing reach', attack, 'reach', { min: 0.3, max: 3, step: 0.05 }),
+          tunable('reach', attack, 'reach', { min: 0.1, max: 1.5, step: 0.05 }),
           tunable('swing arc', attack, 'arc', { min: 30, max: 360, step: 5 }),
           tunable('swing damage x', attack, 'power', { min: 0.2, max: 5, step: 0.1 }),
         ]
@@ -48,14 +49,16 @@ export function feelTunables(state: GameState, impact: PunchImpactLook): Tunable
         ]
       : []),
     ...inGroup('Impact', [
-      tunable('burst size', impact, 'burstSize', { min: 0, max: 4, step: 0.05 }),
-      tunable('burst brightness', impact, 'burstBrightness', { min: 0, max: 4, step: 0.05 }),
-      tunable('spark count', impact, 'sparks', { min: 0, max: 60, step: 1 }),
-      tunable('arc count', impact, 'arcs', { min: 0, max: 10, step: 1 }),
-      ...(attack ? [tunable('hit-stop seconds', attack, 'hitStop', { min: 0, max: 0.2, step: 0.005 })] : []),
-      tunable('screen kick', impact, 'screenKick', { min: 0, max: 0.5, step: 0.01 }),
-      ...(attack ? [tunable('machine knock-back', attack, 'knockback', { min: 0, max: 2, step: 0.05 })] : []),
-      tunable('machine jolt', impact, 'jolt', { min: 0, max: 4, step: 0.05 }),
+      tunable('fist glow', impact, 'fistGlow', { min: 0, max: 4, step: 0.05 }),
+      tunable('burst size', impact, 'burstSize', { min: 0, max: 8, step: 0.05 }),
+      tunable('burst brightness', impact, 'burstBrightness', { min: 0, max: 8, step: 0.05 }),
+      tunable('spark count', impact, 'sparks', { min: 0, max: 120, step: 1 }),
+      tunable('arc count', impact, 'arcs', { min: 0, max: 20, step: 1 }),
+      ...(attack ? [tunable('hit-stop seconds', attack, 'hitStop', { min: 0, max: 0.4, step: 0.005 })] : []),
+      tunable('screen kick', impact, 'screenKick', { min: 0, max: 1, step: 0.01 }),
+      ...(attack ? [tunable('machine knock-back', attack, 'knockback', { min: 0, max: 4, step: 0.05 })] : []),
+      tunable('machine jolt', impact, 'jolt', { min: 0, max: 8, step: 0.05 }),
+      tunable('machine flash', impact, 'machineFlash', { min: 0, max: 8, step: 0.1 }),
     ]),
   ];
 }

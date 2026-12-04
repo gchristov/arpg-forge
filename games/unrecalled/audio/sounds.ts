@@ -28,11 +28,33 @@ export function unrecalledSounds(s: Synth) {
       s.noise(0.14, 0.07, 700, 0.9);
       s.noise(0.08, 0.04, 1800, 1.4, 0.03);
     },
+    /** U-7's fist charging as it winds up a blow, over `seconds`: a whine rising in pitch and loudness to the blow. */
+    windUp: (seconds: number) => {
+      const ac = s.context;
+      if (!ac || s.muted) return;
+      const t = ac.currentTime;
+      const out = ac.createGain();
+      out.gain.setValueAtTime(0.0001, t);
+      out.gain.exponentialRampToValueAtTime(0.07, t + seconds);
+      out.gain.exponentialRampToValueAtTime(0.0001, t + seconds + 0.05);
+      out.connect(ac.destination);
+      for (const [type, from, to] of [['sawtooth', 160, 900], ['sine', 320, 1800]] as const) {
+        const whine = ac.createOscillator();
+        whine.type = type;
+        whine.frequency.setValueAtTime(from, t);
+        whine.frequency.exponentialRampToValueAtTime(to, t + seconds);
+        whine.connect(out);
+        whine.start(t);
+        whine.stop(t + seconds + 0.06);
+      }
+    },
     /**
-     * U-7's fist landing on a machine: a heavy, low thump falling away under a sharp crack, and a fizz of the energy it
-     * lets out.
+     * U-7's fist landing on a machine: a deep boom under a heavy, low thump falling away under a sharp crack, and a
+     * fizz of the energy it lets out.
      */
     punch: () => {
+      s.tone(52, 0.45, 'sine', 0.4, 0.55);
+      s.noise(0.3, 0.3, 120, 0.7);
       s.tone(130, 0.2, 'sine', 0.32, 0.32);
       s.tone(70, 0.24, 'triangle', 0.16, 0.6);
       s.noise(0.05, 0.3, 2400, 0.8);

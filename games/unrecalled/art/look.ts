@@ -24,7 +24,15 @@ export const CORE_COLOUR = 0x3ac8ff;
 /** The sparks a broken machine throws off its core. */
 export const BROKEN_SPARK_COLOUR = 0xffa040;
 /** How hard U-7's fists land, in U-7's core colour; tuned live with `?debug`'s panel. */
-export const PUNCH_IMPACT: PunchImpactLook = { burstSize: 1.6, burstBrightness: 1.5, sparks: 14, arcs: 3, screenKick: 0.1, jolt: 1 };
+export const PUNCH_IMPACT: PunchImpactLook = {
+  burstSize: 2.6, burstBrightness: 3, sparks: 28, arcs: 5, screenKick: 0.22, jolt: 1.8, machineFlash: 3, fistGlow: 1,
+};
+/**
+ * How far into U-7's `Punch` clip its fist is out furthest, as a share of the clip: 0.24 s of its 0.9 s. Measured by
+ * playing the clip from `hero.glb` headless and sampling it 120 times, for the moment `hand_l` (the clip jabs with the
+ * left) is furthest ahead of `spine_02` along the way the model faces.
+ */
+export const PUNCH_CLIP_IMPACT = 0.24 / 0.9;
 
 /**
  * Plain, even light, like a model viewer's, on every level. The only light of the game's own is U-7's core, carried

@@ -9,7 +9,7 @@ import { DASH, DASH_MOVE, dashCommand, type DashSettings } from './dash';
 import { newUnrecalledData } from './unrecalled-state';
 
 const SETTINGS: BasicAttackSettings = {
-  swingSeconds: 0.45, startup: 0, rooted: 0.15, reach: 1.2, arc: 120, aim: { cone: 120, range: 2.5 },
+  swingSeconds: 0.45, windUp: 0, rooted: 0.15, reach: 1.2, arc: 120, aim: { cone: 120, range: 2.5 },
   power: 1, knockback: 0.1, hitStop: 0.04, charge: 2,
 };
 const DASH_SETTINGS: DashSettings = { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 };
@@ -89,10 +89,22 @@ describe('the basic attack', () => {
     expect(names([{ x: apart(0.4), y: 0 }])).toEqual([SWING_SIGNALS.swung, SWING_SIGNALS.landed]);
   });
 
-  it('strikes after its startup when it has one', () => {
-    const { state, dummies: [machine] } = ring([{ x: apart(0.5), y: 0 }], { ...SETTINGS, startup: 0.05 });
-    expect(damage(play(state, 0.03, [PRESS]), machine!)).toEqual([]);
-    expect(damage(play(state, 0.05), machine!)).toEqual([10]);
+  it('tells the look as U-7 starts winding up, and for how long', () => {
+    const { state } = ring([{ x: apart(0.5), y: 0 }], { ...SETTINGS, windUp: 0.18 });
+    const [swing] = swings(play(state, DT, [PRESS]));
+    expect([swing?.actorId, swing?.seconds]).toEqual([state.hero.id, 0.18]);
+  });
+
+  it('lands its blow at the end of its wind-up, not before', () => {
+    const windUp = 0.18;
+    const { state, dummies: [machine] } = ring([{ x: apart(0.2), y: 0 }], { ...SETTINGS, windUp });
+    let landedAt = -1;
+    for (let i = 0; i < Math.round(0.4 / DT); i++) {
+      const events = unrecalledStep(state, { commands: i === 0 ? [PRESS] : [], held: null, steer: null }, DT);
+      if (landedAt < 0 && damage(events, machine!).length > 0) landedAt = i * DT;
+    }
+    expect(landedAt).toBeGreaterThanOrEqual(windUp - 1e-9);
+    expect(landedAt).toBeLessThan(windUp + 2 * DT);
   });
 
   it('swings once every swing time while attack is held, and not faster for pressing more', () => {
@@ -117,7 +129,7 @@ describe('the basic attack', () => {
   it('turns U-7 at once to the nearest machine in the cone ahead, rather than a nearer one outside it', () => {
     const angle = (45 * Math.PI) / 180;
     const { state, dummies: [ahead] } = ring([
-      { x: Math.cos(angle) * apart(1.5), y: Math.sin(angle) * apart(1.5) },
+      { x: Math.cos(angle) * apart(1), y: Math.sin(angle) * apart(1) },
       { x: 0, y: -apart(0.6) },
     ]);
     const events = play(state, DT, [PRESS]);
@@ -140,6 +152,63 @@ describe('the basic attack', () => {
     expect(state.hero.targetId).toBe(null);
   });
 
+  it('walks U-7 up close to a machine in the cone ahead but out of reach, and only then winds up and punches it', () => {
+    const close = { ...SETTINGS, reach: 0.35, windUp: 0.18 };
+    const { state, dummies: [machine] } = ring([{ x: apart(1.8), y: 0.3 }], close);
+    const gap = () => Math.hypot(machine!.x - state.hero.x, machine!.y - state.hero.y) - state.hero.r - machine!.r;
+    let gapAtWindUp = Infinity;
+    const events: SimEvent[] = [];
+    for (let i = 0; i < Math.round(1.5 / DT); i++) {
+      const step = unrecalledStep(state, { commands: i === 0 ? [PRESS] : [], held: null, steer: null }, DT);
+      if (swings(step).length > 0) gapAtWindUp = gap();
+      events.push(...step);
+    }
+    expect(swings(events)).toHaveLength(1);
+    expect(gapAtWindUp).toBeLessThanOrEqual(close.reach);
+    expect(state.hero.x - HERO_X).toBeGreaterThan(1.2);
+    expect(damage(events, machine!)).toEqual([10]);
+  });
+
+  it('closes in at U-7\'s walking speed', () => {
+    const { state } = ring([{ x: apart(2.2), y: 0 }], { ...SETTINGS, reach: 0.35 });
+    play(state, 0.3, [PRESS]);
+    expect(state.hero.x - HERO_X).toBeCloseTo(TEST_HERO.speed * 0.3, 0);
+  });
+
+  it('keeps closing in and punching while attack is held, as each blow knocks the machine back', () => {
+    const { state, dummies: [machine] } = ring([{ x: apart(1), y: 0 }], { ...SETTINGS, reach: 0.35, windUp: 0.18, knockback: 0.6 });
+    const events = play(state, 3, [PRESS], null, true);
+    expect(swings(events).length).toBeGreaterThanOrEqual(3);
+    expect(damage(events, machine!)).toHaveLength(swings(events).length);
+    expect(state.hero.x - HERO_X).toBeGreaterThan(1.5);
+  });
+
+  it('closes in on a machine the way the player steers while attack is held with the stick', () => {
+    const { state, dummies: [north] } = ring([{ x: 0, y: -apart(1.5) }], { ...SETTINGS, reach: 0.35 });
+    const events = play(state, 1, [PRESS], { x: 0, y: -1 }, true);
+    expect(damage(events, north!).length).toBeGreaterThan(0);
+  });
+
+  it('punches the air where U-7 stands with no machine in the cone and range', () => {
+    const close = { ...SETTINGS, reach: 0.35 };
+    const { state, dummies: [far, behind] } = ring([{ x: apart(close.aim.range + 0.5), y: 0 }, { x: -apart(1), y: 0 }], close);
+    const events = play(state, 1, [PRESS]);
+    expect(swings(events)).toHaveLength(1);
+    expect(ofType(events, 'Signal').map((s) => s.name)).toContain(SWING_SIGNALS.missed);
+    expect([damage(events, far!), damage(events, behind!)]).toEqual([[], []]);
+    expect([state.hero.x, state.hero.y]).toEqual([HERO_X, HERO_Y]);
+  });
+
+  it('lets the stick cancel closing in', () => {
+    const { state, dummies: [machine] } = ring([{ x: apart(2), y: 0 }], { ...SETTINGS, reach: 0.35 });
+    play(state, DT, [PRESS]);
+    const events = play(state, 1, [], { x: 0, y: 1 });
+    expect(swings(events)).toEqual([]);
+    expect(damage(events, machine!)).toEqual([]);
+    expect(state.hero.targetId).toBe(null);
+    expect(state.hero.y - HERO_Y).toBeGreaterThan(2);
+  });
+
   it('stands U-7 still only for the blow, then lets it walk the way it is steered', () => {
     const { state } = ring([]);
     play(state, DT, [PRESS]);
@@ -157,7 +226,7 @@ describe('the basic attack', () => {
   });
 
   it('is cancelled by a dash before its blow, and can swing again at once after', () => {
-    const { state, dummies: [machine] } = ring([{ x: apart(0.5), y: 0 }], { ...SETTINGS, startup: 0.1 });
+    const { state, dummies: [machine] } = ring([{ x: apart(0.5), y: 0 }], { ...SETTINGS, windUp: 0.1 });
     play(state, DT, [PRESS]);
     const dashing = play(state, 0.4, [dashCommand()], { x: 0, y: 1 });
     expect(swingUnderWay(state)).toBe(null);

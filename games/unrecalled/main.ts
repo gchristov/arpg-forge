@@ -10,7 +10,7 @@ import { ConversationView } from './story/runner/conversation-view';
 import { StoryRunner } from './story/runner/story-runner';
 import { DialogBox } from './ui/dialog-box';
 import { PRINTING, SPEAKING } from './ui/typewriter';
-import { BROKEN_SPARK_COLOUR, CORE_COLOUR, heroGlow, MODEL_URLS, PUNCH_IMPACT, SCAN_COLOUR, SCANNER_EYES, unrecalledLook } from './art/look';
+import { BROKEN_SPARK_COLOUR, CORE_COLOUR, heroGlow, MODEL_URLS, PUNCH_CLIP_IMPACT, PUNCH_IMPACT, SCAN_COLOUR, SCANNER_EYES, unrecalledLook } from './art/look';
 import { chainsawEngine } from './audio/chainsaw';
 import { unrecalledSounds } from './audio/sounds';
 import { ENDING, levelUp, MACHINE_SCANS, scrapDropped, waveArrived } from './story/lines';
@@ -138,7 +138,7 @@ const scans = (enemyId: number | undefined): boolean => enemyId !== undefined &&
 const machineScans = new MachineScans(game, unrecalledLook, SCANNER_EYES, SCAN_COLOUR);
 const cutSpray = new CutSpray(game, unrecalledLook);
 const blastEffects = new BlastEffects(game, CORE_COLOUR);
-const swingEffects = new SwingEffects(game, CORE_COLOUR, PUNCH_IMPACT);
+const swingEffects = new SwingEffects(game, CORE_COLOUR, PUNCH_IMPACT, PUNCH_CLIP_IMPACT);
 const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR);
 
 /** Shows conversations and readings in the dialogue box, with a portrait for people and every page kept in the log. */
@@ -320,6 +320,7 @@ function playSounds(events: SimEvent[]): void {
         if (e.name === DASH_SIGNAL) sfx.zap();
         if (e.name === BLASTER_FIRED) sfx.blast();
         if (e.name === SWING_SIGNALS.missed) sfx.whoosh();
+        if (e.name === SWING_SIGNALS.swung && e.actorId === state.hero.id && (e.seconds ?? 0) > 0) sfx.windUp(e.seconds!);
         if (e.name === 'recognised' && scans(e.enemyId)) sfx.scan();
         break;
       case 'EnemyAlerted':
