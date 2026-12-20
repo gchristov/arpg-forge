@@ -26,8 +26,8 @@ export const CORE_COLOUR = 0x3ac8ff;
 export const BROKEN_SPARK_COLOUR = 0xffa040;
 /** How hard U-7's fists land, in U-7's core colour; tuned live with `?debug`'s panel. */
 export const PUNCH_IMPACT: PunchImpactLook = {
-  domeSize: 1.3, domeBrightness: 1.6, strikes: 4, sparks: 28, arcs: 5, dust: 1, screenKick: 0.22, screenShake: 0.35,
-  jolt: 1.8, machineFlash: 3,
+  domeSize: 1.3, domeBrightness: 1.6, strikes: 4, sparks: 28, arcs: 5, dust: 1, screenKick: 0.055, screenShake: 0.09,
+  jolt: 0.45, machineFlash: 3,
 };
 /** How U-7's fist crackles with charge as it winds up a blow; tuned live with `?debug`'s panel. */
 export const PUNCH_CHARGE: PunchChargeLook = { fistGlow: 1, arcs: 6, arcLength: 0.35, flicker: 0.6, windUpSparks: 8, discharge: 1 };
