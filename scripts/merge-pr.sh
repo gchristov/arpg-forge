@@ -48,5 +48,7 @@ if [ -z "$BASE_DIR" ]; then
 elif ! git -C "$BASE_DIR" merge -q --ff-only "origin/$BASE"; then
   echo "⚠️  $BASE in $BASE_DIR has changes of its own and wasn't updated; pull it there."
 fi
+# gh deletes the remote branch only after its local clean-up, which fails as above, so the branch is deleted here.
+git push -q origin --delete "$BRANCH" 2>/dev/null || true
 git branch -D "$BRANCH" 2>/dev/null || true
 git log --oneline -1 "origin/$BASE"
