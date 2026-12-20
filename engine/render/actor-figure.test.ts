@@ -183,6 +183,18 @@ describe('ActorFigure animation', () => {
     expect(death.time).toBeCloseTo(1);
   });
 
+  it('plays the rest of a one-off at a new pace once retimed, such as a blow\'s follow-through after its wind-up', () => {
+    const f = figure();
+    f.pose(IDLE);
+    f.play('attack', 2);
+    run(f, 0.4);
+    const attack = (f as unknown as { actions: Map<string, THREE.AnimationAction> }).actions.get('Attack')!;
+    expect(attack.time).toBeCloseTo(0.1, 1);
+    f.retime(0.2);
+    run(f, 0.1);
+    expect(attack.time).toBeCloseTo(0.3, 1);
+  });
+
   it('skips a one-off that yields while another plays', () => {
     const f = figure();
     f.play('attack', 0.5);

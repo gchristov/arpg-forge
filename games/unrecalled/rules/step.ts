@@ -4,6 +4,7 @@ import { applyCommand, updateHeroMovement, updateHeroTimers } from './hero';
 import { advanceQuest } from './interaction';
 import { updateItems } from './loot';
 import { separateBodies } from './separation';
+import { steerHero } from './steering';
 import { placeAt } from './setup';
 import { currentLevel, type GameState, type SimEvent, type StepInput } from './state';
 import { noticeApproaches } from './approach';
@@ -38,12 +39,13 @@ export function beginStep(state: GameState, dt: number): SimEvent[] {
   return [];
 }
 
-/** The hero's cooldowns, then either the move to another level or the player's commands, walking, portals and approaches. */
+/** The hero's cooldowns, then either the move to another level or the player's commands, steering, walking, portals and approaches. */
 export function updateHero(state: GameState, input: StepInput, dt: number, events: SimEvent[]): void {
   updateHeroTimers(state, dt, events);
   if (state.transition) advanceTransition(state, dt, events);
   else {
     for (const command of input.commands) applyCommand(state, command, events);
+    steerHero(state, input.steer ?? null);
     updateHeroMovement(state, input.held, dt, events);
     enterPortalUnderHero(state, events);
     noticeApproaches(state, events);

@@ -47,15 +47,8 @@ export function tapCommand(
     if (d < TAP_REACH_PX * renderer.zoom * Math.max(1, scale * 0.9) && (!best || d < best.d)) best = { id: e.id, d };
   }
   if (best) return { type: 'attack', enemyId: best.id };
-  for (const n of ls.npcs) {
-    const p = renderer.screenPosition(n.x, n.y, BODY_PX * PX, screenPoint);
-    if (Math.hypot(p.x - x, p.y - y) < TAP_REACH_PX * renderer.zoom) return { type: 'talk', npcId: n.id };
-  }
-  // Things to read are often tall, such as a terminal, so they're tapped by their body on screen like an NPC.
-  for (const [index, r] of ls.readables.entries()) {
-    const p = renderer.screenPosition(r.tx + 0.5, r.ty + 0.5, BODY_PX * PX, screenPoint);
-    if (Math.hypot(p.x - x, p.y - y) < TAP_REACH_PX * renderer.zoom) return { type: 'read', index };
-  }
+  const talkOrRead = personOrReading(state, renderer, x, y);
+  if (talkOrRead) return talkOrRead;
   // A door stands up out of its wall, so a tap on it lands on the ground behind; it's tapped by its body on screen.
   const reach = TAP_REACH_PX * renderer.zoom;
   const tappedDoor = nearest(ls.level.portals, (p) => {
@@ -73,11 +66,43 @@ export function tapCommand(
     ? nearest(ls.level.structures, (s) => distanceToArea(ground, s.x, s.y, s.width, s.depth), BUILDING_REACH)
     : nearest(ls.level.structures, (s) => distanceToTile(ground, s.door.tx, s.door.ty), ENTRANCE_REACH);
   if (building >= 0) return { type: 'enterStructure', index: building };
-  const chest = nearest(ls.containers, (c) => (c.opened ? Infinity : distanceToTile(ground, c.tx, c.ty)), THING_REACH);
-  if (chest >= 0) return { type: 'open', index: chest };
+  const chest = chestAt(state, ground);
+  if (chest) return chest;
   const door = nearest(ls.level.portals, (p) => distanceToTile(ground, p.tx, p.ty), THING_REACH);
   if (door >= 0) return walkInto(ls.level.portals[door]!);
   return { type: 'walk', x: ground.x, y: ground.y };
+}
+
+/**
+ * A tap on the world when the player walks and fights by other means, such as a stick and buttons: it only talks to
+ * people, reads things and opens chests. Null when it hits none of them.
+ */
+export function interactionTapCommand(state: GameState, renderer: TapView, x: number, y: number): Command | null {
+  const talkOrRead = personOrReading(state, renderer, x, y);
+  if (talkOrRead) return talkOrRead;
+  const ground = renderer.pick(x, y)?.ground;
+  return ground ? chestAt(state, ground) : null;
+}
+
+/** Talking to the person or reading the thing at screen point `x`, `y`, if there's one. */
+function personOrReading(state: GameState, renderer: TapView, x: number, y: number): Command | null {
+  const ls = currentLevel(state);
+  for (const n of ls.npcs) {
+    const p = renderer.screenPosition(n.x, n.y, BODY_PX * PX, screenPoint);
+    if (Math.hypot(p.x - x, p.y - y) < TAP_REACH_PX * renderer.zoom) return { type: 'talk', npcId: n.id };
+  }
+  // Things to read are often tall, such as a terminal, so they're tapped by their body on screen like an NPC.
+  for (const [index, r] of ls.readables.entries()) {
+    const p = renderer.screenPosition(r.tx + 0.5, r.ty + 0.5, BODY_PX * PX, screenPoint);
+    if (Math.hypot(p.x - x, p.y - y) < TAP_REACH_PX * renderer.zoom) return { type: 'read', index };
+  }
+  return null;
+}
+
+/** Opening the unopened chest nearest a tap on the ground, if one is close enough. */
+function chestAt(state: GameState, ground: Vec2): Command | null {
+  const chest = nearest(currentLevel(state).containers, (c) => (c.opened ? Infinity : distanceToTile(ground, c.tx, c.ty)), THING_REACH);
+  return chest >= 0 ? { type: 'open', index: chest } : null;
 }
 
 /** The index of the item nearest by `distance`, if it's within `reach`, or -1. */

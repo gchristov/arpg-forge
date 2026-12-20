@@ -31,6 +31,7 @@ export function createGameState(content: GameContent, seed: number, startLevel =
     hero: newHero(content.hero),
     projectiles: [],
     holdTimer: 0,
+    steering: false,
     portalCooldown: 0,
     transition: null,
   };
@@ -62,7 +63,7 @@ function newHero(rules: HeroRules): Hero {
     damage: [...rules.damage], bonusDamage: 0,
     attackCooldown: 0, skillCooldowns: rules.skills.map(() => 0), swing: -1, struck: true, engagedId: null, attackMemory: {}, weapon: rules.startingWeapon ?? null,
     weapons: rules.startingWeapon ? [rules.startingWeapon] : [],
-    lastHurtAt: -Infinity, dead: false, targetId: null, repathTimer: 0,
+    lastHurtAt: -Infinity, unharmedUntil: 0, dead: false, targetId: null, repathTimer: 0,
     interact: null, meleeUpgrades: 0, move: null,
   };
 }

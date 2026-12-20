@@ -13,6 +13,9 @@ import { meleeOf } from './weapons';
 import type { BurstDamage } from './content';
 import { currentLevel, type Enemy, type GameState, type SimEvent } from './state';
 
+/** On a deathless level, an enemy's health refills once it would drop below this share of its most. */
+export const DEATHLESS_FLOOR = 0.1;
+
 /** Projectiles hit a body within this distance of its edge. */
 const PROJECTILE_HIT_RADIUS = 0.45;
 
@@ -32,6 +35,36 @@ export function nearestEnemy(state: GameState, range: number, needSight = true):
     const d = dist(hero.x, hero.y, e.x, e.y);
     if (d < bestDistance && (!needSight || hasLineOfSight(ls.level.map, hero.x, hero.y, e.x, e.y))) {
       bestDistance = d;
+      best = e;
+    }
+  }
+  return best;
+}
+
+/**
+ * How much further than it is an enemy straight behind the hero counts, when aiming: one beside counts half as much
+ * further, so a machine a little further off ahead is chosen over one just behind.
+ */
+const BEHIND_WEIGHT = 1.5;
+
+/**
+ * The enemy an attack aims at: the nearest living one in sight within `range`, preferring those in front of the hero,
+ * as each counts further off the more it's to the side or behind.
+ */
+export function aimedEnemy(state: GameState, range: number): Enemy | null {
+  const { hero } = state;
+  const ls = currentLevel(state);
+  const facing = Math.hypot(hero.facingX, hero.facingY) || 1;
+  let best: Enemy | null = null;
+  let bestScore = Infinity;
+  for (const e of ls.enemies) {
+    if (e.dead) continue;
+    const d = dist(hero.x, hero.y, e.x, e.y);
+    if (d >= range) continue;
+    const ahead = d === 0 ? 1 : ((e.x - hero.x) * hero.facingX + (e.y - hero.y) * hero.facingY) / (d * facing);
+    const score = d * (1 + (BEHIND_WEIGHT * (1 - ahead)) / 2);
+    if (score < bestScore && hasLineOfSight(ls.level.map, hero.x, hero.y, e.x, e.y)) {
+      bestScore = score;
       best = e;
     }
   }
@@ -65,7 +98,8 @@ export function hurtEnemy(state: GameState, e: Enemy, amount: number, kx: number
   brain.hurt?.({ state, level, enemy: e, type, events, settings, memory: e.memory });
   hurtWithAbilities(state, level, e, type, events);
   if (!type.boss && knockback > 0) knockBack(e, kx, ky, knockback);
-  if (e.hp <= 0) killEnemy(state, e, events);
+  if (level.level.deathless && e.hp < e.maxHp * DEATHLESS_FLOOR) e.hp = e.maxHp;
+  else if (e.hp <= 0) killEnemy(state, e, events);
 }
 
 function killEnemy(state: GameState, e: Enemy, events: SimEvent[]): void {
@@ -102,12 +136,13 @@ export function gainXp(state: GameState, amount: number, events: SimEvent[]): vo
 
 export function hurtHero(state: GameState, amount: number, events: SimEvent[]): void {
   const { hero } = state;
-  if (hero.dead || heroUnharmed(state)) return;
+  if (hero.dead || heroUnharmed(state) || state.time < hero.unharmedUntil) return;
   const damage = Math.max(1, Math.round(amount));
   hero.hp -= damage;
   hero.lastHurtAt = state.time;
   events.push({ type: 'HeroHurt', amount: damage, x: hero.x, y: hero.y });
-  if (hero.hp <= 0) {
+  if (hero.hp < 1 && currentLevel(state).level.deathless) hero.hp = 1;
+  else if (hero.hp <= 0) {
     hero.hp = 0;
     hero.dead = true;
     hero.path = null;

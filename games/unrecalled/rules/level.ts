@@ -33,7 +33,8 @@ export interface Structure extends MapStructure {
 /**
  * A level as this game plays it: the engine's map of it, with its name for the banner, doorways that lead somewhere, and
  * its alarm beacons. `outdoor` levels have woods round them; `building` names the building it's a floor of, whose floors
- * share an alarm.
+ * share an alarm. On a `deathless` level nobody dies, for trying fights out: the hero's health stops at 1, and an
+ * enemy's refills once it would drop below `DEATHLESS_FLOOR` of its most (`combat.ts`).
  */
 export interface Level extends MapLevel {
   name: string;
@@ -43,4 +44,5 @@ export interface Level extends MapLevel {
   structures: Structure[];
   beacons?: Beacon[];
   building?: string;
+  deathless?: boolean;
 }

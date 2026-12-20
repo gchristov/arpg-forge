@@ -77,4 +77,31 @@ describe('CameraRig', () => {
       expect(Math.abs(moves - 20)).toBeLessThanOrEqual(1);
     }
   });
+
+  it('kicks what is shown along the ground as far as asked, at once, scaled by its strength, and eases it back', () => {
+    const shifted = (tiles: number) => {
+      const { rig, camera } = setUp();
+      rig.follow(5, 3, 0, true);
+      rig.kick(1, 0, tiles, 0.2);
+      rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
+      return onScreen(camera, new THREE.Vector3(5, 0, 3));
+    };
+    const still = shifted(0);
+    const small = shifted(0.1);
+    const big = shifted(0.2);
+    // East on the ground shows to the right and down the screen, from this camera's corner.
+    expect(small.x).toBeGreaterThan(still.x);
+    expect(big.x - still.x).toBeCloseTo(2 * (small.x - still.x), 6);
+    const { rig, camera } = setUp();
+    rig.follow(5, 3, 0, true);
+    rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
+    const rest = camera.position.clone();
+    rig.kick(0, 1, 0.3, 0.2);
+    for (let frame = 0; frame < 12; frame++) rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
+    const easing = camera.position.distanceTo(rest);
+    expect(easing).toBeGreaterThan(0);
+    expect(easing).toBeLessThan(0.3);
+    for (let frame = 0; frame < 2; frame++) rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
+    expect(camera.position.distanceTo(rest)).toBeCloseTo(0, 9);
+  });
 });

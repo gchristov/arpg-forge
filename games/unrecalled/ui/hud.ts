@@ -1,24 +1,23 @@
-import { reached } from '../rules/story-steps';
 import { currentLevel, type Command, type GameState } from '../rules/state';
 import { Banner } from './banner';
 import { onHudPress } from '../../../engine/ui/hud-button';
 import { type FeedOptions, MessageFeed, type Speaker } from './message-feed';
 import { ShownValues } from '../../../engine/ui/shown-values';
 import { ENEMIES } from '../content/enemies';
-import { WEAPON_NAMES } from '../content/hero';
-import { linkAction, linkActionCommand, type LinkAction } from '../extensions/link-target';
+import { EMP_SLOT, WEAPON_NAMES } from '../content/hero';
+import { dashCommand, dashCooldownLeft } from '../extensions/dash';
+import { linkActionCommand, type LinkAction } from '../extensions/link-target';
+import { hudButtons } from './hud-buttons';
 import { QUEST } from '../story/quest';
-
-/** The EMP's skill slot. */
-const EMP = 0;
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
 /**
  * Unrecalled's HUD: the objective at the top left, scrap, level and sound at the top right, the story's lines one at a
- * time above the buttons (where dialogue opens too, so the lines wait for it), health, charge and XP with the buttons
- * along the bottom (attack, named for the weapon in hand, Link while there's a broken machine to finish or a wreck to
- * salvage, a swap to the next weapon U-7 carries, the EMP and patch kits), the boss bar, and banners for places.
+ * time above the buttons (where dialogue opens too, so the lines wait for it), health, charge and XP at the bottom left,
+ * the buttons (attack, named for the weapon in hand, and patch kits always, and the others only while they can be
+ * used: `hud-buttons.ts`), the boss bar, and banners for places. On touch the buttons ring a big attack button under
+ * the right thumb; with a mouse they run along the bottom, each with its key (`theme.css`, by `body[data-controls]`).
  */
 export class Hud {
   private readonly shown = new ShownValues();
@@ -33,7 +32,8 @@ export class Hud {
   /** What the Link button does, as of the last update. */
   private link: LinkAction | null = null;
 
-  constructor(send: (command: Command) => void, feed: FeedOptions) {
+  /** `holdAttack` hears the attack button pressed and let go: holding it keeps attacking. */
+  constructor(send: (command: Command) => void, holdAttack: (held: boolean) => void, feed: FeedOptions) {
     this.feed = new MessageFeed($('feed'), feed);
     // The log lists every line and page so far, for one missed or closed too soon.
     $('logOpen').addEventListener('pointerdown', (e) => {
@@ -46,14 +46,15 @@ export class Hud {
       e.stopPropagation();
       if (!(e.target as HTMLElement).closest('#logLines')) $('log').hidden = true;
     });
-    onHudPress($('bAttack'), () => send({ type: 'attackNearest' }));
+    holdButton($('bAttack'), holdAttack);
     $('bLink').addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
       if (this.link) send(linkActionCommand(this.link));
     });
     onHudPress($('bSwap'), () => send({ type: 'swapWeapon' }));
-    onHudPress($('bEmp'), () => send({ type: 'useSkill', slot: EMP }));
+    onHudPress($('bEmp'), () => send({ type: 'useSkill', slot: EMP_SLOT }));
+    onHudPress($('bDash'), () => send(dashCommand()));
     onHudPress($('bPatch'), () => send({ type: 'heal' }));
   }
 
@@ -76,25 +77,26 @@ export class Hud {
       $('patchN').textContent = String(v);
       $('bPatch').classList.toggle('off', v <= 0);
     });
-    this.link = this.linkButtonShown ? linkAction(state) : null;
+    const buttons = hudButtons(state, { empWithheld: this.empWithheld, linkByButton: this.linkButtonShown });
+    this.link = buttons.link;
     shown.set('link', this.link !== null, (v) => ($('bLink').hidden = !v));
     const weapon = hero.weapon === null ? undefined : WEAPON_NAMES[hero.weapon];
-    shown.set('attack', weapon?.attack ?? 'Punch', (v) => ($('bAttack').textContent = v));
-    // The swap button names the weapon it swaps to, and shows only once U-7 carries more than one.
-    const next = hero.weapons.length > 1 ? hero.weapons[(hero.weapons.indexOf(hero.weapon ?? '') + 1) % hero.weapons.length]! : '';
-    shown.set('swapTo', next, (v) => {
+    shown.set('attack', weapon?.attack ?? 'Punch', (v) => ($('attackName').textContent = v));
+    // The swap button names the weapon it swaps to.
+    shown.set('swapTo', buttons.swapTo ?? '', (v) => {
       $('bSwap').hidden = v === '';
       $('swapTo').textContent = WEAPON_NAMES[v]?.name ?? v;
     });
-    const skill = state.rules.hero.skills[EMP];
-    const emp = skill && (skill.fromStep === undefined || reached(state, skill.fromStep)) && !this.empWithheld ? skill : undefined;
-    shown.set('hasEmp', Boolean(emp), (v) => ($('bEmp').hidden = !v));
+    const { emp } = buttons;
+    shown.set('hasEmp', emp !== null, (v) => ($('bEmp').hidden = !v));
     if (emp) {
-      const recharging = hero.skillCooldowns[EMP]! / emp.cooldown;
+      const recharging = hero.skillCooldowns[EMP_SLOT]! / emp.cooldown;
       shown.set('empOff', recharging > 0 || hero.resource < emp.cost, (v) => $('bEmp').classList.toggle('off', v));
       // The bar along the button's foot fills back up as the EMP recharges.
       shown.set('empCharge', Math.round((1 - recharging) * 20), (v) => ($('empCd').style.transform = `scaleX(${v / 20})`));
     }
+    shown.set('hasDash', buttons.dash, (v) => ($('bDash').hidden = !v));
+    if (buttons.dash) shown.set('dashOff', dashCooldownLeft(state) > 0 || hero.move !== null, (v) => $('bDash').classList.toggle('off', v));
     shown.set('quest', QUEST[state.quest]?.text ?? '', (v) => {
       $('quest').textContent = v;
       // A new objective lights up for a moment, so it's noticed without a banner.
@@ -159,4 +161,22 @@ export class Hud {
   hideBanner(): void {
     this.bannerBox.hide();
   }
+}
+
+/**
+ * Tells `hold` when `button` is pressed and when it's let go, even off the button, without the press reaching the world
+ * as a tap.
+ */
+function holdButton(button: HTMLElement, hold: (held: boolean) => void): void {
+  button.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      button.setPointerCapture(e.pointerId);
+    } catch {
+      // Capture can fail for synthetic events; letting go on the button still ends the hold.
+    }
+    hold(true);
+  });
+  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(end, () => hold(false));
 }

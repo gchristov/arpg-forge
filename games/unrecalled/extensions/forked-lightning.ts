@@ -66,8 +66,8 @@ export class ForkedLightning {
     }
   }
 
-  /** Short strokes crawling over a body round a point, `radius` tiles across. */
-  crawl(at: Point, radius: number, colour: number, seconds: number, strokes: number): void {
+  /** Short strokes crawling over a body round a point, `radius` tiles across, striking after `delay` seconds. */
+  crawl(at: Point, radius: number, colour: number, seconds: number, strokes: number, delay = 0): void {
     for (let k = 0; k < strokes; k++) {
       const a = Math.random() * Math.PI * 2;
       const b = a + (Math.random() - 0.5) * 2.4;
@@ -75,7 +75,7 @@ export class ForkedLightning {
       this.stroke(
         at.x + Math.cos(a) * r, at.y + Math.sin(a) * r, at.h + (Math.random() - 0.5) * radius,
         at.x + Math.cos(b) * r, at.y + Math.sin(b) * r, at.h + (Math.random() - 0.5) * radius,
-        colour, seconds, 0, 0.5,
+        colour, seconds, delay, 0.5,
       );
     }
   }

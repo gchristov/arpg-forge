@@ -1,5 +1,6 @@
 import { closeIn, inEngageRange, standFacing } from './hero-chase';
 import type { Enemy, GameState, SimEvent } from './state';
+import { meleeOf } from './weapons';
 
 /** What a weapon's own attack gets each time it acts. */
 export interface WeaponAttackTurn<Settings> {
@@ -36,10 +37,9 @@ export interface WeaponAttack<Settings = never> {
   stop?(turn: Omit<WeaponAttackTurn<Settings>, 'target' | 'dt'>): void;
 }
 
-/** The attack of the weapon in the hero's hand and its settings, if it has its own. */
+/** The attack of the weapon in the hero's hand, or of their bare hands, and its settings, if it has its own. */
 function attackInHand(state: GameState): { attack: WeaponAttack<unknown>; settings: unknown } | null {
-  const { hero } = state;
-  const own = hero.weapon === null ? undefined : state.rules.hero.weapons?.[hero.weapon]?.attack;
+  const own = meleeOf(state).attack;
   if (!own) return null;
   const [name, settings] = Object.entries(own)[0] ?? [];
   const attack = name === undefined ? undefined : state.behaviours.weaponAttacks[name];

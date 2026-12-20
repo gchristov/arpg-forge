@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import { NOISE_GLSL } from '../../../engine/render/shader-noise';
 
-const POOL = 4;
+const POOL = 6;
 /** A dome's middle stands this many tiles above the ground. */
 const MIDDLE_HEIGHT = 0.4;
-/** How long a dome takes to swell to full size, and the share of its life it spends fading at the end. */
+/**
+ * How long a dome takes to swell to full size, at most this share of its life, so a short one still holds before it
+ * fades; and the share of its life it spends fading at the end.
+ */
 const GROW_SECONDS = 0.12;
+const GROW_SHARE = 0.35;
 const FADE_SHARE = 0.45;
 /** The mist at a dome's foot spreads this far beyond the dome. */
 const MIST_REACH = 1.5;
@@ -16,6 +20,7 @@ interface Dome {
   age: number;
   life: number;
   radius: number;
+  brightness: number;
 }
 
 /**
@@ -36,17 +41,18 @@ export class EnergyDomes {
       mist.visible = false;
       world.add(shell);
       world.add(mist);
-      this.domes.push({ shell, mist, age: 0, life: 0, radius: 0 });
+      this.domes.push({ shell, mist, age: 0, life: 0, radius: 0, brightness: 1 });
     }
   }
 
-  /** A dome of `radius` tiles, lasting `seconds`. */
-  show(x: number, y: number, radius: number, colour: number, seconds: number): void {
+  /** A dome of `radius` tiles, lasting `seconds`, `brightness` times as bright as its own. */
+  show(x: number, y: number, radius: number, colour: number, seconds: number, brightness = 1): void {
     const d = this.domes.find((candidate) => candidate.age >= candidate.life)
       ?? this.domes.reduce((a, b) => (a.age / a.life > b.age / b.life ? a : b));
     d.age = 0;
     d.life = seconds;
     d.radius = radius;
+    d.brightness = brightness;
     const seed = Math.random() * 100;
     for (const mesh of [d.shell, d.mist]) {
       mesh.material.uniforms.colour!.value.set(colour);
@@ -73,10 +79,11 @@ export class EnergyDomes {
       }
       d.age += frameSeconds;
       const k = Math.min(1, d.age / d.life);
-      const grown = 1 - (1 - Math.min(1, d.age / GROW_SECONDS)) ** 3;
+      const growSeconds = Math.min(GROW_SECONDS, d.life * GROW_SHARE);
+      const grown = 1 - (1 - Math.min(1, d.age / growSeconds)) ** 3;
       const fade = k < 1 - FADE_SHARE ? 1 : (1 - k) / FADE_SHARE;
       // A bright flash as it bursts out, settling to a steady glow.
-      const intensity = fade * (1 + 0.8 * Math.max(0, 1 - d.age / GROW_SECONDS));
+      const intensity = d.brightness * fade * (1 + 0.8 * Math.max(0, 1 - d.age / growSeconds));
       d.shell.scale.setScalar(d.radius * (0.3 + 0.7 * grown));
       d.mist.scale.setScalar(d.radius * MIST_REACH * (0.6 + 0.3 * grown + 0.15 * k));
       for (const mesh of [d.shell, d.mist]) {
