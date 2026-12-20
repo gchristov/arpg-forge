@@ -35,7 +35,7 @@ import { partOf, salvageCommand, SALVAGE_SIGNALS, wreckAt } from './extensions/s
 import { LinkEffects } from './extensions/link-effects';
 import { DASH_SIGNAL } from './extensions/dash';
 import { SwingEffects } from './extensions/swing-effects';
-import { basicAttackSettings, SWING_SIGNALS } from './extensions/basic-attack';
+import { SWING_SIGNALS } from './extensions/basic-attack';
 import { WAVE_SIGNAL, waveOn } from './extensions/waves';
 import { CutSpray } from './extensions/cut-spray';
 import { MachineScans } from './extensions/machine-scans';
@@ -362,8 +362,6 @@ function react(events: SimEvent[]): void {
   playSounds(events);
   blastEffects.react(events);
   linkEffects.react(events);
-  // A blow's hit-stop freezes the whole game, picture and rules, for a moment; the rules never know.
-  if (events.some((e) => e.type === 'Signal' && e.name === SWING_SIGNALS.landed)) game.pause(basicAttackSettings(state)?.hitStop ?? 0);
   swingEffects.react(events);
   if (!practising) story.react(events);
   for (const e of events) {

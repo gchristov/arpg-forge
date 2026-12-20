@@ -11,7 +11,7 @@ import type { GameState } from '../rules/state';
  * takes effect from the next step: U-7's basic attack, its walking and dash, and the feel lab's machine. U-7's walk
  * speed is its own, set from its rules as it starts. Under Charge, how the fist glows and crackles as it winds up
  * (`charge`), from the next swing. Under Impact, how hard a blow lands: its look (`impact`), from the small EMP's dome
- * to the machine's flash, from the next swing, and in its rules its hit-stop, U-7's step into the blow and recoil, and
+ * to the machine's flash, from the next swing, and in its rules U-7's step into the blow and recoil, and
  * the machine's knock-back.
  */
 export function feelTunables(state: GameState, impact: PunchImpactLook, charge: PunchChargeLook): Tunable[] {
@@ -66,7 +66,6 @@ export function feelTunables(state: GameState, impact: PunchImpactLook, charge: 
       tunable('arc count', impact, 'arcs', { min: 0, max: 20, step: 1 }),
       tunable('spark count', impact, 'sparks', { min: 0, max: 120, step: 1 }),
       tunable('dust', impact, 'dust', { min: 0, max: 3, step: 0.05 }),
-      ...(attack ? [tunable('hit-stop seconds', attack, 'hitStop', { min: 0, max: 0.4, step: 0.005 })] : []),
       tunable('screen kick', impact, 'screenKick', { min: 0, max: 1, step: 0.01 }),
       tunable('screen shake', impact, 'screenShake', { min: 0, max: 1, step: 0.01 }),
       ...(attack
@@ -93,7 +92,7 @@ export const FEEL_KNOBS: Record<FeelKnob, { label: string; settings: readonly st
   speed: { label: 'Speed', settings: ['swing seconds', 'wind-up seconds', 'dash cooldown'], shortens: true },
   weight: {
     label: 'Weight',
-    settings: ['hit-stop seconds', 'machine knock-back', 'screen kick', 'screen shake', 'step-in', 'U-7 recoil', 'machine jolt'],
+    settings: ['machine knock-back', 'screen kick', 'screen shake', 'step-in', 'U-7 recoil', 'machine jolt'],
   },
   flash: {
     label: 'Flash',

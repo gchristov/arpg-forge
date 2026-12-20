@@ -21,7 +21,6 @@ import { steeredWay, unrecalled } from './unrecalled-state';
  *   degrees wide ahead of it (the way the player steers, or else the way it faces), or with none there, the nearest
  *   within `range` any way round it, walking into `reach` of it first if it's further.
  * - `power`: times a roll of U-7's damage; `knockback`: tiles each machine hit is pushed back.
- * - `hitStop`: how long the whole game freezes as a blow lands.
  * - `charge`: what each machine hit earns for the EMP.
  * - `stepIn`: tiles U-7 steps forward into the blow over its wind-up, planting its weight.
  * - `recoil`: tiles U-7 is thrown back by a blow that lands, over the time it stands after it.
@@ -35,7 +34,6 @@ export interface BasicAttackSettings {
   aim: { cone: number; range: number };
   power: number;
   knockback: number;
-  hitStop: number;
   charge: number;
   stepIn: number;
   recoil: number;
@@ -46,7 +44,7 @@ export const BASIC_ATTACK = 'basicAttack';
 
 /**
  * The signals sent as U-7 starts a swing, as its blow lands on each machine it hits, and as a blow hits nothing, for
- * the look, the hit-stop and sound. A swing's signal carries U-7's id (`actorId`) and how long its wind-up lasts
+ * the look and sound. A swing's signal carries U-7's id (`actorId`) and how long its wind-up lasts
  * (`seconds`), until the blow. A landed blow's signal is at the point it struck, on the machine's edge facing U-7, with
  * the way the blow went (`dirX`, `dirY`, a unit vector) and the machine's id.
  */

@@ -30,7 +30,7 @@ describe('the tuning panel', () => {
     const tunables = feelTunables(state, impact, { ...PUNCH_CHARGE });
     const group = groupRuns(tunables).find((run) => run.group === 'Impact')!;
     expect(group.tunables.map((t) => t.label)).toEqual([
-      'dome size', 'dome brightness', 'strike bolts', 'arc count', 'spark count', 'dust', 'hit-stop seconds', 'screen kick',
+      'dome size', 'dome brightness', 'strike bolts', 'arc count', 'spark count', 'dust', 'screen kick',
       'screen shake', 'step-in', 'U-7 recoil', 'machine knock-back', 'machine jolt', 'machine flash',
     ]);
     for (const t of group.tunables) {
@@ -47,11 +47,10 @@ describe('the tuning panel', () => {
     set('dust', 0);
     set('screen shake', 0.6);
     set('machine jolt', 2.5);
-    set('hit-stop seconds', 0.1);
     set('step-in', 0.3);
     set('U-7 recoil', 0.2);
     expect([impact.sparks, impact.strikes, impact.domeSize, impact.dust, impact.screenShake, impact.jolt]).toEqual([0, 7, 2, 0, 0.6, 2.5]);
-    expect([settings.hitStop, settings.stepIn, settings.recoil]).toEqual([0.1, 0.3, 0.2]);
+    expect([settings.stepIn, settings.recoil]).toEqual([0.3, 0.2]);
     Object.assign(settings, before);
   });
 

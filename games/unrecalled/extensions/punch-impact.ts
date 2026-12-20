@@ -86,7 +86,7 @@ export interface Struck {
  * struck and with the way the blow went): the EMP's dome where it struck; its branching bolts striking from the dome's
  * middle onto the machine, inside the dome; sparks flying off onwards; arcs crawling over the machine; dust kicked up round its
  * feet; the view kicked along the blow and shaken; and the machine rocked away from it, flashing white. The rules'
- * knock-back slides it back, and the game's hit-stop comes with every hit.
+ * knock-back slides it back.
  */
 export class PunchImpact {
   constructor(private readonly look: PunchImpactLook, private readonly drawing: ImpactDrawing) {}

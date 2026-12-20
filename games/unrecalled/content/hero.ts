@@ -33,14 +33,14 @@ export const EMP_SLOT = 0;
  *
  * - `basicAttack` (`extensions/basic-attack.ts`): Diablo III's way, a swing the moment attack is pressed and another
  *   every `swingSeconds` while it's held, each winding up its fist, then hitting every machine in a wide arc ahead
- *   with a knock and a brief freeze of the whole game. A press walks U-7 up close to the machine it aims at first.
+ *   with a knock. A press walks U-7 up close to the machine it aims at first.
  *   U-7 stands only for the swing, then walks freely.
  * - `dash` (`extensions/dash.ts`): always at hand; it cancels a swing.
  */
 export const U7_FIGHTING = {
   basicAttack: {
     swingSeconds: 0.45, windUp: 0.24, rooted: 0.12, reach: 0.35, arc: 120, aim: { cone: 120, range: 2.5 },
-    power: 1.2, knockback: 0, hitStop: 0.03, charge: 2.5, stepIn: 0.04, recoil: 0.025,
+    power: 1.2, knockback: 0, charge: 2.5, stepIn: 0.04, recoil: 0.025,
   } satisfies BasicAttackSettings,
   dash: { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 } satisfies DashSettings,
 };

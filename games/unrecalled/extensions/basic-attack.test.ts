@@ -10,7 +10,7 @@ import { newUnrecalledData } from './unrecalled-state';
 
 const SETTINGS: BasicAttackSettings = {
   swingSeconds: 0.45, windUp: 0, rooted: 0.15, reach: 1.2, arc: 120, aim: { cone: 120, range: 2.5 },
-  power: 1, knockback: 0.1, hitStop: 0.04, charge: 2, stepIn: 0, recoil: 0,
+  power: 1, knockback: 0.1, charge: 2, stepIn: 0, recoil: 0,
 };
 const DASH_SETTINGS: DashSettings = { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 };
 const PRESS: Command = { type: 'attackNearest' };
