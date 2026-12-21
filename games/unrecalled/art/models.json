@@ -18,6 +18,10 @@
       "zip": "https://opengameart.org/sites/default/files/universal_animation_librarystandard.zip",
       "sha256": "18ff1a7215f4852b320203e8aaf02a1578b5c8eef9027fbaedfcedc7b85a3ac2"
     },
+    "animations2": {
+      "zip": "https://opengameart.org/sites/default/files/universal_animation_library_2standard.zip",
+      "sha256": "ec0e40d6d78fe9aaad59e322f40865a8675c22f0745e291622e54520391a9217"
+    },
     "nature": {
       "zip": "https://opengameart.org/sites/default/files/stylized_nature_megakitstandard.zip",
       "sha256": "298f6732b872e4cf7b30e6e7abf9641c7f6dc6b326df37ac089533ed7e3d58c9",
@@ -47,7 +51,16 @@
         "PistolIdle",
         "PunchCross",
         "IdleLoop",
-        "AimOneHanded"
+        "AimOneHanded",
+        "Sword_Regular_A",
+        "Sword_Regular_A_Rec",
+        "Sword_Regular_B",
+        "Sword_Regular_B_Rec",
+        "Sword_Regular_C",
+        "Sword_Regular_Combo",
+        "Sword_Dash",
+        "Melee_Hook",
+        "Melee_Hook_Rec"
       ],
       "keepMaterials": [
         "MI_Superhero_Male"

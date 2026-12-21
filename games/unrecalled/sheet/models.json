@@ -1,0 +1,26 @@
+{
+  "packs": {
+    "animations2": {
+      "zip": "https://opengameart.org/sites/default/files/universal_animation_library_2standard.zip",
+      "sha256": "ec0e40d6d78fe9aaad59e322f40865a8675c22f0745e291622e54520391a9217"
+    }
+  },
+  "models": [
+    {
+      "name": "mannequin",
+      "pack": "animations2",
+      "path": "Universal Animation Library 2 [Standard]/Unreal-Godot/UAL2_Standard.glb",
+      "animations": [
+        "Sword_Regular_A",
+        "Sword_Regular_A_Rec",
+        "Sword_Regular_B",
+        "Sword_Regular_B_Rec",
+        "Sword_Regular_C",
+        "Sword_Regular_Combo",
+        "Sword_Dash_RM",
+        "Melee_Hook",
+        "Melee_Hook_Rec"
+      ]
+    }
+  ]
+}

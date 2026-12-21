@@ -47,6 +47,7 @@ export default defineConfig({
         index: 'index.html',
         'ashen-hollow': 'games/ashen-hollow/index.html',
         unrecalled: 'games/unrecalled/index.html',
+        'unrecalled-sheet': 'games/unrecalled/sheet/index.html',
       },
     },
   },
