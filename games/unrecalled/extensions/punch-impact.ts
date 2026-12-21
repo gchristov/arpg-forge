@@ -113,12 +113,13 @@ export class PunchImpact {
 
   private landed(x: number, y: number, dirX: number, dirY: number, machine: Struck | undefined): void {
     const { look, drawing } = this;
-    if (look.domeSize > 0 && look.domeBrightness > 0) drawing.dome(x, y, look.domeSize, look.domeBrightness, DOME_SECONDS);
+    // The dome bursts from the machine's middle, where the blow drives in, rather than at its edge by U-7.
+    const middleX = machine ? x + dirX * machine.r : x;
+    const middleY = machine ? y + dirY * machine.r : y;
+    if (look.domeSize > 0 && look.domeBrightness > 0) drawing.dome(middleX, middleY, look.domeSize, look.domeBrightness, DOME_SECONDS);
     const sparks = Math.round(look.sparks);
     if (sparks > 0) drawing.sparks(x, y, SPARKS.height, dirX, dirY, sparks, SPARKS.spread);
     if (!machine) return;
-    const middleX = x + dirX * machine.r;
-    const middleY = y + dirY * machine.r;
     if (look.machineFlash > 0) drawing.flash(machine.id, look.machineFlash, FLASH_SECONDS);
     const strikes = Math.round(look.strikes);
     const domeRadius = Math.max(look.domeSize / 2, machine.r);
