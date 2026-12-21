@@ -7,7 +7,7 @@ import { FistGlow, type ArmPoint } from '../effects/fist-glow';
 import { Sparks } from '../effects/sparks';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
 import { currentLevel, type SimEvent } from '../rules/state';
-import { swingUnderWay } from './basic-attack';
+import { lunging, swingUnderWay } from './basic-attack';
 import type { HitKind } from './combo';
 import { DASH_MOVE } from './dash';
 import { ForkedLightning } from './forked-lightning';
@@ -21,12 +21,10 @@ import { PunchWindUp } from './punch-wind-up';
 const STREAK = { radius: 0.55, intensity: 1.6, seconds: 0.22 };
 /** At most this many of the streak's glows at once, enough for a dash at a low frame rate. */
 const STREAK_GLOWS = 24;
-/** The fist U-7 punches with, and its forearm's start, by their bones' names: its `Punch` clip jabs with the left. */
-const FIST = 'hand_l';
-const ELBOW = 'lowerarm_l';
 /**
  * The fist's glow over a wind-up, from its start to the blow: how big it is across, in tiles, how bright, how far its
- * light reaches and how strong that is, each at a fist glow of 1; and from what share of the way it turns white-hot.
+ * light reaches and how strong that is, each at a fist glow of 1 and for the punch's fist, the size and reach scaled by
+ * each fist's own `glow` (`FISTS` in `punch-wind-up.ts`); and from what share of the way it turns white-hot.
  * At full charge it matches Link's hand marking a machine.
  */
 const FIST_GLOW = { size: [0.2, 0.7], brightness: [0.5, 1.2], reach: [0.5, 1.8], light: [0.4, 3], whiteFrom: 0.45 } as const;
@@ -60,7 +58,8 @@ export interface ChargeStyle {
 }
 
 /**
- * Draws U-7's basic attack (`basic-attack.ts`) and dash (`dash.ts`): each punch charges U-7's fist the way Link's hand
+ * Draws U-7's basic attack (`basic-attack.ts`) and dash (`dash.ts`): each punch charges U-7's left fist, and each hook
+ * its right (`FISTS` in `punch-wind-up.ts`), the way Link's hand
  * glows, brighter and hotter (`punch-wind-up.ts`) with a flicker, Link's current crawling over it and crackling with
  * electric charge (`punch-charge.ts`); each hit of the combo plays its clip (`hit-clips.ts`) so its blow in the clip
  * lands as the rules' does; each blow of the fists lands with its impact, a small EMP (`punch-impact.ts`), smaller for
@@ -157,7 +156,10 @@ export class SwingEffects {
   react(events: SimEvent[]): void {
     const { state, renderer } = this.game;
     this.clips.react(events, swingUnderWay(state));
-    this.charge.react(events, renderer.actorBone(String(state.hero.id), FIST, this.fist) ? this.fist : null);
+    // The fist charging, before this frame's swing might start another.
+    const winding = this.windUp.fist;
+    const found = winding !== null && renderer.actorBone(String(state.hero.id), winding.hand, this.fist);
+    this.charge.react(events, found ? this.fist : null);
     this.windUp.react(events);
     for (const impact of this.impacts) impact.react(events, currentLevel(state).enemies);
   }
@@ -169,8 +171,7 @@ export class SwingEffects {
     this.clips.advance(frameSeconds, !hero.moving && swing === null);
     this.drawWindUp(frameSeconds);
     this.drawDomeLight(frameSeconds);
-    const lunging = swing !== null && swing.hit.lunge !== undefined && swing.struck && !swing.done;
-    if (hero.move?.name === DASH_MOVE || lunging) {
+    if (hero.move?.name === DASH_MOVE || lunging(state)) {
       const glow = this.streak[this.nextGlow]!;
       glow.x = hero.x;
       glow.y = hero.y;
@@ -201,7 +202,8 @@ export class SwingEffects {
     const { look } = this.style;
     const { state, renderer } = this.game;
     const id = String(state.hero.id);
-    const found = renderer.actorBone(id, FIST, fist) && renderer.actorBone(id, ELBOW, elbow);
+    const bones = windUp.fist;
+    const found = bones !== null && renderer.actorBone(id, bones.hand, fist) && renderer.actorBone(id, bones.elbow, elbow);
     if (windUp.windingUp && !swingUnderWay(state)) {
       windUp.cancel();
       charge.cancel(found ? fist : null);
@@ -223,8 +225,8 @@ export class SwingEffects {
     // A surge of the flicker flashes it whiter.
     const white = Math.min(1, hot * hot + Math.max(0, flicker - 1));
     fistGlow.show(
-      fist, elbow, at(FIST_GLOW.size), at(FIST_GLOW.brightness) * shown, this.glowColour, white,
-      at(FIST_GLOW.reach), at(FIST_GLOW.light) * shown,
+      fist, elbow, at(FIST_GLOW.size) * bones.glow, at(FIST_GLOW.brightness) * shown, this.glowColour, white,
+      at(FIST_GLOW.reach) * bones.glow, at(FIST_GLOW.light) * shown,
     );
   }
 

@@ -25,7 +25,8 @@ import { ForkedLightning } from './forked-lightning';
  * - `flash`: the burst of light at the fist as it snaps out: how big, how bright on top of the blade, and how long.
  * - `light`: how far its light reaches round it and how strong it is.
  * - `trail`: the ribbon it sweeps as it swings: how long it fades over, how bright, and from what share of the way up
- *   the blade to its tip.
+ *   the blade to its tip, its light falling away inwards from the tip (`falloff`, steeper the higher, as in
+ *   `effects/blade-trail.ts`).
  */
 export interface PlasmaBladeLook {
   from: number;
@@ -38,7 +39,7 @@ export interface PlasmaBladeLook {
   foldIn: number;
   flash: { size: number; brightness: number; seconds: number };
   light: { reach: number; intensity: number };
-  trail: { seconds: number; brightness: number; from: number };
+  trail: { seconds: number; brightness: number; from: number; falloff: number };
 }
 
 /**
@@ -56,12 +57,11 @@ export interface BladeHitLook {
 }
 
 /**
- * The slam landing, for the look only, each scaled by the finisher's power: its dome (tiles across, brightness, how
- * long), the light it throws, the ring of dust (tiles across, how thick, how long), the view's kick and shake, and the
- * forked bolts thrown out from it.
+ * The slam landing, for the look only, each but how long scaled by the finisher's power: its dome (brightness, how
+ * long; it's as big as the slam's reach, which the rules send), the light it throws, the ring of dust (tiles across,
+ * how thick, how long), the view's kick and shake, and the forked bolts thrown out from it.
  */
 export interface SlamLook {
-  domeSize: number;
   domeBrightness: number;
   seconds: number;
   light: number;
@@ -117,7 +117,7 @@ export class BladeEffects {
   ) {
     const { renderer } = game;
     this.blade = new PlasmaBlade(renderer);
-    this.trail = new BladeTrail(renderer, look.trail.seconds);
+    this.trail = new BladeTrail(renderer, look.trail.seconds, look.trail.falloff);
     this.snap = new BladeSnap(game.state.hero.id, look.snapOut, look.foldIn, look.flash.seconds);
     this.flash.visible = false;
     renderer.add(this.flash);
@@ -148,7 +148,7 @@ export class BladeEffects {
       if (e.name === SWING_SIGNALS.landed && isCut(e.kind)) {
         const last = e.kind === 'flurry' && swing !== null && swing.done;
         this.cut(e.x, e.y, e.dirX ?? 0, e.dirY ?? 0, e.enemyId, last ? this.hitLook.last : 1);
-      } else if (e.name === COMBO_SIGNALS.slammed) this.slam(e.x, e.y, e.dirX ?? 0, e.dirY ?? 0);
+      } else if (e.name === COMBO_SIGNALS.slammed) this.slam(e.x, e.y, e.radius ?? 0, e.dirX ?? 0, e.dirY ?? 0);
     }
   }
 
@@ -251,18 +251,20 @@ export class BladeEffects {
     if (more > 1) view.domes.show(x, y, 0.35 * more, colour, 0.2, 1.2);
   }
 
-  /** The slam coming down at (x, y), along (dirX, dirY): its dome and light, forked bolts, dust, and the view kicked and shaken. */
-  private slam(x: number, y: number, dirX: number, dirY: number): void {
+  /**
+   * The slam coming down at (x, y), reaching `radius` round it, along (dirX, dirY): its dome over all it hits and its
+   * light, forked bolts, dust, and the view kicked and shaken.
+   */
+  private slam(x: number, y: number, radius: number, dirX: number, dirY: number): void {
     const look = this.slamLook;
     const power = basicAttackSettings(this.game.state)?.combo?.finisherPower ?? 1;
     const { view } = this.game.play;
     const { renderer } = this.game;
-    const size = look.domeSize * power;
-    view.domes.show(x, y, size / 2, this.colour, look.seconds, look.domeBrightness * power);
+    view.domes.show(x, y, radius, this.colour, look.seconds, look.domeBrightness * power);
     const light = this.slamLight;
     light.x = x;
     light.y = y;
-    light.reach = size;
+    light.reach = radius * 2;
     light.intensity = look.light * power;
     light.left = light.seconds = look.seconds * 1.5;
     this.lightning.burst({ x, y, h: 0.35 }, this.chargeColour, look.seconds * 0.7, Math.round(look.bolts * power), 1.3);

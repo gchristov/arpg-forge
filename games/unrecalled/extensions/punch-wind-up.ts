@@ -1,11 +1,33 @@
 import type { SimEvent } from '../rules/state';
-import { isPunch, SWING_SIGNALS } from './basic-attack';
+import { SWING_SIGNALS } from './basic-attack';
+import type { HitKind } from './combo';
 
 /** After a blow that hits nothing, or a swing cut short, the glow dies away over this many seconds. */
 const FADE_SECONDS = 0.08;
 
 /**
- * How far U-7's fist has charged as it winds up its punch, for the look only: from the swing's signal
+ * A fist a blow winds up in: its hand's and forearm's bones by name, and how big its glow is against the punch's.
+ */
+export interface Fist {
+  hand: string;
+  elbow: string;
+  glow: number;
+}
+
+/**
+ * The hits thrown with a fist, which charge it as they wind up: the punch with the left, as its `Punch` clip jabs, and
+ * the hook with the right, its glow a little smaller. A swing's signal with no kind is the punch's, as with no combo.
+ */
+export const FISTS: Partial<Record<HitKind, Fist>> = {
+  punch: { hand: 'hand_l', elbow: 'lowerarm_l', glow: 1 },
+  hook: { hand: 'hand_r', elbow: 'lowerarm_r', glow: 0.8 },
+};
+
+/** The fist a swing's signal winds up, or null for a hit of the blade. */
+export const fistOf = (signal: { kind?: string }): Fist | null => FISTS[(signal.kind ?? 'punch') as HitKind] ?? null;
+
+/**
+ * How far U-7's fist has charged as it winds up a blow of the fist (`FISTS`), for the look only: from the swing's signal
  * (`basic-attack.ts`'s `swung`, with its wind-up's seconds), the charge grows from 0 to 1 over the wind-up. As the blow
  * lands the glow is gone at once, into the impact's burst; a blow that hits nothing, or a swing cut short, lets it die
  * away fast.
@@ -15,6 +37,7 @@ export class PunchWindUp {
   private age = 0;
   private charging = false;
   private fadeLeft = 0;
+  private winding: Fist | null = null;
 
   /** `heroId` is U-7's; only its swings wind up. */
   constructor(private readonly heroId: number) {}
@@ -22,11 +45,13 @@ export class PunchWindUp {
   react(events: readonly SimEvent[]): void {
     for (const e of events) {
       if (e.type !== 'Signal') continue;
-      if (e.name === SWING_SIGNALS.swung && e.actorId === this.heroId && isPunch(e) && (e.seconds ?? 0) > 0) {
+      const fist = e.name === SWING_SIGNALS.swung && e.actorId === this.heroId && (e.seconds ?? 0) > 0 ? fistOf(e) : null;
+      if (fist) {
         this.seconds = e.seconds!;
         this.age = 0;
         this.charging = true;
         this.fadeLeft = 0;
+        this.winding = fist;
       } else if (e.name === SWING_SIGNALS.landed && this.charging) {
         this.charging = false;
         this.fadeLeft = 0;
@@ -44,6 +69,11 @@ export class PunchWindUp {
   advance(frameSeconds: number): void {
     if (this.charging) this.age = Math.min(this.seconds, this.age + frameSeconds);
     else this.fadeLeft = Math.max(0, this.fadeLeft - frameSeconds);
+  }
+
+  /** The fist winding up, or last wound up while its glow dies away; null before any. */
+  get fist(): Fist | null {
+    return this.winding;
   }
 
   /** Whether a wind-up is charging now. */

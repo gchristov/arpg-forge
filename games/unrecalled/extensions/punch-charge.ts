@@ -1,5 +1,6 @@
 import type { SimEvent } from '../rules/state';
-import { isPunch, SWING_SIGNALS } from './basic-attack';
+import { SWING_SIGNALS } from './basic-attack';
+import { fistOf } from './punch-wind-up';
 import type { Point } from './forked-lightning';
 
 /**
@@ -114,7 +115,7 @@ export class PunchCharge {
     let landed = false;
     for (const e of events) {
       if (e.type !== 'Signal') continue;
-      if (e.name === SWING_SIGNALS.swung && e.actorId === this.heroId && isPunch(e) && (e.seconds ?? 0) > 0) {
+      if (e.name === SWING_SIGNALS.swung && e.actorId === this.heroId && fistOf(e) && (e.seconds ?? 0) > 0) {
         this.charged = true;
         this.sparksOwed = 0;
         this.lastCharge = 0;

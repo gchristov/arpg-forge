@@ -44,9 +44,12 @@ export const SLAM_IMPACT: PunchImpactLook = {
   jolt: 1.4, machineFlash: 4,
 };
 
-/** The slam landing: the EMP's dome, bigger than the punch's, a wide ring of dust and a strong shake. */
+/**
+ * The slam landing: the EMP's dome in U-7's core colour, as big as the slam's reach so it covers every machine it hits,
+ * a wide ring of dust and a strong shake.
+ */
 export const SLAM: SlamLook = {
-  domeSize: 3.4, domeBrightness: 2.2, seconds: 0.4, light: 2.4, dust: 4.2, dustThickness: 1.6, dustSeconds: 0.8,
+  domeBrightness: 1.5, seconds: 0.4, light: 1.7, dust: 4.2, dustThickness: 1.6, dustSeconds: 0.8,
   screenKick: 0.16, screenShake: 0.45, bolts: 6,
 };
 
@@ -54,14 +57,14 @@ export const SLAM: SlamLook = {
  * U-7's plasma blade: out of the right forearm from `from` of the way from the elbow to the hand, along the forearm and
  * past the fist, `length` tiles; a bright core in U-7's core colour going white, with a soft glow round it in the
  * charge's blue-white, and its light on what's round it; snapping out over `snapOut` with a flash, folding in over
- * `foldIn`; and the trail it sweeps through the air as it swings, in U-7's core colour, brightest at the tip, fading
- * over `trail.seconds`.
+ * `foldIn`; and the thin trail it sweeps through the air as it swings, in U-7's core colour, bright at the tip and
+ * see-through towards its inner edge, fading over `trail.seconds`.
  */
 export const PLASMA_BLADE: PlasmaBladeLook = {
   from: 0.45, length: 0.9, core: 0.035, glow: 0.24, white: 0.6, brightness: 1.5,
   snapOut: 0.08, foldIn: 0.15, flash: { size: 0.9, brightness: 2.5, seconds: 0.12 },
   light: { reach: 1.1, intensity: 0.8 },
-  trail: { seconds: 0.15, brightness: 0.75, from: 0.45 },
+  trail: { seconds: 0.15, brightness: 0.85, from: 0.65, falloff: 2.5 },
 };
 
 /**

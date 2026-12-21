@@ -52,10 +52,10 @@ export function updateHero(state: GameState, input: StepInput, dt: number, event
   }
 }
 
-/** NPCs, bodies pushing apart, projectiles, then things on the ground. */
-export function updateWorld(state: GameState, dt: number, events: SimEvent[]): void {
+/** NPCs, bodies pushing apart (the hero passing through enemies while `heroPassesEnemies`), projectiles, then things on the ground. */
+export function updateWorld(state: GameState, dt: number, events: SimEvent[], heroPassesEnemies = false): void {
   updateNpcs(state);
-  separateBodies(state);
+  separateBodies(state, heroPassesEnemies);
   updateProjectiles(state, dt, events);
   updateItems(state, dt, events);
 }

@@ -8,7 +8,7 @@ import { advanceTransition, beginStep, enterPortalUnderHero, updateWorld, type S
 import { soundAlarms } from './extensions/calm-machines';
 import { goForDownedAfterSkill } from './extensions/downed';
 import { wrecks, type WreckRules } from './extensions/salvage';
-import { basicAttackCommand, updateBasicAttack } from './extensions/basic-attack';
+import { basicAttackCommand, lunging, updateBasicAttack } from './extensions/basic-attack';
 import { unrecalled } from './extensions/unrecalled-state';
 import { waves } from './extensions/waves';
 import { ARENA, ARENA_WAVES } from './levels/arena';
@@ -20,7 +20,8 @@ export const WRECK_RULES: WreckRules = { seconds: 30, most: 15 };
 /**
  * Unrecalled's rules each step: the engine's, with U-7 swinging its basic attack and going for a machine that's down
  * after each skill, its charge kept full in the feel lab, and the machines' alarm, the arena's waves and wrecks of the
- * fallen by `wreckRules` once the machines have moved, before the dead whose fade is over are cleared away.
+ * fallen by `wreckRules` once the machines have moved, before the dead whose fade is over are cleared away; U-7 passes
+ * through machines while it lunges.
  */
 export function unrecalledStepWith(wreckRules: WreckRules): Step {
   const sendWaves = waves({ [ARENA]: ARENA_WAVES });
@@ -34,7 +35,7 @@ export function unrecalledStepWith(wreckRules: WreckRules): Step {
     sendWaves(state, events);
     leaveWrecks(state);
     removeFadedEnemies(state);
-    updateWorld(state, dt, events);
+    updateWorld(state, dt, events, lunging(state));
     return events;
   };
 }

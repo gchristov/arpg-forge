@@ -33,10 +33,11 @@ import { isBlow } from './extensions/blaster';
 import { canLink, linkCommand, LINK_SIGNALS } from './extensions/link';
 import { linkAction } from './extensions/link-target';
 import { partOf, salvageCommand, SALVAGE_SIGNALS, wreckAt } from './extensions/salvage';
+import { fistOf } from './extensions/punch-wind-up';
 import { LinkEffects } from './extensions/link-effects';
 import { DASH_SIGNAL } from './extensions/dash';
 import { SwingEffects } from './extensions/swing-effects';
-import { isPunch, SWING_SIGNALS } from './extensions/basic-attack';
+import { SWING_SIGNALS } from './extensions/basic-attack';
 import { BladeEffects } from './extensions/blade-effects';
 import { COMBO_SIGNALS, isCut } from './extensions/combo';
 import { WAVE_SIGNAL, waveOn } from './extensions/waves';
@@ -349,7 +350,7 @@ function playSounds(events: SimEvent[]): void {
           if (isCut(e.kind)) sfx.swish();
           else sfx.whoosh();
         }
-        if (e.name === SWING_SIGNALS.swung && e.actorId === state.hero.id && isPunch(e) && (e.seconds ?? 0) > 0) {
+        if (e.name === SWING_SIGNALS.swung && e.actorId === state.hero.id && fistOf(e) && (e.seconds ?? 0) > 0) {
           stopWindUp = sfx.windUp(e.seconds!);
         }
         if (e.name === COMBO_SIGNALS.bladeOut) sfx.shing();

@@ -5,9 +5,9 @@ import { makeEnemy } from '../rules/spawning';
 import { currentLevel, type Command, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { arena, DT, ofType, TEST_HERO, withBehaviours } from '../rules/testing';
 import { unrecalledStep } from '../step';
-import { BASIC, BASIC_ATTACK, type BasicAttackSettings } from './basic-attack';
+import { BASIC, BASIC_ATTACK, lunging, type BasicAttackSettings } from './basic-attack';
 import { bladeOut, CHAINS, COMBO_SIGNALS, type ChainName, type ComboSettings, type HitSettings } from './combo';
-import { SWING_SIGNALS } from './combo-blows';
+import { edgeGap, SWING_SIGNALS } from './combo-blows';
 import { DASH, dashCommand, type DashSettings } from './dash';
 import { newUnrecalledData, unrecalled } from './unrecalled-state';
 
@@ -22,9 +22,9 @@ const combo = (chain: ChainName = 'full'): ComboSettings => ({
     hook: { ...FIST, power: 2 },
     slashA: { ...BLADE },
     sweepB: { ...BLADE, arc: 200 },
-    slamC: { ...BLADE, arc: 360, radius: 1.6, power: 3 },
+    slamC: { ...BLADE, arc: 360, radius: 1.9, power: 3 },
     flurry: { ...BLADE, arc: 180, hitTimes: [0.2, 0.4, 0.6] },
-    lunge: { ...BLADE, reach: 1.8, lunge: { distance: 2, speed: 10, width: 0.35 } },
+    lunge: { ...BLADE, reach: 1.8, lunge: { distance: 2, speed: 10, cutWithin: 0.35 } },
   },
 });
 const DASH_SETTINGS: DashSettings = { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 };
@@ -34,9 +34,6 @@ const HERO_X = 8.5;
 const HERO_Y = 8.5;
 /** From U-7's middle to a test machine's when their edges are `gap` apart. */
 const apart = (gap: number) => gap + TEST_HERO.radius + 0.3;
-
-/** A room with a wall down column 13, east of U-7. */
-const WALLED = Array.from({ length: 20 }, () => '.'.repeat(13) + '#' + '.'.repeat(6));
 
 /**
  * U-7 bare-handed, facing east, with the combo (`settings`), its damage always 10 and never critical, and dummies
@@ -73,6 +70,32 @@ const damage = (events: SimEvent[], e: Enemy) => ofType(events, 'EnemyDamaged').
 
 /** Presses attack once, then waits long enough for any test hit to end but not for the chain to start again. */
 const pressAndWait = (state: GameState) => play(state, 0.9, [PRESS]);
+
+/** A room with a wall down this column, east of U-7. */
+const walledAt = (column: number) => Array.from({ length: 20 }, () => '.'.repeat(column) + '#' + '.'.repeat(19 - column));
+
+/** How far apart U-7's edge and `e`'s are, below 0 where they overlap. */
+const gapBetween = (state: GameState, e: Enemy) => Math.hypot(e.x - state.hero.x, e.y - state.hero.y) - state.hero.r - e.r;
+
+/**
+ * Straight to the lunge chain's lunge, pressed once and played out: what happened, where U-7 started it, and how far
+ * U-7's edge was from each living machine's on the step it stopped.
+ */
+function lunge(state: GameState) {
+  play(state, DT);
+  unrecalled(state).combo.step = 2;
+  const x = state.hero.x;
+  const events: SimEvent[] = [];
+  let gapsAtEnd: number[] = [];
+  for (let i = 0; i < Math.round(0.8 / DT); i++) {
+    const wasLunging = lunging(state);
+    events.push(...unrecalledStep(state, { commands: i === 0 ? [PRESS] : [], held: null, steer: null }, DT));
+    if (wasLunging && !lunging(state)) {
+      gapsAtEnd = currentLevel(state).enemies.filter((e) => !e.dead).map((e) => gapBetween(state, e));
+    }
+  }
+  return { events, x, gapsAtEnd };
+}
 
 describe('the combo', () => {
   it('plays each chain\'s hits in order, one a press, then starts it again', () => {
@@ -183,7 +206,32 @@ describe('the combo', () => {
     expect([damage(slashed, left!), damage(slashed, right!)]).toEqual([[10], [10]]);
   });
 
-  it('slams down on every machine within its radius of where it lands, any way round, and none further', () => {
+  it('slams down ahead of U-7, under a dome whose radius covers every machine it hits, behind U-7 too', () => {
+    const offsets: Vec2[] = [];
+    for (let gx = -3; gx <= 3; gx++) {
+      for (let gy = -3; gy <= 3; gy++) {
+        const offset = { x: gx * 0.7, y: gy * 0.7 };
+        if (Math.hypot(offset.x, offset.y) > 0.65) offsets.push(offset);
+      }
+    }
+    const { state, dummies } = ring(offsets, combo('quick'));
+    play(state, DT);
+    unrecalled(state).combo.step = 1;
+    const { x } = state.hero;
+    const events = play(state, 0.35, [PRESS]);
+    const [slammed] = signals(events, COMBO_SIGNALS.slammed);
+    const { radius } = slammed!;
+    expect(slammed!.x).toBeGreaterThan(x);
+    expect(radius).toBe(1.9);
+    const hit = dummies.filter((d) => damage(events, d).length > 0);
+    expect(hit.some((d) => d.x < x)).toBe(true);
+    for (const d of dummies) {
+      const within = Math.hypot(d.x - slammed!.x, d.y - slammed!.y) <= radius!;
+      expect([d.id, hit.includes(d)]).toEqual([d.id, within]);
+    }
+  });
+
+  it('slams down on every machine whose middle is within its radius of where it lands, any way round, and none further', () => {
     const settings = combo('quick');
     const { state, dummies: [ahead, behind, beside, far] } = ring([
       { x: apart(0.3), y: 0 },
@@ -216,27 +264,55 @@ describe('the combo', () => {
     // Beside its way, so it passes them rather than running into them, and out of its aim, so it lunges straight ahead.
     const { state, dummies: [first, second] } = ring([{ x: 1, y: 0.75 }, { x: 1.8, y: -0.75 }], combo('lunge'));
     (state.rules.hero.melee.attack![BASIC_ATTACK] as BasicAttackSettings).aim.range = 0.5;
-    play(state, 0.35, [PRESS]);
-    play(state, 0.35, [PRESS]);
-    const x = state.hero.x;
-    const events = play(state, 0.8, [PRESS]);
+    const { events, x } = lunge(state);
     expect(hits(events)).toEqual(['lunge']);
     expect(state.hero.x - x).toBeCloseTo(2, 5);
     expect([damage(events, first!).length, damage(events, second!).length]).toEqual([1, 1]);
   });
 
+  it('lunges through a machine straight ahead, cutting it, and ends past it', () => {
+    const { state, dummies: [machine] } = ring([{ x: apart(0.3), y: 0 }], combo('lunge'));
+    const { events, x } = lunge(state);
+    expect(damage(events, machine!)).toEqual([10]);
+    expect(state.hero.x - x).toBeCloseTo(2, 5);
+    expect(edgeGap(state.hero, machine!)).toBeGreaterThan(0);
+    expect(state.hero.x).toBeGreaterThan(machine!.x);
+  });
+
+  it('lunges through two machines in a row, cutting each once', () => {
+    const { state, dummies: [first, second] } = ring([{ x: apart(0.3), y: 0 }, { x: apart(0.3) + 0.7, y: 0 }], combo('lunge'));
+    const { events } = lunge(state);
+    expect([damage(events, first!), damage(events, second!)]).toEqual([[10], [10]]);
+    expect(state.hero.x).toBeGreaterThan(second!.x);
+  });
+
   it('stops a lunge at a wall, and plays it the same every time', () => {
     const lungeAt = () => {
-      const { state } = ring([{ x: apart(0.3), y: 0 }], combo('lunge'), WALLED);
-      play(state, 0.35, [PRESS]);
-      play(state, 0.35, [PRESS]);
-      play(state, 0.8, [PRESS]);
+      const { state } = ring([], combo('lunge'), walledAt(10));
+      lunge(state);
       return state.hero.x;
     };
     const x = lungeAt();
-    expect(x + TEST_HERO.radius).toBeLessThanOrEqual(13 + 1e-9);
-    expect(x - HERO_X).toBeGreaterThan(1);
+    expect(x + TEST_HERO.radius).toBeLessThanOrEqual(10 + 1e-9);
+    expect(x + TEST_HERO.radius).toBeGreaterThan(10 - 0.1);
     expect(lungeAt()).toBe(x);
+  });
+
+  it('never ends a lunge inside a machine: on just past it, or back short of it at a wall', () => {
+    const layouts: { offsets: Vec2[]; rows?: string[] }[] = [
+      { offsets: [{ x: 2, y: 0 }] },
+      { offsets: [{ x: 1.9, y: 0.1 }] },
+      { offsets: [{ x: 2.2, y: -0.2 }] },
+      { offsets: [{ x: 1.9, y: 0 }, { x: 2.5, y: 0.05 }] },
+      { offsets: [{ x: apart(0.3), y: 0 }], rows: walledAt(10) },
+    ];
+    for (const { offsets, rows } of layouts) {
+      const { state } = ring(offsets, combo('lunge'), rows);
+      // Checked on the step the lunge ends, as the bodies' push apart closes only part of an overlap in a step.
+      const { gapsAtEnd } = lunge(state);
+      expect(gapsAtEnd, JSON.stringify(offsets)).toHaveLength(offsets.length);
+      for (const gap of gapsAtEnd) expect(gap, JSON.stringify(offsets)).toBeGreaterThan(0);
+    }
   });
 
   it('times every hit by its tempo, reaches further by its blade reach, and hits harder by its finisher power', () => {

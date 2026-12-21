@@ -52,17 +52,18 @@ export interface SwingSettings {
  * A hit of a chain: a swing, and what makes it more than one blow in an arc.
  *
  * - `blade`: swung with the plasma blade, which snaps out for it if it isn't out already.
- * - `radius`: the blow comes down at a point `reach` ahead of U-7's edge and hits every machine within `radius` tiles
- *   of it, any way round.
+ * - `radius`: the blow comes down at a point `reach` ahead of U-7's edge and hits every machine whose middle is within
+ *   `radius` tiles of it, any way round, behind U-7 too when it reaches that far.
  * - `hitTimes`: more blows after the first, each this many seconds after the wind-up, each hitting the arc again.
- * - `lunge`: from the end of the wind-up U-7 lunges `distance` tiles along its aim at `speed` tiles a second, stopped
- *   by walls, cutting each machine whose edge comes within `width` of its own ahead of it, once.
+ * - `lunge`: from the end of the wind-up U-7 lunges `distance` tiles along its aim at `speed` tiles a second, through
+ *   machines but stopped by walls, cutting each machine whose edge it passes within `cutWithin` of its own, once, and
+ *   ending just past any machine it would end inside.
  */
 export interface HitSettings extends SwingSettings {
   blade?: boolean;
   radius?: number;
   hitTimes?: number[];
-  lunge?: { distance: number; speed: number; width: number };
+  lunge?: { distance: number; speed: number; cutWithin: number };
 }
 
 /**

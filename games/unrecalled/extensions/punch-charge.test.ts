@@ -129,3 +129,25 @@ describe('a fist charging', () => {
     expect(unwound.drawn.bolts).toEqual([]);
   });
 });
+
+describe('the fists that charge', () => {
+  it('charges the hook as it does the punch, and discharges it into the machine', () => {
+    const { charge, drawn } = charging();
+    charge.react([{ ...swung, kind: 'hook' }], FIST);
+    for (let f = 1; f <= 12; f++) charge.crackle(1 / 60, f / 12, FIST, ELBOW);
+    expect(drawn.arcs).toBeGreaterThan(0);
+    charge.react([{ ...landed, kind: 'hook' }], FIST);
+    expect(drawn.bolts).toHaveLength(1);
+  });
+
+  it('charges no fist for a blade\'s hit: no crackle, no bolt and no fizzle', () => {
+    for (const kind of ['slashA', 'sweepB', 'slamC', 'flurry', 'lunge']) {
+      const { charge, drawn } = charging();
+      charge.react([{ ...swung, kind }], FIST);
+      for (let f = 1; f <= 12; f++) charge.crackle(1 / 60, f / 12, FIST, ELBOW);
+      charge.react([{ ...landed, kind }], FIST);
+      charge.react([{ ...missed, kind }], FIST);
+      expect([kind, drawn.arcs, drawn.sparks, drawn.bolts.length, drawn.fizzles]).toEqual([kind, 0, 0, 0, 0]);
+    }
+  });
+});

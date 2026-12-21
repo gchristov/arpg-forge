@@ -1,6 +1,6 @@
 import { dist } from '../../../engine/core/math';
 import { chance, range } from '../../../engine/core/rng';
-import { moveBody } from '../../../engine/world/collision';
+import { isBlocked, moveBody } from '../../../engine/world/collision';
 import { damageEnemy } from '../rules/combat';
 import { currentLevel, type Enemy, type GameState, type Hero, type SimEvent } from '../rules/state';
 import { meleeOf } from '../rules/weapons';
@@ -94,16 +94,22 @@ function sweep(state: GameState, swing: Swing, events: SimEvent[]): void {
   else events.push({ type: 'Signal', name: SWING_SIGNALS.missed, x: hero.x, y: hero.y, kind: swing.kind });
 }
 
-/** A blow coming down `reach` ahead of U-7's edge, hitting every machine within `radius` of where it lands. */
+/**
+ * A blow coming down `reach` ahead of U-7's edge, hitting every machine whose middle is within `radius` of where it
+ * lands, any way round, behind U-7 too when it reaches that far; so the dome the look draws there at that radius covers
+ * each machine it hits.
+ */
 function slam(state: GameState, swing: Swing, radius: number, events: SimEvent[]): void {
   const { hero } = state;
   const ahead = hero.r + swing.hit.reach;
   const x = hero.x + swing.aimX * ahead;
   const y = hero.y + swing.aimY * ahead;
-  events.push({ type: 'Signal', name: COMBO_SIGNALS.slammed, x, y, dirX: swing.aimX, dirY: swing.aimY, kind: swing.kind });
+  events.push({
+    type: 'Signal', name: COMBO_SIGNALS.slammed, x, y, dirX: swing.aimX, dirY: swing.aimY, radius, kind: swing.kind,
+  });
   let landed = false;
   for (const e of currentLevel(state).enemies) {
-    if (e.dead || dist(x, y, e.x, e.y) > radius + e.r) continue;
+    if (e.dead || dist(x, y, e.x, e.y) > radius) continue;
     landed = true;
     landOn(state, swing, e, x, y, events);
   }
@@ -111,7 +117,11 @@ function slam(state: GameState, swing: Swing, radius: number, events: SimEvent[]
   else events.push({ type: 'Signal', name: SWING_SIGNALS.missed, x, y, kind: swing.kind });
 }
 
-/** One step of a lunge: U-7 carried along its aim, cutting each machine it comes up to once, until it has gone its distance or meets a wall. */
+/**
+ * One step of a lunge: U-7 carried along its aim through any machine in its way, cutting each one whose edge it passes
+ * within `cutWithin` of its own, once, and throwing it aside, until it has gone its distance or meets a wall; then, if
+ * it would end inside a machine, on just past it.
+ */
 function lungeOn(
   state: GameState, swing: Swing, lunge: NonNullable<HitSettings['lunge']>, dt: number, events: SimEvent[],
 ): void {
@@ -124,14 +134,84 @@ function lungeOn(
   // Held up by a wall: it goes no further.
   if (dist(x, y, hero.x, hero.y) < step / 2) swing.travelled = lunge.distance;
   for (const e of currentLevel(state).enemies) {
-    if (e.dead || swing.cut.includes(e.id) || !inArc(hero, swing.aimX, swing.aimY, e, lunge.width, 180)) continue;
+    if (e.dead || swing.cut.includes(e.id) || !passedWithin(x, y, hero, e, lunge.cutWithin)) continue;
     swing.cut.push(e.id);
     swing.landed = true;
-    landOn(state, swing, e, hero.x, hero.y, events);
+    const side = sideOf(x, y, swing.aimX, swing.aimY, e);
+    landOn(state, swing, e, e.x - side.x, e.y - side.y, events);
   }
   if (swing.travelled < lunge.distance - 1e-9) return;
   swing.done = true;
+  clearOfMachines(state, swing.aimX, swing.aimY);
   if (!swing.landed) events.push({ type: 'Signal', name: SWING_SIGNALS.missed, x: hero.x, y: hero.y, kind: swing.kind });
+}
+
+/**
+ * Whether U-7, going from (`x`, `y`) to where it is now, passed `e` with their edges within `within`. Machines behind
+ * where it set off this step had their turn the step before.
+ */
+function passedWithin(x: number, y: number, hero: Hero, e: Enemy, within: number): boolean {
+  const dx = hero.x - x;
+  const dy = hero.y - y;
+  const length2 = dx * dx + dy * dy;
+  const along = length2 > 0 ? ((e.x - x) * dx + (e.y - y) * dy) / length2 : 0;
+  if (along < 0) return false;
+  const t = Math.min(1, along);
+  return dist(x + dx * t, y + dy * t, e.x, e.y) - hero.r - e.r <= within;
+}
+
+/**
+ * The way across a lunge along (`aimX`, `aimY`) from (`x`, `y`) to the side `e` is on, to throw it aside out of U-7's
+ * way; one straight ahead goes to the left.
+ */
+function sideOf(x: number, y: number, aimX: number, aimY: number, e: Enemy): { x: number; y: number } {
+  const cross = aimX * (e.y - y) - aimY * (e.x - x);
+  return cross < 0 ? { x: aimY, y: -aimX } : { x: -aimY, y: aimX };
+}
+
+/** Space left between U-7 and a machine it's moved off, in tiles. */
+const CLEAR_GAP = 0.02;
+/** At most this many machines in a row are stepped past. */
+const MOST_PASSED = 8;
+
+/**
+ * U-7, at the end of a lunge along (`aimX`, `aimY`), moved off any machine it ends inside: on along its aim to just
+ * past it (and past any it would then be inside), or, with a wall there, back the way it came to just short of it.
+ * Blocked both ways, it stays for the bodies' push apart.
+ */
+function clearOfMachines(state: GameState, aimX: number, aimY: number): void {
+  const { hero } = state;
+  const { map } = currentLevel(state).level;
+  for (const way of [1, -1]) {
+    const along = distanceToClear(state, aimX * way, aimY * way);
+    if (along === 0) return;
+    if (!Number.isFinite(along)) continue;
+    const toX = hero.x + aimX * way * along;
+    const toY = hero.y + aimY * way * along;
+    if (isBlocked(map, toX, toY, hero.r)) continue;
+    hero.x = toX;
+    hero.y = toY;
+    return;
+  }
+}
+
+/** How far U-7 has to go along (`wayX`, `wayY`) to be clear of every machine: 0 if it is already, Infinity past too many. */
+function distanceToClear(state: GameState, wayX: number, wayY: number): number {
+  const { hero } = state;
+  let along = 0;
+  for (let passed = 0; passed <= MOST_PASSED; passed++) {
+    const x = hero.x + wayX * along;
+    const y = hero.y + wayY * along;
+    const inside = currentLevel(state).enemies.find((e) => !e.dead && dist(x, y, e.x, e.y) < hero.r + e.r);
+    if (!inside) return along;
+    // Where along the way the two bodies' edges part, on the far side of the machine's middle.
+    const apart = hero.r + inside.r + CLEAR_GAP;
+    const fromX = x - inside.x;
+    const fromY = y - inside.y;
+    const ahead = fromX * wayX + fromY * wayY;
+    along += -ahead + Math.sqrt(ahead * ahead - (fromX * fromX + fromY * fromY - apart * apart));
+  }
+  return Infinity;
 }
 
 /** A blow from (`fromX`, `fromY`) landing on `e`: its damage, its knock-back away from there and the charge it earns. */

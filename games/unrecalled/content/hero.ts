@@ -63,9 +63,10 @@ export const U7_FIGHTING = {
         blade: true, swingSeconds: 0.5, windUp: 0.22, rooted: 0.16, reach: 0.8, arc: 200,
         power: 1.3, knockback: 0, charge: 2.5, stepIn: 0.1, recoil: 0,
       },
-      // A leap and an overhead slam: a long wind-up, the most damage, every machine round where it lands.
+      // A leap and an overhead slam: a long wind-up, the most damage, every machine round where it lands, reaching
+      // round behind U-7 too.
       slamC: {
-        blade: true, swingSeconds: 1.1, windUp: 0.55, rooted: 0.4, reach: 0.8, arc: 360, radius: 1.6,
+        blade: true, swingSeconds: 1.1, windUp: 0.55, rooted: 0.4, reach: 0.8, arc: 360, radius: 1.9,
         power: 3, knockback: 0.6, charge: 5, stepIn: 0.4, recoil: 0.05,
       },
       // Four blows along one long clip, at its swings (`HIT_CLIPS` in `art/combo-look.ts`), played at the pace its
@@ -77,7 +78,7 @@ export const U7_FIGHTING = {
       // From up to 1.8 tiles off, a crouch, then 2 tiles forward through whatever is in the way.
       lunge: {
         blade: true, swingSeconds: 0.9, windUp: 0.3, rooted: 0.3, reach: 1.8, arc: 120,
-        lunge: { distance: 2, speed: 12, width: 0.35 },
+        lunge: { distance: 2, speed: 12, cutWithin: 0.35 },
         power: 2.2, knockback: 0.3, charge: 4, stepIn: 0, recoil: 0,
       },
     },

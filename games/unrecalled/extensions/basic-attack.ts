@@ -26,9 +26,6 @@ export interface BasicAttackSettings extends SwingSettings {
   combo?: ComboSettings;
 }
 
-/** Whether a swing's signal is the punch's: the combo's first hit, or every hit with no combo. */
-export const isPunch = (signal: { kind?: string }): boolean => (signal.kind ?? 'punch') === 'punch';
-
 /** The basic attack's name, as the bare-handed attack in U-7's rules calls it. */
 export const BASIC_ATTACK = 'basicAttack';
 
@@ -70,6 +67,12 @@ export function swingReady(state: GameState): boolean {
 
 /** The swing U-7 is in the middle of, if any. */
 export const swingUnderWay = (state: GameState): Swing | null => basicAttackOf(state).swing;
+
+/** Whether U-7 is lunging now, carried through machines, from the end of the lunge's wind-up until it stops. */
+export function lunging(state: GameState): boolean {
+  const swing = swingUnderWay(state);
+  return swing !== null && swing.hit.lunge !== undefined && swing.struck && !swing.done;
+}
 
 /** The settings of the hit the next press plays: the punch, or the combo's next. */
 function nextHitSettings(state: GameState, settings: BasicAttackSettings): { kind: HitKind; hit: HitSettings } {

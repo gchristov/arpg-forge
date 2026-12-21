@@ -259,7 +259,7 @@ export type SimEvent =
    */
   | {
     type: 'Signal'; name: string; x: number; y: number; enemyId?: number; dirX?: number; dirY?: number; actorId?: number;
-    seconds?: number; kind?: string;
+    seconds?: number; kind?: string; radius?: number;
   }
   /** The last enemy on the level fell. */
   /** The hero stepped onto a door the story hasn't opened yet. */
