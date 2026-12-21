@@ -10,7 +10,7 @@ import { ConversationView } from './story/runner/conversation-view';
 import { StoryRunner } from './story/runner/story-runner';
 import { DialogBox } from './ui/dialog-box';
 import { PRINTING, SPEAKING } from './ui/typewriter';
-import { BROKEN_SPARK_COLOUR, CHARGE_COLOUR, CORE_COLOUR, heroGlow, MACHINE_SHOTS, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PUNCH_IMPACT, SCAN_COLOUR, SCANNER_EYES, SHOT_HEIGHT, unrecalledLook } from './art/look';
+import { BROKEN_SPARK_COLOUR, CHARGE_COLOUR, CORE_COLOUR, heroGlow, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PUNCH_IMPACT, SCAN_COLOUR, SCANNER_EYES, unrecalledLook } from './art/look';
 import { BLADE_HIT, HIT_CLIPS, HOOK_IMPACT, PLASMA_BLADE, SLAM, SLAM_IMPACT } from './art/combo-look';
 import { chainsawEngine } from './audio/chainsaw';
 import { unrecalledSounds } from './audio/sounds';
@@ -43,7 +43,6 @@ import { COMBO_SIGNALS, isCut } from './extensions/combo';
 import { WAVE_SIGNAL, waveOn } from './extensions/waves';
 import { CutSpray } from './extensions/cut-spray';
 import { MachineScans } from './extensions/machine-scans';
-import { MachineShots } from './extensions/machine-shots';
 import { Hud } from './ui/hud';
 import { Portraits } from './ui/portraits';
 import { UnrecalledPlay } from './play/unrecalled-play';
@@ -152,7 +151,6 @@ const kindOf = (enemyId: number | undefined): string | undefined => currentLevel
 /** Whether the machine with this id looks U-7 over with a beam when it recognises it. */
 const scans = (enemyId: number | undefined): boolean => enemyId !== undefined && SCANNER_EYES[kindOf(enemyId) ?? ''] !== undefined;
 const machineScans = new MachineScans(game, unrecalledLook, SCANNER_EYES, SCAN_COLOUR);
-const machineShots = new MachineShots(game, MACHINE_SHOTS, SCANNER_EYES, SHOT_HEIGHT);
 const cutSpray = new CutSpray(game, unrecalledLook);
 const blastEffects = new BlastEffects(game, CORE_COLOUR);
 const swingEffects = new SwingEffects(game, CORE_COLOUR, { punch: PUNCH_IMPACT, hook: HOOK_IMPACT, slam: SLAM_IMPACT }, HIT_CLIPS, {
@@ -386,7 +384,6 @@ function react(events: SimEvent[]): void {
   linkEffects.react(events);
   swingEffects.react(events);
   bladeEffects.react(events);
-  machineShots.react(events);
   if (!practising) story.react(events);
   for (const e of events) {
     switch (e.type) {
@@ -458,7 +455,6 @@ game.run({
   },
   draw: (alpha, frameSeconds) => {
     machineScans.draw(alpha);
-    machineShots.draw(alpha, frameSeconds);
     cutSpray.draw(frameSeconds);
     blastEffects.draw(frameSeconds);
     swingEffects.draw(frameSeconds);
