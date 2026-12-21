@@ -10,6 +10,7 @@ import { WEAPON_NAMES } from '../content/hero';
 import { Ground, Prop } from '../content/tiles';
 import { coreGlow } from '../extensions/core-glow';
 import { glassShine } from '../extensions/glass-shine';
+import type { MachineShotsLook } from '../extensions/machine-shots';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 
@@ -296,6 +297,19 @@ export const MODEL_URLS: Record<string, string> = Object.fromEntries(
 export const SCANNER_EYES: Readonly<Record<string, number>> = { loader: 0.75, sentry: 1.15, orderEngine: 1.8 };
 /** The colour of their scanning beams. */
 export const SCAN_COLOUR = 0xff3a2a;
+/** The warm orange of a machine's shot, which stands out against the grey metal floors. */
+const SHOT_COLOUR = 0xff9a2a;
+/** Shots fly at this height, which the aiming line aims along. */
+export const SHOT_HEIGHT = 0.52;
+/**
+ * How a machine's shot is telegraphed and lit (`extensions/machine-shots.ts`): a red line from its eye to U-7 through
+ * the wind-up, faint and loose at first, bright and tight just before the shot, and a flash as it leaves.
+ */
+export const MACHINE_SHOTS: MachineShotsLook = {
+  line: { colour: SCAN_COLOUR, radius: [0.045, 0.016], strength: [0.2, 1.1], flash: { radius: 0.06, strength: 2, seconds: 0.15 } },
+  eyeGlow: { radius: 0.9, intensity: 0.8 },
+  shotGlow: { colour: SHOT_COLOUR, radius: 1.3, intensity: 0.8 },
+};
 
 export const unrecalledLook: GameLook = {
   // Close to the action, looking steeply down so the ground fills the screen, with mild perspective for depth.
@@ -307,7 +321,7 @@ export const unrecalledLook: GameLook = {
   effects: {
     projectiles: {
       skill: { shape: 'orb', colour: 0x8ae8ff, radius: 0.15, height: 0.52 },
-      shot: { shape: 'bolt', colour: 0xffd070, radius: 0.025, length: 0.55, height: 0.52 },
+      shot: { shape: 'bolt', colour: SHOT_COLOUR, radius: 0.06, length: 0.7, height: SHOT_HEIGHT },
     },
     decal: { fadeSeconds: 3 }, flash: { height: 0.4, start: 0.4, opacity: 0.6 },
     spatter: SPATTER,
