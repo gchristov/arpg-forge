@@ -42,9 +42,9 @@ export class BladeSnap {
     this.flashLeft = Math.max(0, this.flashLeft - frameSeconds);
   }
 
-  /** How far out the blade is, from 0 (folded away) to 1. */
+  /** How far out the blade is, from 0 (folded away) to 1, shooting out fast and slowing as it locks. */
   get extension(): number {
-    return this.shown;
+    return 1 - (1 - this.shown) ** 3;
   }
 
   /** How bright the snap's flash is, from 1 as it snaps out to 0. */

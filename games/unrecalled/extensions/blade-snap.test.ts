@@ -6,17 +6,18 @@ import { COMBO_SIGNALS } from './combo';
 const signal = (name: string, actorId = 1): SimEvent => ({ type: 'Signal', name, x: 0, y: 0, actorId });
 
 describe('the blade snapping out', () => {
-  it('snaps out over its time with a flash, and folds back in over its own', () => {
+  it('snaps out over its time with a flash, shooting out fast and slowing as it locks, and folds back in over its own', () => {
     const snap = new BladeSnap(1, 0.08, 0.16, 0.1);
     expect(snap.react([signal(COMBO_SIGNALS.bladeOut)])).toBe('out');
     expect(snap.flash).toBe(1);
     snap.advance(0.04);
-    expect(snap.extension).toBeCloseTo(0.5, 9);
+    // Halfway through its time it's seven eighths out.
+    expect(snap.extension).toBeCloseTo(0.875, 9);
     snap.advance(0.1);
     expect([snap.extension, snap.flash]).toEqual([1, 0]);
     expect(snap.react([signal(COMBO_SIGNALS.bladeIn)])).toBe('in');
     snap.advance(0.08);
-    expect(snap.extension).toBeCloseTo(0.5, 9);
+    expect(snap.extension).toBeCloseTo(0.875, 9);
     snap.advance(0.1);
     expect(snap.extension).toBe(0);
   });

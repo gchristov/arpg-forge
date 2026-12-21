@@ -148,17 +148,21 @@ describe('the combo', () => {
     expect(hits(play(state, DT, [PRESS]))).toEqual(['slashA']);
   });
 
-  it('snaps the blade out for its first blade hit only, and folds it away once the finisher is over', () => {
+  it('brings the blade out once the hit before its first blade hit lands, and folds it away once the finisher is over', () => {
     const { state } = ring([{ x: apart(0.2), y: 0 }], combo('short'));
     const events: SimEvent[] = [];
-    for (let k = 0; k < 3; k++) events.push(...pressAndWait(state));
+    const punch = pressAndWait(state);
+    // Out through the punch's follow-through, before the slash is even pressed, so it's seen coming out.
+    const punchOrder = ofType(punch, 'Signal').map((s) => s.name);
+    expect(punchOrder.indexOf(COMBO_SIGNALS.bladeOut)).toBeGreaterThan(punchOrder.indexOf(SWING_SIGNALS.landed));
+    events.push(...punch);
+    for (let k = 0; k < 2; k++) events.push(...pressAndWait(state));
     const outs = signals(events, COMBO_SIGNALS.bladeOut);
     const ins = signals(events, COMBO_SIGNALS.bladeIn);
     expect([outs.length, ins.length]).toEqual([1, 1]);
     expect(outs[0]!.actorId).toBe(state.hero.id);
     const order = ofType(events, 'Signal').map((s) => (s.name === SWING_SIGNALS.swung ? s.kind : s.name));
-    // Out as the slash starts, in only after the slam's blow.
-    expect(order.indexOf(COMBO_SIGNALS.bladeOut)).toBe(order.indexOf('slashA') - 1);
+    // In only after the slam's blow.
     expect(order.indexOf(COMBO_SIGNALS.bladeIn)).toBeGreaterThan(order.indexOf(COMBO_SIGNALS.slammed));
   });
 

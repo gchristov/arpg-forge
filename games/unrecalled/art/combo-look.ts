@@ -62,7 +62,7 @@ export const SLAM: SlamLook = {
  */
 export const PLASMA_BLADE: PlasmaBladeLook = {
   from: 0.45, length: 0.9, core: 0.035, glow: 0.24, white: 0.6, brightness: 1.5,
-  snapOut: 0.08, foldIn: 0.15, flash: { size: 0.9, brightness: 2.5, seconds: 0.12 },
+  snapOut: 0.22, foldIn: 0.15, flash: { size: 0.9, brightness: 2.5, seconds: 0.12 },
   light: { reach: 1.1, intensity: 0.8 },
   trail: { seconds: 0.15, brightness: 0.85, from: 0.65, falloff: 2.5 },
 };
