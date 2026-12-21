@@ -109,12 +109,19 @@ export const chainOf = (settings: ComboSettings): readonly HitKind[] => CHAINS[s
 /** Whether the plasma blade is out. */
 export const bladeOut = (state: GameState): boolean => comboOf(state).bladeOut;
 
-/** The hit the next press plays: with no combo, always the punch. */
+/**
+ * The hit the next press plays: with no combo, always the punch; the chain's first once it's used up, or when the
+ * chain chosen isn't the one it was on.
+ */
 export function nextHit(state: GameState, settings: ComboSettings | undefined): HitKind {
   if (!settings) return 'punch';
   const combo = comboOf(state);
-  return chainOf(settings)[combo.step] ?? 'punch';
+  return chainOf(settings)[startsAgain(combo, settings) ? 0 : combo.step]!;
 }
+
+/** Whether the combo starts again from its first hit: its chain is used up, or another chain is chosen. */
+const startsAgain = (combo: Combo, settings: ComboSettings): boolean =>
+  combo.chain !== settings.chain || combo.step >= chainOf(settings).length;
 
 /**
  * A hit's settings for its next swing: the punch's own (`punch`) or the combo's, its times by the combo's tempo, a
@@ -144,11 +151,13 @@ export function isFinisher(settings: ComboSettings, kind: HitKind): boolean {
 }
 
 /**
- * As a swing of `kind` starts: the blade comes out for a blade hit, if it isn't out already, over its wind-up, whose
- * length the signal carries (`seconds`) so the look has it fully out by the blow.
+ * As a swing starts: the chain starts again if it's used up or another is chosen, folding the blade away; and the
+ * blade comes out for a blade hit, if it isn't out already, over its wind-up, whose length the signal carries
+ * (`seconds`) so the look has it fully out by the blow.
  */
-export function comboSwung(state: GameState, hit: HitSettings, events: SimEvent[]): void {
+export function comboSwung(state: GameState, settings: ComboSettings | undefined, hit: HitSettings, events: SimEvent[]): void {
   const combo = comboOf(state);
+  if (settings && startsAgain(combo, settings)) startAgain(state, settings, events);
   combo.attackedAt = state.time;
   if (hit.blade && !combo.bladeOut) {
     combo.bladeOut = true;
@@ -163,23 +172,28 @@ export function comboStruck(state: GameState): void {
 }
 
 /**
- * Each step, while U-7 is `attacking` (swinging, or going at a machine to): keeps the chain going. Otherwise, once
- * its finisher is over, or `resetAfter` seconds after it last attacked, starts the chain again and folds the blade
- * away. Switching to another chain starts it from its first hit.
+ * Each step: with no combo (U-7 isn't fighting with its fists), its place is lost and the blade folds away. Otherwise
+ * the chain starts again, folding the blade away, when another chain is chosen, once its finisher's swing is over
+ * (while U-7 is `swinging`, it isn't), even with attack held, and `resetAfter` seconds after U-7 last attacked; while
+ * it's `attacking` (swinging, or going at a machine to), the chain keeps going.
  */
-export function updateCombo(state: GameState, settings: ComboSettings | undefined, attacking: boolean, events: SimEvent[]): void {
-  if (!settings) return;
+export function updateCombo(
+  state: GameState, settings: ComboSettings | undefined, swinging: boolean, attacking: boolean, events: SimEvent[],
+): void {
   const combo = comboOf(state);
-  if (combo.chain !== settings.chain) {
-    combo.chain = settings.chain;
-    combo.step = 0;
-  }
-  if (attacking) {
-    combo.attackedAt = state.time;
+  if (!settings) {
+    startAgain(state, undefined, events);
     return;
   }
-  const finished = combo.step >= chainOf(settings).length;
-  if (!finished && state.time - combo.attackedAt < settings.resetAfter) return;
+  if (combo.chain !== settings.chain || (!swinging && startsAgain(combo, settings))) startAgain(state, settings, events);
+  if (attacking) combo.attackedAt = state.time;
+  else if (state.time - combo.attackedAt >= settings.resetAfter) startAgain(state, settings, events);
+}
+
+/** The chain started again from its first hit, on the chain `settings` chooses, with the blade folded away. */
+function startAgain(state: GameState, settings: ComboSettings | undefined, events: SimEvent[]): void {
+  const combo = comboOf(state);
+  if (settings) combo.chain = settings.chain;
   combo.step = 0;
   if (!combo.bladeOut) return;
   combo.bladeOut = false;

@@ -97,7 +97,7 @@ function sweep(state: GameState, swing: Swing, events: SimEvent[]): void {
 /**
  * A blow coming down `reach` ahead of U-7's edge, hitting every machine whose middle is within `radius` of where it
  * lands, any way round, behind U-7 too when it reaches that far; so the dome the look draws there at that radius covers
- * each machine it hits.
+ * each machine it hits. It always lands, as `slammed`, never as a miss, whether or not it hits a machine.
  */
 function slam(state: GameState, swing: Swing, radius: number, events: SimEvent[]): void {
   const { hero } = state;
@@ -107,14 +107,11 @@ function slam(state: GameState, swing: Swing, radius: number, events: SimEvent[]
   events.push({
     type: 'Signal', name: COMBO_SIGNALS.slammed, x, y, dirX: swing.aimX, dirY: swing.aimY, radius, kind: swing.kind,
   });
-  let landed = false;
   for (const e of currentLevel(state).enemies) {
     if (e.dead || dist(x, y, e.x, e.y) > radius) continue;
-    landed = true;
+    swing.landed = true;
     landOn(state, swing, e, x, y, events);
   }
-  if (landed) swing.landed = true;
-  else events.push({ type: 'Signal', name: SWING_SIGNALS.missed, x, y, kind: swing.kind });
 }
 
 /**

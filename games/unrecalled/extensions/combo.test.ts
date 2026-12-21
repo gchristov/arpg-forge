@@ -113,6 +113,40 @@ describe('the combo', () => {
     expect(played).toEqual(['punch', 'hook', 'slashA', 'sweepB', 'slamC']);
   });
 
+  it('starts the chain again after its finisher while attack is held, folding the blade away as the finisher ends', () => {
+    const { state } = ring([{ x: apart(0.2), y: 0 }]);
+    const events = play(state, 1.95, [PRESS], true);
+    expect(hits(events)).toEqual(['punch', 'hook', 'slashA', 'sweepB', 'slamC', 'punch', 'hook']);
+    const order = ofType(events, 'Signal').map((s) => (s.name === SWING_SIGNALS.swung ? s.kind : s.name));
+    const ins = order.flatMap((name, k) => (name === COMBO_SIGNALS.bladeIn ? [k] : []));
+    expect(ins).toHaveLength(1);
+    expect(ins[0]).toBeGreaterThan(order.indexOf(COMBO_SIGNALS.slammed));
+    expect(ins[0]).toBeLessThan(order.lastIndexOf('punch'));
+    expect(bladeOut(state)).toBe(false);
+  });
+
+  it('starts again and folds the blade away when U-7 takes a weapon in hand', () => {
+    const { state } = ring([{ x: apart(0.2), y: 0 }]);
+    for (let k = 0; k < 3; k++) pressAndWait(state);
+    expect(bladeOut(state)).toBe(true);
+    state.rules.hero.weapons = { pipe: { attack: {} } };
+    state.hero.weapon = 'pipe';
+    const armed = play(state, DT);
+    expect(signals(armed, COMBO_SIGNALS.bladeIn)).toHaveLength(1);
+    expect([bladeOut(state), unrecalled(state).combo.step]).toEqual([false, 0]);
+  });
+
+  it('plays a newly chosen chain from its first hit, folding the blade away', () => {
+    const { state, settings } = ring([{ x: apart(0.2), y: 0 }]);
+    for (let k = 0; k < 3; k++) pressAndWait(state);
+    expect([bladeOut(state), unrecalled(state).combo.step]).toEqual([true, 3]);
+    settings.chain = 'short';
+    const pressed = play(state, DT, [PRESS]);
+    expect(hits(pressed)).toEqual(['punch']);
+    expect(signals(pressed, COMBO_SIGNALS.bladeIn)).toHaveLength(1);
+    expect(bladeOut(state)).toBe(false);
+  });
+
   it('starts again from its first hit after a while without attacking, and folds the blade away', () => {
     const { state, settings } = ring([{ x: apart(0.2), y: 0 }]);
     for (let k = 0; k < 3; k++) play(state, 0.35, [PRESS]);
@@ -234,6 +268,16 @@ describe('the combo', () => {
       const within = Math.hypot(d.x - slammed!.x, d.y - slammed!.y) <= radius!;
       expect([d.id, hit.includes(d)]).toEqual([d.id, within]);
     }
+  });
+
+  it('lands an empty slam as a slam, never as a miss', () => {
+    const { state } = ring([], combo('quick'));
+    play(state, DT);
+    unrecalled(state).combo.step = 1;
+    const events = play(state, 0.35, [PRESS]);
+    expect(hits(events)).toEqual(['slamC']);
+    expect(signals(events, COMBO_SIGNALS.slammed)).toHaveLength(1);
+    expect(signals(events, SWING_SIGNALS.missed)).toEqual([]);
   });
 
   it('slams down on every machine whose middle is within its radius of where it lands, any way round, and none further', () => {

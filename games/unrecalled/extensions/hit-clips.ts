@@ -1,5 +1,5 @@
 import type { SimEvent } from '../rules/state';
-import type { HitKind } from './combo';
+import { COMBO_SIGNALS, type HitKind } from './combo';
 import { SWING_SIGNALS, type Swing } from './combo-blows';
 
 /**
@@ -47,7 +47,7 @@ export class HitClips {
         this.player.play(clip.clip, clipSeconds(clip.impact, e.seconds ?? 0, swing?.hit.swingSeconds ?? 0));
         this.retimed = false;
         this.recovery = null;
-      } else if ((e.name === SWING_SIGNALS.landed || e.name === SWING_SIGNALS.missed) && swing && !swing.hit.hitTimes) {
+      } else if (blowCame(e.name) && swing && !swing.hit.hitTimes) {
         // Once a swing, however many machines it lands on.
         if (this.retimed) continue;
         this.retimed = true;
@@ -68,3 +68,7 @@ export class HitClips {
     this.recovery = null;
   }
 }
+
+/** Whether a signal says a swing's blow came: landing on a machine, missing, or a slam coming down. */
+const blowCame = (name: string): boolean =>
+  name === SWING_SIGNALS.landed || name === SWING_SIGNALS.missed || name === COMBO_SIGNALS.slammed;

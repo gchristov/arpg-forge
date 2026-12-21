@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HIT_CLIPS } from '../art/combo-look';
 import { U7_FIGHTING } from '../content/hero';
 import type { SimEvent } from '../rules/state';
-import { hitSettings, type HitKind } from './combo';
+import { COMBO_SIGNALS, hitSettings, type HitKind } from './combo';
 import { newSwing, SWING_SIGNALS } from './combo-blows';
 import { clipSeconds, HitClips } from './hit-clips';
 
@@ -51,6 +51,19 @@ describe('the combo\'s clips', () => {
     hitClips.react([swung('hook', hit.windUp)], swing);
     hitClips.react([landed('hook'), landed('hook')], swing);
     expect(retimed).toEqual([hit.swingSeconds - hit.windUp]);
+  });
+
+  it('play the rest of the slam\'s clip as it comes down, on nothing as on machines', () => {
+    const hit = hitOf('slamC');
+    const rest = Math.max(hit.swingSeconds - hit.windUp, hit.rooted);
+    const slammed: SimEvent = { type: 'Signal', name: COMBO_SIGNALS.slammed, x: 0, y: 0, kind: 'slamC' };
+    for (const blow of [[slammed], [slammed, landed('slamC')]]) {
+      const { hitClips, retimed } = clips();
+      const swing = newSwing('slamC', hit, 1, 0);
+      hitClips.react([swung('slamC', hit.windUp)], swing);
+      hitClips.react(blow, swing);
+      expect(retimed).toEqual([rest]);
+    }
   });
 
   it('ease U-7 out with the recovery clip once the hit\'s clip is over, only while it stands', () => {

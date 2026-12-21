@@ -169,7 +169,7 @@ export function updateBasicAttack(state: GameState, dt: number, events: SimEvent
     if (swing.done && swing.seconds >= swingEnd(swing.hit)) attack.swing = null;
   }
   const attacking = attack.swing !== null || waiting || closingIn || (free && hero.targetId !== null);
-  updateCombo(state, settings?.combo, attacking, events);
+  updateCombo(state, settings?.combo, attack.swing !== null, attacking, events);
   if (attack.swing !== null || waiting) return 'stand';
   return closingIn ? 'closeIn' : 'free';
 }
@@ -190,7 +190,7 @@ function startSwing(state: GameState, settings: BasicAttackSettings, target: Ene
   attack.swing = newSwing(kind, hit, hero.facingX, hero.facingY);
   // Never again before this swing's last blow has struck, however short the time between swings is set.
   attack.readyAt = state.time + Math.max(hit.swingSeconds, swingEnd(hit));
-  comboSwung(state, hit, events);
+  comboSwung(state, settings.combo, hit, events);
   events.push({
     type: 'Signal', name: SWING_SIGNALS.swung, x: hero.x, y: hero.y, actorId: hero.id, seconds: hit.windUp, kind,
     ...(target ? { enemyId: target.id } : {}),
