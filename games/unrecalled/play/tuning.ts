@@ -1,5 +1,6 @@
 import { inGroup, tunable, type Tunable, type TuningAction } from '../../../engine/ui/tuning-panel';
 import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-attack';
+import { CHAINS, type ChainName, type ComboSettings, type HitKind } from '../extensions/combo';
 import type { DashSettings } from '../extensions/dash';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
@@ -12,7 +13,8 @@ import type { GameState } from '../rules/state';
  * speed is its own, set from its rules as it starts. Under Charge, how the fist glows and crackles as it winds up
  * (`charge`), from the next swing. Under Impact, how hard a blow lands: its look (`impact`), from the small EMP's dome
  * to the machine's flash, from the next swing, and in its rules U-7's step into the blow and recoil, and
- * the machine's knock-back.
+ * the machine's knock-back. Under Combo, the combo's tempo, blade reach, finisher power and reset time, and under Combo
+ * hits each hit's wind-up, reach and damage, the slam's radius and the lunge's distance, from the next swing.
  */
 export function feelTunables(state: GameState, impact: PunchImpactLook, charge: PunchChargeLook): Tunable[] {
   const { hero, rules } = state;
@@ -78,17 +80,59 @@ export function feelTunables(state: GameState, impact: PunchImpactLook, charge: 
       tunable('machine jolt', impact, 'jolt', { min: 0, max: 8, step: 0.05 }),
       tunable('machine flash', impact, 'machineFlash', { min: 0, max: 8, step: 0.1 }),
     ]),
+    ...(attack?.combo ? comboTunables(attack.combo) : []),
   ];
 }
 
-export type FeelKnob = 'speed' | 'weight' | 'flash' | 'reach';
+/** What the combo's hits are called on the panel. */
+const HIT_NAMES: Record<Exclude<HitKind, 'punch'>, string> = {
+  hook: 'hook', slashA: 'slash', sweepB: 'sweep', slamC: 'slam', flurry: 'flurry', lunge: 'lunge',
+};
+
+function comboTunables(combo: ComboSettings): Tunable[] {
+  const hits = Object.keys(HIT_NAMES) as Array<keyof typeof HIT_NAMES>;
+  const { slamC, lunge } = combo.hits;
+  return [
+    ...inGroup('Combo', [
+      tunable('combo tempo', combo, 'tempo', { min: 0.2, max: 4, step: 0.01 }),
+      tunable('blade reach', combo, 'bladeReach', { min: 0.2, max: 3, step: 0.01 }),
+      tunable('finisher power', combo, 'finisherPower', { min: 0.2, max: 4, step: 0.01 }),
+      tunable('reset time', combo, 'resetAfter', { min: 0.1, max: 3, step: 0.05 }),
+    ]),
+    ...inGroup('Combo hits', [
+      ...hits.flatMap((kind) => [
+        tunable(`${HIT_NAMES[kind]} wind-up`, combo.hits[kind], 'windUp', { min: 0, max: 1.5, step: 0.01 }),
+        tunable(`${HIT_NAMES[kind]} reach`, combo.hits[kind], 'reach', { min: 0.05, max: 3, step: 0.01 }),
+        tunable(`${HIT_NAMES[kind]} damage x`, combo.hits[kind], 'power', { min: 0.2, max: 8, step: 0.1 }),
+      ]),
+      ...(slamC.radius !== undefined ? [tunable('slam radius', slamC as { radius: number }, 'radius', { min: 0.3, max: 4, step: 0.05 })] : []),
+      ...(lunge.lunge ? [tunable('lunge distance', lunge.lunge, 'distance', { min: 0.5, max: 5, step: 0.1 })] : []),
+    ]),
+  ];
+}
+
+/** What each chain is called on its button. */
+const CHAIN_LABELS: Record<ChainName, string> = { full: 'Full', short: 'Short', quick: 'Quick', flurry: 'Flurry', lunge: 'Lunge' };
+
+/** A button per chain, choosing the chain the combo plays in its rules, pressed while it's the one played. */
+export function chainActions(state: GameState): TuningAction[] {
+  const combo = (state.rules.hero.melee.attack?.[BASIC_ATTACK] as BasicAttackSettings | undefined)?.combo;
+  if (!combo) return [];
+  return (Object.keys(CHAINS) as ChainName[]).map((chain) => ({
+    label: `Chain: ${CHAIN_LABELS[chain]}`,
+    run: () => (combo.chain = chain),
+    pressed: () => combo.chain === chain,
+  }));
+}
+
+export type FeelKnob = 'speed' | 'weight' | 'flash' | 'reach' | 'tempo' | 'bladeReach' | 'finisherPower' | 'resetTime';
 
 /**
  * The few big knobs shown above the detail sliders, each moving the detail settings it lists, by their labels in
  * `feelTunables`, to their starting values times the knob; a knob that `shortens` divides them instead, so turning it
- * up makes them quicker.
+ * up makes them quicker. The combo's knobs show under their own heading.
  */
-export const FEEL_KNOBS: Record<FeelKnob, { label: string; settings: readonly string[]; shortens?: true }> = {
+export const FEEL_KNOBS: Record<FeelKnob, { label: string; settings: readonly string[]; shortens?: true; group?: string }> = {
   speed: { label: 'Speed', settings: ['swing seconds', 'wind-up seconds', 'dash cooldown'], shortens: true },
   weight: {
     label: 'Weight',
@@ -102,6 +146,10 @@ export const FEEL_KNOBS: Record<FeelKnob, { label: string; settings: readonly st
     ],
   },
   reach: { label: 'Reach', settings: ['reach', 'aim range'] },
+  tempo: { label: 'Tempo', settings: ['combo tempo'], shortens: true, group: 'Combo' },
+  bladeReach: { label: 'Blade reach', settings: ['blade reach'], group: 'Combo' },
+  finisherPower: { label: 'Finisher power', settings: ['finisher power'], group: 'Combo' },
+  resetTime: { label: 'Reset time', settings: ['reset time'], group: 'Combo' },
 };
 
 const KNOBS = Object.keys(FEEL_KNOBS) as FeelKnob[];
@@ -111,8 +159,8 @@ const mapKnobs = <T>(f: (knob: FeelKnob) => T): Record<FeelKnob, T> =>
 
 export const KNOB_RANGE = { min: 0.25, max: 2.5, step: 0.05 };
 
-/** Buttons that set all four knobs at once. */
-export const FEEL_PRESETS: Record<string, Record<FeelKnob, number>> = {
+/** Buttons that set the punch's four knobs at once. */
+export const FEEL_PRESETS: Record<string, Partial<Record<FeelKnob, number>>> = {
   Snappy: { speed: 1.6, weight: 0.6, flash: 0.8, reach: 1 },
   Default: { speed: 1, weight: 1, flash: 1, reach: 1 },
   Heavy: { speed: 0.75, weight: 1.8, flash: 1.2, reach: 1 },
@@ -124,7 +172,7 @@ export const FEEL_PRESETS: Record<string, Record<FeelKnob, number>> = {
  * last chosen, until a knob moves on its own. Counts stay whole.
  */
 export class FeelKnobs {
-  private readonly values: Record<FeelKnob, number> = { speed: 1, weight: 1, flash: 1, reach: 1 };
+  private readonly values: Record<FeelKnob, number> = mapKnobs(() => 1);
   private readonly moves: Record<FeelKnob, Array<{ setting: Tunable; start: number }>>;
   preset: string | null = 'Default';
 
@@ -150,7 +198,10 @@ export class FeelKnobs {
   choose(preset: string): void {
     const knobs = FEEL_PRESETS[preset];
     if (!knobs) return;
-    for (const knob of KNOBS) this.turn(knob, knobs[knob]);
+    for (const knob of KNOBS) {
+      const value = knobs[knob];
+      if (value !== undefined) this.turn(knob, value);
+    }
     this.preset = preset;
   }
 
@@ -158,6 +209,7 @@ export class FeelKnobs {
   tunables(): Tunable[] {
     return KNOBS.map((knob) => ({
       label: FEEL_KNOBS[knob].label,
+      ...(FEEL_KNOBS[knob].group ? { group: FEEL_KNOBS[knob].group } : {}),
       ...KNOB_RANGE,
       get: () => this.get(knob),
       set: (value: number) => this.set(knob, value),

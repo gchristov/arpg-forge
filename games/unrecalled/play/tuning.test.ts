@@ -7,7 +7,8 @@ import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 import { LAB } from '../levels/lab';
 import { createGameState } from '../rules/setup';
-import { FEEL_KNOBS, FEEL_PRESETS, FeelKnobs, feelTunables, KNOB_RANGE, type FeelKnob } from './tuning';
+import { CHAINS } from '../extensions/combo';
+import { chainActions, FEEL_KNOBS, FEEL_PRESETS, FeelKnobs, feelTunables, KNOB_RANGE, type FeelKnob } from './tuning';
 
 describe('the tuning panel', () => {
   it('lists the wind-up and reach of the basic attack, changing its rules in place', () => {
@@ -70,6 +71,41 @@ describe('the tuning panel', () => {
   });
 });
 
+describe('the combo on the tuning panel', () => {
+  const combo = (state: ReturnType<typeof createGameState>) =>
+    (state.rules.hero.melee.attack![BASIC_ATTACK] as BasicAttackSettings).combo!;
+
+  it('has a button per chain, the full chain pressed at first, each choosing its chain in the rules', () => {
+    const state = createGameState(unrecalledContent(), 1, LAB);
+    const chains = chainActions(state);
+    expect(chains.map((c) => c.label)).toEqual(['Chain: Full', 'Chain: Short', 'Chain: Quick', 'Chain: Flurry', 'Chain: Lunge']);
+    expect(chains.map((c) => c.pressed!())).toEqual([true, false, false, false, false]);
+    try {
+      chains[3]!.run();
+      expect(combo(state).chain).toBe('flurry');
+      expect(CHAINS[combo(state).chain]).toEqual(['punch', 'hook', 'flurry']);
+      expect(chains.map((c) => c.pressed!())).toEqual([false, false, false, true, false]);
+    } finally {
+      chains[0]!.run();
+    }
+  });
+
+  it('lists the combo\'s tempo, blade reach, finisher power and reset time under Combo, changing its rules in place', () => {
+    const state = createGameState(unrecalledContent(), 1, LAB);
+    const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE });
+    const group = groupRuns(tunables).find((run) => run.group === 'Combo')!;
+    expect(group.tunables.map((t) => t.label)).toEqual(['combo tempo', 'blade reach', 'finisher power', 'reset time']);
+    const settings = combo(state);
+    const before = { ...settings };
+    try {
+      group.tunables.find((t) => t.label === 'reset time')!.set(1.5);
+      expect(settings.resetAfter).toBe(1.5);
+    } finally {
+      Object.assign(settings, before);
+    }
+  });
+});
+
 describe('the feel knobs', () => {
   const labKnobs = () => {
     const state = createGameState(unrecalledContent(), 1, LAB);
@@ -128,8 +164,11 @@ describe('the feel knobs', () => {
 
   it('show as their knob, ×1.0 at the start', () => {
     const sliders = labKnobs().knobs.tunables();
-    expect(sliders.map((t) => t.label)).toEqual(['Speed', 'Weight', 'Flash', 'Reach']);
-    expect(sliders.map((t) => shownValue(t))).toEqual(['×1.0', '×1.0', '×1.0', '×1.0']);
+    expect(sliders.map((t) => [t.group, t.label])).toEqual([
+      [undefined, 'Speed'], [undefined, 'Weight'], [undefined, 'Flash'], [undefined, 'Reach'],
+      ['Combo', 'Tempo'], ['Combo', 'Blade reach'], ['Combo', 'Finisher power'], ['Combo', 'Reset time'],
+    ]);
+    expect(new Set(sliders.map((t) => shownValue(t)))).toEqual(new Set(['×1.0']));
     expect([sliders[0]!.min, sliders[0]!.max]).toEqual([0.25, 2.5]);
   });
 
@@ -139,7 +178,7 @@ describe('the feel knobs', () => {
     try {
       expect(feel.preset).toBe('Default');
       feel.presetActions().find((a) => a.label === 'Explosive')!.run();
-      expect(knobs.map((k) => feel.get(k))).toEqual(knobs.map((k) => FEEL_PRESETS.Explosive![k]));
+      expect(knobs.map((k) => feel.get(k))).toEqual(knobs.map((k) => FEEL_PRESETS.Explosive![k] ?? 1));
       expect(feel.presetActions().map((a) => [a.label, a.pressed!()])).toEqual([
         ['Snappy', false], ['Default', false], ['Heavy', false], ['Explosive', true],
       ]);
@@ -158,7 +197,7 @@ describe('the feel knobs', () => {
       feel.choose('Heavy');
       const copied = JSON.parse(feel.json());
       expect(copied.preset).toBe('Heavy');
-      expect(copied.knobs).toEqual(FEEL_PRESETS.Heavy);
+      expect(copied.knobs).toEqual(Object.fromEntries(knobs.map((k) => [k, FEEL_PRESETS.Heavy![k] ?? 1])));
       expect(copied.details).toEqual(Object.fromEntries(details.map((t) => [t.label, t.get()])));
     } finally {
       feel.choose('Default');

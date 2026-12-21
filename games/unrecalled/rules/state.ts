@@ -255,11 +255,11 @@ export type SimEvent =
   /**
    * Something a game's extensions report, by name, for its story, sounds and labels, such as an alarm sounding; the way
    * it went (`dirX`, `dirY`, a unit vector) if it has one, such as a blow, the actor it's about (`actorId`) and how
-   * long it lasts (`seconds`), such as a wind-up.
+   * long it lasts (`seconds`), such as a wind-up, and which kind of it it is (`kind`), such as a hit of a combo.
    */
   | {
     type: 'Signal'; name: string; x: number; y: number; enemyId?: number; dirX?: number; dirY?: number; actorId?: number;
-    seconds?: number;
+    seconds?: number; kind?: string;
   }
   /** The last enemy on the level fell. */
   /** The hero stepped onto a door the story hasn't opened yet. */

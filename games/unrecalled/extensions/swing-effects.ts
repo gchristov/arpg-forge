@@ -7,9 +7,11 @@ import { FistGlow, type ArmPoint } from '../effects/fist-glow';
 import { Sparks } from '../effects/sparks';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
 import { currentLevel, type SimEvent } from '../rules/state';
-import { basicAttackSettings, SWING_SIGNALS, swingUnderWay } from './basic-attack';
+import { swingUnderWay } from './basic-attack';
+import type { HitKind } from './combo';
 import { DASH_MOVE } from './dash';
 import { ForkedLightning } from './forked-lightning';
+import { HitClips, type HitClip } from './hit-clips';
 import { HAND_CURRENT } from './link-effects';
 import { PunchCharge, type ChargeDrawing, type PunchChargeLook } from './punch-charge';
 import { PunchImpact, type ImpactDrawing, type PunchImpactLook } from './punch-impact';
@@ -43,6 +45,13 @@ const DOME_LIGHT = { reach: 1.8, intensity: 1.6 };
 /** How far round the machine's middle a strike lands, in tiles. */
 const STRIKE_SCATTER = 0.25;
 
+/** How hard the fists' blows land: the punch's, the hook's, and each machine the slam comes down on. */
+export interface ImpactLooks {
+  punch: PunchImpactLook;
+  hook: PunchImpactLook;
+  slam: PunchImpactLook;
+}
+
 /** How U-7's fist crackles with charge: its look, its colour and what to do as a charge fizzles out, such as a sound. */
 export interface ChargeStyle {
   look: PunchChargeLook;
@@ -51,16 +60,18 @@ export interface ChargeStyle {
 }
 
 /**
- * Draws U-7's basic attack (`basic-attack.ts`) and dash (`dash.ts`): each swing charges U-7's fist the way Link's hand
+ * Draws U-7's basic attack (`basic-attack.ts`) and dash (`dash.ts`): each punch charges U-7's fist the way Link's hand
  * glows, brighter and hotter (`punch-wind-up.ts`) with a flicker, Link's current crawling over it and crackling with
- * electric charge (`punch-charge.ts`), and plays its `attack` clip so the fist is out furthest (`clipImpact` of the
- * way through) as the blow lands, the rest of it over what's left of the time between swings; each blow lands with its
- * impact, a small EMP (`punch-impact.ts`); and the dash leaves a fading streak of light behind U-7.
+ * electric charge (`punch-charge.ts`); each hit of the combo plays its clip (`hit-clips.ts`) so its blow in the clip
+ * lands as the rules' does; each blow of the fists lands with its impact, a small EMP (`punch-impact.ts`), smaller for
+ * the hook, and the slam's on each machine it comes down on; and the dash and the lunge leave a fading streak of light
+ * behind U-7.
  */
 export class SwingEffects {
   private readonly streak = Array.from({ length: STREAK_GLOWS }, () => ({ x: 0, y: 0, age: Infinity }));
   private nextGlow = 0;
-  private readonly impact: PunchImpact;
+  private readonly impacts: PunchImpact[];
+  private readonly clips: HitClips;
   private readonly windUp: PunchWindUp;
   private readonly fistGlow: FistGlow;
   private readonly charge: PunchCharge;
@@ -75,8 +86,8 @@ export class SwingEffects {
   constructor(
     private readonly game: Game<UnrecalledPlay>,
     private readonly colour: number,
-    look: PunchImpactLook,
-    private readonly clipImpact: number,
+    looks: ImpactLooks,
+    clips: Record<HitKind, HitClip>,
     private readonly style: ChargeStyle,
     dustColour: number,
   ) {
@@ -120,7 +131,16 @@ export class SwingEffects {
       },
       flash: (id, glow, seconds) => view.flash(id, glow, seconds),
     };
-    this.impact = new PunchImpact(look, drawing);
+    this.impacts = [
+      new PunchImpact(looks.punch, drawing, ['punch']),
+      new PunchImpact(looks.hook, drawing, ['hook']),
+      new PunchImpact(looks.slam, drawing, ['slamC']),
+    ];
+    const hero = String(game.state.hero.id);
+    this.clips = new HitClips(game.state.hero.id, clips, {
+      play: (clip, seconds) => renderer.playActor(hero, 'attack', seconds, { clip }),
+      retime: (seconds) => renderer.retimeActor(hero, seconds),
+    });
     const chargeColour = style.colour;
     this.glowColour = new THREE.Color(colour).lerp(new THREE.Color(chargeColour), CHARGE_TINT).getHex();
     const random = createRng(CHARGE_SEED);
@@ -136,30 +156,21 @@ export class SwingEffects {
 
   react(events: SimEvent[]): void {
     const { state, renderer } = this.game;
-    const settings = basicAttackSettings(state);
-    const hero = String(state.hero.id);
-    for (const e of events) {
-      if (e.type !== 'Signal' || !settings) continue;
-      const windUp = e.seconds ?? 0;
-      if (e.name === SWING_SIGNALS.swung && e.actorId === state.hero.id) {
-        // Wound up so the fist is out furthest as the blow lands; with no wind-up the blow is already in, and the
-        // clip plays out over the swing.
-        renderer.playActor(hero, 'attack', windUp > 0 ? windUp / this.clipImpact : settings.swingSeconds);
-      } else if (e.name === SWING_SIGNALS.landed || e.name === SWING_SIGNALS.missed) {
-        renderer.retimeActor(hero, Math.max(settings.swingSeconds - settings.windUp, settings.rooted));
-      }
-    }
-    this.charge.react(events, renderer.actorBone(hero, FIST, this.fist) ? this.fist : null);
+    this.clips.react(events, swingUnderWay(state));
+    this.charge.react(events, renderer.actorBone(String(state.hero.id), FIST, this.fist) ? this.fist : null);
     this.windUp.react(events);
-    this.impact.react(events, currentLevel(state).enemies);
+    for (const impact of this.impacts) impact.react(events, currentLevel(state).enemies);
   }
 
   draw(frameSeconds: number): void {
     const { state, renderer } = this.game;
     const { hero } = state;
+    const swing = swingUnderWay(state);
+    this.clips.advance(frameSeconds, !hero.moving && swing === null);
     this.drawWindUp(frameSeconds);
     this.drawDomeLight(frameSeconds);
-    if (hero.move?.name === DASH_MOVE) {
+    const lunging = swing !== null && swing.hit.lunge !== undefined && swing.struck && !swing.done;
+    if (hero.move?.name === DASH_MOVE || lunging) {
       const glow = this.streak[this.nextGlow]!;
       glow.x = hero.x;
       glow.y = hero.y;

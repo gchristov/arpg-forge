@@ -1,11 +1,11 @@
 import type { SimEvent } from '../rules/state';
-import { SWING_SIGNALS } from './basic-attack';
+import { isPunch, SWING_SIGNALS } from './basic-attack';
 
 /** After a blow that hits nothing, or a swing cut short, the glow dies away over this many seconds. */
 const FADE_SECONDS = 0.08;
 
 /**
- * How far U-7's fist has charged as it winds up a blow of its basic attack, for the look only: from the swing's signal
+ * How far U-7's fist has charged as it winds up its punch, for the look only: from the swing's signal
  * (`basic-attack.ts`'s `swung`, with its wind-up's seconds), the charge grows from 0 to 1 over the wind-up. As the blow
  * lands the glow is gone at once, into the impact's burst; a blow that hits nothing, or a swing cut short, lets it die
  * away fast.
@@ -22,7 +22,7 @@ export class PunchWindUp {
   react(events: readonly SimEvent[]): void {
     for (const e of events) {
       if (e.type !== 'Signal') continue;
-      if (e.name === SWING_SIGNALS.swung && e.actorId === this.heroId && (e.seconds ?? 0) > 0) {
+      if (e.name === SWING_SIGNALS.swung && e.actorId === this.heroId && isPunch(e) && (e.seconds ?? 0) > 0) {
         this.seconds = e.seconds!;
         this.age = 0;
         this.charging = true;

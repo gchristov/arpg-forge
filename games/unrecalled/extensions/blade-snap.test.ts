@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import type { SimEvent } from '../rules/state';
+import { BladeSnap } from './blade-snap';
+import { COMBO_SIGNALS } from './combo';
+
+const signal = (name: string, actorId = 1): SimEvent => ({ type: 'Signal', name, x: 0, y: 0, actorId });
+
+describe('the blade snapping out', () => {
+  it('snaps out over its time with a flash, and folds back in over its own', () => {
+    const snap = new BladeSnap(1, 0.08, 0.16, 0.1);
+    expect(snap.react([signal(COMBO_SIGNALS.bladeOut)])).toBe('out');
+    expect(snap.flash).toBe(1);
+    snap.advance(0.04);
+    expect(snap.extension).toBeCloseTo(0.5, 9);
+    snap.advance(0.1);
+    expect([snap.extension, snap.flash]).toEqual([1, 0]);
+    expect(snap.react([signal(COMBO_SIGNALS.bladeIn)])).toBe('in');
+    snap.advance(0.08);
+    expect(snap.extension).toBeCloseTo(0.5, 9);
+    snap.advance(0.1);
+    expect(snap.extension).toBe(0);
+  });
+
+  it('heeds only U-7\'s blade', () => {
+    const snap = new BladeSnap(1, 0.08, 0.16, 0.1);
+    expect(snap.react([signal(COMBO_SIGNALS.bladeOut, 2)])).toBe(null);
+    snap.advance(0.1);
+    expect(snap.extension).toBe(0);
+  });
+});

@@ -1,6 +1,7 @@
 import type { AreaSkill, HeroRules, ProjectileSkill } from '../rules/content';
 import type { BasicAttackSettings } from '../extensions/basic-attack';
 import type { BlastSettings } from '../extensions/blaster';
+import type { ComboSettings } from '../extensions/combo';
 import type { CutSettings } from '../extensions/cutting';
 import type { DashSettings } from '../extensions/dash';
 import type { LinkSettings } from '../extensions/link';
@@ -35,6 +36,9 @@ export const EMP_SLOT = 0;
  *   every `swingSeconds` while it's held, each winding up its fist, then hitting every machine in a wide arc ahead
  *   with a knock. A press walks U-7 up close to the machine it aims at first.
  *   U-7 stands only for the swing, then walks freely.
+ * - `combo` (`extensions/combo.ts`): the basic attack is the first hit of a chain on the same button, each press the
+ *   next hit: a right hook, then the plasma blade's swings, then a finisher. Every hit's numbers are as the punch's,
+ *   with `radius` for the slam, `hitTimes` for the flurry's blows after its first, and `lunge` for the lunge.
  * - `dash` (`extensions/dash.ts`): always at hand; it cancels a swing.
  */
 export const U7_FIGHTING = {
@@ -42,6 +46,42 @@ export const U7_FIGHTING = {
     swingSeconds: 0.45, windUp: 0.24, rooted: 0.12, reach: 0.35, arc: 120, aim: { cone: 120, range: 2.5 },
     power: 1.2, knockback: 0, charge: 2.5, stepIn: 0.04, recoil: 0.025,
   } satisfies BasicAttackSettings,
+  combo: {
+    chain: 'full', resetAfter: 0.8, tempo: 1, bladeReach: 1, finisherPower: 1,
+    hits: {
+      // A bit heavier than the punch, from the right.
+      hook: {
+        swingSeconds: 0.5, windUp: 0.26, rooted: 0.14, reach: 0.4, arc: 120,
+        power: 1.5, knockback: 0, charge: 3, stepIn: 0.06, recoil: 0.03,
+      },
+      // The blade reaches further and wider than a fist, so one swing can catch two or three machines.
+      slashA: {
+        blade: true, swingSeconds: 0.45, windUp: 0.2, rooted: 0.14, reach: 0.8, arc: 160,
+        power: 1.3, knockback: 0, charge: 2.5, stepIn: 0.12, recoil: 0,
+      },
+      sweepB: {
+        blade: true, swingSeconds: 0.5, windUp: 0.22, rooted: 0.16, reach: 0.8, arc: 200,
+        power: 1.3, knockback: 0, charge: 2.5, stepIn: 0.1, recoil: 0,
+      },
+      // A leap and an overhead slam: a long wind-up, the most damage, every machine round where it lands.
+      slamC: {
+        blade: true, swingSeconds: 1.1, windUp: 0.55, rooted: 0.4, reach: 0.8, arc: 360, radius: 1.6,
+        power: 3, knockback: 0.6, charge: 5, stepIn: 0.4, recoil: 0.05,
+      },
+      // Four blows along one long clip, at its swings (`HIT_CLIPS` in `art/combo-look.ts`), played at the pace its
+      // wind-up sets.
+      flurry: {
+        blade: true, swingSeconds: 1.6, windUp: 0.18, rooted: 0.3, reach: 0.8, arc: 180, hitTimes: [0.37, 0.76, 1.06],
+        power: 1.1, knockback: 0, charge: 2, stepIn: 0.1, recoil: 0,
+      },
+      // From up to 1.8 tiles off, a crouch, then 2 tiles forward through whatever is in the way.
+      lunge: {
+        blade: true, swingSeconds: 0.9, windUp: 0.3, rooted: 0.3, reach: 1.8, arc: 120,
+        lunge: { distance: 2, speed: 12, width: 0.35 },
+        power: 2.2, knockback: 0.3, charge: 4, stepIn: 0, recoil: 0,
+      },
+    },
+  } satisfies ComboSettings as ComboSettings,
   dash: { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 } satisfies DashSettings,
 };
 
@@ -82,7 +122,7 @@ export const HERO: HeroRules = {
   melee: {
     cooldown: 0.55, swingSeconds: 0.3, reach: 1.35, engageRange: 1.0,
     critChance: 0.12, critMultiplier: 1.8, knockback: 0.18,
-    attack: { basicAttack: U7_FIGHTING.basicAttack },
+    attack: { basicAttack: { ...U7_FIGHTING.basicAttack, combo: U7_FIGHTING.combo } },
   },
   startingWeapon: 'blaster',
   weapons: {
