@@ -27,7 +27,7 @@ export const ENEMIES: Record<string, UnrecalledEnemy> = {
   // either side of U-7, and from its full range a sentry beside U-7 stands about 2.4 tiles off. Its long wind-up is
   // drawn as an aiming line, to be read and dodged.
   sentry: {
-    name: 'Sentry', hp: 28, damage: [5, 9], speed: 2.4, range: 1.8, ranged: true, cooldown: 2.0, windUp: 0.7,
+    name: 'Sentry', hp: 28, damage: [5, 9], speed: 2.4, range: 2, ranged: true, cooldown: 2.0, windUp: 0.7,
     aggro: 8, xp: 20, drops: { gold: [5, 12], healingChance: 0.08 }, radius: 0.3, groupSize: 1,
     brain: { calm: {} },
     abilities: { wreck: { part: 'optics', chance: 0.5 } satisfies WreckSettings },

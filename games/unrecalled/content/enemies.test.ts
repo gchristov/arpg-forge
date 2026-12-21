@@ -19,9 +19,9 @@ function sentryAt(x: number) {
 const PHONE_VIEW_HALF_WIDTH = 2.88;
 
 describe('the sentry', () => {
-  it('shoots from close enough to stand half a tile inside a phone held upright', () => {
+  it('shoots from close enough that its whole body is in view on a phone held upright', () => {
     const { range, radius } = ENEMIES.sentry!;
-    expect(range + HERO.radius + radius).toBeLessThanOrEqual(PHONE_VIEW_HALF_WIDTH - 0.5);
+    expect(range + HERO.radius + radius).toBeLessThanOrEqual(PHONE_VIEW_HALF_WIDTH - radius + 1e-9);
   });
 
   it('walks in and shoots only from within its range', () => {

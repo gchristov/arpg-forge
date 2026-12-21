@@ -40,6 +40,9 @@ export interface GameHooks {
   commandForTap?(command: Command): Command;
 }
 
+/** U-7's hips bone, which its fighting clips carry its body by. */
+const HIPS = 'pelvis';
+
 /**
  * Unrecalled's play: its rules, drawn by its `WorldView`, played by the `Controls` of the input used last. With a mouse
  * and keys, clicks on the ground walk and on machines attack, and WASD walk as the stick does; on touch, the stick walks
@@ -69,6 +72,7 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   private readonly south: Vec2 = { x: 0, y: 0 };
   private readonly at: Vec2 = { x: 0, y: 0 };
   private readonly push: Vec2 = { x: 0, y: 0 };
+  private readonly body = { x: 0, y: 0, h: 0 };
 
   constructor(private readonly stage: Stage<Command>, content: GameContent) {
     const fade = new ScreenFade(document.body, FADE_SECONDS, '#000');
@@ -126,8 +130,17 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
     return currentLevel(this.state).level;
   }
 
+  /**
+   * Where U-7's body is, for the camera and the light it carries: its hips as drawn, since a fighting clip can carry its
+   * body away from where the rules stand it (the slam's leap), or where the rules stand it until its model is drawn.
+   */
   viewer(alpha: number, out: Vec2): Vec2 {
     const { hero } = this.state;
+    if (this.stage.renderer.actorBone(String(hero.id), HIPS, this.body)) {
+      out.x = this.body.x;
+      out.y = this.body.y;
+      return out;
+    }
     out.x = lerp(hero.prevX, hero.x, alpha);
     out.y = lerp(hero.prevY, hero.y, alpha);
     return out;
