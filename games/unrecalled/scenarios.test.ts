@@ -236,6 +236,17 @@ describe('Unrecalled scenarios', () => {
     expect(waveOn(state, state.levelId)).toBe(2);
   });
 
+  it('patches U-7 up only in the rests between the arena\'s waves, not while it waits for the first', () => {
+    const state = createGameState(content, 1, 'arena');
+    const { hero } = state;
+    hero.hp = hero.maxHp * 0.2;
+    hero.lastHurtAt = state.time;
+    play(state, ARENA_WAVES.rest - 0.2);
+    expect(waveOn(state, state.levelId)).toBe(0);
+    const regen = state.rules.hero.healthRegen * Math.max(0, ARENA_WAVES.rest - state.rules.hero.healthRegenDelay);
+    expect(hero.hp - hero.maxHp * 0.2).toBeLessThanOrEqual(regen + 1e-9);
+  });
+
   it('gathers each wave\'s machines clear of the arena\'s walls, so none starts stuck in one', () => {
     const state = untouchable(createGameState(content, 3, 'arena'));
     const level = currentLevel(state);

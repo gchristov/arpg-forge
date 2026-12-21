@@ -13,7 +13,7 @@ import { DASH, dashCommand, type DashSettings } from './dash';
 import { newUnrecalledData, unrecalled } from './unrecalled-state';
 
 const FIST: HitSettings = {
-  swingSeconds: 0.3, windUp: 0.1, rooted: 0.1, reach: 0.4, arc: 120, power: 1, knockback: 0, charge: 1, stepIn: 0, recoil: 0,
+  swingSeconds: 0.3, windUp: 0.1, rooted: 0.1, reach: 0.4, arc: 120, power: 1, knockback: 0, hold: 0.3, charge: 1, stepIn: 0, recoil: 0,
 };
 const BLADE: HitSettings = { ...FIST, blade: true, reach: 0.8, arc: 160 };
 const PUNCH: BasicAttackSettings = { ...FIST, aim: { cone: 120, range: 2.5 } };
@@ -74,15 +74,18 @@ const pressAndWait = (state: GameState) => play(state, 0.9, [PRESS]);
 const stepOf = (kind: HitKind) => COMBO_HITS.indexOf(kind);
 
 describe('the combo', () => {
-  it('holds the machine it winds up at where it is until the blow, and a while after the blow lands', () => {
+  it('holds a machine its blow lands on by the hit\'s own hold', () => {
     const { state, dummies: [machine], settings } = ring([{ x: apart(0.2), y: 0 }]);
-    machine!.rootedFor = 0;
-    play(state, DT, [PRESS]);
-    expect(machine!.rootedFor).toBeGreaterThan(0);
-    // Just past the blow, it's still held.
-    const blow = play(state, PUNCH.windUp * settings.timeScale + 0.05);
-    expect(damage(blow, machine!).length).toBe(1);
-    expect(machine!.rootedFor).toBeGreaterThan(0.2);
+    settings.hits.hook.hold = 0.6;
+    // Each blow lands on the step after its wind-up ends, and the machine has had one step of its hold since.
+    const punch = play(state, PUNCH.windUp + 2 * DT, [PRESS]);
+    expect(damage(punch, machine!).length).toBe(1);
+    expect(machine!.rootedFor).toBeGreaterThan(PUNCH.hold - 2 * DT);
+    expect(machine!.rootedFor).toBeLessThan(PUNCH.hold);
+    play(state, 0.9 - PUNCH.windUp - 2 * DT);
+    const hook = play(state, FIST.windUp + 2 * DT, [PRESS]);
+    expect(damage(hook, machine!).length).toBe(1);
+    expect(machine!.rootedFor).toBeGreaterThan(0.6 - 2 * DT);
   });
 
   it('plays its hits in order, one a press, then starts again', () => {

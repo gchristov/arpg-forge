@@ -31,6 +31,7 @@ export function feelTunables(state: GameState, impact: PunchImpactLook, charge: 
           tunable('aim range', attack.aim, 'range', { min: 0.5, max: 8, step: 0.1 }),
           tunable('swing arc', attack, 'arc', { min: 30, max: 360, step: 5 }),
           tunable('swing damage x', attack, 'power', { min: 0.2, max: 5, step: 0.1 }),
+          tunable('hit hold', attack, 'hold', { min: 0, max: 1.5, step: 0.05 }),
         ])
       : []),
     ...inGroup('Movement', [tunable('walk speed', hero, 'speed', { min: 1, max: 8, step: 0.1 })]),

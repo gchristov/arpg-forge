@@ -14,6 +14,8 @@ import { restBetweenWaves } from '../story/lines';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
+const REST_BANNER = 'rest';
+
 /**
  * Unrecalled's HUD: the objective at the top left, scrap, level and sound at the top right, the story's lines one at a
  * time above the buttons (where dialogue opens too, so the lines wait for it), health, charge and XP at the bottom left,
@@ -119,12 +121,13 @@ export class Hud {
       shown.set('boss', Math.round((boss.hp / boss.maxHp) * 100), (v) => ($('bossFill').style.transform = `scaleX(${v / 100})`));
     }
     shown.set('fallen', hero.dead, (v) => ($('fallen').hidden = !v));
-    // Counts down the rest after a wave is cleared; the next wave's own banner takes over from it.
+    // Counts down the rest after a wave is cleared; the next wave's own banner takes over from it. A rest that ends
+    // with no wave, such as when U-7 falls or leaves, takes its banner down, unless another has replaced it.
     const rest = restLeft(state, state.levelId);
     shown.set('rest', rest === null ? 0 : Math.ceil(rest), (v) => {
-      if (v <= 0) return;
+      if (v <= 0) return this.bannerBox.hideIfShowing(REST_BANNER);
       const { title, subtitle } = restBetweenWaves(v);
-      this.banner(title, subtitle, Infinity);
+      this.bannerBox.show(title, subtitle, Infinity, REST_BANNER);
     });
     this.feed.hold(!$('dialog').hidden || !$('log').hidden);
     this.feed.update(performance.now());

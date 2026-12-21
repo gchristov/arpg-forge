@@ -10,7 +10,7 @@ import { newUnrecalledData } from './unrecalled-state';
 
 const SETTINGS: BasicAttackSettings = {
   swingSeconds: 0.45, windUp: 0, rooted: 0.15, reach: 1.2, arc: 120, aim: { cone: 120, range: 2.5 },
-  power: 1, knockback: 0.1, charge: 2, stepIn: 0, recoil: 0,
+  power: 1, knockback: 0.1, hold: 0.3, charge: 2, stepIn: 0, recoil: 0,
 };
 const DASH_SETTINGS: DashSettings = { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 };
 const PRESS: Command = { type: 'attackNearest' };
@@ -38,6 +38,19 @@ function ring(offsets: Vec2[], settings = SETTINGS): { state: GameState; dummies
   const dummies = offsets.map((o) => makeEnemy(state, 'dummy', HERO_X + o.x, HERO_Y + o.y, 1));
   currentLevel(state).enemies.push(...dummies);
   return { state, dummies };
+}
+
+/**
+ * U-7 as in `ring`, with a machine, or a boss, half a tile east of it that comes for it and keeps walking up close,
+ * already chasing.
+ */
+function withWalker(boss: boolean, settings = SETTINGS): { state: GameState; machine: Enemy } {
+  const { state } = ring([], settings);
+  state.rules.enemies.walker = { ...state.rules.enemies.brute!, range: 0, boss };
+  const machine = makeEnemy(state, 'walker', HERO_X + apart(0.5), HERO_Y, 1);
+  machine.mode = 'chase';
+  currentLevel(state).enemies.push(machine);
+  return { state, machine };
 }
 
 /**
@@ -250,6 +263,28 @@ describe('the basic attack', () => {
     expect(state.hero.y - HERO_Y).toBeGreaterThan(2);
     expect(state.hero.move?.name ?? null).not.toBe(DASH_MOVE);
     expect(swings(play(state, DT, [PRESS]))).toHaveLength(1);
+  });
+
+  it('holds the machine it winds up at only while the swing is under way, so a dash that cancels it frees the machine', () => {
+    const { state, machine } = withWalker(false, { ...SETTINGS, windUp: 0.4 });
+    const x = machine.x;
+    play(state, 0.2, [PRESS]);
+    expect(machine.x).toBe(x);
+    play(state, DT, [dashCommand()], { x: 0, y: 1 });
+    expect(swingUnderWay(state)).toBe(null);
+    const dashedAt = { x: machine.x, y: machine.y };
+    play(state, 2 * DT);
+    expect(Math.hypot(machine.x - dashedAt.x, machine.y - dashedAt.y)).toBeGreaterThan(0);
+  });
+
+  it('never holds a boss, as it winds up or as its blow lands', () => {
+    const { state, machine: boss } = withWalker(true, { ...SETTINGS, windUp: 0.1 });
+    const x = boss.x;
+    play(state, DT, [PRESS]);
+    expect(boss.x).toBeLessThan(x);
+    const blow = play(state, 0.1 + 2 * DT);
+    expect(damage(blow, boss)).toEqual([10]);
+    expect(boss.rootedFor).toBe(0);
   });
 
   it('steps U-7 forward into the blow by its step-in over the wind-up, the same every time', () => {

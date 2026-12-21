@@ -7,9 +7,10 @@ import { unrecalled } from './unrecalled-state';
 
 /**
  * Machines coming at U-7 in waves: once every machine on the level is down, the next wave arrives after a rest of
- * `rest` seconds, over which U-7 gets back `restHeal` of its full health, its groups (each one of `kinds`, at random, as many as the kind's `groupSize`) gathering round places in
- * `points` at least `minHeroDistance` tiles from U-7 where there are any. The first wave has `groups` groups, each wave
- * after `moreEachWave` more, and each is stronger than the last by `strengthEachWave` of the level's strength.
+ * `rest` seconds, over which, between waves, U-7 gets back `restHeal` of its full health. A wave's groups (each one
+ * of `kinds`, at random, as many as the kind's `groupSize`) gather round places in `points` at least
+ * `minHeroDistance` tiles from U-7 where there are any. The first wave has `groups` groups, each wave after
+ * `moreEachWave` more, and each is stronger than the last by `strengthEachWave` of the level's strength.
  */
 export interface WaveSettings {
   rest: number;
@@ -59,7 +60,10 @@ function sendWave(state: GameState, level: LevelState, settings: WaveSettings, d
   // The rest runs from the last machine falling, or from U-7 first being here.
   soFar.nextAt ??= state.time + settings.rest;
   if (state.time < soFar.nextAt) {
-    hero.hp = Math.min(hero.maxHp, hero.hp + (hero.maxHp * settings.restHeal * dt) / settings.rest);
+    // Only between waves, as the HUD counts the rest down; the wait before the first is no rest.
+    if (soFar.wave > 0 && settings.rest > 0) {
+      hero.hp = Math.min(hero.maxHp, hero.hp + (hero.maxHp * settings.restHeal * dt) / settings.rest);
+    }
     return;
   }
   delete soFar.nextAt;

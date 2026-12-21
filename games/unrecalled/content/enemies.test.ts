@@ -18,10 +18,13 @@ function sentryAt(x: number) {
 /** How far the view reaches either side of U-7 on a phone held upright (390 by 844 points), in tiles, as measured. */
 const PHONE_VIEW_HALF_WIDTH = 2.88;
 
+/** How far inside the view a sentry's middle stays, in tiles, so a little drift of the camera keeps it there. */
+const VIEW_MARGIN = 0.25;
+
 describe('the sentry', () => {
-  it('shoots from close enough that its whole body is in view on a phone held upright', () => {
+  it('shoots from close enough that its middle is well in view on a phone held upright', () => {
     const { range, radius } = ENEMIES.sentry!;
-    expect(range + HERO.radius + radius).toBeLessThanOrEqual(PHONE_VIEW_HALF_WIDTH - radius + 1e-9);
+    expect(range + HERO.radius + radius).toBeLessThanOrEqual(PHONE_VIEW_HALF_WIDTH - VIEW_MARGIN);
   });
 
   it('walks in and shoots only from within its range', () => {

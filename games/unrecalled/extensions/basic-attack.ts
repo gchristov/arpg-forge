@@ -1,12 +1,13 @@
 import { dist } from '../../../engine/core/math';
 import { moveBody } from '../../../engine/world/collision';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
+import { findEnemy } from '../rules/combat';
 import { commandReachesHero } from '../rules/hero-moves';
 import { currentLevel, type Command, type Enemy, type GameState, type Hero, type SimEvent } from '../rules/state';
 import { closeInOn, hasTarget, type WeaponAttack } from '../rules/weapon-attacks';
 import { meleeOf } from '../rules/weapons';
 import { comboSwung, hitScale, hitSettings, nextHit, updateCombo, type ComboSettings, type HitKind, type HitSettings, type SwingSettings } from './combo';
-import { angleOff, edgeGap, newSwing, strikeDue, swingEnd, SWING_SIGNALS, type Swing } from './combo-blows';
+import { angleOff, edgeGap, holdable, newSwing, strikeDue, swingEnd, SWING_SIGNALS, type Swing } from './combo-blows';
 import { DASH_MOVE, dashReady } from './dash';
 import { steeredWay, unrecalled } from './unrecalled-state';
 
@@ -81,7 +82,7 @@ function nextHitSettings(state: GameState, settings: BasicAttackSettings): { kin
  */
 export const BASIC: WeaponAttack<BasicAttackSettings> = {
   act(turn) {
-    if (!hasTarget(turn)) return press(turn.state, null, turn.events);
+    if (!hasTarget(turn)) return press(turn.state, null, turn.events, turn.dt);
     const { state, target, settings } = turn;
     const { hero } = state;
     if (edgeGap(hero, target) > nextHitSettings(state, settings).hit.reach) return closeInOn(turn);
@@ -89,7 +90,7 @@ export const BASIC: WeaponAttack<BasicAttackSettings> = {
     hero.moving = false;
     faceTowards(hero, target);
     if (state.time < basicAttackOf(state).readyAt) return;
-    startSwing(state, settings, target, turn.events);
+    startSwing(state, settings, target, turn.events, turn.dt);
     hero.targetId = null;
   },
 };
@@ -115,9 +116,10 @@ export function basicAttackCommand(state: GameState, command: Command, events: S
 /**
  * A press of attack, once U-7 can swing: at `at` or else the nearest machine ahead, or any way round U-7, at once if
  * it's within the next hit's reach, or walking into reach of it first; with none, at the air ahead. Until it can, U-7
- * stands still this step, waiting to swing again.
+ * stands still this step, waiting to swing again. `dt` is the step's length when the press comes after the swing's own
+ * update this step, as U-7's walk does, so a machine it swings at is held this step too.
  */
-export function press(state: GameState, at: Enemy | null, events: SimEvent[]): void {
+export function press(state: GameState, at: Enemy | null, events: SimEvent[], dt = 0): void {
   const settings = basicAttackSettings(state);
   const { hero } = state;
   if (!settings || hero.dead || hero.move !== null) return;
@@ -137,7 +139,7 @@ export function press(state: GameState, at: Enemy | null, events: SimEvent[]): v
     attack.closingIn = true;
     return;
   }
-  startSwing(state, settings, target, events);
+  startSwing(state, settings, target, events, dt);
 }
 
 /**
@@ -157,6 +159,7 @@ export function updateBasicAttack(state: GameState, dt: number, events: SimEvent
   const swing = attack.swing;
   if (swing) {
     const before = swing.seconds;
+    holdTarget(state, swing, dt);
     strikeDue(state, swing, events);
     swing.seconds += dt;
     plantWeight(state, swing, before);
@@ -168,8 +171,11 @@ export function updateBasicAttack(state: GameState, dt: number, events: SimEvent
   return closingIn ? 'closeIn' : 'free';
 }
 
-/** Starts a swing of the next hit at `target`, or the air ahead with none: its wind-up, then its blow. */
-function startSwing(state: GameState, settings: BasicAttackSettings, target: Enemy | null, events: SimEvent[]): void {
+/**
+ * Starts a swing of the next hit at `target`, or the air ahead with none: its wind-up, then its blow. `dt` as for
+ * `press`.
+ */
+function startSwing(state: GameState, settings: BasicAttackSettings, target: Enemy | null, events: SimEvent[], dt: number): void {
   const { hero } = state;
   const ahead = aheadOf(state);
   if (target) faceTowards(hero, target);
@@ -180,10 +186,9 @@ function startSwing(state: GameState, settings: BasicAttackSettings, target: Ene
   hero.path = null;
   hero.moving = false;
   const { kind, hit } = nextHitSettings(state, settings);
-  // The machine it's aimed at holds its ground until the blow, so one backing off can't slip out of a short reach.
-  if (target) target.rootedFor = Math.max(target.rootedFor, hit.windUp);
   const attack = basicAttackOf(state);
-  attack.swing = newSwing(kind, hit, hero.facingX, hero.facingY, hitScale(settings.combo, kind));
+  attack.swing = newSwing(kind, hit, hero.facingX, hero.facingY, hitScale(settings.combo, kind), target?.id ?? null);
+  holdTarget(state, attack.swing, dt);
   // Never again before this swing's blow has struck, however short the time between swings is set.
   const nextSwing = Math.max(hit.swingSeconds, swingEnd(hit));
   attack.readyAt = state.time + nextSwing;
@@ -193,6 +198,17 @@ function startSwing(state: GameState, settings: BasicAttackSettings, target: Ene
     rest: nextSwing - hit.windUp, kind,
     ...(target ? { enemyId: target.id } : {}),
   });
+}
+
+/**
+ * The machine a swing is aimed at holds its ground for this step while the swing winds up, so one backing off can't
+ * slip out of a short reach; a swing cancelled, such as by a dash, stops holding it. U-7 moves before machines do, so
+ * it's free again the step after.
+ */
+function holdTarget(state: GameState, swing: Swing, dt: number): void {
+  if (swing.struck) return;
+  const target = findEnemy(state, swing.targetId);
+  if (target && holdable(state, target)) target.rootedFor = Math.max(target.rootedFor, dt);
 }
 
 /** The way a swing goes before it's aimed at a machine: the way the player steers, or else the way U-7 faces. */

@@ -4,12 +4,13 @@ import { createGameState } from '../rules/setup';
 import { jumpToStep, removeEnemies } from '../rules/shortcuts';
 import { currentLevel, type Command, type GameState, type SimEvent } from '../rules/state';
 import { alarmSounding } from '../extensions/calm-machines';
-import { basicAttackSettings, swingReady } from '../extensions/basic-attack';
+import { basicAttackSettings, swingReady, swingUnderWay } from '../extensions/basic-attack';
 import { unrecalledStep } from '../step';
 import { ScreenFade } from '../../../engine/ui/fade';
 import type { Level } from '../rules/level';
 import type { Play, Stage } from '../../../engine/game/game';
 import { attackAgain, Controls, groundDirection } from './controls';
+import { easeTowards } from './ease-towards';
 import { interactionTapCommand, tapCommand } from './tap-command';
 import { WorldView } from './world-view';
 import { unrecalledLook } from '../art/look';
@@ -42,6 +43,8 @@ export interface GameHooks {
 
 /** U-7's hips bone, which its fighting clips carry its body by. */
 const HIPS = 'pelvis';
+/** How long the view takes to go over to following U-7's hips as a swing starts, and back as it ends, in seconds. */
+const HIPS_EASE_SECONDS = 0.15;
 
 /**
  * Unrecalled's play: its rules, drawn by its `WorldView`, played by the `Controls` of the input used last. With a mouse
@@ -73,6 +76,8 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   private readonly at: Vec2 = { x: 0, y: 0 };
   private readonly push: Vec2 = { x: 0, y: 0 };
   private readonly body = { x: 0, y: 0, h: 0 };
+  /** How much of the way from where the rules stand U-7 to its hips the view is, from 0 to 1. */
+  private followsHips = 0;
 
   constructor(private readonly stage: Stage<Command>, content: GameContent) {
     const fade = new ScreenFade(document.body, FADE_SECONDS, '#000');
@@ -114,6 +119,8 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   }
 
   draw(alpha: number, frameSeconds: number, stepSeconds: number): void {
+    const swinging = swingUnderWay(this.state) !== null ? 1 : 0;
+    this.followsHips = easeTowards(this.followsHips, swinging, frameSeconds, HIPS_EASE_SECONDS);
     this.view.draw(alpha, frameSeconds, stepSeconds);
     this.hooks?.draw?.(alpha, frameSeconds);
   }
@@ -131,18 +138,18 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   }
 
   /**
-   * Where U-7's body is, for the camera and the light it carries: its hips as drawn, since a fighting clip can carry its
-   * body away from where the rules stand it (the slam's leap), or where the rules stand it until its model is drawn.
+   * Where U-7's body is, for the camera and the light it carries: where the rules stand it, but its hips as drawn while
+   * it swings, since a fighting clip can carry its body away from there (the slam's leap). The view eases over to the
+   * hips and back, so it doesn't jump as a swing starts or ends, and walking and standing don't sway it.
    */
   viewer(alpha: number, out: Vec2): Vec2 {
     const { hero } = this.state;
-    if (this.stage.renderer.actorBone(String(hero.id), HIPS, this.body)) {
-      out.x = this.body.x;
-      out.y = this.body.y;
-      return out;
-    }
     out.x = lerp(hero.prevX, hero.x, alpha);
     out.y = lerp(hero.prevY, hero.y, alpha);
+    if (this.followsHips > 0 && this.stage.renderer.actorBone(String(hero.id), HIPS, this.body)) {
+      out.x = lerp(out.x, this.body.x, this.followsHips);
+      out.y = lerp(out.y, this.body.y, this.followsHips);
+    }
     return out;
   }
 

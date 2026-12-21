@@ -24,8 +24,7 @@ export const ENEMIES: Record<string, UnrecalledEnemy> = {
     abilities: { wreck: { part: 'claw', chance: 0.6 } satisfies WreckSettings },
   },
   // It shoots from close enough to stand on screen as it does: on a phone held upright the view reaches about 2.9 tiles
-  // either side of U-7, and from its full range a sentry beside U-7 stands about 2.4 tiles off. Its long wind-up is
-  // drawn as an aiming line, to be read and dodged.
+  // either side of U-7, and from its full range the middle of a sentry beside U-7 stands about 2.6 tiles off.
   sentry: {
     name: 'Sentry', hp: 28, damage: [5, 9], speed: 2.4, range: 2, ranged: true, cooldown: 2.0, windUp: 0.5,
     aggro: 8, xp: 20, drops: { gold: [5, 12], healingChance: 0.08 }, radius: 0.3, groupSize: 1,
