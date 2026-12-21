@@ -74,6 +74,17 @@ const pressAndWait = (state: GameState) => play(state, 0.9, [PRESS]);
 const stepOf = (kind: HitKind) => COMBO_HITS.indexOf(kind);
 
 describe('the combo', () => {
+  it('holds the machine it winds up at where it is until the blow, and a while after the blow lands', () => {
+    const { state, dummies: [machine], settings } = ring([{ x: apart(0.2), y: 0 }]);
+    machine!.rootedFor = 0;
+    play(state, DT, [PRESS]);
+    expect(machine!.rootedFor).toBeGreaterThan(0);
+    // Just past the blow, it's still held.
+    const blow = play(state, PUNCH.windUp * settings.timeScale + 0.05);
+    expect(damage(blow, machine!).length).toBe(1);
+    expect(machine!.rootedFor).toBeGreaterThan(0.2);
+  });
+
   it('plays its hits in order, one a press, then starts again', () => {
     const { state } = ring([{ x: apart(0.2), y: 0 }]);
     const played: unknown[] = [];

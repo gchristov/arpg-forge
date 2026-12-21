@@ -180,6 +180,8 @@ function startSwing(state: GameState, settings: BasicAttackSettings, target: Ene
   hero.path = null;
   hero.moving = false;
   const { kind, hit } = nextHitSettings(state, settings);
+  // The machine it's aimed at holds its ground until the blow, so one backing off can't slip out of a short reach.
+  if (target) target.rootedFor = Math.max(target.rootedFor, hit.windUp);
   const attack = basicAttackOf(state);
   attack.swing = newSwing(kind, hit, hero.facingX, hero.facingY, hitScale(settings.combo, kind));
   // Never again before this swing's blow has struck, however short the time between swings is set.

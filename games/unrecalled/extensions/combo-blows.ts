@@ -105,6 +105,9 @@ export function furthestOpen(map: TileMap, x: number, y: number, dirX: number, d
   return open;
 }
 
+/** A machine U-7's blow lands on is held where it is this long, staggered, before it can move of its own accord. */
+const HIT_HOLD_SECONDS = 0.3;
+
 /** A blow from (`fromX`, `fromY`) landing on `e`: its damage, its knock-back away from there and the charge it earns. */
 function landOn(state: GameState, swing: Swing, e: Enemy, fromX: number, fromY: number, events: SimEvent[]): void {
   const { hero } = state;
@@ -122,6 +125,7 @@ function landOn(state: GameState, swing: Swing, e: Enemy, fromX: number, fromY: 
     kind: swing.kind,
   });
   damageEnemy(state, e, amount, crit, dirX, dirY, hit.knockback, events);
+  e.rootedFor = Math.max(e.rootedFor, HIT_HOLD_SECONDS);
 }
 
 /** How far apart two bodies' edges are. */
