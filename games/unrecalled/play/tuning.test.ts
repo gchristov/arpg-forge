@@ -70,6 +70,39 @@ describe('the tuning panel', () => {
   });
 });
 
+describe('the combo on the tuning panel', () => {
+  const combo = (state: ReturnType<typeof createGameState>) =>
+    (state.rules.hero.melee.attack![BASIC_ATTACK] as BasicAttackSettings).combo!;
+
+  it('lists the combo\'s time scale, blade reach, finisher power and reset time under Combo, changing its rules in place', () => {
+    const state = createGameState(unrecalledContent(), 1, LAB);
+    const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE });
+    const group = groupRuns(tunables).find((run) => run.group === 'Combo')!;
+    expect(group.tunables.map((t) => t.label)).toEqual(['combo time ×', 'blade reach', 'finisher power', 'reset time']);
+    const settings = combo(state);
+    const before = { ...settings };
+    try {
+      group.tunables.find((t) => t.label === 'reset time')!.set(1.5);
+      expect(settings.resetAfter).toBe(1.5);
+    } finally {
+      Object.assign(settings, before);
+    }
+  });
+
+  it('makes the combo quicker with the Tempo knob up, its time scale going down', () => {
+    const state = createGameState(unrecalledContent(), 1, LAB);
+    const knobs = new FeelKnobs(feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }));
+    const settings = combo(state);
+    const before = settings.timeScale;
+    try {
+      knobs.set('tempo', 2);
+      expect(settings.timeScale).toBeCloseTo(before / 2, 9);
+    } finally {
+      knobs.choose('Default');
+    }
+  });
+});
+
 describe('the feel knobs', () => {
   const labKnobs = () => {
     const state = createGameState(unrecalledContent(), 1, LAB);
@@ -128,8 +161,11 @@ describe('the feel knobs', () => {
 
   it('show as their knob, ×1.0 at the start', () => {
     const sliders = labKnobs().knobs.tunables();
-    expect(sliders.map((t) => t.label)).toEqual(['Speed', 'Weight', 'Flash', 'Reach']);
-    expect(sliders.map((t) => shownValue(t))).toEqual(['×1.0', '×1.0', '×1.0', '×1.0']);
+    expect(sliders.map((t) => [t.group, t.label])).toEqual([
+      [undefined, 'Speed'], [undefined, 'Weight'], [undefined, 'Flash'], [undefined, 'Reach'],
+      ['Combo', 'Tempo'], ['Combo', 'Blade reach'], ['Combo', 'Finisher power'], ['Combo', 'Reset time'],
+    ]);
+    expect(new Set(sliders.map((t) => shownValue(t)))).toEqual(new Set(['×1.0']));
     expect([sliders[0]!.min, sliders[0]!.max]).toEqual([0.25, 2.5]);
   });
 
@@ -139,7 +175,7 @@ describe('the feel knobs', () => {
     try {
       expect(feel.preset).toBe('Default');
       feel.presetActions().find((a) => a.label === 'Explosive')!.run();
-      expect(knobs.map((k) => feel.get(k))).toEqual(knobs.map((k) => FEEL_PRESETS.Explosive![k]));
+      expect(knobs.map((k) => feel.get(k))).toEqual(knobs.map((k) => FEEL_PRESETS.Explosive![k] ?? 1));
       expect(feel.presetActions().map((a) => [a.label, a.pressed!()])).toEqual([
         ['Snappy', false], ['Default', false], ['Heavy', false], ['Explosive', true],
       ]);
@@ -158,7 +194,7 @@ describe('the feel knobs', () => {
       feel.choose('Heavy');
       const copied = JSON.parse(feel.json());
       expect(copied.preset).toBe('Heavy');
-      expect(copied.knobs).toEqual(FEEL_PRESETS.Heavy);
+      expect(copied.knobs).toEqual(Object.fromEntries(knobs.map((k) => [k, FEEL_PRESETS.Heavy![k] ?? 1])));
       expect(copied.details).toEqual(Object.fromEntries(details.map((t) => [t.label, t.get()])));
     } finally {
       feel.choose('Default');

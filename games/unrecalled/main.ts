@@ -10,7 +10,8 @@ import { ConversationView } from './story/runner/conversation-view';
 import { StoryRunner } from './story/runner/story-runner';
 import { DialogBox } from './ui/dialog-box';
 import { PRINTING, SPEAKING } from './ui/typewriter';
-import { BROKEN_SPARK_COLOUR, CHARGE_COLOUR, CORE_COLOUR, heroGlow, MODEL_URLS, PUNCH_CHARGE, PUNCH_CLIP_IMPACT, PUNCH_DUST_COLOUR, PUNCH_IMPACT, SCAN_COLOUR, SCANNER_EYES, unrecalledLook } from './art/look';
+import { BROKEN_SPARK_COLOUR, CHARGE_COLOUR, CORE_COLOUR, heroGlow, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PUNCH_IMPACT, SCAN_COLOUR, SCANNER_EYES, unrecalledLook } from './art/look';
+import { BLADE_HIT, HIT_CLIPS, HOOK_IMPACT, PLASMA_BLADE, SLAM, SLAM_IMPACT } from './art/combo-look';
 import { chainsawEngine } from './audio/chainsaw';
 import { unrecalledSounds } from './audio/sounds';
 import { ENDING, levelUp, MACHINE_SCANS, scrapDropped, waveArrived } from './story/lines';
@@ -32,10 +33,13 @@ import { isBlow } from './extensions/blaster';
 import { canLink, linkCommand, LINK_SIGNALS } from './extensions/link';
 import { linkAction } from './extensions/link-target';
 import { partOf, salvageCommand, SALVAGE_SIGNALS, wreckAt } from './extensions/salvage';
+import { fistOf } from './extensions/punch-wind-up';
 import { LinkEffects } from './extensions/link-effects';
 import { DASH_SIGNAL } from './extensions/dash';
 import { SwingEffects } from './extensions/swing-effects';
 import { SWING_SIGNALS } from './extensions/basic-attack';
+import { BladeEffects } from './extensions/blade-effects';
+import { COMBO_SIGNALS, isCut } from './extensions/combo';
 import { WAVE_SIGNAL, waveOn } from './extensions/waves';
 import { CutSpray } from './extensions/cut-spray';
 import { MachineScans } from './extensions/machine-scans';
@@ -100,8 +104,9 @@ const linkBy = params.get('link') === 'button' || params.get('link') === 'tap' ?
 hud.linkButtonShown = linkBy !== 'tap';
 
 const synth = new Synth();
-// Sound starts off until the player turns it on.
-synth.muted = platform.load('muted') !== 'false';
+// Sound is off while it waits for its own pass: nothing plays, and the sound button is hidden.
+const SOUND_OFFERED = false;
+synth.muted = !SOUND_OFFERED || platform.load('muted') !== 'false';
 const sfx = unrecalledSounds(synth);
 /** Cuts short the sound of U-7's fist charging, for a charge that fizzles out. */
 let stopWindUp = (): void => {};
@@ -112,6 +117,7 @@ const showMuted = (): void => {
   $('mute').setAttribute('aria-pressed', String(!synth.muted));
 };
 showMuted();
+$('mute').hidden = !SOUND_OFFERED;
 $('mute').addEventListener('pointerdown', (e) => {
   e.preventDefault();
   e.stopPropagation();
@@ -147,7 +153,7 @@ const scans = (enemyId: number | undefined): boolean => enemyId !== undefined &&
 const machineScans = new MachineScans(game, unrecalledLook, SCANNER_EYES, SCAN_COLOUR);
 const cutSpray = new CutSpray(game, unrecalledLook);
 const blastEffects = new BlastEffects(game, CORE_COLOUR);
-const swingEffects = new SwingEffects(game, CORE_COLOUR, PUNCH_IMPACT, PUNCH_CLIP_IMPACT, {
+const swingEffects = new SwingEffects(game, CORE_COLOUR, { punch: PUNCH_IMPACT, hook: HOOK_IMPACT, slam: SLAM_IMPACT }, HIT_CLIPS, {
   look: PUNCH_CHARGE,
   colour: CHARGE_COLOUR,
   fizzled: () => {
@@ -155,6 +161,7 @@ const swingEffects = new SwingEffects(game, CORE_COLOUR, PUNCH_IMPACT, PUNCH_CLI
     sfx.fizzle();
   },
 }, PUNCH_DUST_COLOUR);
+const bladeEffects = new BladeEffects(game, PLASMA_BLADE, BLADE_HIT, SLAM, CORE_COLOUR, CHARGE_COLOUR, PUNCH_DUST_COLOUR);
 const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR);
 
 /** Shows conversations and readings in the dialogue box, with a portrait for people and every page kept in the log. */
@@ -281,16 +288,22 @@ $('end').addEventListener('pointerdown', (e) => {
 
 /** Unrecalled's sounds for the rules' events. */
 function playSounds(events: SimEvent[]): void {
-  // A blow of U-7's fists has its own sound, once however many machines it lands on, in place of their clanks.
-  const punched = events.some((e) => e.type === 'Signal' && e.name === SWING_SIGNALS.landed);
-  if (punched) sfx.punch();
+  // A blow of U-7's fists or blade has its own sound, once however many machines it lands on, in place of their clanks.
+  const landed = (cuts: boolean) =>
+    events.some((e) => e.type === 'Signal' && e.name === SWING_SIGNALS.landed && isCut(e.kind) === cuts);
+  const punched = landed(false);
+  const cut = landed(true);
+  const slammed = events.some((e) => e.type === 'Signal' && e.name === COMBO_SIGNALS.slammed);
+  if (punched || slammed) sfx.punch();
+  if (cut) sfx.zapSlice();
+  if (slammed) sfx.slam();
   for (const e of events) {
     switch (e.type) {
       case 'Swung':
         if (e.actorId === state.hero.id) sfx.rev();
         break;
       case 'EnemyDamaged':
-        if (!punched) sfx.clank();
+        if (!punched && !cut) sfx.clank();
         break;
       case 'HeroHurt':
         sfx.hurt();
@@ -331,8 +344,15 @@ function playSounds(events: SimEvent[]): void {
         if (e.name === LINK_SIGNALS.handIn || e.name === SALVAGE_SIGNALS.started) sfx.crackle();
         if (e.name === SALVAGE_SIGNALS.taken) sfx.cache();
         if (e.name === DASH_SIGNAL) sfx.zap();
-        if (e.name === SWING_SIGNALS.missed) sfx.whoosh();
-        if (e.name === SWING_SIGNALS.swung && e.actorId === state.hero.id && (e.seconds ?? 0) > 0) stopWindUp = sfx.windUp(e.seconds!);
+        if (e.name === SWING_SIGNALS.missed) {
+          if (isCut(e.kind)) sfx.swish();
+          else sfx.whoosh();
+        }
+        if (e.name === SWING_SIGNALS.swung && e.actorId === state.hero.id && fistOf(e) && (e.seconds ?? 0) > 0) {
+          stopWindUp = sfx.windUp(e.seconds!);
+        }
+        if (e.name === COMBO_SIGNALS.bladeOut) sfx.shing();
+        if (e.name === COMBO_SIGNALS.bladeIn) sfx.bladeFold();
         if (e.name === 'recognised' && scans(e.enemyId)) sfx.scan();
         break;
       case 'EnemyAlerted':
@@ -363,6 +383,7 @@ function react(events: SimEvent[]): void {
   blastEffects.react(events);
   linkEffects.react(events);
   swingEffects.react(events);
+  bladeEffects.react(events);
   if (!practising) story.react(events);
   for (const e of events) {
     switch (e.type) {
@@ -437,6 +458,7 @@ game.run({
     cutSpray.draw(frameSeconds);
     blastEffects.draw(frameSeconds);
     swingEffects.draw(frameSeconds);
+    bladeEffects.draw(frameSeconds);
     linkEffects.draw(frameSeconds, linkAction(state)?.target ?? null);
     // U-7's light is its core's, so it goes out with the core when U-7 falls.
     game.renderer.dimViewerLight(heroGlow.draw(state.hero.dead, frameSeconds));

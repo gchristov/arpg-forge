@@ -1,5 +1,6 @@
 import type { SimEvent } from '../rules/state';
 import { SWING_SIGNALS } from './basic-attack';
+import { fistOf, type Fist } from './punch-wind-up';
 import type { Point } from './forked-lightning';
 
 /**
@@ -92,7 +93,7 @@ export function flickerBounds(flicker: number): [number, number] {
  * with a spit of sparks and a crackle. `random` gives numbers from 0 to 1, the look's own, never the rules'.
  */
 export class PunchCharge {
-  private charged = false;
+  private charged: Fist | null = null;
   private sparksOwed = 0;
   private lastCharge = 0;
   private sinceArcs = Infinity;
@@ -109,29 +110,37 @@ export class PunchCharge {
     private readonly random: () => number,
   ) {}
 
-  /** The swing's signals, with U-7's fist where it is now, or null if it can't be found. */
-  react(events: readonly SimEvent[], fist: Point | null): void {
-    let landed = false;
+  /**
+   * The swing's signals, with `locate` finding where a fist is now, or null if it can't be found: each discharge or
+   * fizzle comes from the fist charged for that blow, even when the next swing's signal, for the other fist, comes in
+   * the same frame.
+   */
+  react(events: readonly SimEvent[], locate: (fist: Fist) => Point | null): void {
+    // The fist whose blow landed in these signals, which discharges into every machine it lands on.
+    let discharging: Fist | null = null;
     for (const e of events) {
       if (e.type !== 'Signal') continue;
-      if (e.name === SWING_SIGNALS.swung && e.actorId === this.heroId && (e.seconds ?? 0) > 0) {
-        this.charged = true;
+      if (e.name === SWING_SIGNALS.swung && e.actorId === this.heroId) {
+        discharging = null;
+        const fist = (e.seconds ?? 0) > 0 ? fistOf(e) : null;
+        if (!fist) continue;
+        this.charged = fist;
         this.sparksOwed = 0;
         this.lastCharge = 0;
         this.sinceArcs = Infinity;
       } else if (e.name === SWING_SIGNALS.landed) {
-        // A blow landing on several machines sends its charge into each.
-        if (this.charged && fist) this.discharge(fist, e.x, e.y, e.dirX ?? 0, e.dirY ?? 0);
-        landed = true;
-      } else if (e.name === SWING_SIGNALS.missed) this.cancel(fist);
+        discharging = this.charged ?? discharging;
+        this.charged = null;
+        const at = discharging && locate(discharging);
+        if (at) this.discharge(at, e.x, e.y, e.dirX ?? 0, e.dirY ?? 0);
+      } else if (e.name === SWING_SIGNALS.missed && this.charged) this.cancel(locate(this.charged));
     }
-    if (landed) this.charged = false;
   }
 
   /** The swing ended before its blow, such as by a dash: the charge fizzles out. */
   cancel(fist: Point | null): void {
     if (!this.charged) return;
-    this.charged = false;
+    this.charged = null;
     const { look, drawing } = this;
     drawing.fizzled();
     if (!fist) return;

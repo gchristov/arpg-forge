@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SimEvent } from '../rules/state';
 import { SWING_SIGNALS } from './basic-attack';
-import { PunchWindUp } from './punch-wind-up';
+import { fistOf, FISTS, PunchWindUp } from './punch-wind-up';
 
 const HERO = 1;
 const swung = (seconds: number, actorId = HERO): SimEvent => ({ type: 'Signal', name: SWING_SIGNALS.swung, x: 0, y: 0, actorId, seconds });
@@ -46,5 +46,42 @@ describe('a fist winding up', () => {
     const windUp = new PunchWindUp(HERO);
     windUp.react([swung(0.2, 9), swung(0)]);
     expect(windUp.windingUp).toBe(false);
+  });
+});
+
+describe('the fist a blow winds up', () => {
+  const swungAs = (kind: string): SimEvent => ({
+    type: 'Signal', name: SWING_SIGNALS.swung, x: 0, y: 0, actorId: HERO, seconds: 0.2, kind,
+  });
+
+  it('is the left for the punch and the right for the hook, the hook\'s glow a little smaller', () => {
+    const punch = new PunchWindUp(HERO);
+    punch.react([swungAs('punch')]);
+    const hook = new PunchWindUp(HERO);
+    hook.react([swungAs('hook')]);
+    expect([punch.windingUp, punch.fist?.hand, punch.fist?.elbow]).toEqual([true, 'hand_l', 'lowerarm_l']);
+    expect([hook.windingUp, hook.fist?.hand, hook.fist?.elbow]).toEqual([true, 'hand_r', 'lowerarm_r']);
+    expect(hook.fist!.glow).toBeLessThan(punch.fist!.glow);
+  });
+
+  it('charges the hook over its wind-up as it does the punch', () => {
+    const windUp = new PunchWindUp(HERO);
+    windUp.react([swungAs('hook')]);
+    windUp.advance(0.1);
+    expect(windUp.charge).toBeCloseTo(0.5, 9);
+    windUp.react([landed]);
+    expect(windUp.shown).toBe(0);
+  });
+
+  it('is the punch\'s for a swing of no kind, as with no combo', () => {
+    expect(fistOf({})).toBe(FISTS.punch);
+  });
+
+  it('winds up no fist for the blade\'s hits', () => {
+    for (const kind of ['slashA', 'sweepB', 'slamC']) {
+      const windUp = new PunchWindUp(HERO);
+      windUp.react([swungAs(kind)]);
+      expect([kind, windUp.windingUp, windUp.fist]).toEqual([kind, false, null]);
+    }
   });
 });

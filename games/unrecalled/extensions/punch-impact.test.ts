@@ -33,10 +33,10 @@ function impactOf(look: PunchImpactLook, events: SimEvent[] = [BLOW], machines: 
 }
 
 describe('a blow landing', () => {
-  it('raises a small, quick EMP dome where it struck, at its size and brightness, and throws its sparks onwards', () => {
+  it('raises a small, quick EMP dome from the machine\'s middle, at its size and brightness, and throws its sparks onwards from where it struck', () => {
     const { domes, sparks } = impactOf(LOOK);
     expect(domes).toHaveLength(1);
-    expect(domes[0]!.slice(0, 4)).toEqual([5, 3, 1.3, 1.5]);
+    expect(domes[0]!.slice(0, 4)).toEqual([5 + MACHINE.r, 3, 1.3, 1.5]);
     expect(domes[0]![4]).toBeLessThanOrEqual(0.3);
     expect(sparks).toHaveLength(1);
     expect([sparks[0]![0], sparks[0]![1], sparks[0]![3], sparks[0]![4], sparks[0]![5]]).toEqual([5, 3, 1, 0, 14]);

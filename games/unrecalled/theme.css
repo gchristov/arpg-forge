@@ -64,6 +64,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #scrap{color:#e8c870}
 #lvl{color:var(--muted);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
 #mute{pointer-events:auto;width:32px;height:32px;margin-top:4px;border-radius:50%;background:var(--panel);border:1px solid #3a4a58;color:var(--muted);display:grid;place-items:center;padding:0}
+#mute[hidden]{display:none}
 #mute svg{width:17px;height:17px}
 #logOpen{pointer-events:auto;font:600 12px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--panel);border:1px solid #3a4a58;border-radius:16px;padding:8px 12px;margin-top:4px}
 #log{position:fixed;inset:0;z-index:7;background:rgba(4,6,8,.92);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 20px) 16px calc(env(safe-area-inset-bottom,0px) + 16px);box-sizing:border-box}

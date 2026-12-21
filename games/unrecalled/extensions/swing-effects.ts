@@ -7,9 +7,11 @@ import { FistGlow, type ArmPoint } from '../effects/fist-glow';
 import { Sparks } from '../effects/sparks';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
 import { currentLevel, type SimEvent } from '../rules/state';
-import { basicAttackSettings, SWING_SIGNALS, swingUnderWay } from './basic-attack';
+import { swingUnderWay } from './basic-attack';
+import type { HitKind } from './combo';
 import { DASH_MOVE } from './dash';
 import { ForkedLightning } from './forked-lightning';
+import { HitClips, type HitClip } from './hit-clips';
 import { HAND_CURRENT } from './link-effects';
 import { PunchCharge, type ChargeDrawing, type PunchChargeLook } from './punch-charge';
 import { PunchImpact, type ImpactDrawing, type PunchImpactLook } from './punch-impact';
@@ -19,12 +21,10 @@ import { PunchWindUp } from './punch-wind-up';
 const STREAK = { radius: 0.55, intensity: 1.6, seconds: 0.22 };
 /** At most this many of the streak's glows at once, enough for a dash at a low frame rate. */
 const STREAK_GLOWS = 24;
-/** The fist U-7 punches with, and its forearm's start, by their bones' names: its `Punch` clip jabs with the left. */
-const FIST = 'hand_l';
-const ELBOW = 'lowerarm_l';
 /**
  * The fist's glow over a wind-up, from its start to the blow: how big it is across, in tiles, how bright, how far its
- * light reaches and how strong that is, each at a fist glow of 1; and from what share of the way it turns white-hot.
+ * light reaches and how strong that is, each at a fist glow of 1 and for the punch's fist, the size and reach scaled by
+ * each fist's own `glow` (`FISTS` in `punch-wind-up.ts`); and from what share of the way it turns white-hot.
  * At full charge it matches Link's hand marking a machine.
  */
 const FIST_GLOW = { size: [0.2, 0.7], brightness: [0.5, 1.2], reach: [0.5, 1.8], light: [0.4, 3], whiteFrom: 0.45 } as const;
@@ -43,6 +43,13 @@ const DOME_LIGHT = { reach: 1.8, intensity: 1.6 };
 /** How far round the machine's middle a strike lands, in tiles. */
 const STRIKE_SCATTER = 0.25;
 
+/** How hard the fists' blows land: the punch's, the hook's, and each machine the slam comes down on. */
+export interface ImpactLooks {
+  punch: PunchImpactLook;
+  hook: PunchImpactLook;
+  slam: PunchImpactLook;
+}
+
 /** How U-7's fist crackles with charge: its look, its colour and what to do as a charge fizzles out, such as a sound. */
 export interface ChargeStyle {
   look: PunchChargeLook;
@@ -51,16 +58,18 @@ export interface ChargeStyle {
 }
 
 /**
- * Draws U-7's basic attack (`basic-attack.ts`) and dash (`dash.ts`): each swing charges U-7's fist the way Link's hand
+ * Draws U-7's basic attack (`basic-attack.ts`) and dash (`dash.ts`): each punch charges U-7's left fist, and each hook
+ * its right (`FISTS` in `punch-wind-up.ts`), the way Link's hand
  * glows, brighter and hotter (`punch-wind-up.ts`) with a flicker, Link's current crawling over it and crackling with
- * electric charge (`punch-charge.ts`), and plays its `attack` clip so the fist is out furthest (`clipImpact` of the
- * way through) as the blow lands, the rest of it over what's left of the time between swings; each blow lands with its
- * impact, a small EMP (`punch-impact.ts`); and the dash leaves a fading streak of light behind U-7.
+ * electric charge (`punch-charge.ts`); each hit of the combo plays its clip (`hit-clips.ts`) so its blow in the clip
+ * lands as the rules' does; each blow of the fists lands with its impact, a small EMP (`punch-impact.ts`), smaller for
+ * the hook, and the slam's on each machine it comes down on; and the dash leaves a fading streak of light behind U-7.
  */
 export class SwingEffects {
   private readonly streak = Array.from({ length: STREAK_GLOWS }, () => ({ x: 0, y: 0, age: Infinity }));
   private nextGlow = 0;
-  private readonly impact: PunchImpact;
+  private readonly impacts: PunchImpact[];
+  private readonly clips: HitClips;
   private readonly windUp: PunchWindUp;
   private readonly fistGlow: FistGlow;
   private readonly charge: PunchCharge;
@@ -75,8 +84,8 @@ export class SwingEffects {
   constructor(
     private readonly game: Game<UnrecalledPlay>,
     private readonly colour: number,
-    look: PunchImpactLook,
-    private readonly clipImpact: number,
+    looks: ImpactLooks,
+    clips: Record<HitKind, HitClip>,
     private readonly style: ChargeStyle,
     dustColour: number,
   ) {
@@ -120,7 +129,16 @@ export class SwingEffects {
       },
       flash: (id, glow, seconds) => view.flash(id, glow, seconds),
     };
-    this.impact = new PunchImpact(look, drawing);
+    this.impacts = [
+      new PunchImpact(looks.punch, drawing, ['punch']),
+      new PunchImpact(looks.hook, drawing, ['hook']),
+      new PunchImpact(looks.slam, drawing, ['slamC']),
+    ];
+    const hero = String(game.state.hero.id);
+    this.clips = new HitClips(game.state.hero.id, clips, {
+      play: (clip, seconds) => renderer.playActor(hero, 'attack', seconds, { clip }),
+      retime: (seconds) => renderer.retimeActor(hero, seconds),
+    });
     const chargeColour = style.colour;
     this.glowColour = new THREE.Color(colour).lerp(new THREE.Color(chargeColour), CHARGE_TINT).getHex();
     const random = createRng(CHARGE_SEED);
@@ -136,27 +154,17 @@ export class SwingEffects {
 
   react(events: SimEvent[]): void {
     const { state, renderer } = this.game;
-    const settings = basicAttackSettings(state);
+    this.clips.react(events);
     const hero = String(state.hero.id);
-    for (const e of events) {
-      if (e.type !== 'Signal' || !settings) continue;
-      const windUp = e.seconds ?? 0;
-      if (e.name === SWING_SIGNALS.swung && e.actorId === state.hero.id) {
-        // Wound up so the fist is out furthest as the blow lands; with no wind-up the blow is already in, and the
-        // clip plays out over the swing.
-        renderer.playActor(hero, 'attack', windUp > 0 ? windUp / this.clipImpact : settings.swingSeconds);
-      } else if (e.name === SWING_SIGNALS.landed || e.name === SWING_SIGNALS.missed) {
-        renderer.retimeActor(hero, Math.max(settings.swingSeconds - settings.windUp, settings.rooted));
-      }
-    }
-    this.charge.react(events, renderer.actorBone(hero, FIST, this.fist) ? this.fist : null);
+    this.charge.react(events, (fist) => (renderer.actorBone(hero, fist.hand, this.fist) ? this.fist : null));
     this.windUp.react(events);
-    this.impact.react(events, currentLevel(state).enemies);
+    for (const impact of this.impacts) impact.react(events, currentLevel(state).enemies);
   }
 
   draw(frameSeconds: number): void {
     const { state, renderer } = this.game;
     const { hero } = state;
+    this.clips.advance(frameSeconds, hero, swingUnderWay(state) !== null);
     this.drawWindUp(frameSeconds);
     this.drawDomeLight(frameSeconds);
     if (hero.move?.name === DASH_MOVE) {
@@ -190,7 +198,8 @@ export class SwingEffects {
     const { look } = this.style;
     const { state, renderer } = this.game;
     const id = String(state.hero.id);
-    const found = renderer.actorBone(id, FIST, fist) && renderer.actorBone(id, ELBOW, elbow);
+    const bones = windUp.fist;
+    const found = bones !== null && renderer.actorBone(id, bones.hand, fist) && renderer.actorBone(id, bones.elbow, elbow);
     if (windUp.windingUp && !swingUnderWay(state)) {
       windUp.cancel();
       charge.cancel(found ? fist : null);
@@ -212,8 +221,8 @@ export class SwingEffects {
     // A surge of the flicker flashes it whiter.
     const white = Math.min(1, hot * hot + Math.max(0, flicker - 1));
     fistGlow.show(
-      fist, elbow, at(FIST_GLOW.size), at(FIST_GLOW.brightness) * shown, this.glowColour, white,
-      at(FIST_GLOW.reach), at(FIST_GLOW.light) * shown,
+      fist, elbow, at(FIST_GLOW.size) * bones.glow, at(FIST_GLOW.brightness) * shown, this.glowColour, white,
+      at(FIST_GLOW.reach) * bones.glow, at(FIST_GLOW.light) * shown,
     );
   }
 

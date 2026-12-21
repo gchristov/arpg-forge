@@ -2,7 +2,7 @@ import type { SimEvent } from '../rules/state';
 import { SWING_SIGNALS } from './basic-attack';
 
 /**
- * How hard a blow of U-7's basic attack lands, for the look only; each at 0 is off:
+ * How hard a blow of U-7's fists lands, for the look only; each at 0 is off:
  *
  * - `domeSize`: how wide the small EMP's dome of energy is where the blow struck, in tiles across.
  * - `domeBrightness`: how bright the dome and its light are, 1 at the EMP's own.
@@ -89,12 +89,17 @@ export interface Struck {
  * knock-back slides it back.
  */
 export class PunchImpact {
-  constructor(private readonly look: PunchImpactLook, private readonly drawing: ImpactDrawing) {}
+  /** Lands the blows of the hits `kinds` names, by default the punch's. */
+  constructor(
+    private readonly look: PunchImpactLook,
+    private readonly drawing: ImpactDrawing,
+    private readonly kinds: readonly string[] = ['punch'],
+  ) {}
 
   react(events: readonly SimEvent[], machines: readonly Struck[]): void {
     let kicked = false;
     for (const e of events) {
-      if (e.type !== 'Signal' || e.name !== SWING_SIGNALS.landed) continue;
+      if (e.type !== 'Signal' || e.name !== SWING_SIGNALS.landed || !this.kinds.includes(e.kind ?? 'punch')) continue;
       const dirX = e.dirX ?? 0;
       const dirY = e.dirY ?? 0;
       this.landed(e.x, e.y, dirX, dirY, machines.find((m) => m.id === e.enemyId));
@@ -108,12 +113,13 @@ export class PunchImpact {
 
   private landed(x: number, y: number, dirX: number, dirY: number, machine: Struck | undefined): void {
     const { look, drawing } = this;
-    if (look.domeSize > 0 && look.domeBrightness > 0) drawing.dome(x, y, look.domeSize, look.domeBrightness, DOME_SECONDS);
+    // The dome bursts from the machine's middle, where the blow drives in, rather than at its edge by U-7.
+    const middleX = machine ? x + dirX * machine.r : x;
+    const middleY = machine ? y + dirY * machine.r : y;
+    if (look.domeSize > 0 && look.domeBrightness > 0) drawing.dome(middleX, middleY, look.domeSize, look.domeBrightness, DOME_SECONDS);
     const sparks = Math.round(look.sparks);
     if (sparks > 0) drawing.sparks(x, y, SPARKS.height, dirX, dirY, sparks, SPARKS.spread);
     if (!machine) return;
-    const middleX = x + dirX * machine.r;
-    const middleY = y + dirY * machine.r;
     if (look.machineFlash > 0) drawing.flash(machine.id, look.machineFlash, FLASH_SECONDS);
     const strikes = Math.round(look.strikes);
     const domeRadius = Math.max(look.domeSize / 2, machine.r);
