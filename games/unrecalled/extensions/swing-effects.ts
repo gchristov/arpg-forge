@@ -7,7 +7,7 @@ import { FistGlow, type ArmPoint } from '../effects/fist-glow';
 import { Sparks } from '../effects/sparks';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
 import { currentLevel, type SimEvent } from '../rules/state';
-import { lunging, swingUnderWay } from './basic-attack';
+import { swingUnderWay } from './basic-attack';
 import type { HitKind } from './combo';
 import { DASH_MOVE } from './dash';
 import { ForkedLightning } from './forked-lightning';
@@ -63,8 +63,7 @@ export interface ChargeStyle {
  * glows, brighter and hotter (`punch-wind-up.ts`) with a flicker, Link's current crawling over it and crackling with
  * electric charge (`punch-charge.ts`); each hit of the combo plays its clip (`hit-clips.ts`) so its blow in the clip
  * lands as the rules' does; each blow of the fists lands with its impact, a small EMP (`punch-impact.ts`), smaller for
- * the hook, and the slam's on each machine it comes down on; and the dash and the lunge leave a fading streak of light
- * behind U-7.
+ * the hook, and the slam's on each machine it comes down on; and the dash leaves a fading streak of light behind U-7.
  */
 export class SwingEffects {
   private readonly streak = Array.from({ length: STREAK_GLOWS }, () => ({ x: 0, y: 0, age: Infinity }));
@@ -171,7 +170,7 @@ export class SwingEffects {
     this.clips.advance(frameSeconds, !hero.moving && swing === null);
     this.drawWindUp(frameSeconds);
     this.drawDomeLight(frameSeconds);
-    if (hero.move?.name === DASH_MOVE || lunging(state)) {
+    if (hero.move?.name === DASH_MOVE) {
       const glow = this.streak[this.nextGlow]!;
       glow.x = hero.x;
       glow.y = hero.y;

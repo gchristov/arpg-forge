@@ -46,7 +46,7 @@ import { MachineScans } from './extensions/machine-scans';
 import { Hud } from './ui/hud';
 import { Portraits } from './ui/portraits';
 import { UnrecalledPlay } from './play/unrecalled-play';
-import { chainActions, FeelKnobs, feelTunables } from './play/tuning';
+import { FeelKnobs, feelTunables } from './play/tuning';
 import { TuningPanel } from '../../engine/ui/tuning-panel';
 
 const game = new Game<UnrecalledPlay>({
@@ -88,17 +88,15 @@ const params = new URLSearchParams(location.search);
 const weapon = params.get('weapon');
 if (state.levelId === ARENA) readyForPractice(state, weapon);
 if (state.levelId === LAB) armForPractice(state, weapon);
-// With `?debug`, a panel tunes how fighting feels while it's played: a few big knobs, presets and the combo's chains,
-// the details folded away.
+// With `?debug`, a panel tunes how fighting feels while it's played: a few big knobs and presets, the details folded away.
 if (params.has('debug')) {
   const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE);
   const knobs = new FeelKnobs(details);
-  const chains = chainActions(state);
   new TuningPanel(document.body, 'Tune', knobs.tunables(), {
     className: 'tuning',
-    actions: [...knobs.presetActions(), ...chains],
+    actions: knobs.presetActions(),
     details: { label: 'Details', tunables: details },
-    copy: () => JSON.stringify({ chain: chains.find((c) => c.pressed?.())?.label, ...JSON.parse(knobs.json()) }, null, 2),
+    copy: () => knobs.json(),
   });
 }
 /** How Link is started, for trying each: by its button, by tapping a broken machine or a wreck, or either (the default). */

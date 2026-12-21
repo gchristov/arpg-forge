@@ -15,10 +15,6 @@ import { PUNCH_CLIP_IMPACT, PUNCH_IMPACT } from './look';
  * - `Sword_Regular_B`: furthest ahead 0.244 s into its 0.533 s, the middle of the low sweep.
  * - `Sword_Regular_C`: the overhead slam's downstroke, the hand dropping from 1.64 high at 0.60 s to 0.63 at 0.68 s,
  *   still 0.58 ahead, of its 2 s; an earlier swing at 0.2 s is the leap's lead-in.
- * - `Sword_Regular_Combo`: the hand comes furthest ahead four times, at 0.23, 0.70, 1.20 and 1.58 s (the last an
- *   overhead slam) of its 3 s; the flurry's blows (`hitTimes` in `content/hero.ts`) are timed to these at the pace its wind-up plays
- *   the clip.
- * - `Sword_Dash`: the lunge's thrust, furthest ahead 0.313 s into its 1.567 s, after the crouch.
  */
 export const HIT_CLIPS: Record<HitKind, HitClip> = {
   punch: { clip: 'Punch', impact: PUNCH_CLIP_IMPACT },
@@ -26,8 +22,6 @@ export const HIT_CLIPS: Record<HitKind, HitClip> = {
   slashA: { clip: 'Sword_Regular_A', impact: 0.238 / 0.433, recovery: 'Sword_Regular_A_Rec' },
   sweepB: { clip: 'Sword_Regular_B', impact: 0.244 / 0.533, recovery: 'Sword_Regular_B_Rec' },
   slamC: { clip: 'Sword_Regular_C', impact: 0.68 / 2 },
-  flurry: { clip: 'Sword_Regular_Combo', impact: 0.23 / 3, blows: [0.23 / 3, 0.7 / 3, 1.2 / 3, 1.58 / 3] },
-  lunge: { clip: 'Sword_Dash', impact: 0.313 / 1.567 },
 };
 
 /** The hook lands like the punch, a little smaller, rocking the machine a little harder. */
@@ -69,8 +63,8 @@ export const PLASMA_BLADE: PlasmaBladeLook = {
 
 /**
  * A blade landing: thin sparks flying off along the cut, short arcs crackling along it, a bright slash across the
- * machine and the machine flashing; the flurry's last blow lands with more of each.
+ * machine and the machine flashing.
  */
 export const BLADE_HIT: BladeHitLook = {
-  sparks: 14, spread: 0.3, arcs: 3, slash: { length: 0.9, seconds: 0.09, width: 1.5 }, machineFlash: 1.2, last: 2,
+  sparks: 14, spread: 0.3, arcs: 3, slash: { length: 0.9, seconds: 0.09, width: 1.5 }, machineFlash: 1.2,
 };

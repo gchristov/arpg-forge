@@ -7,8 +7,7 @@ import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 import { LAB } from '../levels/lab';
 import { createGameState } from '../rules/setup';
-import { CHAINS } from '../extensions/combo';
-import { chainActions, FEEL_KNOBS, FEEL_PRESETS, FeelKnobs, feelTunables, KNOB_RANGE, type FeelKnob } from './tuning';
+import { FEEL_KNOBS, FEEL_PRESETS, FeelKnobs, feelTunables, KNOB_RANGE, type FeelKnob } from './tuning';
 
 describe('the tuning panel', () => {
   it('lists the wind-up and reach of the basic attack, changing its rules in place', () => {
@@ -74,21 +73,6 @@ describe('the tuning panel', () => {
 describe('the combo on the tuning panel', () => {
   const combo = (state: ReturnType<typeof createGameState>) =>
     (state.rules.hero.melee.attack![BASIC_ATTACK] as BasicAttackSettings).combo!;
-
-  it('has a button per chain, the full chain pressed at first, each choosing its chain in the rules', () => {
-    const state = createGameState(unrecalledContent(), 1, LAB);
-    const chains = chainActions(state);
-    expect(chains.map((c) => c.label)).toEqual(['Chain: Full', 'Chain: Short', 'Chain: Quick', 'Chain: Flurry', 'Chain: Lunge']);
-    expect(chains.map((c) => c.pressed!())).toEqual([true, false, false, false, false]);
-    try {
-      chains[3]!.run();
-      expect(combo(state).chain).toBe('flurry');
-      expect(CHAINS[combo(state).chain]).toEqual(['punch', 'hook', 'flurry']);
-      expect(chains.map((c) => c.pressed!())).toEqual([false, false, false, true, false]);
-    } finally {
-      chains[0]!.run();
-    }
-  });
 
   it('lists the combo\'s tempo, blade reach, finisher power and reset time under Combo, changing its rules in place', () => {
     const state = createGameState(unrecalledContent(), 1, LAB);

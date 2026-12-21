@@ -3,13 +3,12 @@ import { COMBO_SIGNALS, type HitKind } from './combo';
 import { SWING_SIGNALS, type Swing } from './combo-blows';
 
 /**
- * U-7's clip for a hit of its combo: the model's clip, how far into it the blow lands as a share of it, for a clip of
- * several blows where each lands, and the clip that eases U-7 back out of the swing, if it has one.
+ * U-7's clip for a hit of its combo: the model's clip, how far into it the blow lands as a share of it, and the clip
+ * that eases U-7 back out of the swing, if it has one.
  */
 export interface HitClip {
   clip: string;
   impact: number;
-  blows?: readonly number[];
   recovery?: string;
 }
 
@@ -22,12 +21,11 @@ export interface ClipPlayer {
 }
 
 /** How long a clip plays so that `impact` of the way through it comes `windUp` seconds in; with no wind-up, over `swing`. */
-export const clipSeconds = (impact: number, windUp: number, swing: number): number => (windUp > 0 ? windUp / impact : swing);
+const clipSeconds = (impact: number, windUp: number, swing: number): number => (windUp > 0 ? windUp / impact : swing);
 
 /**
  * Plays U-7's clip for each hit as it swings, timed so the blow in the clip lands as the rules' blow does, then the rest
- * of it over what's left of the time between swings. A flurry's one long clip plays through at that pace, its blows
- * measured to match the rules'. Once a hit's clip is over, if no other swing has started and U-7 stands, its recovery
+ * of it over what's left of the time between swings. Once a hit's clip is over, if no other swing has started and U-7 stands, its recovery
  * clip eases it back out.
  */
 export class HitClips {
@@ -47,7 +45,7 @@ export class HitClips {
         this.player.play(clip.clip, clipSeconds(clip.impact, e.seconds ?? 0, swing?.hit.swingSeconds ?? 0));
         this.retimed = false;
         this.recovery = null;
-      } else if (blowCame(e.name) && swing && !swing.hit.hitTimes) {
+      } else if (blowCame(e.name) && swing) {
         // Once a swing, however many machines it lands on.
         if (this.retimed) continue;
         this.retimed = true;

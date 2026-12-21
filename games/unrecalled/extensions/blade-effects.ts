@@ -11,7 +11,7 @@ import type { SimEvent } from '../rules/state';
 import { basicAttackSettings, swingUnderWay } from './basic-attack';
 import { BladeSnap } from './blade-snap';
 import { COMBO_SIGNALS, isCut } from './combo';
-import { lastBlowAt, SWING_SIGNALS } from './combo-blows';
+import { SWING_SIGNALS } from './combo-blows';
 import { ForkedLightning } from './forked-lightning';
 
 /**
@@ -45,7 +45,7 @@ export interface PlasmaBladeLook {
 /**
  * A blade landing, for the look only: how many `sparks`, fanning out how far (`spread`, radians), how many short `arcs`
  * along the cut, the bright `slash` across the machine (how long, how long it shows and how thick), how much the
- * machine flashes, and how many times more of all of it the flurry's last blow has.
+ * machine flashes.
  */
 export interface BladeHitLook {
   sparks: number;
@@ -53,7 +53,6 @@ export interface BladeHitLook {
   arcs: number;
   slash: { length: number; seconds: number; width: number };
   machineFlash: number;
-  last: number;
 }
 
 /**
@@ -76,7 +75,7 @@ export interface SlamLook {
 /** U-7's sword arm, by its bones' names: the sword clips swing with the right. */
 const ELBOW = 'lowerarm_r';
 const HAND = 'hand_r';
-/** The trail is swept from this share of the wind-up to this long after the last blow. */
+/** The trail is swept from this share of the wind-up to this long after the blow. */
 const TRAIL_WINDOW = { from: 0.6, after: 0.08 };
 /** Arcs and the slash cross the machine at this height, in tiles, tilting this much along it. */
 const CUT = { height: 0.5, tilt: 0.3, arcSeconds: 0.12 };
@@ -142,13 +141,10 @@ export class BladeEffects {
 
   react(events: SimEvent[]): void {
     this.snap.react(events);
-    const swing = swingUnderWay(this.game.state);
     for (const e of events) {
       if (e.type !== 'Signal') continue;
-      if (e.name === SWING_SIGNALS.landed && isCut(e.kind)) {
-        const last = e.kind === 'flurry' && swing !== null && swing.done;
-        this.cut(e.x, e.y, e.dirX ?? 0, e.dirY ?? 0, e.enemyId, last ? this.hitLook.last : 1);
-      } else if (e.name === COMBO_SIGNALS.slammed) this.slam(e.x, e.y, e.radius ?? 0, e.dirX ?? 0, e.dirY ?? 0);
+      if (e.name === SWING_SIGNALS.landed && isCut(e.kind)) this.cut(e.x, e.y, e.dirX ?? 0, e.dirY ?? 0, e.enemyId);
+      else if (e.name === COMBO_SIGNALS.slammed) this.slam(e.x, e.y, e.radius ?? 0, e.dirX ?? 0, e.dirY ?? 0);
     }
   }
 
@@ -202,11 +198,11 @@ export class BladeEffects {
     tip.h = base.h + (dh / arm) * reach;
   }
 
-  /** Whether a blade swing is sweeping through its blows now. */
+  /** Whether a blade swing is sweeping through its blow now. */
   private sweeping(): boolean {
     const swing = swingUnderWay(this.game.state);
     if (!swing || !swing.hit.blade) return false;
-    return swing.seconds >= swing.hit.windUp * TRAIL_WINDOW.from && swing.seconds <= lastBlowAt(swing.hit) + TRAIL_WINDOW.after;
+    return swing.seconds >= swing.hit.windUp * TRAIL_WINDOW.from && swing.seconds <= swing.hit.windUp + TRAIL_WINDOW.after;
   }
 
   private showFlash(flash: number): void {
@@ -223,32 +219,30 @@ export class BladeEffects {
 
   /**
    * A blade cutting a machine at (x, y) on its edge, the blow going along (dirX, dirY): sparks flying off along the
-   * cut, arcs crackling along it, a bright slash across the machine and the machine flashing; `more` times as much for
-   * a bigger blow.
+   * cut, arcs crackling along it, a bright slash across the machine and the machine flashing.
    */
-  private cut(x: number, y: number, dirX: number, dirY: number, enemyId: number | undefined, more: number): void {
+  private cut(x: number, y: number, dirX: number, dirY: number, enemyId: number | undefined): void {
     const { hitLook, chargeColour, colour } = this;
     const { view } = this.game.play;
     // Across the blow, the way the blade passes through.
     const acrossX = -dirY;
     const acrossY = dirX;
-    const sparks = Math.round((hitLook.sparks * more) / 2);
+    const sparks = Math.round(hitLook.sparks / 2);
     this.sparks.burst(x, y, CUT.height, acrossX, acrossY, sparks, chargeColour, hitLook.spread);
     this.sparks.burst(x, y, CUT.height, -acrossX, -acrossY, sparks, chargeColour, hitLook.spread);
-    const half = (hitLook.slash.length * Math.sqrt(more)) / 2;
+    const half = hitLook.slash.length / 2;
     const tilt = CUT.tilt * half;
     view.lightning.strike(
       x - acrossX * half, y - acrossY * half, CUT.height + tilt, x + acrossX * half, y + acrossY * half, CUT.height - tilt,
-      0xffffff, hitLook.slash.seconds, 0, hitLook.slash.width * more,
+      0xffffff, hitLook.slash.seconds, 0, hitLook.slash.width,
     );
-    const arcs = Math.round(hitLook.arcs * more);
+    const { arcs } = hitLook;
     for (let k = 0; k < arcs; k++) {
       const t = (k + 0.5) / arcs - 0.5;
       const at = { x: x + acrossX * half * t * 2, y: y + acrossY * half * t * 2, h: CUT.height - tilt * t * 2 };
       this.lightning.crawl(at, 0.18, colour, CUT.arcSeconds, 1, k * 0.02);
     }
-    if (enemyId !== undefined && hitLook.machineFlash > 0) view.flash(enemyId, hitLook.machineFlash * more, SLASH_FLASH_SECONDS);
-    if (more > 1) view.domes.show(x, y, 0.35 * more, colour, 0.2, 1.2);
+    if (enemyId !== undefined && hitLook.machineFlash > 0) view.flash(enemyId, hitLook.machineFlash, SLASH_FLASH_SECONDS);
   }
 
   /**

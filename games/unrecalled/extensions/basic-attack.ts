@@ -18,7 +18,7 @@ export { inArc, SWING_SIGNALS, type Swing } from './combo-blows';
  * - `aim`: each press of attack turns U-7 at once to the nearest machine in sight within `range` and a cone `cone`
  *   degrees wide ahead of it (the way the player steers, or else the way it faces), or with none there, the nearest
  *   within `range` any way round it, walking into the hit's `reach` of it first if it's further.
- * - `combo`: the chain of hits each press plays the next of, starting with this punch (`combo.ts`); with none, every
+ * - `combo`: the hits each press plays the next of, starting with this punch (`combo.ts`); with none, every
  *   press punches.
  */
 export interface BasicAttackSettings extends SwingSettings {
@@ -67,12 +67,6 @@ export function swingReady(state: GameState): boolean {
 
 /** The swing U-7 is in the middle of, if any. */
 export const swingUnderWay = (state: GameState): Swing | null => basicAttackOf(state).swing;
-
-/** Whether U-7 is lunging now, carried through machines, from the end of the lunge's wind-up until it stops. */
-export function lunging(state: GameState): boolean {
-  const swing = swingUnderWay(state);
-  return swing !== null && swing.hit.lunge !== undefined && swing.struck && !swing.done;
-}
 
 /** The settings of the hit the next press plays: the punch, or the combo's next. */
 function nextHitSettings(state: GameState, settings: BasicAttackSettings): { kind: HitKind; hit: HitSettings } {
@@ -147,8 +141,8 @@ export function press(state: GameState, at: Enemy | null, events: SimEvent[]): v
 }
 
 /**
- * Each step, before U-7 walks: the swing under way, if any, its blows striking as their times come and the swing
- * ending `rooted` after the last; and the combo kept going while U-7 attacks. What U-7 does about walking this step.
+ * Each step, before U-7 walks: the swing under way, if any, its blow striking as its wind-up ends and the swing
+ * ending `rooted` after it; and the combo kept going while U-7 attacks. What U-7 does about walking this step.
  */
 export function updateBasicAttack(state: GameState, dt: number, events: SimEvent[]): SwingFooting {
   const attack = basicAttackOf(state);
@@ -163,10 +157,10 @@ export function updateBasicAttack(state: GameState, dt: number, events: SimEvent
   const swing = attack.swing;
   if (swing) {
     const before = swing.seconds;
-    strikeDue(state, swing, dt, events);
+    strikeDue(state, swing, events);
     swing.seconds += dt;
     plantWeight(state, swing, before);
-    if (swing.done && swing.seconds >= swingEnd(swing.hit)) attack.swing = null;
+    if (swing.struck && swing.seconds >= swingEnd(swing.hit)) attack.swing = null;
   }
   const attacking = attack.swing !== null || waiting || closingIn || (free && hero.targetId !== null);
   updateCombo(state, settings?.combo, attack.swing !== null, attacking, events);
@@ -174,7 +168,7 @@ export function updateBasicAttack(state: GameState, dt: number, events: SimEvent
   return closingIn ? 'closeIn' : 'free';
 }
 
-/** Starts a swing of the next hit at `target`, or the air ahead with none: its wind-up, then its blows. */
+/** Starts a swing of the next hit at `target`, or the air ahead with none: its wind-up, then its blow. */
 function startSwing(state: GameState, settings: BasicAttackSettings, target: Enemy | null, events: SimEvent[]): void {
   const { hero } = state;
   const ahead = aheadOf(state);
@@ -188,9 +182,9 @@ function startSwing(state: GameState, settings: BasicAttackSettings, target: Ene
   const { kind, hit } = nextHitSettings(state, settings);
   const attack = basicAttackOf(state);
   attack.swing = newSwing(kind, hit, hero.facingX, hero.facingY);
-  // Never again before this swing's last blow has struck, however short the time between swings is set.
+  // Never again before this swing's blow has struck, however short the time between swings is set.
   attack.readyAt = state.time + Math.max(hit.swingSeconds, swingEnd(hit));
-  comboSwung(state, settings.combo, hit, events);
+  comboSwung(state, hit, events);
   events.push({
     type: 'Signal', name: SWING_SIGNALS.swung, x: hero.x, y: hero.y, actorId: hero.id, seconds: hit.windUp, kind,
     ...(target ? { enemyId: target.id } : {}),

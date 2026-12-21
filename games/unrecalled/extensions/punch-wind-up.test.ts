@@ -78,7 +78,7 @@ describe('the fist a blow winds up', () => {
   });
 
   it('winds up no fist for the blade\'s hits', () => {
-    for (const kind of ['slashA', 'sweepB', 'slamC', 'flurry', 'lunge']) {
+    for (const kind of ['slashA', 'sweepB', 'slamC']) {
       const windUp = new PunchWindUp(HERO);
       windUp.react([swungAs(kind)]);
       expect([kind, windUp.windingUp, windUp.fist]).toEqual([kind, false, null]);

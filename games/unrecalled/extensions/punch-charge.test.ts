@@ -141,7 +141,7 @@ describe('the fists that charge', () => {
   });
 
   it('charges no fist for a blade\'s hit: no crackle, no bolt and no fizzle', () => {
-    for (const kind of ['slashA', 'sweepB', 'slamC', 'flurry', 'lunge']) {
+    for (const kind of ['slashA', 'sweepB', 'slamC']) {
       const { charge, drawn } = charging();
       charge.react([{ ...swung, kind }], FIST);
       for (let f = 1; f <= 12; f++) charge.crackle(1 / 60, f / 12, FIST, ELBOW);

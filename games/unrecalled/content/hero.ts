@@ -36,9 +36,9 @@ export const EMP_SLOT = 0;
  *   every `swingSeconds` while it's held, each winding up its fist, then hitting every machine in a wide arc ahead
  *   with a knock. A press walks U-7 up close to the machine it aims at first.
  *   U-7 stands only for the swing, then walks freely.
- * - `combo` (`extensions/combo.ts`): the basic attack is the first hit of a chain on the same button, each press the
+ * - `combo` (`extensions/combo.ts`): the basic attack is the first hit of a combo on the same button, each press the
  *   next hit: a right hook, then the plasma blade's swings, then a finisher. Every hit's numbers are as the punch's,
- *   with `radius` for the slam, `hitTimes` for the flurry's blows after its first, and `lunge` for the lunge.
+ *   with `radius` for the slam.
  * - `dash` (`extensions/dash.ts`): always at hand; it cancels a swing.
  */
 export const U7_FIGHTING = {
@@ -47,7 +47,7 @@ export const U7_FIGHTING = {
     power: 1.2, knockback: 0, charge: 2.5, stepIn: 0.04, recoil: 0.025,
   } satisfies BasicAttackSettings,
   combo: {
-    chain: 'full', resetAfter: 0.8, tempo: 1, bladeReach: 0.75, finisherPower: 1,
+    resetAfter: 0.8, tempo: 1, bladeReach: 0.75, finisherPower: 1,
     hits: {
       // A bit heavier than the punch, from the right.
       hook: {
@@ -68,18 +68,6 @@ export const U7_FIGHTING = {
       slamC: {
         blade: true, swingSeconds: 1.1, windUp: 0.55, rooted: 0.4, reach: 0.8, arc: 360, radius: 1.9,
         power: 3, knockback: 0.6, charge: 5, stepIn: 0.4, recoil: 0.05,
-      },
-      // Four blows along one long clip, at its swings (`HIT_CLIPS` in `art/combo-look.ts`), played at the pace its
-      // wind-up sets.
-      flurry: {
-        blade: true, swingSeconds: 1.6, windUp: 0.18, rooted: 0.3, reach: 0.8, arc: 180, hitTimes: [0.37, 0.76, 1.06],
-        power: 1.1, knockback: 0, charge: 2, stepIn: 0.1, recoil: 0,
-      },
-      // From up to 1.8 tiles off, a crouch, then 2 tiles forward through whatever is in the way.
-      lunge: {
-        blade: true, swingSeconds: 0.9, windUp: 0.3, rooted: 0.3, reach: 1.8, arc: 120,
-        lunge: { distance: 2, speed: 12, cutWithin: 0.35 },
-        power: 2.2, knockback: 0.3, charge: 4, stepIn: 0, recoil: 0,
       },
     },
   } satisfies ComboSettings as ComboSettings,

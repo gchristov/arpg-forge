@@ -1,6 +1,6 @@
 import { inGroup, tunable, type Tunable, type TuningAction } from '../../../engine/ui/tuning-panel';
 import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-attack';
-import { CHAINS, type ChainName, type ComboSettings, type HitKind } from '../extensions/combo';
+import type { ComboSettings, HitKind } from '../extensions/combo';
 import type { DashSettings } from '../extensions/dash';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
@@ -14,7 +14,7 @@ import type { GameState } from '../rules/state';
  * (`charge`), from the next swing. Under Impact, how hard a blow lands: its look (`impact`), from the small EMP's dome
  * to the machine's flash, from the next swing, and in its rules U-7's step into the blow and recoil, and
  * the machine's knock-back. Under Combo, the combo's tempo, blade reach, finisher power and reset time, and under Combo
- * hits each hit's wind-up, reach and damage, the slam's radius and the lunge's distance, from the next swing.
+ * hits each hit's wind-up, reach and damage and the slam's radius, from the next swing.
  */
 export function feelTunables(state: GameState, impact: PunchImpactLook, charge: PunchChargeLook): Tunable[] {
   const { hero, rules } = state;
@@ -86,12 +86,12 @@ export function feelTunables(state: GameState, impact: PunchImpactLook, charge: 
 
 /** What the combo's hits are called on the panel. */
 const HIT_NAMES: Record<Exclude<HitKind, 'punch'>, string> = {
-  hook: 'hook', slashA: 'slash', sweepB: 'sweep', slamC: 'slam', flurry: 'flurry', lunge: 'lunge',
+  hook: 'hook', slashA: 'slash', sweepB: 'sweep', slamC: 'slam',
 };
 
 function comboTunables(combo: ComboSettings): Tunable[] {
   const hits = Object.keys(HIT_NAMES) as Array<keyof typeof HIT_NAMES>;
-  const { slamC, lunge } = combo.hits;
+  const { slamC } = combo.hits;
   return [
     ...inGroup('Combo', [
       tunable('combo tempo', combo, 'tempo', { min: 0.2, max: 4, step: 0.01 }),
@@ -106,23 +106,8 @@ function comboTunables(combo: ComboSettings): Tunable[] {
         tunable(`${HIT_NAMES[kind]} damage x`, combo.hits[kind], 'power', { min: 0.2, max: 8, step: 0.1 }),
       ]),
       ...(slamC.radius !== undefined ? [tunable('slam radius', slamC as { radius: number }, 'radius', { min: 0.3, max: 4, step: 0.05 })] : []),
-      ...(lunge.lunge ? [tunable('lunge distance', lunge.lunge, 'distance', { min: 0.5, max: 5, step: 0.1 })] : []),
     ]),
   ];
-}
-
-/** What each chain is called on its button. */
-const CHAIN_LABELS: Record<ChainName, string> = { full: 'Full', short: 'Short', quick: 'Quick', flurry: 'Flurry', lunge: 'Lunge' };
-
-/** A button per chain, choosing the chain the combo plays in its rules, pressed while it's the one played. */
-export function chainActions(state: GameState): TuningAction[] {
-  const combo = (state.rules.hero.melee.attack?.[BASIC_ATTACK] as BasicAttackSettings | undefined)?.combo;
-  if (!combo) return [];
-  return (Object.keys(CHAINS) as ChainName[]).map((chain) => ({
-    label: `Chain: ${CHAIN_LABELS[chain]}`,
-    run: () => (combo.chain = chain),
-    pressed: () => combo.chain === chain,
-  }));
 }
 
 export type FeelKnob = 'speed' | 'weight' | 'flash' | 'reach' | 'tempo' | 'bladeReach' | 'finisherPower' | 'resetTime';

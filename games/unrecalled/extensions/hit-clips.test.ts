@@ -4,7 +4,7 @@ import { U7_FIGHTING } from '../content/hero';
 import type { SimEvent } from '../rules/state';
 import { COMBO_SIGNALS, hitSettings, type HitKind } from './combo';
 import { newSwing, SWING_SIGNALS } from './combo-blows';
-import { clipSeconds, HitClips } from './hit-clips';
+import { HitClips } from './hit-clips';
 
 const HERO = 1;
 const swung = (kind: HitKind, seconds: number): SimEvent => ({
@@ -34,14 +34,6 @@ describe('the combo\'s clips', () => {
       expect(clip).toBe(HIT_CLIPS[kind].clip);
       expect(seconds! * HIT_CLIPS[kind].impact, kind).toBeCloseTo(hit.windUp, 9);
     }
-  });
-
-  it('play the flurry\'s clip at a pace that lands each of its blows within two frames of the rules\'', () => {
-    const hit = hitOf('flurry');
-    const seconds = clipSeconds(HIT_CLIPS.flurry.impact, hit.windUp, hit.swingSeconds);
-    const rules = [hit.windUp, ...hit.hitTimes!.map((t) => hit.windUp + t)];
-    const offs = HIT_CLIPS.flurry.blows!.map((share, k) => Math.abs(share * seconds - rules[k]!));
-    expect(Math.max(...offs)).toBeLessThan(2 / 60);
   });
 
   it('play the rest of the clip over what is left of the swing, once however many machines it lands on', () => {

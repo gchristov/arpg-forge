@@ -7,11 +7,8 @@ const HERO_WEIGHT = 0.4;
 const bodies: Actor[] = [];
 const weights: number[] = [];
 
-/**
- * Pushes overlapping bodies apart, each by its weight's share of the overlap; while `heroPassesEnemies`, the hero and
- * enemies pass through each other.
- */
-export function separateBodies(state: GameState, heroPassesEnemies = false): void {
+/** Pushes overlapping bodies apart, each by its weight's share of the overlap. */
+export function separateBodies(state: GameState): void {
   const ls = currentLevel(state);
   const { map } = ls.level;
   bodies.length = 0;
@@ -27,10 +24,8 @@ export function separateBodies(state: GameState, heroPassesEnemies = false): voi
     bodies.push(e);
     weights.push(1);
   }
-  const firstEnemy = 1 + ls.npcs.length;
   for (let a = 0; a < bodies.length; a++) {
     for (let b = a + 1; b < bodies.length; b++) {
-      if (heroPassesEnemies && a === 0 && b >= firstEnemy) continue;
       const A = bodies[a]!;
       const B = bodies[b]!;
       const dx = B.x - A.x;
