@@ -13,13 +13,18 @@ const ROWS = 4;
  * blade a long way between frames, and straight joins would show as corners.
  */
 const STEPS = 5;
-/** The most points along the ribbon. */
-const POINTS = (SAMPLES - 1) * STEPS + 1;
+/**
+ * The most points along the ribbon: its curve through every sample, and two unlit points at each break between
+ * sweeps, which join the sweeps either side with nothing drawn.
+ */
+const POINTS = (SAMPLES - 1) * STEPS + 1 + 2 * (SAMPLES - 1);
 
+/** A place of the blade kept for the ribbon, and whether a new sweep started there, joined to nothing before it. */
 interface Sample {
   inner: THREE.Vector3;
   outer: THREE.Vector3;
   age: number;
+  starts: boolean;
 }
 
 /**
@@ -31,9 +36,11 @@ interface Sample {
  */
 export class BladeTrail {
   private readonly samples: Sample[] = Array.from({ length: SAMPLES }, () => ({
-    inner: new THREE.Vector3(), outer: new THREE.Vector3(), age: Infinity,
+    inner: new THREE.Vector3(), outer: new THREE.Vector3(), age: Infinity, starts: false,
   }));
   private newest = -1;
+  /** Whether the next place left starts a new sweep. */
+  private breaking = true;
   /** Seconds since the newest sample's place in the ribbon was taken, however often it's been moved on since. */
   private sinceKept = Infinity;
   /** The least time between two kept samples. */
@@ -79,7 +86,7 @@ export class BladeTrail {
    * last was kept, in place of the newest.
    */
   leave(inner: ArmPoint, outer: ArmPoint): void {
-    if (this.newest < 0 || this.sinceKept >= this.apart) {
+    if (this.newest < 0 || this.breaking || this.sinceKept >= this.apart) {
       this.newest = (this.newest + 1) % SAMPLES;
       this.sinceKept = 0;
     }
@@ -87,6 +94,13 @@ export class BladeTrail {
     sample.inner.set(inner.x, inner.h, inner.y);
     sample.outer.set(outer.x, outer.h, outer.y);
     sample.age = 0;
+    sample.starts = this.breaking;
+    this.breaking = false;
+  }
+
+  /** Starts a new sweep with the next place left, joined to nothing before it, while the last one fades. */
+  break(): void {
+    this.breaking = true;
   }
 
   /** Ages the ribbon by a frame and draws it in `colour` at `brightness`, brightest at the blade's tip. */
@@ -99,25 +113,13 @@ export class BladeTrail {
       live.push(sample);
     }
     let drawn = 0;
-    for (let i = 0; i < live.length; i++) {
-      const steps = i === live.length - 1 ? 1 : STEPS;
-      const p0 = live[Math.max(i - 1, 0)]!;
-      const p1 = live[i]!;
-      const p2 = live[Math.min(i + 1, live.length - 1)]!;
-      const p3 = live[Math.min(i + 2, live.length - 1)]!;
-      for (let step = 0; step < steps; step++) {
-        const t = step / STEPS;
-        curve(this.inner, p0.inner, p1.inner, p2.inner, p3.inner, t);
-        curve(this.outer, p0.outer, p1.outer, p2.outer, p3.outer, t);
-        const age = p1.age + (p2.age - p1.age) * t;
-        const fade = Math.max(0, 1 - age / this.seconds);
-        const shade = this.colour.set(colour).multiplyScalar(brightness * fade * fade);
-        for (let row = 0; row < ROWS; row++) {
-          this.at.lerpVectors(this.inner, this.outer, row / (ROWS - 1));
-          this.write(drawn * ROWS + row, this.at, shade, this.shares[row]!);
-        }
-        drawn += 1;
-      }
+    let first = 0;
+    // Newest first, so each sweep runs back to the sample it started at.
+    for (let last = 0; last < live.length; last++) {
+      if (!live[last]!.starts && last < live.length - 1) continue;
+      if (drawn > 0) drawn = this.writeBreak(drawn, live[first]!);
+      drawn = this.writeSweep(drawn, first, last, colour, brightness);
+      first = last + 1;
     }
     for (const sample of this.samples) sample.age += frameSeconds;
     this.sinceKept += frameSeconds;
@@ -132,7 +134,55 @@ export class BladeTrail {
   hide(): void {
     for (const sample of this.samples) sample.age = Infinity;
     this.sinceKept = Infinity;
+    this.breaking = true;
     this.mesh.visible = false;
+  }
+
+  /** Writes one sweep, the live samples `first` to `last`, from point `drawn` on; the point after it. */
+  private writeSweep(drawn: number, first: number, last: number, colour: number, brightness: number): number {
+    const live = this.live;
+    for (let i = first; i <= last; i++) {
+      const steps = i === last ? 1 : STEPS;
+      const p0 = live[Math.max(i - 1, first)]!;
+      const p1 = live[i]!;
+      const p2 = live[Math.min(i + 1, last)]!;
+      const p3 = live[Math.min(i + 2, last)]!;
+      for (let step = 0; step < steps; step++) {
+        const t = step / STEPS;
+        curve(this.inner, p0.inner, p1.inner, p2.inner, p3.inner, t);
+        curve(this.outer, p0.outer, p1.outer, p2.outer, p3.outer, t);
+        const age = p1.age + (p2.age - p1.age) * t;
+        const fade = Math.max(0, 1 - age / this.seconds);
+        const shade = this.colour.set(colour).multiplyScalar(brightness * fade * fade);
+        this.writePoint(drawn, shade);
+        drawn += 1;
+      }
+    }
+    return drawn;
+  }
+
+  /**
+   * Two unlit points from point `drawn` on, where the sweep before ends and where `next` starts, so the strip joins
+   * them with nothing drawn: additive light from an unlit edge adds nothing. The point after them.
+   */
+  private writeBreak(drawn: number, next: Sample): number {
+    const unlit = this.colour.setRGB(0, 0, 0);
+    const end = (drawn - 1) * ROWS * 3;
+    this.inner.fromArray(this.positions, end);
+    this.outer.fromArray(this.positions, end + (ROWS - 1) * 3);
+    this.writePoint(drawn, unlit);
+    this.inner.copy(next.inner);
+    this.outer.copy(next.outer);
+    this.writePoint(drawn + 1, unlit);
+    return drawn + 2;
+  }
+
+  /** Writes point `point` of the ribbon, across it from `inner` to `outer`, in `shade` falling away inwards. */
+  private writePoint(point: number, shade: THREE.Color): void {
+    for (let row = 0; row < ROWS; row++) {
+      this.at.lerpVectors(this.inner, this.outer, row / (ROWS - 1));
+      this.write(point * ROWS + row, this.at, shade, this.shares[row]!);
+    }
   }
 
   private write(vertex: number, at: THREE.Vector3, shade: THREE.Color, share: number): void {

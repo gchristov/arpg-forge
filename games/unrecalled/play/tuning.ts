@@ -13,7 +13,7 @@ import type { GameState } from '../rules/state';
  * speed is its own, set from its rules as it starts. Under Charge, how the fist glows and crackles as it winds up
  * (`charge`), from the next swing. Under Impact, how hard a blow lands: its look (`impact`), from the small EMP's dome
  * to the machine's flash, from the next swing, and in its rules U-7's step into the blow and recoil, and
- * the machine's knock-back. Under Combo, the combo's tempo, blade reach, finisher power and reset time, and under Combo
+ * the machine's knock-back. Under Combo, the combo's time scale (higher is slower), blade reach, finisher power and reset time, and under Combo
  * hits each hit's wind-up, reach and damage and the slam's radius, from the next swing.
  */
 export function feelTunables(state: GameState, impact: PunchImpactLook, charge: PunchChargeLook): Tunable[] {
@@ -94,7 +94,7 @@ function comboTunables(combo: ComboSettings): Tunable[] {
   const { slamC } = combo.hits;
   return [
     ...inGroup('Combo', [
-      tunable('combo tempo', combo, 'tempo', { min: 0.2, max: 4, step: 0.01 }),
+      tunable('combo time ×', combo, 'timeScale', { min: 0.2, max: 4, step: 0.01 }),
       tunable('blade reach', combo, 'bladeReach', { min: 0.1, max: 3, step: 0.01 }),
       tunable('finisher power', combo, 'finisherPower', { min: 0.2, max: 4, step: 0.01 }),
       tunable('reset time', combo, 'resetAfter', { min: 0.1, max: 3, step: 0.05 }),
@@ -131,7 +131,7 @@ export const FEEL_KNOBS: Record<FeelKnob, { label: string; settings: readonly st
     ],
   },
   reach: { label: 'Reach', settings: ['reach', 'aim range'] },
-  tempo: { label: 'Tempo', settings: ['combo tempo'], shortens: true, group: 'Combo' },
+  tempo: { label: 'Tempo', settings: ['combo time ×'], shortens: true, group: 'Combo' },
   bladeReach: { label: 'Blade reach', settings: ['blade reach'], group: 'Combo' },
   finisherPower: { label: 'Finisher power', settings: ['finisher power'], group: 'Combo' },
   resetTime: { label: 'Reset time', settings: ['reset time'], group: 'Combo' },

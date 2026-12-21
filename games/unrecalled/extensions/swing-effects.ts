@@ -154,11 +154,9 @@ export class SwingEffects {
 
   react(events: SimEvent[]): void {
     const { state, renderer } = this.game;
-    this.clips.react(events, swingUnderWay(state));
-    // The fist charging, before this frame's swing might start another.
-    const winding = this.windUp.fist;
-    const found = winding !== null && renderer.actorBone(String(state.hero.id), winding.hand, this.fist);
-    this.charge.react(events, found ? this.fist : null);
+    this.clips.react(events);
+    const hero = String(state.hero.id);
+    this.charge.react(events, (fist) => (renderer.actorBone(hero, fist.hand, this.fist) ? this.fist : null));
     this.windUp.react(events);
     for (const impact of this.impacts) impact.react(events, currentLevel(state).enemies);
   }
@@ -166,8 +164,7 @@ export class SwingEffects {
   draw(frameSeconds: number): void {
     const { state, renderer } = this.game;
     const { hero } = state;
-    const swing = swingUnderWay(state);
-    this.clips.advance(frameSeconds, !hero.moving && swing === null);
+    this.clips.advance(frameSeconds, hero, swingUnderWay(state) !== null);
     this.drawWindUp(frameSeconds);
     this.drawDomeLight(frameSeconds);
     if (hero.move?.name === DASH_MOVE) {

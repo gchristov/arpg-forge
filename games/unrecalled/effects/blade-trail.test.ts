@@ -38,6 +38,33 @@ describe('BladeTrail', () => {
     for (let point = 0; point < count; point++) expect(Math.hypot(tip(point).x, tip(point).y)).toBeCloseTo(1, 1);
   });
 
+  it('draws no ribbon between two sweeps 0.07 s apart, each still drawn while it fades', () => {
+    const { trail, mesh } = trailIn();
+    const sweep = (fromX: number) => {
+      for (const angle of [0, Math.PI / 4, Math.PI / 2]) {
+        trail.leave({ x: fromX, y: 0, h: 1 }, { x: fromX + Math.cos(angle), y: Math.sin(angle), h: 1 });
+        trail.update(0.01, 0xffffff, 1);
+      }
+    };
+    sweep(0);
+    trail.update(0.07, 0xffffff, 1);
+    trail.break();
+    sweep(5);
+    const { geometry } = mesh();
+    const positions = geometry.attributes.position!.array as Float32Array;
+    const colours = geometry.attributes.color!.array as Float32Array;
+    const count = geometry.drawRange.count / ((4 - 1) * 6) + 1;
+    const tipX = (point: number) => positions[(point * 4 + 3) * 3]!;
+    const lit = (point: number) => colours.slice(point * 4 * 3, (point + 1) * 4 * 3).some((c) => c > 0);
+    const near = (x: number) => Array.from({ length: count }, (_, point) => point).filter((point) => lit(point) && Math.abs(tipX(point) - x) < 1.5);
+    expect(near(5.5).length).toBeGreaterThan(1);
+    expect(near(0.5).length).toBeGreaterThan(1);
+    for (let point = 0; point < count - 1; point++) {
+      // A strip between two points far apart could only join the sweeps; it's unlit at both ends.
+      if (Math.abs(tipX(point + 1) - tipX(point)) > 2) expect([lit(point), lit(point + 1)]).toEqual([false, false]);
+    }
+  });
+
   it('reaches back over its whole fade at any frame rate, even 240 a second', () => {
     const seconds = 0.15;
     const frame = 1 / 240;

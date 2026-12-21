@@ -58,12 +58,12 @@ export interface HitSettings extends SwingSettings {
  * The combo on the one attack button (`COMBO_HITS`), each press the next hit of it, its punch the basic attack's own
  * settings and every other hit's in `hits`. With no attack for `resetAfter` seconds after a swing ends, the combo
  * starts again from its first hit and the blade folds away; it does so too once its finisher is over. For tuning:
- * every hit's times are `tempo` times their own, blade hits reach `bladeReach` times as far, and the finisher deals
+ * every hit's times are `timeScale` times their own (higher is slower), blade hits reach `bladeReach` times as far, and the finisher deals
  * `finisherPower` times its damage.
  */
 export interface ComboSettings {
   resetAfter: number;
-  tempo: number;
+  timeScale: number;
   bladeReach: number;
   finisherPower: number;
   hits: Record<Exclude<HitKind, 'punch'>, HitSettings>;
@@ -80,7 +80,8 @@ export const newCombo = (): Combo => ({ step: 0, attackedAt: 0, bladeOut: false 
 
 /**
  * The signals sent as the blade snaps out and folds away, at U-7 with its id (`actorId`), and as `slamC` comes down,
- * at the point it lands with the way it went (`dirX`, `dirY`), whether or not it hits a machine.
+ * at the point it lands with the way it went (`dirX`, `dirY`) and the finisher's power (`scale`), whether or not it
+ * hits a machine.
  */
 export const COMBO_SIGNALS = { bladeOut: 'bladeOut', bladeIn: 'bladeIn', slammed: 'slammed' } as const;
 
@@ -100,38 +101,45 @@ export function nextHit(state: GameState, settings: ComboSettings | undefined): 
 const usedUp = (combo: Combo): boolean => combo.step >= COMBO_HITS.length;
 
 /**
- * A hit's settings for its next swing: the punch's own (`punch`) or the combo's, its times by the combo's tempo, a
+ * A hit's settings for its next swing: the punch's own (`punch`) or the combo's, its times by the combo's time scale, a
  * blade hit's reach by its blade reach, and the finisher's power by its finisher power. A fresh copy each swing, so
  * tuning a setting takes effect from the next one.
  */
 export function hitSettings(punch: SwingSettings, settings: ComboSettings | undefined, kind: HitKind): HitSettings {
   const own: HitSettings = kind === 'punch' || !settings ? punch : settings.hits[kind];
   if (!settings) return { ...own };
-  const { tempo } = settings;
-  const finisher = kind === COMBO_HITS[COMBO_HITS.length - 1];
+  const { timeScale } = settings;
   return {
     ...own,
-    swingSeconds: own.swingSeconds * tempo,
-    windUp: own.windUp * tempo,
-    rooted: own.rooted * tempo,
+    swingSeconds: own.swingSeconds * timeScale,
+    windUp: own.windUp * timeScale,
+    rooted: own.rooted * timeScale,
     reach: own.blade ? own.reach * settings.bladeReach : own.reach,
-    power: finisher ? own.power * settings.finisherPower : own.power,
+    power: own.power * hitScale(settings, kind),
   };
+}
+
+/** How much harder a hit lands than its own settings say, and how much bigger it looks: the finisher by its power. */
+export function hitScale(settings: ComboSettings | undefined, kind: HitKind): number {
+  return settings && kind === COMBO_HITS[COMBO_HITS.length - 1] ? settings.finisherPower : 1;
 }
 
 /**
  * As a swing starts: the combo starts again if it's used up, folding the blade away; and the blade comes out for a
  * blade hit, if it isn't out already, over its wind-up, whose length the signal carries (`seconds`) so the look has it
- * fully out by the blow.
+ * fully out by the blow, with the blade's reach (`scale`) so the look keeps its length until it's folded away.
  */
-export function comboSwung(state: GameState, hit: HitSettings, events: SimEvent[]): void {
+export function comboSwung(state: GameState, settings: ComboSettings | undefined, hit: HitSettings, events: SimEvent[]): void {
   const combo = comboOf(state);
   if (usedUp(combo)) startAgain(state, events);
   combo.attackedAt = state.time;
   if (hit.blade && !combo.bladeOut) {
     combo.bladeOut = true;
     const { hero } = state;
-    events.push({ type: 'Signal', name: COMBO_SIGNALS.bladeOut, x: hero.x, y: hero.y, actorId: hero.id, seconds: hit.windUp });
+    events.push({
+      type: 'Signal', name: COMBO_SIGNALS.bladeOut, x: hero.x, y: hero.y, actorId: hero.id, seconds: hit.windUp,
+      scale: settings?.bladeReach ?? 1,
+    });
   }
 }
 

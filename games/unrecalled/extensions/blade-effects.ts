@@ -8,7 +8,7 @@ import { softGlow } from '../effects/soft-glow';
 import { Sparks } from '../effects/sparks';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
 import type { SimEvent } from '../rules/state';
-import { basicAttackSettings, swingUnderWay } from './basic-attack';
+import { swingUnderWay, type Swing } from './basic-attack';
 import { BladeSnap } from './blade-snap';
 import { COMBO_SIGNALS, isCut } from './combo';
 import { SWING_SIGNALS } from './combo-blows';
@@ -104,6 +104,8 @@ export class BladeEffects {
   private readonly tip: ArmPoint = { x: 0, y: 0, h: 0 };
   private readonly inner: ArmPoint = { x: 0, y: 0, h: 0 };
   private readonly slamLight = { x: 0, y: 0, reach: 0, intensity: 0, left: 0, seconds: 1 };
+  /** The blade swing the trail was last left by, so each swing's sweep starts a ribbon of its own. */
+  private swept: Swing | null = null;
 
   constructor(
     private readonly game: Game<UnrecalledPlay>,
@@ -144,7 +146,7 @@ export class BladeEffects {
     for (const e of events) {
       if (e.type !== 'Signal') continue;
       if (e.name === SWING_SIGNALS.landed && isCut(e.kind)) this.cut(e.x, e.y, e.dirX ?? 0, e.dirY ?? 0, e.enemyId);
-      else if (e.name === COMBO_SIGNALS.slammed) this.slam(e.x, e.y, e.radius ?? 0, e.dirX ?? 0, e.dirY ?? 0);
+      else if (e.name === COMBO_SIGNALS.slammed) this.slam(e.x, e.y, e.radius ?? 0, e.dirX ?? 0, e.dirY ?? 0, e.scale ?? 1);
     }
   }
 
@@ -162,8 +164,7 @@ export class BladeEffects {
       this.trail.update(frameSeconds, this.colour, look.trail.brightness);
       return;
     }
-    const reach = basicAttackSettings(state)?.combo?.bladeReach ?? 1;
-    this.placeBlade(look.length * reach * out);
+    this.placeBlade(look.length * snap.reach * out);
     const flash = snap.flash;
     this.blade.show(
       this.base, this.tip, look.core * (1 + flash), look.glow * (1 + flash), this.colour, Math.min(1, look.white + flash),
@@ -171,7 +172,10 @@ export class BladeEffects {
     );
     renderer.glow((this.base.x + this.tip.x) / 2, (this.base.y + this.tip.y) / 2, look.light.reach, this.chargeColour, look.light.intensity * out * (1 + flash));
     this.showFlash(flash);
-    if (this.sweeping()) {
+    const sweep = this.sweeping();
+    if (sweep !== this.swept) this.trail.break();
+    this.swept = sweep;
+    if (sweep) {
       const along = look.trail.from;
       this.inner.x = this.base.x + (this.tip.x - this.base.x) * along;
       this.inner.y = this.base.y + (this.tip.y - this.base.y) * along;
@@ -198,11 +202,12 @@ export class BladeEffects {
     tip.h = base.h + (dh / arm) * reach;
   }
 
-  /** Whether a blade swing is sweeping through its blow now. */
-  private sweeping(): boolean {
+  /** The blade swing sweeping through its blow now, if any. */
+  private sweeping(): Swing | null {
     const swing = swingUnderWay(this.game.state);
-    if (!swing || !swing.hit.blade) return false;
-    return swing.seconds >= swing.hit.windUp * TRAIL_WINDOW.from && swing.seconds <= swing.hit.windUp + TRAIL_WINDOW.after;
+    if (!swing || !swing.hit.blade) return null;
+    const { seconds, hit } = swing;
+    return seconds >= hit.windUp * TRAIL_WINDOW.from && seconds <= hit.windUp + TRAIL_WINDOW.after ? swing : null;
   }
 
   private showFlash(flash: number): void {
@@ -246,12 +251,11 @@ export class BladeEffects {
   }
 
   /**
-   * The slam coming down at (x, y), reaching `radius` round it, along (dirX, dirY): its dome over all it hits and its
-   * light, forked bolts, dust, and the view kicked and shaken.
+   * The slam coming down at (x, y), reaching `radius` round it, along (dirX, dirY), with the finisher's `power`: its
+   * dome over all it hits and its light, forked bolts, dust, and the view kicked and shaken.
    */
-  private slam(x: number, y: number, radius: number, dirX: number, dirY: number): void {
+  private slam(x: number, y: number, radius: number, dirX: number, dirY: number, power: number): void {
     const look = this.slamLook;
-    const power = basicAttackSettings(this.game.state)?.combo?.finisherPower ?? 1;
     const { view } = this.game.play;
     const { renderer } = this.game;
     view.domes.show(x, y, radius, this.colour, look.seconds, look.domeBrightness * power);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Vec2 } from '../../../engine/core/math';
+import { isSolidAt } from '../../../engine/world/tile-map';
 import { hurtHero } from '../rules/combat';
 import { makeEnemy } from '../rules/spawning';
 import { currentLevel, type Command, type Enemy, type GameState, type SimEvent } from '../rules/state';
@@ -17,7 +18,7 @@ const FIST: HitSettings = {
 const BLADE: HitSettings = { ...FIST, blade: true, reach: 0.8, arc: 160 };
 const PUNCH: BasicAttackSettings = { ...FIST, aim: { cone: 120, range: 2.5 } };
 const combo = (): ComboSettings => ({
-  resetAfter: 0.8, tempo: 1, bladeReach: 1, finisherPower: 1,
+  resetAfter: 0.8, timeScale: 1, bladeReach: 1, finisherPower: 1,
   hits: {
     hook: { ...FIST, power: 2 },
     slashA: { ...BLADE },
@@ -35,11 +36,11 @@ const apart = (gap: number) => gap + TEST_HERO.radius + 0.3;
 
 /**
  * U-7 bare-handed, facing east, with the combo (`settings`), its damage always 10 and never critical, and dummies
- * (which never fight back) at these offsets.
+ * (which never fight back) at these offsets, in an open room or one laid out by `rows`.
  */
-function ring(offsets: Vec2[], settings = combo()) {
+function ring(offsets: Vec2[], settings = combo(), rows = Array.from({ length: 20 }, () => '.'.repeat(20))) {
   const state = withBehaviours(
-    arena(Array.from({ length: 20 }, () => '.'.repeat(20)), { x: HERO_X, y: HERO_Y }, [], 1, {
+    arena(rows, { x: HERO_X, y: HERO_Y }, [], 1, {
       ...TEST_HERO,
       damage: [10, 10],
       melee: { ...TEST_HERO.melee, critChance: 0, attack: { [BASIC_ATTACK]: { ...PUNCH, aim: { ...PUNCH.aim }, combo: settings } } },
@@ -232,6 +233,36 @@ describe('the combo', () => {
     }
   });
 
+  it('slams down short of a wall in its way, on open floor, and not on a machine behind the wall', () => {
+    const walled = Array.from({ length: 20 }, () => `${'.'.repeat(9)}#${'.'.repeat(10)}`);
+    const { state, dummies: [behind] } = ring([{ x: 2, y: 0 }], combo(), walled);
+    play(state, DT);
+    unrecalled(state).combo.step = stepOf('slamC');
+    const { x } = state.hero;
+    const events = play(state, 0.35, [PRESS]);
+    const [slammed] = signals(events, COMBO_SIGNALS.slammed);
+    expect(hits(events)).toEqual(['slamC']);
+    expect(Math.hypot(behind!.x - slammed!.x, behind!.y - slammed!.y)).toBeLessThan(slammed!.radius!);
+    expect(slammed!.x).toBeGreaterThan(x);
+    expect(slammed!.x).toBeLessThan(9);
+    expect(isSolidAt(currentLevel(state).level.map, slammed!.x, slammed!.y)).toBe(false);
+    expect(damage(events, behind!)).toEqual([]);
+  });
+
+  it('tells the look how long each swing has after its blow until the next, the blade\'s reach and the finisher\'s power', () => {
+    const settings = { ...combo(), bladeReach: 1.5, finisherPower: 2 };
+    settings.hits.hook.swingSeconds = 0.4;
+    const { state } = ring([{ x: apart(0.2), y: 0 }], settings);
+    const events = play(state, 1.45, [PRESS], true);
+    const swings = signals(events, SWING_SIGNALS.swung);
+    expect(swings.map((s) => s.kind)).toEqual(['punch', 'hook', 'slashA', 'sweepB', 'slamC']);
+    const [punch, hook] = swings;
+    expect(punch!.rest).toBeCloseTo(FIST.swingSeconds - FIST.windUp, 9);
+    expect(hook!.rest).toBeCloseTo(0.4 - FIST.windUp, 9);
+    expect(signals(events, COMBO_SIGNALS.bladeOut)[0]!.scale).toBe(1.5);
+    expect(signals(events, COMBO_SIGNALS.slammed)[0]!.scale).toBe(2);
+  });
+
   it('lands an empty slam as a slam, never as a miss', () => {
     const { state } = ring([]);
     play(state, DT);
@@ -257,8 +288,8 @@ describe('the combo', () => {
     expect([ahead, behind, beside, far].map((d) => damage(events, d!))).toEqual([[30], [30], [30], []]);
   });
 
-  it('times every hit by its tempo, reaches further by its blade reach, and hits harder by its finisher power', () => {
-    const settings = { ...combo(), tempo: 2, bladeReach: 1.5, finisherPower: 2 };
+  it('times every hit by its time scale, reaches further by its blade reach, and hits harder by its finisher power', () => {
+    const settings = { ...combo(), timeScale: 2, bladeReach: 1.5, finisherPower: 2 };
     const { state, dummies: [machine] } = ring([{ x: apart(1.1), y: 0 }], settings);
     // Straight to the slash, 1.1 tiles off: out of the blade's own reach of 0.8, within 1.5 times it, so it slashes
     // where it stands.

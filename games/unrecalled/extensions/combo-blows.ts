@@ -1,5 +1,7 @@
 import { dist } from '../../../engine/core/math';
 import { chance, range } from '../../../engine/core/rng';
+import { hasLineOfSight } from '../../../engine/world/line-of-sight';
+import { isSolidAt, type TileMap } from '../../../engine/world/tile-map';
 import { damageEnemy } from '../rules/combat';
 import { currentLevel, type Enemy, type GameState, type Hero, type SimEvent } from '../rules/state';
 import { meleeOf } from '../rules/weapons';
@@ -9,19 +11,22 @@ const DEGREES = Math.PI / 180;
 
 /**
  * The signals sent as U-7 starts a swing, as its blow lands on each machine it hits, and as a blow hits nothing, for
- * the look and sound, each with the hit's `kind`. A swing's signal carries U-7's id (`actorId`) and how long its
- * wind-up lasts (`seconds`), until the blow. A landed blow's signal is at the point it struck, on the machine's edge
- * facing where the blow came from, with the way the blow went (`dirX`, `dirY`, a unit vector) and the machine's id.
+ * the look and sound, each with the hit's `kind`. A swing's signal carries U-7's id (`actorId`), how long its
+ * wind-up lasts (`seconds`), until the blow, and how long from the blow until U-7 can swing again (`rest`). A landed
+ * blow's signal is at the point it struck, on the machine's edge facing where the blow came from, with the way the
+ * blow went (`dirX`, `dirY`, a unit vector) and the machine's id.
  */
 export const SWING_SIGNALS = { swung: 'swung', landed: 'swingLanded', missed: 'swingMissed' } as const;
 
 /**
- * A swing under way: which hit it is and its settings, how long since the press, where it aims, whether its blow has
- * struck and how long after the press it did, and whether it landed.
+ * A swing under way: which hit it is and its settings, how much bigger its blow looks than its own (`scale`, such as
+ * the finisher's power), how long since the press, where it aims, whether its blow has struck and how long after the
+ * press it did, and whether it landed.
  */
 export interface Swing {
   kind: HitKind;
   hit: HitSettings;
+  scale: number;
   seconds: number;
   aimX: number;
   aimY: number;
@@ -30,9 +35,9 @@ export interface Swing {
   landed: boolean;
 }
 
-/** A swing of `kind` with `hit`'s settings, starting now, aimed along (`aimX`, `aimY`). */
-export const newSwing = (kind: HitKind, hit: HitSettings, aimX: number, aimY: number): Swing => ({
-  kind, hit, seconds: 0, aimX, aimY, struck: false, struckAt: 0, landed: false,
+/** A swing of `kind` with `hit`'s settings, starting now, aimed along (`aimX`, `aimY`), its blow looking `scale` times as big. */
+export const newSwing = (kind: HitKind, hit: HitSettings, aimX: number, aimY: number, scale = 1): Swing => ({
+  kind, hit, scale, seconds: 0, aimX, aimY, struck: false, struckAt: 0, landed: false,
 });
 
 /** Seconds from the start of a swing to its end, `rooted` after its blow. */
@@ -64,23 +69,40 @@ function sweep(state: GameState, swing: Swing, events: SimEvent[]): void {
 }
 
 /**
- * A blow coming down `reach` ahead of U-7's edge, hitting every machine whose middle is within `radius` of where it
- * lands, any way round, behind U-7 too when it reaches that far; so the dome the look draws there at that radius covers
- * each machine it hits. It always lands, as `slammed`, never as a miss, whether or not it hits a machine.
+ * A blow coming down `reach` ahead of U-7's edge, or short of a wall in the way, hitting every machine whose middle is
+ * within `radius` of where it lands and in sight of there, any way round, behind U-7 too when it reaches that far; so
+ * the dome the look draws there at that radius covers each machine it hits. It always lands, as `slammed`, never as a
+ * miss, whether or not it hits a machine.
  */
 function slam(state: GameState, swing: Swing, radius: number, events: SimEvent[]): void {
   const { hero } = state;
-  const ahead = hero.r + swing.hit.reach;
-  const x = hero.x + swing.aimX * ahead;
-  const y = hero.y + swing.aimY * ahead;
+  const { map } = currentLevel(state).level;
+  const { x, y } = furthestOpen(map, hero.x, hero.y, swing.aimX, swing.aimY, hero.r + swing.hit.reach);
   events.push({
     type: 'Signal', name: COMBO_SIGNALS.slammed, x, y, dirX: swing.aimX, dirY: swing.aimY, radius, kind: swing.kind,
+    scale: swing.scale,
   });
   for (const e of currentLevel(state).enemies) {
-    if (e.dead || dist(x, y, e.x, e.y) > radius) continue;
+    if (e.dead || dist(x, y, e.x, e.y) > radius || !hasLineOfSight(map, x, y, e.x, e.y)) continue;
     swing.landed = true;
     landOn(state, swing, e, x, y, events);
   }
+}
+
+/** Checked this often along the way to where a slam lands, in tiles, for a wall in the way. */
+const OPEN_STEP = 0.05;
+
+/** The furthest point along (`dirX`, `dirY`) from (`x`, `y`), up to `distance`, reached over open floor only. */
+export function furthestOpen(map: TileMap, x: number, y: number, dirX: number, dirY: number, distance: number): { x: number; y: number } {
+  const steps = Math.ceil(distance / OPEN_STEP);
+  let open = { x, y };
+  for (let k = 1; k <= steps; k++) {
+    const along = (distance * k) / steps;
+    const at = { x: x + dirX * along, y: y + dirY * along };
+    if (isSolidAt(map, at.x, at.y)) break;
+    open = at;
+  }
+  return open;
 }
 
 /** A blow from (`fromX`, `fromY`) landing on `e`: its damage, its knock-back away from there and the charge it earns. */

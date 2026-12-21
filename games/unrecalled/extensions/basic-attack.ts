@@ -5,7 +5,7 @@ import { commandReachesHero } from '../rules/hero-moves';
 import { currentLevel, type Command, type Enemy, type GameState, type Hero, type SimEvent } from '../rules/state';
 import { closeInOn, hasTarget, type WeaponAttack } from '../rules/weapon-attacks';
 import { meleeOf } from '../rules/weapons';
-import { comboSwung, hitSettings, nextHit, updateCombo, type ComboSettings, type HitKind, type HitSettings, type SwingSettings } from './combo';
+import { comboSwung, hitScale, hitSettings, nextHit, updateCombo, type ComboSettings, type HitKind, type HitSettings, type SwingSettings } from './combo';
 import { angleOff, edgeGap, newSwing, strikeDue, swingEnd, SWING_SIGNALS, type Swing } from './combo-blows';
 import { DASH_MOVE, dashReady } from './dash';
 import { steeredWay, unrecalled } from './unrecalled-state';
@@ -181,12 +181,14 @@ function startSwing(state: GameState, settings: BasicAttackSettings, target: Ene
   hero.moving = false;
   const { kind, hit } = nextHitSettings(state, settings);
   const attack = basicAttackOf(state);
-  attack.swing = newSwing(kind, hit, hero.facingX, hero.facingY);
+  attack.swing = newSwing(kind, hit, hero.facingX, hero.facingY, hitScale(settings.combo, kind));
   // Never again before this swing's blow has struck, however short the time between swings is set.
-  attack.readyAt = state.time + Math.max(hit.swingSeconds, swingEnd(hit));
-  comboSwung(state, hit, events);
+  const nextSwing = Math.max(hit.swingSeconds, swingEnd(hit));
+  attack.readyAt = state.time + nextSwing;
+  comboSwung(state, settings.combo, hit, events);
   events.push({
-    type: 'Signal', name: SWING_SIGNALS.swung, x: hero.x, y: hero.y, actorId: hero.id, seconds: hit.windUp, kind,
+    type: 'Signal', name: SWING_SIGNALS.swung, x: hero.x, y: hero.y, actorId: hero.id, seconds: hit.windUp,
+    rest: nextSwing - hit.windUp, kind,
     ...(target ? { enemyId: target.id } : {}),
   });
 }

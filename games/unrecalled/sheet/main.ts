@@ -3,15 +3,12 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { ModelLibrary } from '../../../engine/render/models';
 import heroUrl from '../art/models/hero.glb?url';
 import mannequinUrl from './models/mannequin.glb?url';
-import { carryClip, inPlace } from './carry-clip';
 
 /** The clips shown, by the name both U-7 and the pack give each. */
 const CLIPS: readonly string[] = [
   'Sword_Regular_A', 'Sword_Regular_A_Rec', 'Sword_Regular_B', 'Sword_Regular_B_Rec', 'Sword_Regular_C', 'Melee_Hook',
   'Melee_Hook_Rec',
 ];
-/** What `art/people/u7.mjs` lifts U-7 by, in metres, so a clip carried here stands as it will once built in. */
-const TOE_CLEARANCE = 0.02;
 const APART = 0.6;
 
 const query = new URLSearchParams(location.search);
@@ -54,10 +51,8 @@ function figure(name: string, clip: THREE.AnimationClip, x: number, scene: THREE
 
 function cell(name: string): Cell | undefined {
   const sourceClip = mannequin.animations.find((c) => c.name === name);
-  if (!sourceClip) return undefined;
-  // U-7's own clip once hero.glb is built with it; until then, carried over from the pack as the build will.
-  const own = hero.animations.find((c) => c.name === name);
-  const heroClip = own ?? carryClip(sourceClip, mannequin.scene, hero.scene, TOE_CLEARANCE);
+  const heroClip = hero.animations.find((c) => c.name === name);
+  if (!sourceClip || !heroClip) return undefined;
 
   const scene = new THREE.Scene();
   scene.environment = room;
@@ -78,10 +73,15 @@ function cell(name: string): Cell | undefined {
   element.innerHTML = `<div class="name"></div><div class="who"><span></span><span></span></div>`;
   element.querySelector('.name')!.textContent = `${name} (${sourceClip.duration.toFixed(2)} s)`;
   const [left, right] = element.querySelectorAll('.who span');
-  left!.textContent = own ? 'U-7, from hero.glb' : 'U-7, carried over here';
+  left!.textContent = 'U-7, from hero.glb';
   right!.textContent = `mannequin, ${name}`;
   document.querySelector('#cells')!.append(element);
   return { element, scene, camera, mixers };
+}
+
+/** The clip without the root's moves, so a figure plays it on the spot. */
+function inPlace(clip: THREE.AnimationClip): THREE.AnimationClip {
+  return new THREE.AnimationClip(clip.name, clip.duration, clip.tracks.filter((t) => t.name !== 'root.position'));
 }
 
 document.querySelector('#cells')!.classList.toggle('single', only !== null);

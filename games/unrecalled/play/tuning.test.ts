@@ -74,11 +74,11 @@ describe('the combo on the tuning panel', () => {
   const combo = (state: ReturnType<typeof createGameState>) =>
     (state.rules.hero.melee.attack![BASIC_ATTACK] as BasicAttackSettings).combo!;
 
-  it('lists the combo\'s tempo, blade reach, finisher power and reset time under Combo, changing its rules in place', () => {
+  it('lists the combo\'s time scale, blade reach, finisher power and reset time under Combo, changing its rules in place', () => {
     const state = createGameState(unrecalledContent(), 1, LAB);
     const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE });
     const group = groupRuns(tunables).find((run) => run.group === 'Combo')!;
-    expect(group.tunables.map((t) => t.label)).toEqual(['combo tempo', 'blade reach', 'finisher power', 'reset time']);
+    expect(group.tunables.map((t) => t.label)).toEqual(['combo time ×', 'blade reach', 'finisher power', 'reset time']);
     const settings = combo(state);
     const before = { ...settings };
     try {
@@ -86,6 +86,19 @@ describe('the combo on the tuning panel', () => {
       expect(settings.resetAfter).toBe(1.5);
     } finally {
       Object.assign(settings, before);
+    }
+  });
+
+  it('makes the combo quicker with the Tempo knob up, its time scale going down', () => {
+    const state = createGameState(unrecalledContent(), 1, LAB);
+    const knobs = new FeelKnobs(feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }));
+    const settings = combo(state);
+    const before = settings.timeScale;
+    try {
+      knobs.set('tempo', 2);
+      expect(settings.timeScale).toBeCloseTo(before / 2, 9);
+    } finally {
+      knobs.choose('Default');
     }
   });
 });

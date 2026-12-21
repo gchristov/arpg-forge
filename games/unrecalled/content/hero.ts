@@ -47,7 +47,7 @@ export const U7_FIGHTING = {
     power: 1.2, knockback: 0, charge: 2.5, stepIn: 0.04, recoil: 0.025,
   } satisfies BasicAttackSettings,
   combo: {
-    resetAfter: 0.8, tempo: 1, bladeReach: 0.75, finisherPower: 1,
+    resetAfter: 0.8, timeScale: 1, bladeReach: 0.75, finisherPower: 1,
     hits: {
       // A bit heavier than the punch, from the right.
       hook: {

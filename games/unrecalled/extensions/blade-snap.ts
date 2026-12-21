@@ -7,10 +7,12 @@ const OUT_BY = 0.85;
 /**
  * How far U-7's plasma blade is out, for the look only, from the rules' `bladeOut` and `bladeIn` signals: it comes out
  * over `outSeconds` with a flash, or sooner if the wind-up it comes out in (the signal's `seconds`) is too short to
- * have it out by the blow, and folds back in over `inSeconds`.
+ * have it out by the blow, and folds back in over `inSeconds`, keeping the reach it came out with (the signal's
+ * `scale`) as it folds.
  */
 export class BladeSnap {
   private target = 0;
+  private outReach = 1;
   private outFor = 0;
   private shown = 0;
   private flashLeft = 0;
@@ -32,6 +34,7 @@ export class BladeSnap {
         this.target = 1;
         this.outFor = e.seconds !== undefined ? Math.min(this.outSeconds, e.seconds * OUT_BY) : this.outSeconds;
         this.flashLeft = this.flashSeconds;
+        this.outReach = e.scale ?? 1;
         changed = 'out';
       } else if (e.name === COMBO_SIGNALS.bladeIn) {
         this.target = 0;
@@ -51,6 +54,11 @@ export class BladeSnap {
   /** How far out the blade is, from 0 (folded away) to 1, shooting out fast and slowing as it locks. */
   get extension(): number {
     return 1 - (1 - this.shown) ** 3;
+  }
+
+  /** How far the blade reaches against its usual length, as it last came out. */
+  get reach(): number {
+    return this.outReach;
   }
 
   /** How bright the snap's flash is, from 1 as it snaps out to 0. */

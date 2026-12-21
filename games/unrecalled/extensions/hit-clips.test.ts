@@ -2,15 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { HIT_CLIPS } from '../art/combo-look';
 import { U7_FIGHTING } from '../content/hero';
 import type { SimEvent } from '../rules/state';
-import { COMBO_SIGNALS, hitSettings, type HitKind } from './combo';
-import { newSwing, SWING_SIGNALS } from './combo-blows';
-import { HitClips } from './hit-clips';
+import { COMBO_SIGNALS, hitSettings, type HitKind, type HitSettings } from './combo';
+import { swingEnd, SWING_SIGNALS } from './combo-blows';
+import { HitClips, type HeroPose } from './hit-clips';
 
 const HERO = 1;
-const swung = (kind: HitKind, seconds: number): SimEvent => ({
-  type: 'Signal', name: SWING_SIGNALS.swung, x: 0, y: 0, actorId: HERO, seconds, kind,
+/** What's left of a swing after its blow until the next can start, as the rules send it. */
+const restOf = (hit: HitSettings) => Math.max(hit.swingSeconds, swingEnd(hit)) - hit.windUp;
+const swung = (kind: HitKind, hit: HitSettings): SimEvent => ({
+  type: 'Signal', name: SWING_SIGNALS.swung, x: 0, y: 0, actorId: HERO, seconds: hit.windUp, rest: restOf(hit), kind,
 });
 const landed = (kind: HitKind): SimEvent => ({ type: 'Signal', name: SWING_SIGNALS.landed, x: 0, y: 0, enemyId: 2, kind });
+const STANDING: HeroPose = { moving: false, move: null, dead: false };
 
 function clips() {
   const played: Array<[string, number | undefined]> = [];
@@ -29,7 +32,7 @@ describe('the combo\'s clips', () => {
     for (const kind of Object.keys(HIT_CLIPS) as HitKind[]) {
       const hit = hitOf(kind);
       const { hitClips, played } = clips();
-      hitClips.react([swung(kind, hit.windUp)], newSwing(kind, hit, 1, 0));
+      hitClips.react([swung(kind, hit)]);
       const [clip, seconds] = played[0]!;
       expect(clip).toBe(HIT_CLIPS[kind].clip);
       expect(seconds! * HIT_CLIPS[kind].impact, kind).toBeCloseTo(hit.windUp, 9);
@@ -39,9 +42,8 @@ describe('the combo\'s clips', () => {
   it('play the rest of the clip over what is left of the swing, once however many machines it lands on', () => {
     const hit = hitOf('hook');
     const { hitClips, retimed } = clips();
-    const swing = newSwing('hook', hit, 1, 0);
-    hitClips.react([swung('hook', hit.windUp)], swing);
-    hitClips.react([landed('hook'), landed('hook')], swing);
+    hitClips.react([swung('hook', hit)]);
+    hitClips.react([landed('hook'), landed('hook')]);
     expect(retimed).toEqual([hit.swingSeconds - hit.windUp]);
   });
 
@@ -51,26 +53,48 @@ describe('the combo\'s clips', () => {
     const slammed: SimEvent = { type: 'Signal', name: COMBO_SIGNALS.slammed, x: 0, y: 0, kind: 'slamC' };
     for (const blow of [[slammed], [slammed, landed('slamC')]]) {
       const { hitClips, retimed } = clips();
-      const swing = newSwing('slamC', hit, 1, 0);
-      hitClips.react([swung('slamC', hit.windUp)], swing);
-      hitClips.react(blow, swing);
+      hitClips.react([swung('slamC', hit)]);
+      hitClips.react(blow);
       expect(retimed).toEqual([rest]);
     }
+  });
+
+  it('retime from the swing\'s own numbers when its blow, its end and the next swing all come in one frame', () => {
+    const hook = hitOf('hook');
+    const slash = hitOf('slashA');
+    // A frame long enough for the whole hook: its swing, its blow, and the slash swung with attack held.
+    const { hitClips, played, retimed } = clips();
+    hitClips.react([swung('hook', hook), landed('hook'), swung('slashA', slash)]);
+    expect(retimed).toEqual([restOf(hook)]);
+    expect(played.map(([clip]) => clip)).toEqual([HIT_CLIPS.hook.clip, HIT_CLIPS.slashA.clip]);
+    hitClips.react([landed('slashA')]);
+    expect(retimed).toEqual([restOf(hook), restOf(slash)]);
   });
 
   it('ease U-7 out with the recovery clip once the hit\'s clip is over, only while it stands', () => {
     const hit = hitOf('slashA');
     const rest = hit.swingSeconds - hit.windUp;
-    const swing = newSwing('slashA', hit, 1, 0);
     const standing = clips();
-    standing.hitClips.react([swung('slashA', hit.windUp), landed('slashA')], swing);
-    standing.hitClips.advance(rest - 0.05, true);
+    standing.hitClips.react([swung('slashA', hit), landed('slashA')]);
+    standing.hitClips.advance(rest - 0.05, STANDING, false);
     expect(standing.played).toHaveLength(1);
-    standing.hitClips.advance(0.1, true);
+    standing.hitClips.advance(0.1, STANDING, false);
     expect(standing.played[1]).toEqual(['Sword_Regular_A_Rec', undefined]);
     const walking = clips();
-    walking.hitClips.react([swung('slashA', hit.windUp), landed('slashA')], swing);
-    walking.hitClips.advance(rest + 0.1, false);
+    walking.hitClips.react([swung('slashA', hit), landed('slashA')]);
+    walking.hitClips.advance(rest + 0.1, { ...STANDING, moving: true }, false);
     expect(walking.played).toHaveLength(1);
+  });
+
+  it('play no recovery clip after a dash, a Link or death, even once U-7 stands again', () => {
+    const hit = hitOf('hook');
+    const rest = restOf(hit);
+    for (const cut of [{ ...STANDING, move: { name: 'dash' } }, { ...STANDING, move: { name: 'link' } }, { ...STANDING, dead: true }]) {
+      const { hitClips, played } = clips();
+      hitClips.react([swung('hook', hit), landed('hook')]);
+      hitClips.advance(0.05, cut, false);
+      hitClips.advance(rest, STANDING, false);
+      expect(played.map(([clip]) => clip)).toEqual([HIT_CLIPS.hook.clip]);
+    }
   });
 });
