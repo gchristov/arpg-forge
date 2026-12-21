@@ -25,8 +25,6 @@ export const isCut = (kind: string | undefined): boolean => CUTS.has(kind);
  * - `reach` and `arc`: the blow hits every machine within `reach` in an arc `arc` degrees wide ahead of U-7; a press
  *   walks U-7 into `reach` of the machine it aims at first.
  * - `power`: times a roll of U-7's damage; `knockback`: tiles each machine hit is pushed back.
- * - `hold`: how long each machine hit is held where it is, staggered, before it can move of its own accord; never a
- *   boss.
  * - `charge`: what each machine hit earns for the EMP.
  * - `stepIn`: tiles U-7 steps forward into the blow over its wind-up, planting its weight.
  * - `recoil`: tiles U-7 is thrown back by a blow that lands, over the time it stands after it.
@@ -39,7 +37,6 @@ export interface SwingSettings {
   arc: number;
   power: number;
   knockback: number;
-  hold: number;
   charge: number;
   stepIn: number;
   recoil: number;

@@ -20,8 +20,8 @@ export const SWING_SIGNALS = { swung: 'swung', landed: 'swingLanded', missed: 's
 
 /**
  * A swing under way: which hit it is and its settings, how much bigger its blow looks than its own (`scale`, such as
- * the finisher's power), how long since the press, where it aims and the machine it's aimed at, if any, whether its
- * blow has struck and how long after the press it did, and whether it landed.
+ * the finisher's power), how long since the press, where it aims, whether its blow has struck and how long after the
+ * press it did, and whether it landed.
  */
 export interface Swing {
   kind: HitKind;
@@ -30,18 +30,14 @@ export interface Swing {
   seconds: number;
   aimX: number;
   aimY: number;
-  targetId: number | null;
   struck: boolean;
   struckAt: number;
   landed: boolean;
 }
 
-/**
- * A swing of `kind` with `hit`'s settings, starting now, aimed along (`aimX`, `aimY`) at the machine `targetId`, if
- * any, its blow looking `scale` times as big.
- */
-export const newSwing = (kind: HitKind, hit: HitSettings, aimX: number, aimY: number, scale = 1, targetId: number | null = null): Swing => ({
-  kind, hit, scale, seconds: 0, aimX, aimY, targetId, struck: false, struckAt: 0, landed: false,
+/** A swing of `kind` with `hit`'s settings, starting now, aimed along (`aimX`, `aimY`), its blow looking `scale` times as big. */
+export const newSwing = (kind: HitKind, hit: HitSettings, aimX: number, aimY: number, scale = 1): Swing => ({
+  kind, hit, scale, seconds: 0, aimX, aimY, struck: false, struckAt: 0, landed: false,
 });
 
 /** Seconds from the start of a swing to its end, `rooted` after its blow. */
@@ -109,9 +105,6 @@ export function furthestOpen(map: TileMap, x: number, y: number, dirX: number, d
   return open;
 }
 
-/** Whether U-7's swings hold `e` where it is, at their wind-up and their blow: every machine but a boss. */
-export const holdable = (state: GameState, e: Enemy): boolean => !state.rules.enemies[e.kind]?.boss;
-
 /** A blow from (`fromX`, `fromY`) landing on `e`: its damage, its knock-back away from there and the charge it earns. */
 function landOn(state: GameState, swing: Swing, e: Enemy, fromX: number, fromY: number, events: SimEvent[]): void {
   const { hero } = state;
@@ -129,7 +122,6 @@ function landOn(state: GameState, swing: Swing, e: Enemy, fromX: number, fromY: 
     kind: swing.kind,
   });
   damageEnemy(state, e, amount, crit, dirX, dirY, hit.knockback, events);
-  if (holdable(state, e)) e.rootedFor = Math.max(e.rootedFor, hit.hold);
 }
 
 /** How far apart two bodies' edges are. */

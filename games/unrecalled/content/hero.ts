@@ -34,8 +34,7 @@ export const EMP_SLOT = 0;
  *
  * - `basicAttack` (`extensions/basic-attack.ts`): Diablo III's way, a swing the moment attack is pressed and another
  *   every `swingSeconds` while it's held, each winding up its fist, then hitting every machine in a wide arc ahead
- *   with a knock. A press walks U-7 up close to the machine it aims at first. The machine it aims at holds its ground
- *   over the wind-up, and each machine its blow lands on is held `hold` seconds after, staggered; a boss never is.
+ *   with a knock. A press walks U-7 up close to the machine it aims at first.
  *   U-7 stands only for the swing, then walks freely.
  * - `combo` (`extensions/combo.ts`): the basic attack is the first hit of a combo on the same button, each press the
  *   next hit: a right hook, then the plasma blade's swings, then a finisher. Every hit's numbers are as the punch's,
@@ -45,7 +44,7 @@ export const EMP_SLOT = 0;
 export const U7_FIGHTING = {
   basicAttack: {
     swingSeconds: 0.45, windUp: 0.24, rooted: 0.12, reach: 0.35, arc: 120, aim: { cone: 120, range: 2.5 },
-    power: 1.2, knockback: 0, hold: 0.3, charge: 2.5, stepIn: 0.04, recoil: 0.025,
+    power: 1.2, knockback: 0, charge: 2.5, stepIn: 0.04, recoil: 0.025,
   } satisfies BasicAttackSettings,
   combo: {
     resetAfter: 0.8, timeScale: 1, bladeReach: 0.75, finisherPower: 1,
@@ -53,22 +52,22 @@ export const U7_FIGHTING = {
       // A bit heavier than the punch, from the right.
       hook: {
         swingSeconds: 0.5, windUp: 0.26, rooted: 0.14, reach: 0.4, arc: 120,
-        power: 1.5, knockback: 0, hold: 0.3, charge: 3, stepIn: 0.06, recoil: 0.03,
+        power: 1.5, knockback: 0, charge: 3, stepIn: 0.06, recoil: 0.03,
       },
       // The blade reaches further and wider than a fist, so one swing can catch two or three machines.
       slashA: {
         blade: true, swingSeconds: 0.45, windUp: 0.2, rooted: 0.14, reach: 0.8, arc: 160,
-        power: 1.3, knockback: 0, hold: 0.3, charge: 2.5, stepIn: 0.12, recoil: 0,
+        power: 1.3, knockback: 0, charge: 2.5, stepIn: 0.12, recoil: 0,
       },
       sweepB: {
         blade: true, swingSeconds: 0.5, windUp: 0.22, rooted: 0.16, reach: 0.8, arc: 200,
-        power: 1.3, knockback: 0, hold: 0.3, charge: 2.5, stepIn: 0.1, recoil: 0,
+        power: 1.3, knockback: 0, charge: 2.5, stepIn: 0.1, recoil: 0,
       },
       // A leap and an overhead slam: a long wind-up, the most damage, every machine round where it lands, reaching
       // round behind U-7 too.
       slamC: {
         blade: true, swingSeconds: 1.1, windUp: 0.55, rooted: 0.4, reach: 0.8, arc: 360, radius: 1.9,
-        power: 3, knockback: 0.6, hold: 0.3, charge: 5, stepIn: 0.4, recoil: 0.05,
+        power: 3, knockback: 0.6, charge: 5, stepIn: 0.4, recoil: 0.05,
       },
     },
   } satisfies ComboSettings as ComboSettings,

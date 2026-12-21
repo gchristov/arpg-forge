@@ -39,10 +39,4 @@ describe('the sentry', () => {
     }
     expect(shots).toBeGreaterThan(0);
   });
-
-  it('holds its fire while held beyond its range', () => {
-    const { state, sentry } = sentryAt(5.5 + ENEMIES.sentry!.range + 1);
-    sentry.rootedFor = 5;
-    expect(ofType(run(state, 4), 'ShotFired')).toHaveLength(0);
-  });
 });
