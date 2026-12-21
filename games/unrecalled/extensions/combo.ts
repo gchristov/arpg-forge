@@ -143,14 +143,17 @@ export function isFinisher(settings: ComboSettings, kind: HitKind): boolean {
   return chain.length > 1 && chain[chain.length - 1] === kind;
 }
 
-/** As a swing of `kind` starts: the blade snaps out for a blade hit, if it isn't out already, such as after a dash. */
+/**
+ * As a swing of `kind` starts: the blade comes out for a blade hit, if it isn't out already, over its wind-up, whose
+ * length the signal carries (`seconds`) so the look has it fully out by the blow.
+ */
 export function comboSwung(state: GameState, hit: HitSettings, events: SimEvent[]): void {
   const combo = comboOf(state);
   combo.attackedAt = state.time;
   if (hit.blade && !combo.bladeOut) {
     combo.bladeOut = true;
     const { hero } = state;
-    events.push({ type: 'Signal', name: COMBO_SIGNALS.bladeOut, x: hero.x, y: hero.y, actorId: hero.id });
+    events.push({ type: 'Signal', name: COMBO_SIGNALS.bladeOut, x: hero.x, y: hero.y, actorId: hero.id, seconds: hit.windUp });
   }
 }
 
@@ -170,14 +173,6 @@ export function updateCombo(state: GameState, settings: ComboSettings | undefine
   if (combo.chain !== settings.chain) {
     combo.chain = settings.chain;
     combo.step = 0;
-  }
-  // Once the hit before a blade hit has struck, the blade comes out through its follow-through, so it's seen coming
-  // out and is out in time for its own blow.
-  const coming = chainOf(settings)[combo.step];
-  if (combo.step > 0 && !combo.bladeOut && coming && coming !== 'punch' && settings.hits[coming].blade) {
-    combo.bladeOut = true;
-    const { hero } = state;
-    events.push({ type: 'Signal', name: COMBO_SIGNALS.bladeOut, x: hero.x, y: hero.y, actorId: hero.id });
   }
   if (attacking) {
     combo.attackedAt = state.time;

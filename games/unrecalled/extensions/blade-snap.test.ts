@@ -3,7 +3,7 @@ import type { SimEvent } from '../rules/state';
 import { BladeSnap } from './blade-snap';
 import { COMBO_SIGNALS } from './combo';
 
-const signal = (name: string, actorId = 1): SimEvent => ({ type: 'Signal', name, x: 0, y: 0, actorId });
+const signal = (name: string, actorId = 1, seconds?: number): SimEvent => ({ type: 'Signal', name, x: 0, y: 0, actorId, seconds });
 
 describe('the blade snapping out', () => {
   it('snaps out over its time with a flash, shooting out fast and slowing as it locks, and folds back in over its own', () => {
@@ -27,5 +27,12 @@ describe('the blade snapping out', () => {
     expect(snap.react([signal(COMBO_SIGNALS.bladeOut, 2)])).toBe(null);
     snap.advance(0.1);
     expect(snap.extension).toBe(0);
+  });
+
+  it('comes out quicker when the wind-up it comes out in is too short, fully out just before the blow', () => {
+    const snap = new BladeSnap(1, 0.22, 0.15, 0.1);
+    snap.react([signal(COMBO_SIGNALS.bladeOut, 1, 0.1)]);
+    snap.advance(0.085);
+    expect(snap.extension).toBeCloseTo(1, 9);
   });
 });

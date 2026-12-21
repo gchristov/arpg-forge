@@ -1,12 +1,17 @@
 import type { SimEvent } from '../rules/state';
 import { COMBO_SIGNALS } from './combo';
 
+/** The blade is fully out by this share of the wind-up it comes out in, a moment before the blow. */
+const OUT_BY = 0.85;
+
 /**
- * How far U-7's plasma blade is out, for the look only, from the rules' `bladeOut` and `bladeIn` signals: it snaps out
- * over `outSeconds` with a flash, and folds back in over `inSeconds`.
+ * How far U-7's plasma blade is out, for the look only, from the rules' `bladeOut` and `bladeIn` signals: it comes out
+ * over `outSeconds` with a flash, or sooner if the wind-up it comes out in (the signal's `seconds`) is too short to
+ * have it out by the blow, and folds back in over `inSeconds`.
  */
 export class BladeSnap {
   private target = 0;
+  private outFor = 0;
   private shown = 0;
   private flashLeft = 0;
 
@@ -25,6 +30,7 @@ export class BladeSnap {
       if (e.type !== 'Signal' || e.actorId !== this.heroId) continue;
       if (e.name === COMBO_SIGNALS.bladeOut) {
         this.target = 1;
+        this.outFor = e.seconds !== undefined ? Math.min(this.outSeconds, e.seconds * OUT_BY) : this.outSeconds;
         this.flashLeft = this.flashSeconds;
         changed = 'out';
       } else if (e.name === COMBO_SIGNALS.bladeIn) {
@@ -36,7 +42,7 @@ export class BladeSnap {
   }
 
   advance(frameSeconds: number): void {
-    const seconds = this.target > this.shown ? this.outSeconds : this.inSeconds;
+    const seconds = this.target > this.shown ? this.outFor : this.inSeconds;
     const step = seconds > 0 ? frameSeconds / seconds : 1;
     this.shown = this.target > this.shown ? Math.min(this.target, this.shown + step) : Math.max(this.target, this.shown - step);
     this.flashLeft = Math.max(0, this.flashLeft - frameSeconds);
