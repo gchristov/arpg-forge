@@ -20,6 +20,12 @@ for pack in ubc outfits; do
   fi
 done
 
+# The base characters' glTF files name some textures `<name>_png.png` that the pack ships only as `<name>.png`.
+BASE="$CACHE/ubc/Universal Base Characters[Standard]/Base Characters/Godot - UE"
+for uri in $(grep -ho '"uri":"[^"]*_png\.png"' "$BASE"/*.gltf | cut -d'"' -f4 | sort -u); do
+  [ -f "$BASE/$uri" ] || cp "$BASE/${uri%_png.png}.png" "$BASE/$uri"
+done
+
 # The animation libraries, from their pinned zips in the game's manifest. The first is converted from its Unreal Engine
 # rig, which the base characters share; the second is published as glTF on that rig.
 ./tools/node/run.sh node games/unrecalled/art/people/fetch-animations.mjs
