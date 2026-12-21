@@ -5,6 +5,13 @@ import type { ArmPoint } from './fist-glow';
 const SAMPLES = 32;
 /** Rows of vertices across the ribbon, from its inner edge to the blade's tip, so its light can fall off unevenly. */
 const ROWS = 4;
+/**
+ * Points drawn along the ribbon for each frame's place, curved through the places either side: a fast swing moves the
+ * blade a long way between frames, and straight joins would show as corners.
+ */
+const STEPS = 5;
+/** The most points along the ribbon. */
+const POINTS = (SAMPLES - 1) * STEPS + 1;
 
 interface Sample {
   inner: THREE.Vector3;
@@ -14,7 +21,7 @@ interface Sample {
 
 /**
  * A ribbon of light swept by a blade: each frame it's left, the blade's place between `inner` and `outer` is kept, and
- * the ribbon joins them, newest to oldest, each fading out over `seconds` of age. Across it, its light is brightest at
+ * the ribbon joins them on a smooth curve, newest to oldest, each fading out over `seconds` of age. Across it, its light is brightest at
  * the blade's tip and falls away towards its inner edge as the share of the way out to the power `falloff`, so a
  * steeper falloff leaves a thin bright edge with what's behind it showing through. One mesh, made up front, its
  * vertices rewritten in place each frame.
@@ -24,12 +31,16 @@ export class BladeTrail {
     inner: new THREE.Vector3(), outer: new THREE.Vector3(), age: Infinity,
   }));
   private newest = -1;
-  private readonly positions = new Float32Array(SAMPLES * ROWS * 3);
-  private readonly colours = new Float32Array(SAMPLES * ROWS * 3);
+  /** The samples still showing, newest first, gathered afresh each frame. */
+  private readonly live: Sample[] = [];
+  private readonly positions = new Float32Array(POINTS * ROWS * 3);
+  private readonly colours = new Float32Array(POINTS * ROWS * 3);
   private readonly shares: number[];
   private readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly colour = new THREE.Color();
   private readonly at = new THREE.Vector3();
+  private readonly inner = new THREE.Vector3();
+  private readonly outer = new THREE.Vector3();
 
   constructor(world: { add(object: THREE.Object3D): void }, private readonly seconds: number, falloff: number) {
     this.shares = Array.from({ length: ROWS }, (_, row) => (row / (ROWS - 1)) ** falloff);
@@ -37,7 +48,7 @@ export class BladeTrail {
     geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage));
     geometry.setAttribute('color', new THREE.BufferAttribute(this.colours, 3).setUsage(THREE.DynamicDrawUsage));
     const indices: number[] = [];
-    for (let k = 0; k < SAMPLES - 1; k++) {
+    for (let k = 0; k < POINTS - 1; k++) {
       for (let row = 0; row < ROWS - 1; row++) {
         const a = k * ROWS + row;
         const b = a + ROWS;
@@ -66,17 +77,33 @@ export class BladeTrail {
 
   /** Ages the ribbon by a frame and draws it in `colour` at `brightness`, brightest at the blade's tip. */
   update(frameSeconds: number, colour: number, brightness: number): void {
-    let drawn = 0;
+    const live = this.live;
+    live.length = 0;
     for (let k = 0; k < SAMPLES && this.newest >= 0; k++) {
       const sample = this.samples[(this.newest - k + SAMPLES) % SAMPLES]!;
       if (sample.age >= this.seconds) break;
-      const fade = 1 - sample.age / this.seconds;
-      const shade = this.colour.set(colour).multiplyScalar(brightness * fade * fade);
-      for (let row = 0; row < ROWS; row++) {
-        this.at.lerpVectors(sample.inner, sample.outer, row / (ROWS - 1));
-        this.write(drawn * ROWS + row, this.at, shade, this.shares[row]!);
+      live.push(sample);
+    }
+    let drawn = 0;
+    for (let i = 0; i < live.length; i++) {
+      const steps = i === live.length - 1 ? 1 : STEPS;
+      const p0 = live[Math.max(i - 1, 0)]!;
+      const p1 = live[i]!;
+      const p2 = live[Math.min(i + 1, live.length - 1)]!;
+      const p3 = live[Math.min(i + 2, live.length - 1)]!;
+      for (let step = 0; step < steps; step++) {
+        const t = step / STEPS;
+        curve(this.inner, p0.inner, p1.inner, p2.inner, p3.inner, t);
+        curve(this.outer, p0.outer, p1.outer, p2.outer, p3.outer, t);
+        const age = p1.age + (p2.age - p1.age) * t;
+        const fade = Math.max(0, 1 - age / this.seconds);
+        const shade = this.colour.set(colour).multiplyScalar(brightness * fade * fade);
+        for (let row = 0; row < ROWS; row++) {
+          this.at.lerpVectors(this.inner, this.outer, row / (ROWS - 1));
+          this.write(drawn * ROWS + row, this.at, shade, this.shares[row]!);
+        }
+        drawn += 1;
       }
-      drawn += 1;
     }
     for (const sample of this.samples) sample.age += frameSeconds;
     this.mesh.visible = drawn > 1;
@@ -101,4 +128,19 @@ export class BladeTrail {
     this.colours[i + 1] = shade.g * share;
     this.colours[i + 2] = shade.b * share;
   }
+}
+
+/** The point `t` of the way from `p1` to `p2` on a Catmull-Rom curve through `p0` to `p3`, written into `out`. */
+function curve(out: THREE.Vector3, p0: THREE.Vector3, p1: THREE.Vector3, p2: THREE.Vector3, p3: THREE.Vector3, t: number): void {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  const a = -0.5 * t3 + t2 - 0.5 * t;
+  const b = 1.5 * t3 - 2.5 * t2 + 1;
+  const c = -1.5 * t3 + 2 * t2 + 0.5 * t;
+  const d = 0.5 * t3 - 0.5 * t2;
+  out.set(
+    a * p0.x + b * p1.x + c * p2.x + d * p3.x,
+    a * p0.y + b * p1.y + c * p2.y + d * p3.y,
+    a * p0.z + b * p1.z + c * p2.z + d * p3.z,
+  );
 }
