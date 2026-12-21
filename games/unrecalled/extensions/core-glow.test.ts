@@ -42,3 +42,40 @@ describe('coreGlow', () => {
     expect(material!.color.r).toBe(1);
   });
 });
+
+describe('the core glow\'s spill on a skinned part', () => {
+  /** A box skinned wholly to the second of two bones, the way U-7's core is carried by its spine. */
+  const skinnedCore = () => {
+    const root = new THREE.Bone();
+    const spine = new THREE.Bone();
+    spine.position.set(0, 1, 0);
+    root.add(spine);
+    const geometry = new THREE.BoxGeometry(0.2, 0.2, 0.2).translate(0, 1, 0);
+    const count = geometry.getAttribute('position').count;
+    const onSpine = Array.from({ length: count * 4 }, (_, i) => (i % 4 === 0 ? 1 : 0));
+    geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(onSpine, 4));
+    geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(onSpine, 4));
+    const material = new THREE.MeshStandardMaterial();
+    material.name = 'CoreRod';
+    const mesh = new THREE.SkinnedMesh(geometry, material);
+    const model = new THREE.Group();
+    model.add(root, mesh);
+    model.updateMatrixWorld(true);
+    mesh.bind(new THREE.Skeleton([root, spine]));
+    return { model, spine };
+  };
+
+  it('rides the bone that carries the part, so it stays in the body as the bone moves', () => {
+    const { model, spine } = skinnedCore();
+    coreGlow({ materials: ['CoreRod'], colour: 0xffffff, strength: 1, spill: { material: 'CoreRod', size: 0.4, strength: 1 } })
+      .dress(model, () => {});
+    const sprite = spine.children.find((c) => (c as THREE.Sprite).isSprite)!;
+    expect(sprite).toBeDefined();
+    model.updateMatrixWorld(true);
+    const at = sprite.getWorldPosition(new THREE.Vector3());
+    expect([at.x, at.y, at.z].map((v) => Math.round(v * 1e5) / 1e5)).toEqual([0, 1, 0]);
+    spine.position.set(0.5, 1, 0);
+    model.updateMatrixWorld(true);
+    expect(sprite.getWorldPosition(new THREE.Vector3()).x).toBeCloseTo(0.5, 5);
+  });
+});
