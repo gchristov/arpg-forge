@@ -105,8 +105,9 @@ const linkBy = params.get('link') === 'button' || params.get('link') === 'tap' ?
 hud.linkButtonShown = linkBy !== 'tap';
 
 const synth = new Synth();
-// Sound starts off until the player turns it on.
-synth.muted = platform.load('muted') !== 'false';
+// Sound is off while it waits for its own pass: nothing plays, and the sound button is hidden.
+const SOUND_OFFERED = false;
+synth.muted = !SOUND_OFFERED || platform.load('muted') !== 'false';
 const sfx = unrecalledSounds(synth);
 /** Cuts short the sound of U-7's fist charging, for a charge that fizzles out. */
 let stopWindUp = (): void => {};
@@ -117,6 +118,7 @@ const showMuted = (): void => {
   $('mute').setAttribute('aria-pressed', String(!synth.muted));
 };
 showMuted();
+$('mute').hidden = !SOUND_OFFERED;
 $('mute').addEventListener('pointerdown', (e) => {
   e.preventDefault();
   e.stopPropagation();
