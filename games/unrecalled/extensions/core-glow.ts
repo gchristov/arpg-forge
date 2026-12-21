@@ -93,12 +93,35 @@ export function coreGlow({ materials, colour, strength, spill }: {
     for (const mesh of partsIn(model, spill.material)) {
       mesh.geometry.computeBoundingBox();
       const sprite = new THREE.Sprite(light);
-      mesh.geometry.boundingBox!.getCenter(sprite.position);
+      const centre = mesh.geometry.boundingBox!.getCenter(new THREE.Vector3()).applyMatrix4(mesh.matrixWorld);
+      // A skinned part moves with its bones, not with its own mesh, so its glow rides the bone that carries it most.
+      const holder = carryingBone(mesh) ?? mesh;
+      sprite.position.copy(holder.worldToLocal(centre));
       // Sized in the model's own metres, whatever scale the bones carry.
-      sprite.scale.setScalar((spill.size * modelScale) / mesh.getWorldScale(new THREE.Vector3()).x);
+      sprite.scale.setScalar((spill.size * modelScale) / holder.getWorldScale(new THREE.Vector3()).x);
       sprite.renderOrder = AFTER_GLASS;
-      mesh.add(sprite);
+      holder.add(sprite);
     }
   };
   return { dress, draw };
+}
+
+/** The bone that carries most of a skinned part's weight, or null for a part that isn't skinned. */
+export function carryingBone(mesh: THREE.Mesh): THREE.Bone | null {
+  if (!(mesh as THREE.SkinnedMesh).isSkinnedMesh) return null;
+  const { skeleton } = mesh as THREE.SkinnedMesh;
+  const indices = mesh.geometry.getAttribute('skinIndex');
+  const weights = mesh.geometry.getAttribute('skinWeight');
+  if (!indices || !weights) return null;
+  const totals = new Map<number, number>();
+  for (let v = 0; v < indices.count; v++) {
+    for (let k = 0; k < indices.itemSize; k++) {
+      const weight = weights.getComponent(v, k);
+      if (weight > 0) totals.set(indices.getComponent(v, k), (totals.get(indices.getComponent(v, k)) ?? 0) + weight);
+    }
+  }
+  let best = -1;
+  let most = 0;
+  for (const [bone, total] of totals) if (total > most) [best, most] = [bone, total];
+  return skeleton.bones[best] ?? null;
 }
