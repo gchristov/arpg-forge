@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import type { ArmPoint } from './fist-glow';
 
-/** At most this many of the blade's places at once, enough for its fade at a high frame rate. */
+/**
+ * At most this many of the blade's places at once. They're kept at least the fade over one less than this apart, so
+ * however high the frame rate they reach back over the whole fade.
+ */
 const SAMPLES = 32;
 /** Rows of vertices across the ribbon, from its inner edge to the blade's tip, so its light can fall off unevenly. */
 const ROWS = 4;
@@ -31,6 +34,10 @@ export class BladeTrail {
     inner: new THREE.Vector3(), outer: new THREE.Vector3(), age: Infinity,
   }));
   private newest = -1;
+  /** Seconds since the newest sample's place in the ribbon was taken, however often it's been moved on since. */
+  private sinceKept = Infinity;
+  /** The least time between two kept samples. */
+  private readonly apart: number;
   /** The samples still showing, newest first, gathered afresh each frame. */
   private readonly live: Sample[] = [];
   private readonly positions = new Float32Array(POINTS * ROWS * 3);
@@ -43,6 +50,7 @@ export class BladeTrail {
   private readonly outer = new THREE.Vector3();
 
   constructor(world: { add(object: THREE.Object3D): void }, private readonly seconds: number, falloff: number) {
+    this.apart = seconds / (SAMPLES - 1);
     this.shares = Array.from({ length: ROWS }, (_, row) => (row / (ROWS - 1)) ** falloff);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage));
@@ -66,9 +74,15 @@ export class BladeTrail {
     world.add(this.mesh);
   }
 
-  /** Keeps the blade's place this frame, from `inner` to `outer`. */
+  /**
+   * Keeps the blade's place this frame, from `inner` to `outer`: as a new sample, or, sooner than `apart` after the
+   * last was kept, in place of the newest.
+   */
   leave(inner: ArmPoint, outer: ArmPoint): void {
-    this.newest = (this.newest + 1) % SAMPLES;
+    if (this.newest < 0 || this.sinceKept >= this.apart) {
+      this.newest = (this.newest + 1) % SAMPLES;
+      this.sinceKept = 0;
+    }
     const sample = this.samples[this.newest]!;
     sample.inner.set(inner.x, inner.h, inner.y);
     sample.outer.set(outer.x, outer.h, outer.y);
@@ -106,6 +120,7 @@ export class BladeTrail {
       }
     }
     for (const sample of this.samples) sample.age += frameSeconds;
+    this.sinceKept += frameSeconds;
     this.mesh.visible = drawn > 1;
     if (!this.mesh.visible) return;
     const { geometry } = this.mesh;
@@ -116,6 +131,7 @@ export class BladeTrail {
 
   hide(): void {
     for (const sample of this.samples) sample.age = Infinity;
+    this.sinceKept = Infinity;
     this.mesh.visible = false;
   }
 

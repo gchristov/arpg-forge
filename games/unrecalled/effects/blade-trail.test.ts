@@ -8,10 +8,11 @@ function trailIn(): { trail: BladeTrail; mesh: () => THREE.Mesh } {
   return { trail, mesh: () => added as unknown as THREE.Mesh };
 }
 
-/** The blade swinging round a quarter circle in three frames, its tip a tile out. */
+/** The blade swinging round a quarter circle in three frames at 100 a second, its tip a tile out. */
 function swing(trail: BladeTrail): void {
   for (const angle of [0, Math.PI / 4, Math.PI / 2]) {
     trail.leave({ x: 0, y: 0, h: 1 }, { x: Math.cos(angle), y: Math.sin(angle), h: 1 });
+    trail.update(0.01, 0xffffff, 1);
   }
 }
 
@@ -35,5 +36,24 @@ describe('BladeTrail', () => {
     expect(tip(0).x).toBeCloseTo(0, 5);
     expect(tip(0).y).toBeCloseTo(1, 5);
     for (let point = 0; point < count; point++) expect(Math.hypot(tip(point).x, tip(point).y)).toBeCloseTo(1, 1);
+  });
+
+  it('reaches back over its whole fade at any frame rate, even 240 a second', () => {
+    const seconds = 0.15;
+    const frame = 1 / 240;
+    const turn = 2;
+    const { trail, mesh } = trailIn();
+    let angle = 0;
+    for (let k = 0; k < 120; k++) {
+      angle = k * frame * turn;
+      trail.leave({ x: 0, y: 0, h: 1 }, { x: Math.cos(angle), y: Math.sin(angle), h: 1 });
+      trail.update(frame, 0xffffff, 1);
+    }
+    const positions = mesh().geometry.attributes.position!.array as Float32Array;
+    const last = mesh().geometry.drawRange.count / ((4 - 1) * 6);
+    const oldest = Math.atan2(positions[(last * 4 + 3) * 3 + 2]!, positions[(last * 4 + 3) * 3]!);
+    // Its oldest place is short of the fade by no more than the samples' spacing: a frame more than their least.
+    expect((angle - oldest) / turn).toBeGreaterThan(seconds - seconds / 31 - frame);
+    expect((angle - oldest) / turn).toBeLessThan(seconds);
   });
 });
