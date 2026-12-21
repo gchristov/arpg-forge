@@ -95,7 +95,7 @@ function comboTunables(combo: ComboSettings): Tunable[] {
   return [
     ...inGroup('Combo', [
       tunable('combo tempo', combo, 'tempo', { min: 0.2, max: 4, step: 0.01 }),
-      tunable('blade reach', combo, 'bladeReach', { min: 0.2, max: 3, step: 0.01 }),
+      tunable('blade reach', combo, 'bladeReach', { min: 0.1, max: 3, step: 0.01 }),
       tunable('finisher power', combo, 'finisherPower', { min: 0.2, max: 4, step: 0.01 }),
       tunable('reset time', combo, 'resetAfter', { min: 0.1, max: 3, step: 0.05 }),
     ]),
