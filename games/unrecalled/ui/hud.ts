@@ -7,8 +7,10 @@ import { ENEMIES } from '../content/enemies';
 import { EMP_SLOT, WEAPON_NAMES } from '../content/hero';
 import { dashCommand, dashCooldownLeft } from '../extensions/dash';
 import { linkActionCommand, type LinkAction } from '../extensions/link-target';
+import { restLeft } from '../extensions/waves';
 import { hudButtons } from './hud-buttons';
 import { QUEST } from '../story/quest';
+import { restBetweenWaves } from '../story/lines';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
@@ -117,6 +119,13 @@ export class Hud {
       shown.set('boss', Math.round((boss.hp / boss.maxHp) * 100), (v) => ($('bossFill').style.transform = `scaleX(${v / 100})`));
     }
     shown.set('fallen', hero.dead, (v) => ($('fallen').hidden = !v));
+    // Counts down the rest after a wave is cleared; the next wave's own banner takes over from it.
+    const rest = restLeft(state, state.levelId);
+    shown.set('rest', rest === null ? 0 : Math.ceil(rest), (v) => {
+      if (v <= 0) return;
+      const { title, subtitle } = restBetweenWaves(v);
+      this.banner(title, subtitle, Infinity);
+    });
     this.feed.hold(!$('dialog').hidden || !$('log').hidden);
     this.feed.update(performance.now());
   }

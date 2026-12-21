@@ -14,7 +14,7 @@ import { SWING_SIGNALS } from './extensions/basic-attack';
 import { linkCommand, LINK_SIGNALS } from './extensions/link';
 import { LAB } from './levels/lab';
 import { FLOOR_ORDER } from './levels/foundry';
-import { WAVE_SIGNAL, waveOn } from './extensions/waves';
+import { restLeft, WAVE_SIGNAL, waveOn } from './extensions/waves';
 import { unrecalledStep } from './step';
 
 const DT = 1 / 60;
@@ -194,32 +194,53 @@ describe('Unrecalled scenarios', () => {
 
   it('sends the practice arena\'s machines at U-7 in waves, straight on, without looking it over', () => {
     const state = createGameState(content, 1, 'arena');
-    const events = play(state, 10);
+    const events = play(state, ARENA_WAVES.rest + 6);
     expect(events.some((e) => e.type === 'Signal' && e.name === WAVE_SIGNAL)).toBe(true);
     expect(events.some((e) => e.type === 'Signal' && e.name === 'recognised')).toBe(false);
     expect(events.some((e) => e.type === 'HeroHurt')).toBe(true);
   });
 
-  it('sends the arena\'s waves after a pause, the next only once the last is down, each bigger and tougher', () => {
+  it('sends the arena\'s waves after a rest, the next only once the last is down, each bigger and tougher', () => {
     const state = untouchable(createGameState(content, 1, 'arena'));
     const waveIn = (seconds: number) => play(state, seconds).filter((e) => e.type === 'Signal' && e.name === WAVE_SIGNAL).length;
-    expect(waveIn(ARENA_WAVES.pause - 0.1)).toBe(0);
+    expect(waveIn(ARENA_WAVES.rest - 0.1)).toBe(0);
     expect(waveIn(0.2)).toBe(1);
     const first = currentLevel(state).enemies.filter((e) => !e.dead);
     expect(first.every((e) => e.hunting)).toBe(true);
     expect(waveIn(5)).toBe(0);
     for (const e of first) e.dead = true;
-    expect(waveIn(ARENA_WAVES.pause + 0.1)).toBe(1);
+    expect(waveIn(ARENA_WAVES.rest + 0.1)).toBe(1);
     const second = currentLevel(state).enemies.filter((e) => !e.dead);
     expect(waveOn(state, state.levelId)).toBe(2);
     expect(Math.min(...second.map((e) => e.strength))).toBeGreaterThan(Math.max(...first.map((e) => e.strength)));
+  });
+
+  it('rests between the arena\'s waves, patching U-7 up by its share of full health and counting down', () => {
+    const state = createGameState(content, 1, 'arena');
+    const { hero } = state;
+    play(state, ARENA_WAVES.rest + 0.1);
+    expect(waveOn(state, state.levelId)).toBe(1);
+    expect(restLeft(state, state.levelId)).toBe(null);
+    for (const e of currentLevel(state).enemies) e.dead = true;
+    hero.hp = hero.maxHp * 0.2;
+    hero.lastHurtAt = state.time;
+    play(state, 1 / 60);
+    expect(restLeft(state, state.levelId)).toBeCloseTo(ARENA_WAVES.rest, 1);
+    const before = hero.hp;
+    play(state, ARENA_WAVES.rest - 0.2);
+    const regen = state.rules.hero.healthRegen * (ARENA_WAVES.rest - state.rules.hero.healthRegenDelay);
+    expect(hero.hp - before).toBeGreaterThan(hero.maxHp * ARENA_WAVES.restHeal * 0.95);
+    expect(hero.hp - before).toBeLessThan(hero.maxHp * ARENA_WAVES.restHeal + regen);
+    expect(waveOn(state, state.levelId)).toBe(1);
+    play(state, 0.3);
+    expect(waveOn(state, state.levelId)).toBe(2);
   });
 
   it('gathers each wave\'s machines clear of the arena\'s walls, so none starts stuck in one', () => {
     const state = untouchable(createGameState(content, 3, 'arena'));
     const level = currentLevel(state);
     for (let wave = 0; wave < 6; wave++) {
-      play(state, ARENA_WAVES.pause + 0.1);
+      play(state, ARENA_WAVES.rest + 0.1);
       for (const e of level.enemies.filter((m) => !m.dead)) {
         expect(isBlocked(level.level.map, e.x, e.y, e.r + 0.4)).toBe(false);
         e.dead = true;

@@ -6,13 +6,14 @@ import { isBlocked } from '../../../engine/world/collision';
 import { unrecalled } from './unrecalled-state';
 
 /**
- * Machines coming at U-7 in waves: once every machine on the level is down, the next wave arrives after `pause`
- * seconds, its groups (each one of `kinds`, at random, as many as the kind's `groupSize`) gathering round places in
+ * Machines coming at U-7 in waves: once every machine on the level is down, the next wave arrives after a rest of
+ * `rest` seconds, over which U-7 gets back `restHeal` of its full health, its groups (each one of `kinds`, at random, as many as the kind's `groupSize`) gathering round places in
  * `points` at least `minHeroDistance` tiles from U-7 where there are any. The first wave has `groups` groups, each wave
  * after `moreEachWave` more, and each is stronger than the last by `strengthEachWave` of the level's strength.
  */
 export interface WaveSettings {
-  pause: number;
+  rest: number;
+  restHeal: number;
   groups: number;
   moreEachWave: number;
   strengthEachWave: number;
@@ -30,27 +31,37 @@ const WALL_CLEARANCE = 0.5;
 /** The number of the wave last sent on this level, 0 before the first. */
 export const waveOn = (state: GameState, levelId: string): number => unrecalled(state).waves[levelId]?.wave ?? 0;
 
+/** The seconds left of the rest after a wave on this level is cleared, or null while there's none. */
+export function restLeft(state: GameState, levelId: string): number | null {
+  const soFar = unrecalled(state).waves[levelId];
+  return soFar && soFar.wave > 0 && soFar.nextAt !== undefined ? Math.max(0, soFar.nextAt - state.time) : null;
+}
+
 /**
  * Sends waves on U-7's level if it's one of those in `byLevel`, by their ids, once a step after the machines have
  * moved. A wave's machines hunt U-7 down wherever it is and never give up. See EXTENSIONS.md.
  */
-export function waves(byLevel: Record<string, WaveSettings>): (state: GameState, events: SimEvent[]) => void {
-  return (state, events) => {
+export function waves(byLevel: Record<string, WaveSettings>): (state: GameState, dt: number, events: SimEvent[]) => void {
+  return (state, dt, events) => {
     const level = currentLevel(state);
     const settings = byLevel[level.level.id];
-    if (settings) sendWave(state, level, settings, events);
+    if (settings) sendWave(state, level, settings, dt, events);
   };
 }
 
-function sendWave(state: GameState, level: LevelState, settings: WaveSettings, events: SimEvent[]): void {
+function sendWave(state: GameState, level: LevelState, settings: WaveSettings, dt: number, events: SimEvent[]): void {
   const { hero } = state;
   const soFar = (unrecalled(state).waves[level.level.id] ??= { wave: 0 });
-  // The pause runs from the last machine falling, or from U-7 first being here.
-  if (hero.dead || level.enemies.some((e) => !e.dead) || soFar.nextAt === undefined) {
-    soFar.nextAt = state.time + settings.pause;
+  if (hero.dead || level.enemies.some((e) => !e.dead)) {
+    delete soFar.nextAt;
     return;
   }
-  if (state.time < soFar.nextAt) return;
+  // The rest runs from the last machine falling, or from U-7 first being here.
+  soFar.nextAt ??= state.time + settings.rest;
+  if (state.time < soFar.nextAt) {
+    hero.hp = Math.min(hero.maxHp, hero.hp + (hero.maxHp * settings.restHeal * dt) / settings.rest);
+    return;
+  }
   delete soFar.nextAt;
   const wave = soFar.wave + 1;
   soFar.wave = wave;
