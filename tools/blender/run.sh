@@ -15,5 +15,5 @@ if [ $# -lt 2 ]; then
   exit 1
 fi
 
-docker build -q -t arpg-forge-blender tools/blender > /dev/null
+./tools/docker-image.sh arpg-forge-blender tools/blender
 docker run --rm -v "$(pwd):/repo" -w /repo arpg-forge-blender --python tools/blender/fbx-to-glb.py -- "$@"

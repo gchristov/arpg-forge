@@ -18,7 +18,7 @@ if [ $# -eq 0 ]; then
   exit 1
 fi
 
-docker build -q -t arpg-forge-node tools/node > /dev/null
+./tools/docker-image.sh arpg-forge-node tools/node
 
 TTY=()
 if [ -t 0 ] && [ -t 1 ]; then

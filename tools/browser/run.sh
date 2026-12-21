@@ -24,7 +24,7 @@ case "$COMMAND" in
     ;;
 esac
 
-docker build -q -t arpg-forge-browser tools/browser > /dev/null
+./tools/docker-image.sh arpg-forge-browser tools/browser
 mkdir -p tools/browser/out
 docker run --rm --ipc=host \
   -v "$(pwd):/repo" \
