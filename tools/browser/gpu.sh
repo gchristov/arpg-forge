@@ -28,6 +28,6 @@ stop_chrome() {
 trap stop_chrome EXIT
 for _ in $(seq 1 40); do curl -s "http://127.0.0.1:$PORT/json/version" > /dev/null && break; sleep 0.25; done
 
-docker build -q -t arpg-forge-browser tools/browser > /dev/null
+./tools/docker-image.sh arpg-forge-browser tools/browser
 mkdir -p tools/browser/out
 docker run --rm -e GPU_CHROME_PORT=$PORT -v "$(pwd):/repo" -w /repo arpg-forge-browser node "${MEASURE_SCRIPT:-tools/browser/measure.mjs}" "$@"
