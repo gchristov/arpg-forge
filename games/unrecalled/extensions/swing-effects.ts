@@ -12,6 +12,7 @@ import type { HitKind } from './combo';
 import { DASH_MOVE } from './dash';
 import { ForkedLightning } from './forked-lightning';
 import { HitClips, type HitClip } from './hit-clips';
+import { linking } from './link';
 import { HAND_CURRENT } from './link-effects';
 import { PunchCharge, type ChargeDrawing, type PunchChargeLook } from './punch-charge';
 import { PunchImpact, type ImpactDrawing, type PunchImpactLook } from './punch-impact';
@@ -200,7 +201,8 @@ export class SwingEffects {
     const id = String(state.hero.id);
     const bones = windUp.fist;
     const found = bones !== null && renderer.actorBone(id, bones.hand, fist) && renderer.actorBone(id, bones.elbow, elbow);
-    if (windUp.windingUp && !swingUnderWay(state)) {
+    // Link's drive winds up the left fist as a punch does.
+    if (windUp.windingUp && !swingUnderWay(state) && !linking(state)) {
       windUp.cancel();
       charge.cancel(found ? fist : null);
     }

@@ -9,7 +9,7 @@ import { ConversationView } from './story/runner/conversation-view';
 import { StoryRunner } from './story/runner/story-runner';
 import { DialogBox } from './ui/dialog-box';
 import { PRINTING, SPEAKING } from './ui/typewriter';
-import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, heroGlow, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PUNCH_IMPACT, SCAN_COLOUR, SCANNER_EYES, unrecalledLook } from './art/look';
+import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, heroGlow, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PUNCH_IMPACT, SCAN_COLOUR, SCANNER_EYES, unrecalledLook } from './art/look';
 import { BLADE_HIT, HIT_CLIPS, HOOK_IMPACT, PLASMA_BLADE, SLAM, SLAM_IMPACT } from './art/combo-look';
 import { chainsawEngine } from './audio/chainsaw';
 import { unrecalledSounds } from './audio/sounds';
@@ -32,7 +32,7 @@ import { isBlow } from './extensions/blaster';
 import { LINK_SIGNALS } from './extensions/link';
 import { PART_SIGNALS, partOf } from './extensions/carriers';
 import { SALVAGE_SIGNALS } from './extensions/salvage';
-import { fistOf } from './extensions/punch-wind-up';
+import { windingFist } from './extensions/punch-wind-up';
 import { LinkEffects } from './extensions/link-effects';
 import { CarrierMarks } from './extensions/carrier-marks';
 import { DASH_SIGNAL } from './extensions/dash';
@@ -91,7 +91,7 @@ if (state.levelId === LAB) armForPractice(state, weapon);
 // With `?debug`, a panel tunes how fighting feels while it's played: a few big knobs and presets, the details folded away,
 // and in the feel lab buttons to calm and break its machine.
 if (params.has('debug')) {
-  const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE);
+  const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE, LINK_LOOK);
   const knobs = new FeelKnobs(details);
   new TuningPanel(document.body, 'Tune', knobs.tunables(), {
     className: 'tuning',
@@ -160,7 +160,7 @@ const swingEffects = new SwingEffects(game, CORE_COLOUR, { punch: PUNCH_IMPACT, 
   },
 }, PUNCH_DUST_COLOUR);
 const bladeEffects = new BladeEffects(game, PLASMA_BLADE, BLADE_HIT, SLAM, CORE_COLOUR, CHARGE_COLOUR, PUNCH_DUST_COLOUR);
-const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR, CARRIER_LOOK);
+const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR, CARRIER_LOOK, LINK_LOOK, LINK_CLIPS);
 const carrierMarks = new CarrierMarks(game, CARRIER_LOOK);
 
 /** Shows conversations and readings in the dialogue box, with a portrait for people and every page kept in the log. */
@@ -347,7 +347,7 @@ function playSounds(events: SimEvent[]): void {
           if (isCut(e.kind)) sfx.swish();
           else sfx.whoosh();
         }
-        if (e.name === SWING_SIGNALS.swung && e.actorId === state.hero.id && fistOf(e) && (e.seconds ?? 0) > 0) {
+        if (windingFist(e, state.hero.id)) {
           stopWindUp = sfx.windUp(e.seconds!);
         }
         if (e.name === COMBO_SIGNALS.bladeOut) sfx.shing();

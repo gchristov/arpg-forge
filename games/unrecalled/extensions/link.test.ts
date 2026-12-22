@@ -6,10 +6,69 @@ import { DT, ofType } from '../rules/testing';
 import { CARRIES, isCarrier, PART_SIGNALS } from './carriers';
 import { COMBO_HITS } from './combo';
 import { SWING_SIGNALS } from './combo-blows';
-import { isBroken, LINK_MOVE, LINK_SIGNALS } from './link';
+import { easeIn, isBroken, LINK_MOVE, LINK_SIGNALS, linkDrive, type LinkSettings } from './link';
 import { breakDown, partsArena, play, PRESS, signalNames } from './parts-testing';
 import { carriesPart } from './salvage';
 import { unrecalled } from './unrecalled-state';
+
+describe('the ease-in of Link\'s drive', () => {
+  it('starts slow, speeds up, never goes back and arrives at 1 at the end', () => {
+    for (const power of [1.5, 2.5, 4]) {
+      expect(easeIn(0, power)).toBe(0);
+      expect(easeIn(1, power)).toBe(1);
+      expect(easeIn(0.5, power), String(power)).toBeLessThan(0.4);
+      const steps = Array.from({ length: 21 }, (_, k) => easeIn(k / 20, power));
+      const strides = steps.slice(1).map((v, k) => v - steps[k]!);
+      for (let k = 1; k < strides.length; k++) expect(strides[k]!, `${power} at ${k}`).toBeGreaterThan(strides[k - 1]!);
+    }
+  });
+
+  it('holds at either end outside the drive', () => {
+    expect([easeIn(-0.5, 2), easeIn(1.5, 2)]).toEqual([0, 1]);
+  });
+});
+
+describe('Link\'s drive', () => {
+  const settingsOf = (state: ReturnType<typeof partsArena>) => state.rules.hero.moves![LINK_MOVE] as LinkSettings;
+
+  it('stands U-7 still as it draws back, then drives it in slow at first and faster and faster, the hand going in as the drive ends', () => {
+    const state = partsArena([{ kind: 'brute', x: 8, y: 5.5 }]);
+    play(state, DT);
+    breakDown(state, 0);
+    const { windUpSeconds, lungeSeconds } = settingsOf(state);
+    const start = state.hero.x;
+    const events = play(state, windUpSeconds - DT, [PRESS]);
+    expect(signalNames(events)).toContain(LINK_SIGNALS.started);
+    expect(state.hero.x).toBeCloseTo(start, 9);
+    expect(linkDrive(state)).toMatchObject({ driven: 0 });
+    const firstHalf = play(state, lungeSeconds / 2);
+    const halfway = state.hero.x;
+    const secondHalf = play(state, lungeSeconds / 2 + DT);
+    expect(halfway - start).toBeGreaterThan(0);
+    expect(state.hero.x - halfway).toBeGreaterThan(2 * (halfway - start));
+    expect(signalNames(firstHalf)).not.toContain(LINK_SIGNALS.handIn);
+    expect(signalNames(secondHalf)).toContain(LINK_SIGNALS.handIn);
+    const [brute] = currentLevel(state).enemies;
+    expect(brute!.x - state.hero.x - state.hero.r - brute!.r).toBeLessThanOrEqual(settingsOf(state).reach + 0.01);
+    expect(linkDrive(state)).toBeNull();
+  });
+
+  it('lasts under 0.9 s from the press to the part torn out, U-7 unhurtable throughout', () => {
+    const state = partsArena([{ kind: 'brute', x: 8, y: 5.5 }]);
+    play(state, DT);
+    const brute = breakDown(state, 0);
+    const { windUpSeconds, lungeSeconds, seconds } = settingsOf(state);
+    expect(windUpSeconds + lungeSeconds + seconds).toBeLessThanOrEqual(0.9);
+    play(state, DT, [PRESS]);
+    let taken = false;
+    for (let t = DT; t < 0.9 && !taken; t += DT) {
+      hurtHero(state, 40, []);
+      expect(state.hero.hp, t.toFixed(3)).toBe(state.hero.maxHp);
+      taken = signalNames(play(state, DT)).includes(PART_SIGNALS.taken);
+    }
+    expect([taken, brute.dead, carriesPart(brute), state.hero.move]).toEqual([true, true, false, null]);
+  });
+});
 
 describe('Link, on the attack button', () => {
   it('counts a machine as broken at a quarter of its health or less, and never a boss', () => {
@@ -29,7 +88,7 @@ describe('Link, on the attack button', () => {
       play(state, DT);
       const brute = breakDown(state, 0);
       expect(isCarrier(brute)).toBe(true);
-      const events = play(state, 0.3, [PRESS]);
+      const events = play(state, 0.45, [PRESS]);
       expect(state.hero.move?.name, String(x)).toBe(LINK_MOVE);
       expect(signalNames(events)).toContain(LINK_SIGNALS.handIn);
       expect(signalNames(events)).not.toContain(SWING_SIGNALS.swung);

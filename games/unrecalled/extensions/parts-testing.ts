@@ -15,7 +15,9 @@ const COMBO: ComboSettings = {
   resetAfter: 0.8, timeScale: 1, bladeReach: 1, finisherPower: 1,
   hits: { hook: FIST, slashA: { ...FIST, blade: true }, sweepB: { ...FIST, blade: true }, slamC: { ...FIST, blade: true, radius: 1.5 } },
 };
-const LINK_SETTINGS: LinkSettings = { brokenBelow: 0.25, range: 3, lunge: 3.5, reach: 0.15, lungeSeconds: 0.8, seconds: 0.55, heal: 6 };
+const LINK_SETTINGS: LinkSettings = {
+  brokenBelow: 0.25, range: 3, reach: 0.15, windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5, seconds: 0.4, heal: 6,
+};
 const SALVAGE_SETTINGS: SalvageSettings = { range: 3, reach: 0.2, dash: 2.5, approachSeconds: 1, seconds: 0.6 };
 
 export const PRESS: Command = { type: 'attackNearest' };

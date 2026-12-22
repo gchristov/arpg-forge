@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { groupRuns, shownValue, type Tunable } from '../../../engine/ui/tuning-panel';
-import { PUNCH_CHARGE, PUNCH_IMPACT } from '../art/look';
+import { LINK_LOOK, PUNCH_CHARGE, PUNCH_IMPACT } from '../art/look';
 import { unrecalledContent } from '../content/world';
 import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-attack';
+import { LINK_MOVE, type LinkSettings } from '../extensions/link';
+import type { LinkLook } from '../extensions/link-effects';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 import { LAB } from '../levels/lab';
@@ -13,7 +15,7 @@ import { FEEL_KNOBS, FEEL_PRESETS, FeelKnobs, feelTunables, KNOB_RANGE, labActio
 describe('the tuning panel', () => {
   it('lists the wind-up and reach of the basic attack, changing its rules in place', () => {
     const state = createGameState(unrecalledContent(), 1, LAB);
-    const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE });
+    const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK });
     const settings = state.rules.hero.melee.attack![BASIC_ATTACK] as BasicAttackSettings;
     const windUp = tunables.find((t) => t.label === 'wind-up seconds')!;
     const reach = tunables.find((t) => t.label === 'reach')!;
@@ -28,7 +30,7 @@ describe('the tuning panel', () => {
   it('lists how hard a blow lands under Impact, each slider from 0, changing the look and the rules in place', () => {
     const state = createGameState(unrecalledContent(), 1, LAB);
     const impact: PunchImpactLook = { ...PUNCH_IMPACT };
-    const tunables = feelTunables(state, impact, { ...PUNCH_CHARGE });
+    const tunables = feelTunables(state, impact, { ...PUNCH_CHARGE }, { ...LINK_LOOK });
     const group = groupRuns(tunables).find((run) => run.group === 'Impact')!;
     expect(group.tunables.map((t) => t.label)).toEqual([
       'dome size', 'dome brightness', 'strike bolts', 'arc count', 'spark count', 'dust', 'screen kick',
@@ -58,7 +60,7 @@ describe('the tuning panel', () => {
   it('lists how the fist crackles under Charge, each slider from 0, changing the look in place', () => {
     const state = createGameState(unrecalledContent(), 1, LAB);
     const charge: PunchChargeLook = { ...PUNCH_CHARGE };
-    const tunables = feelTunables(state, { ...PUNCH_IMPACT }, charge);
+    const tunables = feelTunables(state, { ...PUNCH_IMPACT }, charge, { ...LINK_LOOK });
     const group = groupRuns(tunables).find((run) => run.group === 'Charge')!;
     expect(group.tunables.map((t) => t.label)).toEqual([
       'fist glow', 'charge arcs', 'charge arc length', 'charge flicker', 'charge sparks', 'discharge bolt',
@@ -69,6 +71,33 @@ describe('the tuning panel', () => {
     group.tunables.find((t) => t.label === 'discharge bolt')!.set(0);
     expect([charge.arcs, charge.discharge]).toEqual([12, 0]);
   });
+
+  it('lists Link\'s drive and impact under Link, changing its rules and look in place', () => {
+    const state = createGameState(unrecalledContent(), 1, LAB);
+    const look: LinkLook = { ...LINK_LOOK };
+    const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, look);
+    const group = groupRuns(tunables).find((run) => run.group === 'Link')!;
+    expect(group.tunables.map((t) => t.label)).toEqual([
+      'anticipation seconds', 'reach seconds', 'acceleration', 'impact kick', 'impact flash',
+    ]);
+    for (const t of group.tunables) {
+      expect(t.max, t.label).toBeGreaterThanOrEqual(2 * t.get());
+      expect(t.min, t.label).toBeLessThanOrEqual(t.get());
+    }
+    const settings = state.rules.hero.moves![LINK_MOVE] as LinkSettings;
+    const before = { ...settings };
+    try {
+      const set = (label: string, value: number) => group.tunables.find((t) => t.label === label)!.set(value);
+      set('anticipation seconds', 0.3);
+      set('reach seconds', 0.4);
+      set('acceleration', 4);
+      set('impact kick', 0.3);
+      set('impact flash', 2);
+      expect([settings.windUpSeconds, settings.lungeSeconds, settings.drive, look.impactKick, look.impactFlash]).toEqual([0.3, 0.4, 4, 0.3, 2]);
+    } finally {
+      Object.assign(settings, before);
+    }
+  });
 });
 
 describe('the combo on the tuning panel', () => {
@@ -77,7 +106,7 @@ describe('the combo on the tuning panel', () => {
 
   it('lists the combo\'s time scale, blade reach, finisher power and reset time under Combo, changing its rules in place', () => {
     const state = createGameState(unrecalledContent(), 1, LAB);
-    const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE });
+    const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK });
     const group = groupRuns(tunables).find((run) => run.group === 'Combo')!;
     expect(group.tunables.map((t) => t.label)).toEqual(['combo time ×', 'blade reach', 'finisher power', 'reset time']);
     const settings = combo(state);
@@ -92,7 +121,7 @@ describe('the combo on the tuning panel', () => {
 
   it('makes the combo quicker with the Tempo knob up, its time scale going down', () => {
     const state = createGameState(unrecalledContent(), 1, LAB);
-    const knobs = new FeelKnobs(feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }));
+    const knobs = new FeelKnobs(feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK }));
     const settings = combo(state);
     const before = settings.timeScale;
     try {
@@ -107,7 +136,7 @@ describe('the combo on the tuning panel', () => {
 describe('the feel knobs', () => {
   const labKnobs = () => {
     const state = createGameState(unrecalledContent(), 1, LAB);
-    const details = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE });
+    const details = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK });
     return { details, knobs: new FeelKnobs(details) };
   };
   const valuesOf = (details: readonly Tunable[]) => new Map(details.map((t) => [t.label, t.get()]));
