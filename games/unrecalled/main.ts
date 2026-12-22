@@ -342,7 +342,6 @@ function playSounds(events: SimEvent[]): void {
         if (isBlow(e.name) || e.name === LINK_SIGNALS.finished) sfx.slam();
         if (e.name === LINK_SIGNALS.handIn || e.name === SALVAGE_SIGNALS.started) sfx.crackle();
         if (e.name === PART_SIGNALS.taken) sfx.cache();
-        if (e.name === PART_SIGNALS.lost) sfx.fizzle();
         if (e.name === DASH_SIGNAL) sfx.zap();
         if (e.name === SWING_SIGNALS.missed) {
           if (isCut(e.kind)) sfx.swish();
@@ -382,7 +381,6 @@ function react(events: SimEvent[]): void {
   playSounds(events);
   blastEffects.react(events);
   linkEffects.react(events);
-  carrierMarks.react(events);
   swingEffects.react(events);
   bladeEffects.react(events);
   if (!practising) story.react(events);
@@ -396,6 +394,8 @@ function react(events: SimEvent[]): void {
       }
       case 'EnemyDamaged': {
         const kind = kindOf(e.enemyId);
+        // A hit on a carrier already as low as U-7's fists take it deals nothing, and shows no number.
+        if (e.amount === 0) break;
         labels.text(e.x, e.y, 40 * PX * (kind ? view.scaleOf(kind) : 1), String(e.amount), e.crit ? '#ffd070' : '#dfe7ee', e.crit ? 20 : 15);
         break;
       }

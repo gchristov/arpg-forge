@@ -36,7 +36,7 @@ export function unrecalledStepWith(wreckRules: WreckRules): Step {
     soundAlarms(state, events);
     sendWaves(state, dt, events);
     markCarriers(state);
-    leaveWrecks(state, events);
+    leaveWrecks(state);
     removeFadedEnemies(state);
     updateWorld(state, dt, events);
     return events;

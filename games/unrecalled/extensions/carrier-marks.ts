@@ -1,11 +1,9 @@
 import { lerp } from '../../../engine/core/math';
 import type { Game } from '../../../engine/game/game';
 import { GlowPoints } from '../effects/glow-points';
-import { Sparks } from '../effects/sparks';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
-import { currentLevel, type Enemy, type SimEvent } from '../rules/state';
-import { isCarrier, PART_SIGNALS } from './carriers';
-import { ForkedLightning } from './forked-lightning';
+import { currentLevel, type Enemy } from '../rules/state';
+import { isCarrier } from './carriers';
 import { isBroken, linkProgress } from './link';
 
 /**
@@ -31,11 +29,6 @@ export interface CarrierLook {
 const MOST_MARKED = 48;
 /** Where a part sits on a kind the look doesn't list, in tiles up. */
 const DEFAULT_HEIGHT = 0.5;
-/** A part lost with its machine fizzles out: this many sparks, short arcs over this many tiles round it, and a flash. */
-const LOST_SPARKS = 18;
-const LOST_ARCS = 5;
-const LOST_ARC_RADIUS = 0.3;
-const LOST_FLASH = { size: 0.7, seconds: 0.2 };
 
 /** The height a part sits at on a machine of this kind, in tiles. */
 export const partHeight = (look: CarrierLook, kind: string): number => look.heights[kind] ?? DEFAULT_HEIGHT;
@@ -63,35 +56,15 @@ export function carrierGlow(look: CarrierLook, broken: boolean, drained: number,
 /**
  * Marks the machines carrying a part (`carriers.ts`) from the moment they appear: a warm glow where the part sits, its
  * light through the light map, pulsing once the machine is broken and ready to Link, and draining away while Link
- * drains it; and a fizzle of sparks and arcs as a part is lost with its machine. All the glows are one draw.
+ * drains it. All the glows are one draw.
  */
 export class CarrierMarks {
   private readonly glows: GlowPoints;
-  private readonly sparks: Sparks;
-  private readonly lightning: ForkedLightning;
   private readonly glow: CarrierGlow = { size: 0, strength: 0, light: 0 };
   private time = 0;
 
   constructor(private readonly game: Game<UnrecalledPlay>, private readonly look: CarrierLook) {
-    const { renderer } = game;
-    this.glows = new GlowPoints(renderer, look.colour, MOST_MARKED);
-    const sparks = new Sparks(renderer);
-    this.sparks = sparks;
-    renderer.animate({ update: (_, frameSeconds) => sparks.update(frameSeconds) });
-    const { lightning } = game.play.view;
-    this.lightning = new ForkedLightning(lightning.strike.bind(lightning));
-  }
-
-  react(events: SimEvent[]): void {
-    const { renderer, state } = this.game;
-    for (const e of events) {
-      if (e.type !== 'Signal' || e.name !== PART_SIGNALS.lost) continue;
-      const kind = currentLevel(state).enemies.find((m) => m.id === e.enemyId)?.kind;
-      const h = kind ? partHeight(this.look, kind) : DEFAULT_HEIGHT;
-      this.sparks.burst(e.x, e.y, h, 0, 0, LOST_SPARKS, this.look.colour, Math.PI);
-      this.lightning.crawl({ x: e.x, y: e.y, h }, LOST_ARC_RADIUS, this.look.colour, 0.25, LOST_ARCS);
-      renderer.effects.flash(e.x, e.y, LOST_FLASH.size, this.look.colour, LOST_FLASH.seconds);
-    }
+    this.glows = new GlowPoints(game.renderer, look.colour, MOST_MARKED);
   }
 
   draw(alpha: number, frameSeconds: number): void {

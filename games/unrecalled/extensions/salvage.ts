@@ -18,9 +18,6 @@ export interface WreckRules {
  * Salvaging a wreck: one carrying a part within `range` tiles of U-7 (past both their edges) and in sight. U-7 dashes
  * up to it at `dash` times its speed, for at most `approachSeconds`, until within `reach`, then holds its hand in it for
  * `seconds` and takes the part. Any command, such as walking away, stops it; hits don't, but they still hurt.
- *
- * `partLostOnKill`: a machine carrying a part that's killed by plain damage, before Link takes its part, loses it,
- * leaving no wreck to salvage; when false, its wreck keeps the part.
  */
 export interface SalvageSettings {
   range: number;
@@ -28,7 +25,6 @@ export interface SalvageSettings {
   dash: number;
   approachSeconds: number;
   seconds: number;
-  partLostOnKill: boolean;
 }
 
 /** The move's name, as U-7's rules and the `move` command call it. */
@@ -70,31 +66,28 @@ export function salvageTarget(state: GameState): Enemy | null {
 
 /**
  * Turns the fallen into wrecks: once a step, after the machines have moved, any machine that has just died on U-7's
- * level becomes a wreck, lasting by the `rules` if it still carries its part. A carrier killed by plain damage, before
- * Link took its part, loses it when the salvage settings' `partLostOnKill` says so, with a `PART_SIGNALS.lost` signal
- * for the look. See EXTENSIONS.md.
+ * level becomes a wreck, lasting by the `rules` if it still carries its part, as one that died of something other
+ * than Link would. See EXTENSIONS.md.
  */
-export function wrecks(rules: WreckRules): (state: GameState, events: SimEvent[]) => void {
-  return (state, events) => {
+export function wrecks(rules: WreckRules): (state: GameState) => void {
+  return (state) => {
     const level = currentLevel(state);
     let standing = 0;
     for (const e of level.enemies) {
       if (!e.dead) continue;
-      if (e.memory[WRECKED] !== 1) wreck(state, e, rules, events);
+      if (e.memory[WRECKED] !== 1) wreck(e, rules);
       if (carriesPart(e)) standing++;
     }
     for (; standing > rules.most; standing--) crumble(oldestWreck(level.enemies)!);
   };
 }
 
-/** Makes `e` a wreck, once: one still carrying its part stays, unless the part is lost with the kill. */
-function wreck(state: GameState, e: Enemy, rules: WreckRules, events: SimEvent[]): void {
+/** Makes `e` a wreck, once: one still carrying its part stays. */
+function wreck(e: Enemy, rules: WreckRules): void {
   e.memory[WRECKED] = 1;
   const carried = e.memory[CARRIES] === 1;
-  const lost = carried && settingsOf(state)?.partLostOnKill === true;
-  if (lost) events.push({ type: 'Signal', name: PART_SIGNALS.lost, x: e.x, y: e.y, enemyId: e.id });
-  if (!carried || lost) losePart(e);
-  e.remainsFor = carried && !lost ? rules.seconds : 0;
+  if (!carried) losePart(e);
+  e.remainsFor = carried ? rules.seconds : 0;
 }
 
 function oldestWreck(enemies: Enemy[]): Enemy | null {

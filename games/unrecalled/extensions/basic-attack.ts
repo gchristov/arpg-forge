@@ -8,7 +8,7 @@ import { meleeOf } from '../rules/weapons';
 import { comboSwung, hitScale, hitSettings, nextHit, updateCombo, type ComboSettings, type HitKind, type HitSettings, type SwingSettings } from './combo';
 import { angleOff, edgeGap, newSwing, strikeDue, swingEnd, SWING_SIGNALS, type Swing } from './combo-blows';
 import { DASH_MOVE, dashReady } from './dash';
-import { linking, linkWith } from './link';
+import { linking, linkWith, readyForLink } from './link';
 import { SALVAGE_MOVE, salvageTarget } from './salvage';
 import { steeredWay, unrecalled } from './unrecalled-state';
 
@@ -19,7 +19,8 @@ export { inArc, SWING_SIGNALS, type Swing } from './combo-blows';
  *
  * - `aim`: each press of attack turns U-7 at once to the nearest machine in sight within `range` and a cone `cone`
  *   degrees wide ahead of it (the way the player steers, or else the way it faces), or with none there, the nearest
- *   within `range` any way round it, walking into the hit's `reach` of it first if it's further.
+ *   within `range` any way round it, walking into the hit's `reach` of it first if it's further. A machine ready for
+ *   Link within `range` is chosen first the same way, ahead of any other.
  * - `combo`: the hits each press plays the next of, starting with this punch (`combo.ts`); with none, every
  *   press punches.
  */
@@ -117,9 +118,9 @@ export function basicAttackCommand(state: GameState, command: Command, events: S
 }
 
 /**
- * A press of attack, once U-7 can swing: at `at` or else the nearest machine ahead, or any way round U-7, at once if
- * it's within the next hit's reach, or walking into reach of it first; a broken machine carrying a part in Link's range
- * is Linked with instead, the combo keeping its place. With no machine, it salvages the nearest wreck with a part in
+ * A press of attack, once U-7 can swing: at `at` or else the machine `aimAt` chooses, at once if it's within the next
+ * hit's reach, or walking into reach of it first; a broken machine carrying a part in Link's range is Linked with
+ * instead, the combo keeping its place. With no machine, it salvages the nearest wreck with a part in
  * reach, or else swings at the air ahead. Until it can, U-7 stands still this step, waiting to swing again.
  */
 export function press(state: GameState, at: Enemy | null, events: SimEvent[]): void {
@@ -241,22 +242,35 @@ function shareBy(t: number, start: number, length: number): number {
 }
 
 /**
- * The machine a press of attack aims at: the nearest in the cone ahead, so steering chooses between machines, or else
- * the nearest any way round U-7, so it never punches the air with a machine beside or behind it.
+ * The machine a press of attack aims at: a machine ready for Link first, so the press always finishes it; then the
+ * nearest in the cone ahead, so steering chooses between machines, or else the nearest any way round U-7, so it never
+ * punches the air with a machine beside or behind it.
  */
 function aimAt(state: GameState, settings: BasicAttackSettings): Enemy | null {
   const ahead = aheadOf(state);
-  return softLock(state, ahead, settings.aim.range, settings.aim.cone) ?? softLock(state, ahead, settings.aim.range, 360);
+  const { cone, range } = settings.aim;
+  const ready = (e: Enemy) => readyForLink(state, e);
+  return softLock(state, ahead, range, cone, ready) ?? softLock(state, ahead, range, 360, ready)
+    ?? softLock(state, ahead, range, cone) ?? softLock(state, ahead, range, 360);
 }
 
-/** The nearest living machine in sight within `range` of U-7's edge and a cone `degrees` wide along `ahead`. */
-export function softLock(state: GameState, ahead: { x: number; y: number }, range: number, degrees: number): Enemy | null {
+/**
+ * The nearest living machine in sight within `range` of U-7's edge and a cone `degrees` wide along `ahead`, of those
+ * `only` allows.
+ */
+export function softLock(
+  state: GameState,
+  ahead: { x: number; y: number },
+  range: number,
+  degrees: number,
+  only: (e: Enemy) => boolean = () => true,
+): Enemy | null {
   const { hero } = state;
   const { map } = currentLevel(state).level;
   let best: Enemy | null = null;
   let bestGap = Infinity;
   for (const e of currentLevel(state).enemies) {
-    if (e.dead) continue;
+    if (e.dead || !only(e)) continue;
     const gap = edgeGap(hero, e);
     const d = dist(hero.x, hero.y, e.x, e.y);
     if (gap > range || gap >= bestGap) continue;

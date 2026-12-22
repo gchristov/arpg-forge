@@ -2,7 +2,6 @@ import { inGroup, tunable, type Tunable, type TuningAction } from '../../../engi
 import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-attack';
 import type { ComboSettings, HitKind } from '../extensions/combo';
 import type { DashSettings } from '../extensions/dash';
-import { SALVAGE_MOVE, type SalvageSettings } from '../extensions/salvage';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 import { unrecalled } from '../extensions/unrecalled-state';
@@ -23,7 +22,6 @@ export function feelTunables(state: GameState, impact: PunchImpactLook, charge: 
   const { hero, rules } = state;
   const attack = rules.hero.melee.attack?.[BASIC_ATTACK] as BasicAttackSettings | undefined;
   const dash = rules.hero.moves?.dash as DashSettings | undefined;
-  const salvage = rules.hero.moves?.[SALVAGE_MOVE] as SalvageSettings | undefined;
   const machine = rules.enemies[LAB_MACHINE];
   return [
     ...(attack
@@ -85,7 +83,6 @@ export function feelTunables(state: GameState, impact: PunchImpactLook, charge: 
       tunable('machine flash', impact, 'machineFlash', { min: 0, max: 8, step: 0.1 }),
     ]),
     ...(attack?.combo ? comboTunables(attack.combo) : []),
-    ...(salvage ? inGroup('Parts', [partLostTunable(salvage)]) : []),
   ];
 }
 
@@ -108,16 +105,6 @@ export function labActions(state: GameState, send: (command: Command) => void): 
     },
     { label: 'Break it', run: () => send({ type: 'breakLabMachine' }) },
   ];
-}
-
-/** Whether a carrier killed before it's Linked loses its part (`lost`) or leaves it in its wreck (`drop`). */
-function partLostTunable(salvage: SalvageSettings): Tunable {
-  return {
-    label: 'lost part drops', min: 0, max: 1, step: 1,
-    get: () => (salvage.partLostOnKill ? 1 : 0),
-    set: (v) => (salvage.partLostOnKill = v === 1),
-    format: (v) => (v === 1 ? 'lost' : 'drop'),
-  };
 }
 
 /** What the combo's hits are called on the panel. */

@@ -1,5 +1,4 @@
 import { chance } from '../../../engine/core/rng';
-import type { EnemyAbility } from '../rules/abilities';
 import { currentLevel, type Enemy, type GameState } from '../rules/state';
 
 /** What a kind of machine carries: the part, by its id, and the chance one of its kind carries it. */
@@ -14,13 +13,10 @@ export interface WreckSettings {
  */
 export const CARRIES = 'carriesPart';
 
-/**
- * The signals sent as U-7 takes a part, by Link or from a wreck, and as a part is lost with its machine, for the look
- * and sound.
- */
-export const PART_SIGNALS = { taken: 'partTaken', lost: 'partLost' } as const;
+/** The signal sent as U-7 takes a part, by Link or from a wreck, for the look and sound. */
+export const PART_SIGNALS = { taken: 'partTaken' } as const;
 
-const wreckSettingsOf =(state: GameState, kind: string): WreckSettings | undefined =>
+const wreckSettingsOf = (state: GameState, kind: string): WreckSettings | undefined =>
   state.rules.enemies[kind]?.abilities?.wreck as WreckSettings | undefined;
 
 /** The part this kind of machine carries, by its id, if any. */
@@ -33,12 +29,6 @@ export const isCarrier = (e: Enemy): boolean => !e.dead && e.memory[CARRIES] ===
 export function losePart(e: Enemy): void {
   e.memory[CARRIES] = 0;
 }
-
-/**
- * What a machine kind carries, as its `wreck` settings in its `abilities`. The engine runs nothing for it; `carriers`
- * and `wrecks` read the settings.
- */
-export const WRECK: EnemyAbility<WreckSettings> = {};
 
 /**
  * Decides which machines carry their part as they appear: once a step, after the machines have moved and the waves

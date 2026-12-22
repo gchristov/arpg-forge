@@ -12,7 +12,7 @@ import { BLAST } from '../extensions/blaster';
 import { CUT } from '../extensions/cutting';
 import { DASH } from '../extensions/dash';
 import { LINK } from '../extensions/link';
-import { WRECK } from '../extensions/carriers';
+import { WRECK } from '../extensions/wreck-ability';
 import { SALVAGE } from '../extensions/salvage';
 import { newUnrecalledData } from '../extensions/unrecalled-state';
 import { ENEMIES } from './enemies';

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { hurtHero } from '../rules/combat';
-import { currentLevel } from '../rules/state';
+import { EMP } from '../content/hero';
+import { damageEnemy, hurtEnemy, hurtHero } from '../rules/combat';
+import { currentLevel, type Enemy, type SimEvent } from '../rules/state';
 import { DT, ofType } from '../rules/testing';
-import { isCarrier, PART_SIGNALS } from './carriers';
+import { CARRIES, isCarrier, PART_SIGNALS } from './carriers';
 import { COMBO_HITS } from './combo';
 import { SWING_SIGNALS } from './combo-blows';
 import { isBroken, LINK_MOVE, LINK_SIGNALS } from './link';
@@ -55,7 +56,6 @@ describe('Link, on the attack button', () => {
     const events = play(state, 1.2, [PRESS]);
     expect(brute.dead).toBe(true);
     expect(signalNames(events).filter((n) => n === LINK_SIGNALS.finished || n === PART_SIGNALS.taken)).toEqual([LINK_SIGNALS.finished, PART_SIGNALS.taken]);
-    expect(signalNames(events)).not.toContain(PART_SIGNALS.lost);
     expect(ofType(events, 'Healed').map((h) => h.amount)).toEqual([6]);
     expect(carriesPart(brute)).toBe(false);
     expect(state.hero.move).toBeNull();
@@ -84,5 +84,117 @@ describe('Link, on the attack button', () => {
     expect(state.hero.hp).toBe(state.hero.maxHp);
     play(state, 1);
     expect(brute.dead).toBe(true);
+  });
+});
+
+describe('U-7\'s hits on a carrier', () => {
+  /** Just under broken for a brute in the parts arena: nine tenths of a quarter of its 30 health. */
+  const JUST_BROKEN = 30 * 0.25 * 0.9;
+
+  /**
+   * A carrier ahead of U-7, an ordinary machine beside it and another carrier at U-7's side, each a hit from dying,
+   * before the combo's hit `kind`.
+   */
+  function aHitFromDying(kind: (typeof COMBO_HITS)[number]) {
+    const state = partsArena([{ kind: 'brute', x: 6.25, y: 5.5 }, { kind: 'dummy', x: 6.25, y: 6.1 }, { kind: 'brute', x: 5.5, y: 6.2 }]);
+    play(state, DT);
+    const machines = currentLevel(state).enemies as [Enemy, Enemy, Enemy];
+    for (const e of machines) e.hp = 8;
+    unrecalled(state).combo.step = COMBO_HITS.indexOf(kind);
+    return { state, machines };
+  }
+
+  it('leave it just under broken, never dead, with every hit of the combo and the slam\'s whole area, showing what they dealt', () => {
+    for (const kind of COMBO_HITS) {
+      const { state, machines } = aHitFromDying(kind);
+      const events = play(state, 0.35, [PRESS]);
+      const struck = ofType(events, 'EnemyDamaged');
+      expect(struck.length, kind).toBeGreaterThan(0);
+      for (const hit of struck) {
+        const e = machines.find((m) => m.id === hit.enemyId)!;
+        if (e.kind === 'dummy') continue;
+        expect([kind, e.dead, e.hp, isBroken(state, e), hit.amount]).toEqual([kind, false, JUST_BROKEN, true, 1]);
+      }
+      if (kind === 'slamC') expect(struck.map((h) => h.enemyId)).toContain(machines[2].id);
+    }
+  });
+
+  it('kill an ordinary machine with the same hits', () => {
+    for (const kind of COMBO_HITS) {
+      const { state, machines } = aHitFromDying(kind);
+      machines[0].memory[CARRIES] = 0;
+      play(state, 0.35, [PRESS]);
+      expect([kind, machines[0].dead]).toEqual([kind, true]);
+    }
+  });
+
+  it('leave it just under broken with the EMP, which kills an ordinary machine beside it', () => {
+    const { state, machines } = aHitFromDying('punch');
+    state.rules.hero.skills = [EMP];
+    const events = play(state, 0.2, [{ type: 'useSkill', slot: 0 }]);
+    expect(ofType(events, 'SkillUsed')).toHaveLength(1);
+    expect([machines[0].dead, machines[0].hp, machines[2].dead, machines[2].hp]).toEqual([false, JUST_BROKEN, false, JUST_BROKEN]);
+    expect(machines[1].dead).toBe(true);
+  });
+
+  it('take nothing off a carrier already as low as they take it, by any of U-7\'s damage', () => {
+    const { state, machines: [brute] } = aHitFromDying('punch');
+    brute.hp = JUST_BROKEN;
+    const events: SimEvent[] = [];
+    damageEnemy(state, brute, 50, false, 0, 0, 0, events);
+    hurtEnemy(state, brute, 50, 0, 0, 0, events);
+    expect([brute.dead, brute.hp]).toEqual([false, JUST_BROKEN]);
+    expect(ofType(events, 'EnemyDamaged').map((h) => h.amount)).toEqual([0]);
+  });
+
+  it('kill it as any machine with a weapon in hand, which can\'t Link, its part staying in its wreck', () => {
+    const { state, machines: [brute] } = aHitFromDying('punch');
+    state.rules.hero.weapons = { saw: { attack: { cut: {} } } };
+    state.hero.weapon = 'saw';
+    damageEnemy(state, brute, 10, false, 0, 0, 0, []);
+    play(state, DT);
+    expect([brute.dead, carriesPart(brute)]).toEqual([true, true]);
+  });
+
+  it('leave a boss to die as before', () => {
+    const state = partsArena([{ kind: 'lord', x: 6.5, y: 5.5 }]);
+    play(state, DT);
+    const [lord] = currentLevel(state).enemies;
+    damageEnemy(state, lord!, lord!.hp, false, 0, 0, 0, []);
+    expect(lord!.dead).toBe(true);
+  });
+});
+
+describe('a press of attack with a carrier ready for Link in range', () => {
+  it('Links it ahead of a nearer ordinary machine', () => {
+    const state = partsArena([{ kind: 'dummy', x: 6.25, y: 5.5 }, { kind: 'brute', x: 5.5, y: 7.5 }]);
+    play(state, DT);
+    const brute = breakDown(state, 1);
+    play(state, DT, [PRESS]);
+    expect([state.hero.move?.name, state.hero.move?.targetId]).toEqual([LINK_MOVE, brute.id]);
+  });
+
+  it('Links the one ahead first of several, though another is nearer', () => {
+    const state = partsArena([{ kind: 'brute', x: 4.6, y: 5.5 }, { kind: 'brute', x: 7.5, y: 5.5 }]);
+    play(state, DT);
+    breakDown(state, 0);
+    const ahead = breakDown(state, 1);
+    play(state, DT, [PRESS]);
+    expect(state.hero.move?.targetId).toBe(ahead.id);
+  });
+
+  it('held in a crowd, Links every carrier and kills every ordinary machine, losing no part', () => {
+    const at = [[6.7, 5.5], [5.5, 6.7], [4.3, 5.5], [5.5, 4.3], [6.4, 6.4], [4.6, 4.6]] as const;
+    const state = partsArena(at.map(([x, y], k) => ({ kind: k % 2 ? 'dummy' : 'brute', x, y })));
+    play(state, DT);
+    const machines = [...currentLevel(state).enemies];
+    for (const e of machines) e.hp = e.maxHp = 30;
+    const events: SimEvent[] = [];
+    for (let t = 0; t < 40 && machines.some((e) => !e.dead); t += DT) events.push(...play(state, DT, [PRESS]));
+    expect(machines.map((e) => e.dead)).toEqual(machines.map(() => true));
+    const taken = ofType(events, 'Signal').filter((s) => s.name === PART_SIGNALS.taken).map((s) => s.enemyId);
+    const carriers = machines.filter((e) => e.kind === 'brute').map((e) => e.id);
+    expect(taken.sort()).toEqual(carriers.sort());
+    expect(machines.some(carriesPart)).toBe(false);
   });
 });

@@ -37,20 +37,29 @@ export function isBroken(state: GameState, e: Enemy): boolean {
   return settings !== undefined && !e.dead && !state.rules.enemies[e.kind]?.boss && e.hp <= e.maxHp * settings.brokenBelow;
 }
 
-/** A machine brought down by `breakMachine` is left with this share of the health that breaks it. */
+/** Whether a machine is ready for Link: it carries a part and is broken. */
+export const readyForLink = (state: GameState, e: Enemy): boolean => isCarrier(e) && isBroken(state, e);
+
+/** Just under broken: this share of the health that breaks a machine. */
 const JUST_BROKEN = 0.9;
+
+/** The health of a machine just under broken; 0 without Link. */
+export function justBroken(state: GameState, e: Enemy): number {
+  const settings = settingsOf(state);
+  return settings ? e.maxHp * settings.brokenBelow * JUST_BROKEN : 0;
+}
 
 /** Brings a standing machine's health down to just under broken, so the next press can Link it if it carries a part. */
 export function breakMachine(state: GameState, e: Enemy): void {
-  const settings = settingsOf(state);
-  if (settings && !e.dead) e.hp = e.maxHp * settings.brokenBelow * JUST_BROKEN;
+  const health = justBroken(state, e);
+  if (health > 0 && !e.dead) e.hp = health;
 }
 
 /** Whether U-7 can link with this machine now: it carries a part, is broken, near enough and in sight. */
 function canLink(state: GameState, e: Enemy): boolean {
   const settings = settingsOf(state);
   const { hero } = state;
-  if (!settings || hero.dead || hero.move || !isCarrier(e) || !isBroken(state, e)) return false;
+  if (!settings || hero.dead || hero.move || !readyForLink(state, e)) return false;
   if (dist(hero.x, hero.y, e.x, e.y) - hero.r - e.r > settings.range) return false;
   return hasLineOfSight(currentLevel(state).level.map, hero.x, hero.y, e.x, e.y);
 }

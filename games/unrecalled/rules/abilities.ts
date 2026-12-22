@@ -34,6 +34,8 @@ export interface EnemyAbility<Settings = never> {
   fight?(turn: AbilityTurn<Settings>): void;
   /** Each time the enemy is hurt. */
   hurt?(hit: AbilityContext<Settings>): void;
+  /** The least health a hit leaves the enemy with, such as a machine kept standing for a finisher; 0 for none. */
+  leastHealth?(hit: AbilityContext<Settings>): number;
   /** The kinds of enemy it can bring into the world, so content checks know they appear. */
   bringsIn?(settings: Settings): string[];
   /** Mistakes in an enemy kind's settings for it, for the content checks. */
@@ -56,4 +58,13 @@ export function fightWithAbilities(state: GameState, level: LevelState, enemy: E
 /** Tells each of the enemy's abilities it was hurt. */
 export function hurtWithAbilities(state: GameState, level: LevelState, enemy: Enemy, type: EnemyType, events: SimEvent[]): void {
   eachAbility(state, type, (a, settings) => a.hurt?.({ state, level, enemy, type, events, settings, memory: enemy.memory }));
+}
+
+/** The least health a hit leaves the enemy with, by the most any of its abilities keeps it at; 0 for none. */
+export function leastHealthWithAbilities(state: GameState, level: LevelState, enemy: Enemy, type: EnemyType, events: SimEvent[]): number {
+  let least = 0;
+  eachAbility(state, type, (a, settings) => {
+    least = Math.max(least, a.leastHealth?.({ state, level, enemy, type, events, settings, memory: enemy.memory }) ?? 0);
+  });
+  return least;
 }

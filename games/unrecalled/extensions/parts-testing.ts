@@ -2,11 +2,11 @@ import { currentLevel, type Command, type GameState, type SimEvent } from '../ru
 import { arena, DT, OPEN_ROOM, TEST_ENEMIES, TEST_HERO, withBehaviours } from '../rules/testing';
 import { unrecalledStep } from '../step';
 import { BASIC, BASIC_ATTACK, type BasicAttackSettings } from './basic-attack';
-import { WRECK } from './carriers';
 import type { ComboSettings, HitSettings } from './combo';
 import { LINK, type LinkSettings } from './link';
 import { SALVAGE, type SalvageSettings } from './salvage';
 import { newUnrecalledData } from './unrecalled-state';
+import { WRECK } from './wreck-ability';
 
 const FIST: HitSettings = {
   swingSeconds: 0.3, windUp: 0.1, rooted: 0.1, reach: 0.4, arc: 120, power: 1, knockback: 0, charge: 1, stepIn: 0, recoil: 0,
@@ -16,15 +16,15 @@ const COMBO: ComboSettings = {
   hits: { hook: FIST, slashA: { ...FIST, blade: true }, sweepB: { ...FIST, blade: true }, slamC: { ...FIST, blade: true, radius: 1.5 } },
 };
 const LINK_SETTINGS: LinkSettings = { brokenBelow: 0.25, range: 3, lunge: 3.5, reach: 0.15, lungeSeconds: 0.8, seconds: 0.55, heal: 6 };
-const SALVAGE_SETTINGS: SalvageSettings = { range: 3, reach: 0.2, dash: 2.5, approachSeconds: 1, seconds: 0.6, partLostOnKill: true };
+const SALVAGE_SETTINGS: SalvageSettings = { range: 3, reach: 0.2, dash: 2.5, approachSeconds: 1, seconds: 0.6 };
 
 export const PRESS: Command = { type: 'attackNearest' };
 
 /**
  * U-7 bare-handed at (5.5, 5.5) facing east, with the combo, Link and salvage, among machines that keep still: brutes
- * and the lord (a boss) always carry a claw, dummies never; `partLostOnKill` as given. Its damage is always 10.
+ * and the lord (a boss) always carry a claw, dummies never. Its damage is always 10.
  */
-export function partsArena(enemies: Array<{ kind: string; x: number; y: number }>, partLostOnKill = true): GameState {
+export function partsArena(enemies: Array<{ kind: string; x: number; y: number }>): GameState {
   const state = withBehaviours(
     arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, enemies, 1, {
       ...TEST_HERO,
@@ -33,7 +33,7 @@ export function partsArena(enemies: Array<{ kind: string; x: number; y: number }
         ...TEST_HERO.melee, critChance: 0,
         attack: { [BASIC_ATTACK]: { ...FIST, aim: { cone: 120, range: 2.5 }, combo: structuredClone(COMBO) } satisfies BasicAttackSettings },
       },
-      moves: { link: { ...LINK_SETTINGS }, salvage: { ...SALVAGE_SETTINGS, partLostOnKill } },
+      moves: { link: { ...LINK_SETTINGS }, salvage: { ...SALVAGE_SETTINGS } },
     }),
     { weaponAttacks: { [BASIC_ATTACK]: BASIC }, heroMoves: { link: LINK, salvage: SALVAGE }, abilities: { wreck: WRECK } },
   );
