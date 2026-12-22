@@ -106,7 +106,7 @@ export const HERO: HeroRules = {
   resourceRegen: 1,
   healthRegen: 2,
   healthRegenDelay: 5,
-  levelUp: { xpGrowth: 1.5, health: 12, resource: 6, damage: [2, 3] },
+  levelUp: { xpGrowth: 1.5, health: 20, resource: 6, damage: [2, 3] },
   // Bare-handed it swings its basic attack; the rest is for the chainsaw revving at thin air and for critical hits.
   melee: {
     cooldown: 0.55, swingSeconds: 0.3, reach: 1.35, engageRange: 1.0,

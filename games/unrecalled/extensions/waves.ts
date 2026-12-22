@@ -10,7 +10,8 @@ import { unrecalled } from './unrecalled-state';
  * `rest` seconds, over which, between waves, U-7 gets back `restHeal` of its full health. A wave's groups (each one
  * of `kinds`, at random, as many as the kind's `groupSize`) gather round places in `points` at least
  * `minHeroDistance` tiles from U-7 where there are any. The first wave has `groups` groups, each wave after
- * `moreEachWave` more, and each is stronger than the last by `strengthEachWave` of the level's strength.
+ * `moreEachWave` more, and each is stronger than the last by `strengthEachWave` of the level's strength. A kind in
+ * `mostEachWave` comes in at most that many groups a wave; once it has, the wave's other groups are of the other kinds.
  */
 export interface WaveSettings {
   rest: number;
@@ -19,6 +20,7 @@ export interface WaveSettings {
   moreEachWave: number;
   strengthEachWave: number;
   kinds: string[];
+  mostEachWave?: Record<string, number>;
   points: { tx: number; ty: number }[];
   minHeroDistance: number;
 }
@@ -71,9 +73,12 @@ function sendWave(state: GameState, level: LevelState, settings: WaveSettings, d
   soFar.wave = wave;
   const far = settings.points.filter((p) => dist(hero.x, hero.y, p.tx + 0.5, p.ty + 0.5) >= settings.minHeroDistance);
   const strength = level.enemyStrength * (1 + settings.strengthEachWave * (wave - 1));
+  const groupsOf: Record<string, number> = {};
   for (let g = 0; g < settings.groups + settings.moreEachWave * (wave - 1); g++) {
     const at = pick(state.rng, far.length > 0 ? far : settings.points);
-    const kind = pick(state.rng, settings.kinds);
+    const open = settings.kinds.filter((k) => (groupsOf[k] ?? 0) < (settings.mostEachWave?.[k] ?? Infinity));
+    const kind = pick(state.rng, open.length > 0 ? open : settings.kinds);
+    groupsOf[kind] = (groupsOf[kind] ?? 0) + 1;
     for (let k = 0; k < (state.rules.enemies[kind]?.groupSize ?? 1); k++) placeHunter(state, level, kind, at.tx + 0.5, at.ty + 0.5, strength);
   }
   events.push({ type: 'Signal', name: WAVE_SIGNAL, x: hero.x, y: hero.y });

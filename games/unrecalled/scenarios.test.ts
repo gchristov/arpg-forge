@@ -248,6 +248,17 @@ describe('Unrecalled scenarios', () => {
     expect(hero.hp - hero.maxHp * 0.2).toBeLessThanOrEqual(regen + 1e-9);
   });
 
+  it('sends no more than two loaders in any of the arena\'s waves', () => {
+    const state = untouchable(createGameState(content, 3, 'arena'));
+    const level = currentLevel(state);
+    for (let wave = 0; wave < 10; wave++) {
+      play(state, ARENA_WAVES.rest + 0.1);
+      const alive = level.enemies.filter((m) => !m.dead);
+      expect(alive.filter((m) => m.kind === 'loader').length).toBeLessThanOrEqual(2);
+      for (const e of alive) e.dead = true;
+    }
+  });
+
   it('gathers each wave\'s machines clear of the arena\'s walls, so none starts stuck in one', () => {
     const state = untouchable(createGameState(content, 3, 'arena'));
     const level = currentLevel(state);
