@@ -72,13 +72,13 @@ describe('the tuning panel', () => {
     expect([charge.arcs, charge.discharge]).toEqual([12, 0]);
   });
 
-  it('lists Link\'s drive and impact under Link, changing its rules and look in place', () => {
+  it('lists Link\'s rush, drive and impact under Link, changing its rules and look in place', () => {
     const state = createGameState(unrecalledContent(), 1, LAB);
     const look: LinkLook = { ...LINK_LOOK };
     const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, look);
     const group = groupRuns(tunables).find((run) => run.group === 'Link')!;
     expect(group.tunables.map((t) => t.label)).toEqual([
-      'anticipation seconds', 'reach seconds', 'acceleration', 'impact kick', 'impact flash',
+      'rush speed', 'drive from', 'anticipation seconds', 'reach seconds', 'acceleration', 'impact kick', 'impact flash',
     ]);
     for (const t of group.tunables) {
       expect(t.max, t.label).toBeGreaterThanOrEqual(2 * t.get());
@@ -88,12 +88,15 @@ describe('the tuning panel', () => {
     const before = { ...settings };
     try {
       const set = (label: string, value: number) => group.tunables.find((t) => t.label === label)!.set(value);
+      set('rush speed', 20);
+      set('drive from', 1.2);
       set('anticipation seconds', 0.3);
       set('reach seconds', 0.4);
       set('acceleration', 4);
       set('impact kick', 0.3);
       set('impact flash', 2);
-      expect([settings.windUpSeconds, settings.lungeSeconds, settings.drive, look.impactKick, look.impactFlash]).toEqual([0.3, 0.4, 4, 0.3, 2]);
+      expect([settings.rushSpeed, settings.driveFrom, settings.windUpSeconds, settings.lungeSeconds, settings.drive, look.impactKick, look.impactFlash])
+        .toEqual([20, 1.2, 0.3, 0.4, 4, 0.3, 2]);
     } finally {
       Object.assign(settings, before);
     }

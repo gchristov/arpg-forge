@@ -16,7 +16,8 @@ const COMBO: ComboSettings = {
   hits: { hook: FIST, slashA: { ...FIST, blade: true }, sweepB: { ...FIST, blade: true }, slamC: { ...FIST, blade: true, radius: 1.5 } },
 };
 const LINK_SETTINGS: LinkSettings = {
-  brokenBelow: 0.25, range: 3, reach: 0.15, windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5, seconds: 0.4, heal: 6,
+  brokenBelow: 0.25, range: 3, reach: 0.15, rushSpeed: 15, driveFrom: 0.9, rushSeconds: 0.5,
+  windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5, seconds: 0.4, heal: 6,
 };
 const SALVAGE_SETTINGS: SalvageSettings = { range: 3, reach: 0.2, dash: 2.5, approachSeconds: 1, seconds: 0.6 };
 
@@ -24,11 +25,12 @@ export const PRESS: Command = { type: 'attackNearest' };
 
 /**
  * U-7 bare-handed at (5.5, 5.5) facing east, with the combo, Link and salvage, among machines that keep still: brutes
- * and the lord (a boss) always carry a claw, dummies never. Its damage is always 10.
+ * and the lord (a boss) always carry a claw, dummies never. Its damage is always 10. The room is open, unless `rows`
+ * say otherwise.
  */
-export function partsArena(enemies: Array<{ kind: string; x: number; y: number }>): GameState {
+export function partsArena(enemies: Array<{ kind: string; x: number; y: number }>, rows = OPEN_ROOM): GameState {
   const state = withBehaviours(
-    arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, enemies, 1, {
+    arena(rows, { x: 5.5, y: 5.5 }, enemies, 1, {
       ...TEST_HERO,
       damage: [10, 10],
       melee: {

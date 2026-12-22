@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { EMP } from '../content/hero';
 import { damageEnemy, hurtEnemy, hurtHero } from '../rules/combat';
 import { currentLevel, type Enemy, type SimEvent } from '../rules/state';
-import { DT, ofType } from '../rules/testing';
+import { DT, OPEN_ROOM, ofType } from '../rules/testing';
 import { CARRIES, isCarrier, PART_SIGNALS } from './carriers';
 import { COMBO_HITS } from './combo';
 import { SWING_SIGNALS } from './combo-blows';
-import { easeIn, isBroken, LINK_MOVE, LINK_SIGNALS, linkDrive, type LinkSettings } from './link';
+import { easeIn, isBroken, LINK_MOVE, LINK_SIGNALS, linkDrive, linkRushing, type LinkSettings } from './link';
 import { breakDown, partsArena, play, PRESS, signalNames } from './parts-testing';
 import { carriesPart } from './salvage';
 import { unrecalled } from './unrecalled-state';
@@ -30,12 +30,17 @@ describe('the ease-in of Link\'s drive', () => {
 
 describe('Link\'s drive', () => {
   const settingsOf = (state: ReturnType<typeof partsArena>) => state.rules.hero.moves![LINK_MOVE] as LinkSettings;
+  const edgeGap = (state: ReturnType<typeof partsArena>, e: Enemy) => e.x - state.hero.x - state.hero.r - e.r;
+  /** A brute this far east of U-7 is 2.5 tiles off, edge to edge, at the end of the press's aim. */
+  const FAR = 8.58;
+  const CLOSE = 6.9;
 
-  it('stands U-7 still as it draws back, then drives it in slow at first and faster and faster, the hand going in as the drive ends', () => {
-    const state = partsArena([{ kind: 'brute', x: 8, y: 5.5 }]);
+  it('from close by, stands U-7 still as it draws back, then drives it in slow at first and faster and faster, the hand going in as the drive ends', () => {
+    const state = partsArena([{ kind: 'brute', x: CLOSE, y: 5.5 }]);
     play(state, DT);
-    breakDown(state, 0);
-    const { windUpSeconds, lungeSeconds } = settingsOf(state);
+    const brute = breakDown(state, 0);
+    const { windUpSeconds, lungeSeconds, driveFrom, reach } = settingsOf(state);
+    expect(edgeGap(state, brute)).toBeLessThan(driveFrom);
     const start = state.hero.x;
     const events = play(state, windUpSeconds - DT, [PRESS]);
     expect(signalNames(events)).toContain(LINK_SIGNALS.started);
@@ -48,25 +53,103 @@ describe('Link\'s drive', () => {
     expect(state.hero.x - halfway).toBeGreaterThan(2 * (halfway - start));
     expect(signalNames(firstHalf)).not.toContain(LINK_SIGNALS.handIn);
     expect(signalNames(secondHalf)).toContain(LINK_SIGNALS.handIn);
-    const [brute] = currentLevel(state).enemies;
-    expect(brute!.x - state.hero.x - state.hero.r - brute!.r).toBeLessThanOrEqual(settingsOf(state).reach + 0.01);
+    expect(edgeGap(state, brute)).toBeLessThanOrEqual(reach + 0.01);
     expect(linkDrive(state)).toBeNull();
   });
 
-  it('lasts under 0.9 s from the press to the part torn out, U-7 unhurtable throughout', () => {
-    const state = partsArena([{ kind: 'brute', x: 8, y: 5.5 }]);
+  it('from close by has no rush: U-7 draws back as the press lands', () => {
+    const state = partsArena([{ kind: 'brute', x: CLOSE, y: 5.5 }]);
+    play(state, DT);
+    breakDown(state, 0);
+    const events = play(state, DT, [PRESS]);
+    expect(signalNames(events)).toContain(LINK_SIGNALS.started);
+    expect([linkRushing(state), state.hero.moving]).toEqual([false, false]);
+  });
+
+  it('from 2.5 tiles, first rushes U-7 up at the rush speed, running, to within driveFrom, then draws back and drives in from there', () => {
+    const state = partsArena([{ kind: 'brute', x: FAR, y: 5.5 }]);
     play(state, DT);
     const brute = breakDown(state, 0);
-    const { windUpSeconds, lungeSeconds, seconds } = settingsOf(state);
-    expect(windUpSeconds + lungeSeconds + seconds).toBeLessThanOrEqual(0.9);
-    play(state, DT, [PRESS]);
-    let taken = false;
-    for (let t = DT; t < 0.9 && !taken; t += DT) {
-      hurtHero(state, 40, []);
-      expect(state.hero.hp, t.toFixed(3)).toBe(state.hero.maxHp);
-      taken = signalNames(play(state, DT)).includes(PART_SIGNALS.taken);
+    const { rushSpeed, driveFrom, windUpSeconds, lungeSeconds, reach } = settingsOf(state);
+    expect(edgeGap(state, brute)).toBeCloseTo(2.5, 5);
+    const start = state.hero.x;
+    const pressed = play(state, DT, [PRESS]);
+    expect(signalNames(pressed)).not.toContain(LINK_SIGNALS.started);
+    expect([linkRushing(state), state.hero.moving, linkDrive(state)]).toEqual([true, true, null]);
+    expect(state.hero.x - start).toBeCloseTo(rushSpeed * DT, 5);
+    const events: SimEvent[] = [];
+    let rushed = DT;
+    while (linkRushing(state) && rushed < 1) {
+      events.push(...play(state, DT));
+      rushed += DT;
     }
-    expect([taken, brute.dead, carriesPart(brute), state.hero.move]).toEqual([true, true, false, null]);
+    expect(rushed).toBeLessThan((2.5 - driveFrom) / rushSpeed + 3 * DT);
+    expect(signalNames(events)).toContain(LINK_SIGNALS.started);
+    expect(state.hero.moving).toBe(false);
+    const from = edgeGap(state, brute);
+    expect(from).toBeLessThanOrEqual(driveFrom + 1e-6);
+    expect(from).toBeGreaterThan(driveFrom - rushSpeed * DT);
+    const standing = state.hero.x;
+    play(state, windUpSeconds - 2 * DT);
+    expect(state.hero.x).toBeCloseTo(standing, 9);
+    const driven = play(state, lungeSeconds + 2 * DT);
+    expect(signalNames(driven)).toContain(LINK_SIGNALS.handIn);
+    expect(state.hero.x - standing).toBeLessThanOrEqual(driveFrom - reach + 1e-6);
+    expect(edgeGap(state, brute)).toBeLessThanOrEqual(reach + 0.01);
+  });
+
+  it('lasts under 0.9 s from the press to the part torn out from close by, and the rush\'s time more from further off, U-7 unhurtable throughout', () => {
+    for (const x of [CLOSE, FAR]) {
+      const state = partsArena([{ kind: 'brute', x, y: 5.5 }]);
+      play(state, DT);
+      const brute = breakDown(state, 0);
+      const { windUpSeconds, lungeSeconds, seconds, rushSpeed, driveFrom } = settingsOf(state);
+      expect(windUpSeconds + lungeSeconds + seconds).toBeLessThanOrEqual(0.9);
+      const rush = Math.max(0, edgeGap(state, brute) - driveFrom) / rushSpeed;
+      play(state, DT, [PRESS]);
+      let taken = false;
+      let rushing = false;
+      for (let t = DT; t < 0.9 + rush && !taken; t += DT) {
+        rushing ||= linkRushing(state);
+        hurtHero(state, 40, []);
+        expect(state.hero.hp, `${x} at ${t.toFixed(3)}`).toBe(state.hero.maxHp);
+        taken = signalNames(play(state, DT)).includes(PART_SIGNALS.taken);
+      }
+      expect([x, rushing, taken, brute.dead, carriesPart(brute), state.hero.move]).toEqual([x, rush > 0, true, true, false, null]);
+    }
+  });
+
+  it('still finishes when a wall stops the rush, the drive covering the rest from where U-7 stands', () => {
+    // A corridor a tile wide, too narrow for a U-7 this wide, with the carrier in it.
+    const rows = OPEN_ROOM.map((row, y) => (y === 4 || y === 6 ? `${row.slice(0, 7)}#####${row.slice(12)}` : row));
+    const state = partsArena([{ kind: 'brute', x: 8.5, y: 5.5 }], rows);
+    state.hero.r = 0.6;
+    play(state, DT);
+    const brute = breakDown(state, 0);
+    play(state, DT, [PRESS]);
+    expect(linkRushing(state)).toBe(true);
+    const events = play(state, 2);
+    expect(state.hero.x).toBeLessThan(7 - state.hero.r + 0.01);
+    expect(signalNames(events)).toEqual(expect.arrayContaining([LINK_SIGNALS.started, LINK_SIGNALS.handIn, PART_SIGNALS.taken]));
+    expect([brute.dead, state.hero.move]).toEqual([true, null]);
+  });
+
+  it('still finishes when the rush takes too long, giving up after rushSeconds', () => {
+    const state = partsArena([{ kind: 'brute', x: FAR, y: 5.5 }]);
+    play(state, DT);
+    const brute = breakDown(state, 0);
+    const settings = settingsOf(state);
+    settings.rushSpeed = 1;
+    play(state, DT, [PRESS]);
+    let rushed = DT;
+    while (linkRushing(state) && rushed < 2) {
+      play(state, DT);
+      rushed += DT;
+    }
+    expect(rushed).toBeCloseTo(settings.rushSeconds + DT, 5);
+    expect(edgeGap(state, brute)).toBeGreaterThan(settings.driveFrom);
+    play(state, 1);
+    expect([brute.dead, state.hero.move]).toEqual([true, null]);
   });
 });
 

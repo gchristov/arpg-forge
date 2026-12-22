@@ -140,10 +140,14 @@ export const HERO: HeroRules = {
   attackAssistRange: 7,
   deathGoldLoss: 0.5,
   // Link, the finisher: a machine carrying a part, at a quarter of its health or less, is finished from a few tiles off
-  // by the attack button: U-7 draws back, drives in faster and faster until its hand goes into the machine's core, and
-  // holds it there while the core drains, about 0.8 s in all.
+  // by the attack button: from further off U-7 first rushes up to it as fast as it dashes, then draws back, drives in
+  // faster and faster until its hand goes into the machine's core, and holds it there while the core drains, about
+  // 0.8 s in all after the rush.
   moves: {
-    link: { brokenBelow: 0.25, range: 3, reach: 0.15, windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5, seconds: 0.4, heal: 6 } satisfies LinkSettings,
+    link: {
+      brokenBelow: 0.25, range: 3, reach: 0.15, rushSpeed: U7_FIGHTING.dash.speed, driveFrom: 0.9, rushSeconds: 0.5,
+      windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5, seconds: 0.4, heal: 6,
+    } satisfies LinkSettings,
     // Salvage: U-7 dashes to a wreck a few tiles off, and its part comes out as quickly as a finisher's.
     salvage: { range: 3, reach: 0.2, dash: 2.5, approachSeconds: 1, seconds: 0.6 } satisfies SalvageSettings,
     dash: U7_FIGHTING.dash,
