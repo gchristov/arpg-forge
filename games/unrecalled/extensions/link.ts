@@ -37,6 +37,15 @@ export function isBroken(state: GameState, e: Enemy): boolean {
   return settings !== undefined && !e.dead && !state.rules.enemies[e.kind]?.boss && e.hp <= e.maxHp * settings.brokenBelow;
 }
 
+/** A machine brought down by `breakMachine` is left with this share of the health that breaks it. */
+const JUST_BROKEN = 0.9;
+
+/** Brings a standing machine's health down to just under broken, so the next press can Link it if it carries a part. */
+export function breakMachine(state: GameState, e: Enemy): void {
+  const settings = settingsOf(state);
+  if (settings && !e.dead) e.hp = e.maxHp * settings.brokenBelow * JUST_BROKEN;
+}
+
 /** Whether U-7 can link with this machine now: it carries a part, is broken, near enough and in sight. */
 function canLink(state: GameState, e: Enemy): boolean {
   const settings = settingsOf(state);

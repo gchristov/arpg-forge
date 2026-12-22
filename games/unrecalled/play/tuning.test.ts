@@ -8,7 +8,8 @@ import type { PunchImpactLook } from '../extensions/punch-impact';
 import { SALVAGE_MOVE, type SalvageSettings } from '../extensions/salvage';
 import { LAB } from '../levels/lab';
 import { createGameState } from '../rules/setup';
-import { FEEL_KNOBS, FEEL_PRESETS, FeelKnobs, feelTunables, KNOB_RANGE, type FeelKnob } from './tuning';
+import type { Command } from '../rules/state';
+import { FEEL_KNOBS, FEEL_PRESETS, FeelKnobs, feelTunables, KNOB_RANGE, labActions, type FeelKnob } from './tuning';
 
 describe('the tuning panel', () => {
   it('lists the wind-up and reach of the basic attack, changing its rules in place', () => {
@@ -213,5 +214,18 @@ describe('the feel knobs', () => {
     } finally {
       feel.choose('Default');
     }
+  });
+
+  it('in the feel lab only, toggles its machine calm and breaks it by sending the lab\'s commands', () => {
+    const content = unrecalledContent();
+    expect(labActions(createGameState(content, 1, 'arena'), () => {})).toEqual([]);
+    const sent: Command[] = [];
+    const [calm, breakIt] = labActions(createGameState(content, 1, LAB), (command) => sent.push(command));
+    expect([calm!.label, calm!.pressed!(), breakIt!.label]).toEqual(['Calm machine', false, 'Break it']);
+    calm!.run();
+    expect(calm!.pressed!()).toBe(true);
+    calm!.run();
+    breakIt!.run();
+    expect(sent).toEqual([{ type: 'calmLab', on: true }, { type: 'calmLab', on: false }, { type: 'breakLabMachine' }]);
   });
 });

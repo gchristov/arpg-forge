@@ -4,7 +4,7 @@ import { currentLevel, type GameState, type LevelState, type SimEvent } from '..
 import type { StepAction } from '../rules/step-actions';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 import { ARENA } from '../levels/arena';
-import { LAB } from '../levels/lab';
+import { LAB, labCalm } from '../levels/lab';
 import { unrecalled } from './unrecalled-state';
 import { TAG } from '../story/quest';
 
@@ -13,7 +13,7 @@ import { TAG } from '../story/quest';
  * only look it over the first time they see it. Hitting one turns it, and the calm machines in sight of it nearby, on
  * U-7. That sounds the floor's alarm, on every floor of its building, and from then on every machine there comes for
  * U-7 as soon as it sees it. The story sounds the alarm everywhere, or calms everything, with the step actions below.
- * See EXTENSIONS.md.
+ * In the feel lab, held calm, they stand where they are, facing U-7, and don't fight even when hit. See EXTENSIONS.md.
  */
 
 /** What the machines signal: `recognised` when one first looks U-7 over, `alarm` when an alarm sounds. */
@@ -46,6 +46,7 @@ export const CALM: EnemyBrain = {
     if (!keepTime(turn)) return;
     sense(turn);
     const { enemy, state } = turn;
+    if (labCalm(state)) return standAndWatch(turn);
     if (enemy.mode === 'idle' && enemy.hunting && !state.hero.dead) enemy.mode = 'chase';
     if (enemy.mode === 'idle') return goAboutWork(turn);
     if (enemy.mode === 'return') return goHome(turn);
@@ -87,7 +88,7 @@ export function soundAlarms(state: GameState, events: SimEvent[]): void {
  * once provoked, or seeing U-7 during an alarm, it comes for it as any machine would.
  */
 function goAboutWork(turn: EnemyTurn<unknown>): void {
-  const { state, level, enemy, sees, distance, dt, events, memory } = turn;
+  const { state, level, enemy, sees, dt, events, memory } = turn;
   if (sees && !memory.provoked && !isAlarmed(state, level)) {
     if (!memory.recognised) {
       events.push({ type: 'Signal', name: 'recognised', enemyId: enemy.id, x: enemy.x, y: enemy.y });
@@ -102,12 +103,22 @@ function goAboutWork(turn: EnemyTurn<unknown>): void {
   if (memory.scan !== undefined) {
     memory.scan += dt / SCAN_SECONDS;
     if (memory.scan >= 1) delete memory.scan;
-    const { hero } = state;
-    enemy.facingX = lerp(enemy.facingX, (hero.x - enemy.x) / (distance || 1), 0.2);
-    enemy.facingY = lerp(enemy.facingY, (hero.y - enemy.y) / (distance || 1), 0.2);
-    return;
+    return faceU7(turn);
   }
   wander(turn);
+}
+
+/** Held calm in the feel lab: it stands where it is, facing U-7, and drops any blow it was winding up. */
+function standAndWatch(turn: EnemyTurn<unknown>): void {
+  const { enemy } = turn;
+  enemy.windUp = -1;
+  enemy.path = null;
+  faceU7(turn);
+}
+
+function faceU7({ state: { hero }, enemy, distance }: EnemyTurn<unknown>): void {
+  enemy.facingX = lerp(enemy.facingX, (hero.x - enemy.x) / (distance || 1), 0.2);
+  enemy.facingY = lerp(enemy.facingY, (hero.y - enemy.y) / (distance || 1), 0.2);
 }
 
 const isCalm = (state: GameState, kind: string): boolean => Boolean(state.rules.enemies[kind]?.brain?.calm);

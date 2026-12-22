@@ -5,8 +5,9 @@ import type { DashSettings } from '../extensions/dash';
 import { SALVAGE_MOVE, type SalvageSettings } from '../extensions/salvage';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
-import { LAB_MACHINE } from '../levels/lab';
-import type { GameState } from '../rules/state';
+import { unrecalled } from '../extensions/unrecalled-state';
+import { LAB, LAB_MACHINE } from '../levels/lab';
+import type { Command, GameState } from '../rules/state';
 
 /**
  * The numbers of how fighting feels that `?debug`'s tuning panel changes live, in the state's own rules, so a change
@@ -85,6 +86,27 @@ export function feelTunables(state: GameState, impact: PunchImpactLook, charge: 
     ]),
     ...(attack?.combo ? comboTunables(attack.combo) : []),
     ...(salvage ? inGroup('Parts', [partLostTunable(salvage)]) : []),
+  ];
+}
+
+/**
+ * In the feel lab, buttons sending the lab's own commands: Calm machine, pressed while its machine is held calm, and
+ * Break it, which brings the machine down to just under broken. None on other levels.
+ */
+export function labActions(state: GameState, send: (command: Command) => void): TuningAction[] {
+  if (state.levelId !== LAB) return [];
+  // The command takes effect on the next step, so the button shows what was asked for rather than waiting for it.
+  let calm = unrecalled(state).labCalm;
+  return [
+    {
+      label: 'Calm machine',
+      run: () => {
+        calm = !calm;
+        send({ type: 'calmLab', on: calm });
+      },
+      pressed: () => calm,
+    },
+    { label: 'Break it', run: () => send({ type: 'breakLabMachine' }) },
   ];
 }
 

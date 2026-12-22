@@ -46,7 +46,7 @@ import { MachineScans } from './extensions/machine-scans';
 import { Hud } from './ui/hud';
 import { Portraits } from './ui/portraits';
 import { UnrecalledPlay } from './play/unrecalled-play';
-import { FeelKnobs, feelTunables } from './play/tuning';
+import { FeelKnobs, feelTunables, labActions } from './play/tuning';
 import { TuningPanel } from '../../engine/ui/tuning-panel';
 
 const game = new Game<UnrecalledPlay>({
@@ -88,13 +88,14 @@ const params = new URLSearchParams(location.search);
 const weapon = params.get('weapon');
 if (state.levelId === ARENA) readyForPractice(state, weapon);
 if (state.levelId === LAB) armForPractice(state, weapon);
-// With `?debug`, a panel tunes how fighting feels while it's played: a few big knobs and presets, the details folded away.
+// With `?debug`, a panel tunes how fighting feels while it's played: a few big knobs and presets, the details folded away,
+// and in the feel lab buttons to calm and break its machine.
 if (params.has('debug')) {
   const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE);
   const knobs = new FeelKnobs(details);
   new TuningPanel(document.body, 'Tune', knobs.tunables(), {
     className: 'tuning',
-    actions: knobs.presetActions(),
+    actions: [...knobs.presetActions(), ...labActions(state, (command) => game.send(command))],
     details: { label: 'Details', tunables: details },
     copy: () => knobs.json(),
   });

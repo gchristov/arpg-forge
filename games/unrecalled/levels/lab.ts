@@ -1,13 +1,16 @@
 import type { LevelContent } from '../rules/content';
 import { roomFromRows, type RoomKey } from '../rules/rooms';
-import type { GameState } from '../rules/state';
+import { currentLevel, type Command, type GameState } from '../rules/state';
 import { Ground, Prop } from '../content/tiles';
+import { breakMachine } from '../extensions/link';
+import { unrecalled } from '../extensions/unrecalled-state';
 
 /**
  * A feel lab for tuning how fighting feels, reached only at `#lab`: an open hall like the arena's, U-7 in the middle and
  * one loader (M) that walks at it and fights back. Nobody dies here (the level is `deathless`): U-7's health stops at
  * 1 and the loader's refills before it would fall. No waves come and no story runs: U-7 has its fists, and no EMP unless a
- * step is asked for.
+ * step is asked for. Held calm (`?calm`, or the debug panel's `calmLab`), the loader stands where it is facing U-7 and
+ * doesn't fight, for trying Link over and over; `breakLabMachine` brings it down to just under broken.
  */
 const ROWS = [
   '#########################',
@@ -53,4 +56,23 @@ export function buildLab(): LevelContent {
 export function keepLabCharged(state: GameState): void {
   if (state.levelId !== LAB) return;
   state.hero.resource = state.hero.maxResource;
+}
+
+/** Whether the lab's machines are held calm now: U-7 is in the lab and they've been calmed. */
+export const labCalm = (state: GameState): boolean => state.levelId === LAB && unrecalled(state).labCalm;
+
+/** Holds the lab's machines calm, or lets them fight again; it lasts while U-7 is in the lab. */
+export function calmLab(state: GameState, on: boolean): void {
+  unrecalled(state).labCalm = on;
+}
+
+/** Carries out the lab's own commands, `calmLab` and `breakLabMachine`, from the debug panel: whether it was one. */
+export function labCommand(state: GameState, command: Command): boolean {
+  if (command.type === 'calmLab') {
+    calmLab(state, command.on);
+    return true;
+  }
+  if (command.type !== 'breakLabMachine') return false;
+  if (state.levelId === LAB) for (const e of currentLevel(state).enemies) breakMachine(state, e);
+  return true;
 }

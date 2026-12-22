@@ -13,16 +13,16 @@ import { basicAttackCommand, updateBasicAttack } from './extensions/basic-attack
 import { unrecalled } from './extensions/unrecalled-state';
 import { waves } from './extensions/waves';
 import { ARENA, ARENA_WAVES } from './levels/arena';
-import { keepLabCharged, LAB } from './levels/lab';
+import { keepLabCharged, LAB, labCommand } from './levels/lab';
 
 /** A wreck carrying a part stays half a minute, at most fifteen at once. */
 export const WRECK_RULES: WreckRules = { seconds: 30, most: 15 };
 
 /**
  * Unrecalled's rules each step: the engine's, with U-7 swinging its basic attack and going for a machine that's down
- * after each skill, its charge kept full in the feel lab, and the machines' alarm, the arena's waves, which machines
- * carry a part (every one in the feel lab) and wrecks of the fallen by `wreckRules` once the machines have moved, before
- * the dead whose fade is over are cleared away.
+ * after each skill, the feel lab's own commands, U-7's charge kept full there, and the machines' alarm, the arena's
+ * waves, which machines carry a part (every one in the feel lab) and wrecks of the fallen by `wreckRules` once the
+ * machines have moved, before the dead whose fade is over are cleared away.
  */
 export function unrecalledStepWith(wreckRules: WreckRules): Step {
   const sendWaves = waves({ [ARENA]: ARENA_WAVES });
@@ -56,6 +56,7 @@ function updateU7(state: GameState, input: StepInput, dt: number, events: SimEve
   const { hero } = state;
   rememberSteer(state, steer);
   for (const command of input.commands) {
+    if (labCommand(state, command)) continue;
     if (basicAttackCommand(state, command, events)) continue;
     const from = events.length;
     applyCommand(state, command, events);
