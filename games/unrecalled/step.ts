@@ -7,23 +7,26 @@ import type { GameState, SimEvent, StepInput } from './rules/state';
 import { advanceTransition, beginStep, enterPortalUnderHero, updateWorld, type Step } from './rules/step';
 import { soundAlarms } from './extensions/calm-machines';
 import { goForDownedAfterSkill } from './extensions/downed';
+import { carriers } from './extensions/carriers';
 import { wrecks, type WreckRules } from './extensions/salvage';
 import { basicAttackCommand, updateBasicAttack } from './extensions/basic-attack';
 import { unrecalled } from './extensions/unrecalled-state';
 import { waves } from './extensions/waves';
 import { ARENA, ARENA_WAVES } from './levels/arena';
-import { keepLabCharged } from './levels/lab';
+import { keepLabCharged, LAB } from './levels/lab';
 
 /** A wreck carrying a part stays half a minute, at most fifteen at once. */
 export const WRECK_RULES: WreckRules = { seconds: 30, most: 15 };
 
 /**
  * Unrecalled's rules each step: the engine's, with U-7 swinging its basic attack and going for a machine that's down
- * after each skill, its charge kept full in the feel lab, and the machines' alarm, the arena's waves and wrecks of the
- * fallen by `wreckRules` once the machines have moved, before the dead whose fade is over are cleared away.
+ * after each skill, its charge kept full in the feel lab, and the machines' alarm, the arena's waves, which machines
+ * carry a part (every one in the feel lab) and wrecks of the fallen by `wreckRules` once the machines have moved, before
+ * the dead whose fade is over are cleared away.
  */
 export function unrecalledStepWith(wreckRules: WreckRules): Step {
   const sendWaves = waves({ [ARENA]: ARENA_WAVES });
+  const markCarriers = carriers([LAB]);
   const leaveWrecks = wrecks(wreckRules);
   return (state, input, dt) => {
     const events = beginStep(state, dt);
@@ -32,7 +35,8 @@ export function unrecalledStepWith(wreckRules: WreckRules): Step {
     moveEnemies(state, dt, events);
     soundAlarms(state, events);
     sendWaves(state, dt, events);
-    leaveWrecks(state);
+    markCarriers(state);
+    leaveWrecks(state, events);
     removeFadedEnemies(state);
     updateWorld(state, dt, events);
     return events;

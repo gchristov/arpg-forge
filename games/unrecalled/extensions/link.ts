@@ -1,16 +1,17 @@
 import { dist } from '../../../engine/core/math';
-import { damageEnemy, findEnemy } from '../rules/combat';
-import type { HeroMove } from '../rules/hero-moves';
-import { currentLevel, type Command, type Enemy, type GameState } from '../rules/state';
+import { damageEnemy } from '../rules/combat';
+import { startMove, type HeroMove } from '../rules/hero-moves';
+import { currentLevel, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { steerTowards } from '../rules/walking';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
+import { isCarrier, losePart, PART_SIGNALS } from './carriers';
 
 /**
- * Link, the finisher: U-7's left hand punching into the core of a broken machine, one at or below `brokenBelow` of
- * its health, within `range` tiles of U-7 (past both their edges). U-7 lunges in at `lunge` times its speed until it's
- * within `reach`, or for at most `lungeSeconds`, then holds its hand in the core for `seconds` and the machine dies,
- * giving U-7 back `heal` health; any part it carries stays in its wreck, for the player to take or leave. Nothing interrupts it once started and nothing hurts U-7 while it lasts; the machine
- * is held where it is. Bosses can't be finished this way.
+ * Link, the finisher: U-7's left hand punching into the core of a broken machine that carries a part, one at or below
+ * `brokenBelow` of its health, within `range` tiles of U-7 (past both their edges). U-7 lunges in at `lunge` times its
+ * speed until it's within `reach`, or for at most `lungeSeconds`, then holds its hand in the core for `seconds`, tears
+ * the part out and the machine dies, giving U-7 back `heal` health. Nothing interrupts it once started and nothing hurts
+ * U-7 while it lasts; the machine is held where it is. Bosses can't be finished this way.
  */
 export interface LinkSettings {
   brokenBelow: number;
@@ -36,35 +37,24 @@ export function isBroken(state: GameState, e: Enemy): boolean {
   return settings !== undefined && !e.dead && !state.rules.enemies[e.kind]?.boss && e.hp <= e.maxHp * settings.brokenBelow;
 }
 
-/** Whether U-7 can link with this machine now: it's broken, near enough and in sight. */
-export function canLink(state: GameState, e: Enemy): boolean {
+/** Whether U-7 can link with this machine now: it carries a part, is broken, near enough and in sight. */
+function canLink(state: GameState, e: Enemy): boolean {
   const settings = settingsOf(state);
   const { hero } = state;
-  if (!settings || hero.dead || hero.move || !isBroken(state, e)) return false;
+  if (!settings || hero.dead || hero.move || !isCarrier(e) || !isBroken(state, e)) return false;
   if (dist(hero.x, hero.y, e.x, e.y) - hero.r - e.r > settings.range) return false;
   return hasLineOfSight(currentLevel(state).level.map, hero.x, hero.y, e.x, e.y);
 }
 
-/**
- * The machine Link would finish now, if any: the one U-7 is fighting if it's broken, or else the nearest broken one in
- * reach.
- */
-export function linkTarget(state: GameState): Enemy | null {
-  const { hero } = state;
-  const fighting = findEnemy(state, hero.targetId ?? hero.engagedId);
-  if (fighting && canLink(state, fighting)) return fighting;
-  let best: Enemy | null = null;
-  let bestDistance = Infinity;
-  for (const e of currentLevel(state).enemies) {
-    if (!canLink(state, e)) continue;
-    const d = dist(hero.x, hero.y, e.x, e.y);
-    if (d < bestDistance) [best, bestDistance] = [e, d];
-  }
-  return best;
+/** Starts Link on `e`, if U-7 can link with it now: whether it started. */
+export function linkWith(state: GameState, e: Enemy, events: SimEvent[]): boolean {
+  if (!canLink(state, e)) return false;
+  startMove(state, LINK_MOVE, e.id, events);
+  return state.hero.move?.name === LINK_MOVE;
 }
 
-/** The command that finishes the machine `enemyId` with Link. */
-export const linkCommand = (enemyId: number): Command => ({ type: 'move', name: LINK_MOVE, enemyId });
+/** Whether U-7 is in the middle of a Link. */
+export const linking = (state: GameState): boolean => state.hero.move?.name === LINK_MOVE;
 
 /**
  * Keeps in its memory `lunging` (the seconds left to get close, while above 0) and `inCore` (the seconds the hand has
@@ -102,6 +92,10 @@ export const LINK: HeroMove<LinkSettings> = {
     memory.inCore! += dt;
     if (memory.inCore! < settings.seconds) return false;
     events.push({ type: 'Signal', name: LINK_SIGNALS.finished, x: target.x, y: target.y, enemyId: target.id });
+    if (isCarrier(target)) {
+      losePart(target);
+      events.push({ type: 'Signal', name: PART_SIGNALS.taken, x: target.x, y: target.y, enemyId: target.id });
+    }
     damageEnemy(state, target, Math.ceil(target.hp), false, hero.facingX, hero.facingY, 0, events);
     const healed = Math.min(settings.heal, hero.maxHp - hero.hp);
     hero.hp += healed;
@@ -109,6 +103,14 @@ export const LINK: HeroMove<LinkSettings> = {
     return true;
   },
 };
+
+/** How far U-7's hand has drained the core it's in, from 0 to 1, and which machine's; null while it isn't in one. */
+export function linkProgress(state: GameState): { enemyId: number; share: number } | null {
+  const { move } = state.hero;
+  const settings = settingsOf(state);
+  if (move?.name !== LINK_MOVE || !settings || move.targetId === null || (move.memory.lunging ?? 0) > 0) return null;
+  return { enemyId: move.targetId, share: Math.min(1, (move.memory.inCore ?? 0) / settings.seconds) };
+}
 
 /** Holds the machine still, down, for as long as the link could still take. */
 function hold(target: Enemy, settings: LinkSettings): void {

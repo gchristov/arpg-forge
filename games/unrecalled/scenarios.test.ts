@@ -11,7 +11,8 @@ import { stepIndex } from './rules/story-steps';
 import { ARENA_WAVES, armForPractice, readyForPractice } from './levels/arena';
 import { BLOW_SIGNALS, isBlow, type BlastSettings } from './extensions/blaster';
 import { SWING_SIGNALS } from './extensions/basic-attack';
-import { linkCommand, LINK_SIGNALS } from './extensions/link';
+import { LINK_SIGNALS } from './extensions/link';
+import { isCarrier } from './extensions/carriers';
 import { LAB } from './levels/lab';
 import { FLOOR_ORDER } from './levels/foundry';
 import { restLeft, WAVE_SIGNAL, waveOn } from './extensions/waves';
@@ -427,15 +428,17 @@ describe('Unrecalled scenarios', () => {
     expect(machine!.hp).toBeGreaterThan(machine!.maxHp * 0.1);
   });
 
-  it('lets Link finish the feel lab\'s machine, which gets straight back up, and gives U-7 its fists and no EMP there', () => {
+  it('lets the attack button Link the feel lab\'s machine, which always carries a part and gets straight back up, and gives U-7 its fists and no EMP there', () => {
     const state = untouchable(createGameState(content, 1, LAB));
     armForPractice(state, null);
     expect(state.hero.weapon).toBe(null);
+    play(state, DT);
     const [machine] = currentLevel(state).enemies;
+    expect(isCarrier(machine!)).toBe(true);
     machine!.hp = machine!.maxHp * 0.2;
-    const linked = play(state, 3, [linkCommand(machine!.id)]);
+    const linked = play(state, 3, [{ type: 'attackNearest' }]);
     expect(linked.some((e) => e.type === 'Signal' && e.name === LINK_SIGNALS.finished)).toBe(true);
-    expect([machine!.dead, machine!.hp]).toEqual([false, machine!.maxHp]);
+    expect([machine!.dead, machine!.hp, isCarrier(machine!)]).toEqual([false, machine!.maxHp, true]);
     const burst = play(state, 1, [{ type: 'useSkill', slot: 0 }]);
     expect(burst.some((e) => e.type === 'SkillUsed')).toBe(false);
     expect(state.hero.resource).toBe(state.hero.maxResource);

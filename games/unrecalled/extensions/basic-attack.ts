@@ -1,13 +1,15 @@
 import { dist } from '../../../engine/core/math';
 import { moveBody } from '../../../engine/world/collision';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
-import { commandReachesHero } from '../rules/hero-moves';
+import { commandReachesHero, startMove } from '../rules/hero-moves';
 import { currentLevel, type Command, type Enemy, type GameState, type Hero, type SimEvent } from '../rules/state';
 import { closeInOn, hasTarget, type WeaponAttack } from '../rules/weapon-attacks';
 import { meleeOf } from '../rules/weapons';
 import { comboSwung, hitScale, hitSettings, nextHit, updateCombo, type ComboSettings, type HitKind, type HitSettings, type SwingSettings } from './combo';
 import { angleOff, edgeGap, newSwing, strikeDue, swingEnd, SWING_SIGNALS, type Swing } from './combo-blows';
 import { DASH_MOVE, dashReady } from './dash';
+import { linking, linkWith } from './link';
+import { SALVAGE_MOVE, salvageTarget } from './salvage';
 import { steeredWay, unrecalled } from './unrecalled-state';
 
 export { inArc, SWING_SIGNALS, type Swing } from './combo-blows';
@@ -77,13 +79,15 @@ function nextHitSettings(state: GameState, settings: BasicAttackSettings): { kin
 /**
  * The basic attack on a machine U-7 was sent to attack, such as by a click on it or a press of attack aimed at it: it
  * walks into reach of the next hit, then swings at it once it can, and once only, so a single click is a single swing.
- * Holding the click, or attack, sends the attack again.
+ * Holding the click, or attack, sends the attack again. A broken machine carrying a part is Linked with instead, as
+ * soon as it's in Link's range.
  */
 export const BASIC: WeaponAttack<BasicAttackSettings> = {
   act(turn) {
     if (!hasTarget(turn)) return press(turn.state, null, turn.events);
     const { state, target, settings } = turn;
     const { hero } = state;
+    if (linkWith(state, target, turn.events)) return;
     if (edgeGap(hero, target) > nextHitSettings(state, settings).hit.reach) return closeInOn(turn);
     hero.path = null;
     hero.moving = false;
@@ -114,8 +118,9 @@ export function basicAttackCommand(state: GameState, command: Command, events: S
 
 /**
  * A press of attack, once U-7 can swing: at `at` or else the nearest machine ahead, or any way round U-7, at once if
- * it's within the next hit's reach, or walking into reach of it first; with none, at the air ahead. Until it can, U-7
- * stands still this step, waiting to swing again.
+ * it's within the next hit's reach, or walking into reach of it first; a broken machine carrying a part in Link's range
+ * is Linked with instead, the combo keeping its place. With no machine, it salvages the nearest wreck with a part in
+ * reach, or else swings at the air ahead. Until it can, U-7 stands still this step, waiting to swing again.
  */
 export function press(state: GameState, at: Enemy | null, events: SimEvent[]): void {
   const settings = basicAttackSettings(state);
@@ -131,6 +136,9 @@ export function press(state: GameState, at: Enemy | null, events: SimEvent[]): v
     return;
   }
   const target = at ?? aimAt(state, settings);
+  if (target && linkWith(state, target, events)) return;
+  const wreck = target ? null : salvageTarget(state);
+  if (wreck) return startMove(state, SALVAGE_MOVE, wreck.id, events);
   if (target && edgeGap(hero, target) > nextHitSettings(state, settings).hit.reach) {
     faceTowards(hero, target);
     hero.targetId = target.id;
@@ -142,7 +150,8 @@ export function press(state: GameState, at: Enemy | null, events: SimEvent[]): v
 
 /**
  * Each step, before U-7 walks: the swing under way, if any, its blow striking as its wind-up ends and the swing
- * ending `rooted` after it; and the combo kept going while U-7 attacks. What U-7 does about walking this step.
+ * ending `rooted` after it; and the combo kept going while U-7 attacks, Link included. What U-7 does about walking
+ * this step.
  */
 export function updateBasicAttack(state: GameState, dt: number, events: SimEvent[]): SwingFooting {
   const attack = basicAttackOf(state);
@@ -162,7 +171,7 @@ export function updateBasicAttack(state: GameState, dt: number, events: SimEvent
     plantWeight(state, swing, before);
     if (swing.struck && swing.seconds >= swingEnd(swing.hit)) attack.swing = null;
   }
-  const attacking = attack.swing !== null || waiting || closingIn || (free && hero.targetId !== null);
+  const attacking = attack.swing !== null || waiting || closingIn || (free && hero.targetId !== null) || linking(state);
   updateCombo(state, settings?.combo, attack.swing !== null, attacking, events);
   if (attack.swing !== null || waiting) return 'stand';
   return closingIn ? 'closeIn' : 'free';

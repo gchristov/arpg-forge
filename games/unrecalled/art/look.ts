@@ -10,6 +10,7 @@ import { WEAPON_NAMES } from '../content/hero';
 import { Ground, Prop } from '../content/tiles';
 import { coreGlow } from '../extensions/core-glow';
 import { glassShine } from '../extensions/glass-shine';
+import type { CarrierLook } from '../extensions/carrier-marks';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 
@@ -24,6 +25,15 @@ const colour = new THREE.Color();
 export const CORE_COLOUR = 0x3ac8ff;
 /** The sparks a broken machine throws off its core. */
 export const BROKEN_SPARK_COLOUR = 0xffa040;
+/**
+ * How a machine carrying a part is marked (`extensions/carrier-marks.ts`): a warm amber glow round where its part sits,
+ * `height` tiles up by kind, pulsing bigger and brighter once it's broken and ready to Link.
+ */
+export const CARRIER_LOOK: CarrierLook = {
+  colour: 0xff9a1f, size: 0.6, strength: 0.5, light: 0.9, lightRadius: 1.1,
+  pulseHz: 2.6, brokenSize: 1.6, brokenStrength: 2, brokenLight: 1.8,
+  heights: { crawler: 0.42, loader: 0.55, sentry: 0.95 },
+};
 /** How hard U-7's fists land, in U-7's core colour; tuned live with `?debug`'s panel. */
 export const PUNCH_IMPACT: PunchImpactLook = {
   domeSize: 1.3, domeBrightness: 1.6, strikes: 4, sparks: 28, arcs: 5, dust: 1, screenKick: 0.055, screenShake: 0.09,

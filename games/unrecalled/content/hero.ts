@@ -139,12 +139,13 @@ export const HERO: HeroRules = {
   heal: { amount: 60, maxItems: 9 },
   attackAssistRange: 7,
   deathGoldLoss: 0.5,
-  // Link, the finisher: a machine at a quarter of its health or less can be finished from a few tiles off, in a
-  // lunge and just over half a second with U-7's hand in its core.
+  // Link, the finisher: a machine carrying a part, at a quarter of its health or less, is finished from a few tiles off
+  // by the attack button, in a lunge and about half a second with U-7's hand in its core, about 0.7 s in all.
   moves: {
-    link: { brokenBelow: 0.25, range: 3, lunge: 3.5, reach: 0.15, lungeSeconds: 0.8, seconds: 0.6, heal: 6 } satisfies LinkSettings,
-    // Salvage: U-7 dashes to a wreck a few tiles off, and its part comes out as quickly as a finisher's.
-    salvage: { range: 3, reach: 0.2, dash: 2.5, approachSeconds: 1, seconds: 0.6 } satisfies SalvageSettings,
+    link: { brokenBelow: 0.25, range: 3, lunge: 3.5, reach: 0.15, lungeSeconds: 0.8, seconds: 0.55, heal: 6 } satisfies LinkSettings,
+    // Salvage: U-7 dashes to a wreck a few tiles off, and its part comes out as quickly as a finisher's. A carrier
+    // killed before it's Linked loses its part.
+    salvage: { range: 3, reach: 0.2, dash: 2.5, approachSeconds: 1, seconds: 0.6, partLostOnKill: true } satisfies SalvageSettings,
     dash: U7_FIGHTING.dash,
   },
   // The Foundry is four floors deep; getting back up at the floor's entrance keeps a death from costing the walk down.

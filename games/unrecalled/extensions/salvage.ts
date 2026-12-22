@@ -1,16 +1,9 @@
-import { chance } from '../../../engine/core/rng';
 import { dist } from '../../../engine/core/math';
-import type { EnemyAbility } from '../rules/abilities';
 import type { HeroMove } from '../rules/hero-moves';
-import { currentLevel, type Command, type Enemy, type GameState } from '../rules/state';
+import { currentLevel, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { steerTowards } from '../rules/walking';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
-
-/** What a kind of machine leaves in its wreck: the part, by its id, and the chance its wreck has one. */
-export interface WreckSettings {
-  part: string;
-  chance: number;
-}
+import { CARRIES, losePart, PART_SIGNALS } from './carriers';
 
 /**
  * How wrecks last: one carrying a part stays where it fell for `seconds` before it crumbles, at most `most` of them
@@ -22,9 +15,12 @@ export interface WreckRules {
 }
 
 /**
- * Salvaging a wreck with Link: one carrying a part within `range` tiles of U-7 (past both their edges) and in sight.
- * U-7 dashes up to it at `dash` times its speed, for at most `approachSeconds`, until within `reach`, then holds its
- * hand in it for `seconds` and takes the part. Any command, such as walking away, stops it; hits don't, but they still hurt.
+ * Salvaging a wreck: one carrying a part within `range` tiles of U-7 (past both their edges) and in sight. U-7 dashes
+ * up to it at `dash` times its speed, for at most `approachSeconds`, until within `reach`, then holds its hand in it for
+ * `seconds` and takes the part. Any command, such as walking away, stops it; hits don't, but they still hurt.
+ *
+ * `partLostOnKill`: a machine carrying a part that's killed by plain damage, before Link takes its part, loses it,
+ * leaving no wreck to salvage; when false, its wreck keeps the part.
  */
 export interface SalvageSettings {
   range: number;
@@ -32,28 +28,27 @@ export interface SalvageSettings {
   dash: number;
   approachSeconds: number;
   seconds: number;
+  partLostOnKill: boolean;
 }
 
 /** The move's name, as U-7's rules and the `move` command call it. */
 export const SALVAGE_MOVE = 'salvage';
 
-/** The signals sent as U-7's hand goes into a wreck and as it comes out with the part, for the look and sound. */
-export const SALVAGE_SIGNALS = { started: 'salvageStarted', taken: 'partTaken' } as const;
+/** The signal sent as U-7's hand goes into a wreck, for the look and sound; the part coming out is `PART_SIGNALS.taken`. */
+export const SALVAGE_SIGNALS = { started: 'salvageStarted' } as const;
 
-/** What a wreck keeps in its memory: 1 once it has been made a wreck, and 1 while it still carries its part. */
+/** What a wreck keeps in its memory: 1 once it has been made a wreck. */
 const WRECKED = 'wrecked';
-const CARRIES = 'carriesPart';
 
-/** The part this kind of machine leaves, by its id, if any. */
-export const partOf = (state: GameState, kind: string): string | undefined =>
-  (state.rules.enemies[kind]?.abilities?.wreck as WreckSettings | undefined)?.part;
+const settingsOf = (state: GameState): SalvageSettings | undefined =>
+  state.rules.hero.moves?.[SALVAGE_MOVE] as SalvageSettings | undefined;
 
 /** Whether this is a wreck that still carries its part, before it crumbles. */
 export const carriesPart = (e: Enemy): boolean => e.dead && e.memory[CARRIES] === 1 && e.deadFor < e.remainsFor;
 
 /** Whether U-7 can salvage this wreck now: it carries a part, near enough and in sight. */
-export function canSalvage(state: GameState, e: Enemy): boolean {
-  const settings = state.rules.hero.moves?.[SALVAGE_MOVE] as SalvageSettings | undefined;
+function canSalvage(state: GameState, e: Enemy): boolean {
+  const settings = settingsOf(state);
   const { hero } = state;
   if (!settings || hero.dead || hero.move || !carriesPart(e)) return false;
   if (dist(hero.x, hero.y, e.x, e.y) - hero.r - e.r > settings.range) return false;
@@ -73,47 +68,33 @@ export function salvageTarget(state: GameState): Enemy | null {
   return best;
 }
 
-/** The salvageable wreck under a tap at (`x`, `y`), if any: one whose body the tap lands on, or near. */
-export function wreckAt(state: GameState, x: number, y: number): Enemy | null {
-  return currentLevel(state).enemies.find((e) => canSalvage(state, e) && dist(x, y, e.x, e.y) < e.r + 0.6) ?? null;
-}
-
-/** The command that salvages the wreck `enemyId`. */
-export const salvageCommand = (enemyId: number): Command => ({ type: 'move', name: SALVAGE_MOVE, enemyId });
-
 /**
- * What a machine kind leaves in its wreck, as its `wreck` settings in its `abilities`. The engine runs nothing for it;
- * `wrecks` reads the settings.
+ * Turns the fallen into wrecks: once a step, after the machines have moved, any machine that has just died on U-7's
+ * level becomes a wreck, lasting by the `rules` if it still carries its part. A carrier killed by plain damage, before
+ * Link took its part, loses it when the salvage settings' `partLostOnKill` says so, with a `PART_SIGNALS.lost` signal
+ * for the look. See EXTENSIONS.md.
  */
-export const WRECK: EnemyAbility<WreckSettings> = {};
-
-/**
- * Turns the fallen into wrecks, each kind by its `wreck` settings: once a step, after the machines have moved, any
- * machine that has just died on U-7's level becomes a wreck that carries its part or not, by chance, and lasts by the
- * `rules`. See EXTENSIONS.md.
- */
-export function wrecks(rules: WreckRules): (state: GameState) => void {
-  return (state) => {
+export function wrecks(rules: WreckRules): (state: GameState, events: SimEvent[]) => void {
+  return (state, events) => {
     const level = currentLevel(state);
     let standing = 0;
     for (const e of level.enemies) {
       if (!e.dead) continue;
-      if (e.memory[WRECKED] !== 1) {
-        const carries = wreck(state, e);
-        e.memory[CARRIES] = carries ? 1 : 0;
-        e.remainsFor = carries ? rules.seconds : 0;
-      }
+      if (e.memory[WRECKED] !== 1) wreck(state, e, rules, events);
       if (carriesPart(e)) standing++;
     }
     for (; standing > rules.most; standing--) crumble(oldestWreck(level.enemies)!);
   };
 }
 
-/** Makes `e` a wreck, once: whether, by its kind's chance, it carries a part. */
-function wreck(state: GameState, e: Enemy): boolean {
+/** Makes `e` a wreck, once: one still carrying its part stays, unless the part is lost with the kill. */
+function wreck(state: GameState, e: Enemy, rules: WreckRules, events: SimEvent[]): void {
   e.memory[WRECKED] = 1;
-  const settings = state.rules.enemies[e.kind]?.abilities?.wreck as WreckSettings | undefined;
-  return settings !== undefined && chance(state.rng, settings.chance);
+  const carried = e.memory[CARRIES] === 1;
+  const lost = carried && settingsOf(state)?.partLostOnKill === true;
+  if (lost) events.push({ type: 'Signal', name: PART_SIGNALS.lost, x: e.x, y: e.y, enemyId: e.id });
+  if (!carried || lost) losePart(e);
+  e.remainsFor = carried && !lost ? rules.seconds : 0;
 }
 
 function oldestWreck(enemies: Enemy[]): Enemy | null {
@@ -124,7 +105,7 @@ function oldestWreck(enemies: Enemy[]): Enemy | null {
 
 /** The wreck has nothing more to give, and starts to fade. */
 function crumble(e: Enemy): void {
-  e.memory[CARRIES] = 0;
+  losePart(e);
   e.remainsFor = Math.min(e.remainsFor, e.deadFor);
 }
 
@@ -159,7 +140,7 @@ export const SALVAGE: HeroMove<SalvageSettings> = {
     memory.held! += dt;
     if (memory.held! < settings.seconds) return false;
     crumble(target);
-    events.push({ type: 'Signal', name: SALVAGE_SIGNALS.taken, x: target.x, y: target.y, enemyId: target.id });
+    events.push({ type: 'Signal', name: PART_SIGNALS.taken, x: target.x, y: target.y, enemyId: target.id });
     return true;
   },
 };
@@ -167,7 +148,7 @@ export const SALVAGE: HeroMove<SalvageSettings> = {
 /** How far into salvaging the hero is, from 0 to 1, if they're salvaging; null if not. */
 export function salvageProgress(state: GameState): number | null {
   const { move } = state.hero;
-  const settings = state.rules.hero.moves?.[SALVAGE_MOVE] as SalvageSettings | undefined;
+  const settings = settingsOf(state);
   if (move?.name !== SALVAGE_MOVE || !settings) return null;
   return Math.min(1, (move.memory.held ?? 0) / settings.seconds);
 }

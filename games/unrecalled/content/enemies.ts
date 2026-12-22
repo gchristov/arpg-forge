@@ -1,5 +1,5 @@
 import type { EnemyType } from '../rules/content';
-import type { WreckSettings } from '../extensions/salvage';
+import type { WreckSettings } from '../extensions/carriers';
 
 export interface UnrecalledEnemy extends EnemyType {
   name: string;

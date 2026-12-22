@@ -5,7 +5,6 @@ import { VirtualStick, type StickSettings } from '../../../engine/input/virtual-
 import { EMP_SLOT } from '../content/hero';
 import { basicAttackSettings } from '../extensions/basic-attack';
 import { dashCommand } from '../extensions/dash';
-import { linkAction, linkActionCommand } from '../extensions/link-target';
 import type { Command, GameState } from '../rules/state';
 
 /** Phones and tablets play by thumbs, on a stick and buttons; a computer by mouse and keys. */
@@ -13,23 +12,18 @@ export type ControlScheme = 'touch' | 'pc';
 
 export const schemeOf = (kind: InputKind): ControlScheme => (kind === 'touch' || kind === 'pen' ? 'touch' : 'pc');
 
-/** What the player can do besides walking, each sent as a command, or nothing when there's nothing to do. */
+/** What the player can do besides walking, each sent as a command. */
 const ACTIONS = {
   attack: (): Command => ({ type: 'attackNearest' }),
-  link: (state: GameState): Command | null => {
-    const action = linkAction(state);
-    return action && linkActionCommand(action);
-  },
   emp: (): Command => ({ type: 'useSkill', slot: EMP_SLOT }),
   dash: dashCommand,
   patch: (): Command => ({ type: 'heal' }),
   swap: (): Command => ({ type: 'swapWeapon' }),
-} satisfies Record<string, (state: GameState) => Command | null>;
+} satisfies Record<string, () => Command>;
 
 /** The keys for actions, as `KeyboardEvent.key` in lower case: the part skills go 1, 2, 3 in the HUD's order. */
 export const KEYS: Record<string, keyof typeof ACTIONS> = {
   ' ': 'attack',
-  e: 'link',
   '1': 'emp',
   shift: 'dash',
   q: 'patch',
@@ -63,10 +57,10 @@ export function keysPush(held: ReadonlySet<string>, out: Vec2): Vec2 {
   return out;
 }
 
-/** The command a key sends, or null for a key that does nothing or an action with nothing to do. */
-export function keyCommand(key: string, state: GameState): Command | null {
+/** The command a key sends, or null for a key that does nothing. */
+export function keyCommand(key: string): Command | null {
   const action = KEYS[key.toLowerCase()];
-  return action ? ACTIONS[action](state) : null;
+  return action ? ACTIONS[action]() : null;
 }
 
 /**
@@ -129,7 +123,7 @@ export class Controls {
   /** The movement keys held down, by `KeyboardEvent.code`. */
   private readonly moveKeys = new Set<string>();
 
-  constructor(stage: Stage<Command>, state: GameState) {
+  constructor(stage: Stage<Command>) {
     stage.claimPresses(this.stick);
     addEventListener('keydown', (e) => {
       // Leaves the browser's own shortcuts, such as reloading, alone.
@@ -144,7 +138,7 @@ export class Controls {
       // A held key repeats; holding Space keeps attacking through `attackHeld` instead.
       if (e.repeat) return;
       if (e.key === ' ') this.attackHeld = true;
-      const command = keyCommand(e.key, state);
+      const command = keyCommand(e.key);
       if (command) stage.send(command);
     });
     addEventListener('keyup', (e) => {

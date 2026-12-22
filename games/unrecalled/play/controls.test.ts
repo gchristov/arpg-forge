@@ -4,28 +4,24 @@ import { DASH_MOVE } from '../extensions/dash';
 import { readyForPractice } from '../levels/arena';
 import { unrecalledContent } from '../content/world';
 import { createGameState } from '../rules/setup';
-import { newUnrecalledData } from '../extensions/unrecalled-state';
 import { currentLevel } from '../rules/state';
 import { arena, OPEN_ROOM } from '../rules/testing';
 import { attackAgain, groundDirection, keyCommand, keysPush, schemeOf } from './controls';
 
 describe('keys', () => {
-  const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 });
-  state.game = newUnrecalledData();
-
   it('attack on space, patch on Q, swap weapons on R, the EMP on 1 and dash on Shift, in either case', () => {
-    expect(keyCommand(' ', state)).toEqual({ type: 'attackNearest' });
-    expect(keyCommand('q', state)).toEqual({ type: 'heal' });
-    expect(keyCommand('Q', state)).toEqual({ type: 'heal' });
-    expect(keyCommand('r', state)).toEqual({ type: 'swapWeapon' });
-    expect(keyCommand('1', state)).toEqual({ type: 'useSkill', slot: EMP_SLOT });
-    expect(keyCommand('Shift', state)).toEqual({ type: 'move', name: DASH_MOVE });
-    expect(keyCommand('2', state)).toBe(null);
+    expect(keyCommand(' ')).toEqual({ type: 'attackNearest' });
+    expect(keyCommand('q')).toEqual({ type: 'heal' });
+    expect(keyCommand('Q')).toEqual({ type: 'heal' });
+    expect(keyCommand('r')).toEqual({ type: 'swapWeapon' });
+    expect(keyCommand('1')).toEqual({ type: 'useSkill', slot: EMP_SLOT });
+    expect(keyCommand('Shift')).toEqual({ type: 'move', name: DASH_MOVE });
+    expect(keyCommand('2')).toBe(null);
   });
 
-  it('do nothing for Link with nothing to Link with, nor for keys of no action', () => {
-    expect(keyCommand('e', state)).toBe(null);
-    expect(keyCommand('x', state)).toBe(null);
+  it('do nothing for keys of no action, such as E or X', () => {
+    expect(keyCommand('e')).toBe(null);
+    expect(keyCommand('x')).toBe(null);
   });
 });
 

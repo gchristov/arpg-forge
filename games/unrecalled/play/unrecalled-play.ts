@@ -37,8 +37,6 @@ export interface GameHooks {
    * closes.
    */
   onWorldTap?(): boolean | void;
-  /** Called with the command a tap on the world became, for the game to send its own instead, such as a move on a tapped enemy. Not on touch, where taps only talk, read and open. */
-  commandForTap?(command: Command): Command;
 }
 
 /** U-7's hips bone, which its fighting clips carry its body by. */
@@ -94,7 +92,7 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
     if (params.has('noEnemies')) removeEnemies(this.state);
     this.view = new WorldView(this.state, stage.renderer, unrecalledLook, stage.labels, fade, stage.project, stage.models,
       (state) => alarmSounding(state, state.levelId));
-    this.controls = new Controls(stage, this.state);
+    this.controls = new Controls(stage);
   }
 
   listen(hooks: GameHooks): void {
@@ -210,7 +208,6 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
     if (state.hero.dead) return { type: 'respawn' };
     if (this.hooks?.onWorldTap?.() === false) return null;
     if (this.controls.scheme === 'touch') return interactionTapCommand(state, this.stage.renderer, x, y);
-    const command = tapCommand(state, this.stage.renderer, (kind) => view.scaleOf(kind), x, y, this.buildingsEnterOnTap);
-    return command && this.hooks?.commandForTap ? this.hooks.commandForTap(command) : command;
+    return tapCommand(state, this.stage.renderer, (kind) => view.scaleOf(kind), x, y, this.buildingsEnterOnTap);
   }
 }

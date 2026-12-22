@@ -5,6 +5,7 @@ import { unrecalledContent } from '../content/world';
 import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-attack';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
+import { SALVAGE_MOVE, type SalvageSettings } from '../extensions/salvage';
 import { LAB } from '../levels/lab';
 import { createGameState } from '../rules/setup';
 import { FEEL_KNOBS, FEEL_PRESETS, FeelKnobs, feelTunables, KNOB_RANGE, type FeelKnob } from './tuning';
@@ -22,6 +23,19 @@ describe('the tuning panel', () => {
     reach.set(0.8);
     expect([settings.windUp, settings.reach]).toEqual([0.3, 0.8]);
     Object.assign(settings, before);
+  });
+
+  it('toggles under Parts whether a carrier killed before it\'s Linked loses its part or drops it in its wreck', () => {
+    const state = createGameState(unrecalledContent(), 1, LAB);
+    const toggle = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }).find((t) => t.group === 'Parts')!;
+    const salvage = state.rules.hero.moves![SALVAGE_MOVE] as SalvageSettings;
+    expect([toggle.label, toggle.min, toggle.max, toggle.step, toggle.get(), toggle.format!(1)]).toEqual(['lost part drops', 0, 1, 1, 1, 'lost']);
+    try {
+      toggle.set(0);
+      expect([salvage.partLostOnKill, toggle.format!(toggle.get())]).toEqual([false, 'drop']);
+    } finally {
+      toggle.set(1);
+    }
   });
 
   it('lists how hard a blow lands under Impact, each slider from 0, changing the look and the rules in place', () => {

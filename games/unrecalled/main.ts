@@ -3,14 +3,13 @@ import '@fontsource/alegreya-sans/700.css';
 import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
 import { PX } from './art/pixel';
-import { findEnemy } from './rules/combat';
 import { servicePrice } from './rules/interaction';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
 import { ConversationView } from './story/runner/conversation-view';
 import { StoryRunner } from './story/runner/story-runner';
 import { DialogBox } from './ui/dialog-box';
 import { PRINTING, SPEAKING } from './ui/typewriter';
-import { BROKEN_SPARK_COLOUR, CHARGE_COLOUR, CORE_COLOUR, heroGlow, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PUNCH_IMPACT, SCAN_COLOUR, SCANNER_EYES, unrecalledLook } from './art/look';
+import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, heroGlow, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PUNCH_IMPACT, SCAN_COLOUR, SCANNER_EYES, unrecalledLook } from './art/look';
 import { BLADE_HIT, HIT_CLIPS, HOOK_IMPACT, PLASMA_BLADE, SLAM, SLAM_IMPACT } from './art/combo-look';
 import { chainsawEngine } from './audio/chainsaw';
 import { unrecalledSounds } from './audio/sounds';
@@ -30,11 +29,12 @@ import type { GameAction } from './extensions/actions';
 import { AssemblyWakes } from './extensions/assembly-wakes';
 import { BlastEffects } from './extensions/blast-effects';
 import { isBlow } from './extensions/blaster';
-import { canLink, linkCommand, LINK_SIGNALS } from './extensions/link';
-import { linkAction } from './extensions/link-target';
-import { partOf, salvageCommand, SALVAGE_SIGNALS, wreckAt } from './extensions/salvage';
+import { LINK_SIGNALS } from './extensions/link';
+import { PART_SIGNALS, partOf } from './extensions/carriers';
+import { SALVAGE_SIGNALS } from './extensions/salvage';
 import { fistOf } from './extensions/punch-wind-up';
 import { LinkEffects } from './extensions/link-effects';
+import { CarrierMarks } from './extensions/carrier-marks';
 import { DASH_SIGNAL } from './extensions/dash';
 import { SwingEffects } from './extensions/swing-effects';
 import { SWING_SIGNALS } from './extensions/basic-attack';
@@ -99,9 +99,6 @@ if (params.has('debug')) {
     copy: () => knobs.json(),
   });
 }
-/** How Link is started, for trying each: by its button, by tapping a broken machine or a wreck, or either (the default). */
-const linkBy = params.get('link') === 'button' || params.get('link') === 'tap' ? params.get('link') : 'both';
-hud.linkButtonShown = linkBy !== 'tap';
 
 const synth = new Synth();
 // Sound is off while it waits for its own pass: nothing plays, and the sound button is hidden.
@@ -162,7 +159,8 @@ const swingEffects = new SwingEffects(game, CORE_COLOUR, { punch: PUNCH_IMPACT, 
   },
 }, PUNCH_DUST_COLOUR);
 const bladeEffects = new BladeEffects(game, PLASMA_BLADE, BLADE_HIT, SLAM, CORE_COLOUR, CHARGE_COLOUR, PUNCH_DUST_COLOUR);
-const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR);
+const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR, CARRIER_LOOK);
+const carrierMarks = new CarrierMarks(game, CARRIER_LOOK);
 
 /** Shows conversations and readings in the dialogue box, with a portrait for people and every page kept in the log. */
 const conversation = new ConversationView(dialog, {
@@ -342,7 +340,8 @@ function playSounds(events: SimEvent[]): void {
         if (e.name === 'alarm') sfx.siren();
         if (isBlow(e.name) || e.name === LINK_SIGNALS.finished) sfx.slam();
         if (e.name === LINK_SIGNALS.handIn || e.name === SALVAGE_SIGNALS.started) sfx.crackle();
-        if (e.name === SALVAGE_SIGNALS.taken) sfx.cache();
+        if (e.name === PART_SIGNALS.taken) sfx.cache();
+        if (e.name === PART_SIGNALS.lost) sfx.fizzle();
         if (e.name === DASH_SIGNAL) sfx.zap();
         if (e.name === SWING_SIGNALS.missed) {
           if (isCut(e.kind)) sfx.swish();
@@ -382,6 +381,7 @@ function react(events: SimEvent[]): void {
   playSounds(events);
   blastEffects.react(events);
   linkEffects.react(events);
+  carrierMarks.react(events);
   swingEffects.react(events);
   bladeEffects.react(events);
   if (!practising) story.react(events);
@@ -401,7 +401,7 @@ function react(events: SimEvent[]): void {
       case 'Signal': {
         const kind = kindOf(e.enemyId);
         if (e.name === 'recognised' && kind && scans(e.enemyId)) labels.text(e.x, e.y, 70 * PX * view.scaleOf(kind), MACHINE_SCANS, '#ff8a6a', 15);
-        if (e.name === SALVAGE_SIGNALS.taken && kind) {
+        if (e.name === PART_SIGNALS.taken && kind) {
           const part = partOf(state, kind);
           labels.text(e.x, e.y, 60 * PX * view.scaleOf(kind), `+ ${PART_NAMES[part ?? ''] ?? part}`, '#8ae8ff', 16);
         }
@@ -459,7 +459,8 @@ game.run({
     blastEffects.draw(frameSeconds);
     swingEffects.draw(frameSeconds);
     bladeEffects.draw(frameSeconds);
-    linkEffects.draw(frameSeconds, linkAction(state)?.target ?? null);
+    linkEffects.draw(frameSeconds);
+    carrierMarks.draw(alpha, frameSeconds);
     // U-7's light is its core's, so it goes out with the core when U-7 falls.
     game.renderer.dimViewerLight(heroGlow.draw(state.hero.dead, frameSeconds));
   },
@@ -473,15 +474,7 @@ game.run({
   },
   // Tapping the world or pushing the stick walks away from a conversation, which can be picked up again by talking.
   // Things read and scenes stay until their own button closes them, and the tap or push is dropped, so a line can't be
-  // lost to a stray tap. With a mouse, a click on a machine Link can finish finishes it, and one on a wreck with a part
-  // salvages it, unless Link is only by its button.
-  commandForTap: (command) => {
-    if (linkBy === 'button') return command;
-    const tapped = command.type === 'attack' ? findEnemy(state, command.enemyId) : null;
-    if (tapped && canLink(state, tapped)) return linkCommand(tapped.id);
-    const wreck = command.type === 'walk' ? wreckAt(state, command.x, command.y) : null;
-    return wreck ? salvageCommand(wreck.id) : command;
-  },
+  // lost to a stray tap.
   onWorldTap: () => {
     if (story.inScene) return false;
     if ($('dialog').hidden) return true;
