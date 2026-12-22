@@ -4,7 +4,9 @@ import { makeEnemy } from '../rules/spawning';
 import { currentLevel } from '../rules/state';
 import { arena, DT, ofType, OPEN_ROOM, run } from '../rules/testing';
 import { ENEMIES } from './enemies';
-import { HERO } from './hero';
+import { HERO, U7_FIGHTING } from './hero';
+
+const HERO_PUNCH = U7_FIGHTING.basicAttack;
 
 /** A sentry fighting by the standard brain, without the calm that would take U-7 for one of its own. */
 function sentryAt(x: number) {
@@ -38,5 +40,14 @@ describe('the sentry', () => {
       }
     }
     expect(shots).toBeGreaterThan(0);
+  });
+
+  it('backs away from U-7 close by too slowly to slip out of a punch\'s reach while it winds up', () => {
+    const { state, sentry } = sentryAt(6.5);
+    const { windUp, reach } = HERO_PUNCH;
+    const x = sentry.x;
+    run(state, windUp);
+    expect(sentry.x).toBeGreaterThan(x);
+    expect(sentry.x - x).toBeLessThan(reach / 2);
   });
 });

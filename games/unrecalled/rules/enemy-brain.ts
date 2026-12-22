@@ -24,7 +24,7 @@ const RETURN_REPATH_SECONDS = 1.5;
 const CHASE_REPATH_SECONDS = 0.6;
 /** Ranged enemies back away when the hero is closer than this. */
 const KITE_DISTANCE = 1.5;
-const KITE_SPEED_SHARE = 0.4;
+const KITE_SPEED_SHARE = 0.2;
 /** A melee strike still lands if the hero moved this little out of range during the wind-up. */
 const MELEE_GRACE = 0.35;
 const SHOT_SPEED = 8;
