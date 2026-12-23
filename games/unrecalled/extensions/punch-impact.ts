@@ -43,10 +43,10 @@ const ARCS = { height: 0.55, reach: 1.3, seconds: 0.3, waves: 4 };
 const ARC_OVERLAP = 1.5;
 /** The dust spreads to this many times the machine's width round its feet, over this long. */
 const DUST = { spread: 2.6, seconds: 0.55 };
-/** How long the view takes to settle after a kick. */
-const KICK_SECONDS = 0.14;
-/** A jolt of 1 pushes a machine this far and tilts it this far, for this long before it rights itself. */
-const JOLT = { tiles: 0.12, radians: 0.35, seconds: 0.1 };
+/** How long the view takes to settle after a kick; Link's kick settles the same way. */
+export const KICK_SECONDS = 0.14;
+/** A jolt of 1 pushes a machine this far and tilts it this far, for this long before it rights itself; Link's too. */
+export const JOLT = { tiles: 0.12, radians: 0.35, seconds: 0.1 } as const;
 /** A struck machine's flash lasts a frame or two. */
 const FLASH_SECONDS = 0.05;
 

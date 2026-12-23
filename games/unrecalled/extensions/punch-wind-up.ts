@@ -1,6 +1,7 @@
 import type { SimEvent } from '../rules/state';
 import { SWING_SIGNALS } from './basic-attack';
 import type { HitKind } from './combo';
+import { LINK_SIGNALS } from './link';
 
 /** After a blow that hits nothing, or a swing cut short, the glow dies away over this many seconds. */
 const FADE_SECONDS = 0.08;
@@ -27,10 +28,23 @@ export const FISTS: Partial<Record<HitKind, Fist>> = {
 export const fistOf = (signal: { kind?: string }): Fist | null => FISTS[(signal.kind ?? 'punch') as HitKind] ?? null;
 
 /**
- * How far U-7's fist has charged as it winds up a blow of the fist (`FISTS`), for the look only: from the swing's signal
- * (`basic-attack.ts`'s `swung`, with its wind-up's seconds), the charge grows from 0 to 1 over the wind-up. As the blow
- * lands the glow is gone at once, into the impact's burst; a blow that hits nothing, or a swing cut short, lets it die
- * away fast.
+ * The fist a signal starts U-7 (`heroId`) winding up, over the signal's `seconds`: a swing of a fist, or Link, which
+ * drives in the left hand, the punch's fist. Null for any other signal, or one with no wind-up.
+ */
+export function windingFist(e: Extract<SimEvent, { type: 'Signal' }>, heroId: number): Fist | null {
+  if (e.actorId !== heroId || (e.seconds ?? 0) <= 0) return null;
+  if (e.name === SWING_SIGNALS.swung) return fistOf(e);
+  return e.name === LINK_SIGNALS.started ? FISTS.punch! : null;
+}
+
+/** Whether a signal says a charged fist struck: a blow landing on a machine, or Link's hand going into a core. */
+export const fistStruck = (name: string): boolean => name === SWING_SIGNALS.landed || name === LINK_SIGNALS.handIn;
+
+/**
+ * How far U-7's fist has charged as it winds up a blow of the fist (`FISTS`), or Link's drive, for the look only: from
+ * the swing's signal (`basic-attack.ts`'s `swung`, with its wind-up's seconds) or Link's `linkStarted` (with the seconds
+ * until its hand goes in), the charge grows from 0 to 1 over the wind-up. As the blow lands, or the hand goes in, the
+ * glow is gone at once, into the impact's burst; a blow that hits nothing, or a swing cut short, lets it die away fast.
  */
 export class PunchWindUp {
   private seconds = 0;
@@ -45,14 +59,14 @@ export class PunchWindUp {
   react(events: readonly SimEvent[]): void {
     for (const e of events) {
       if (e.type !== 'Signal') continue;
-      const fist = e.name === SWING_SIGNALS.swung && e.actorId === this.heroId && (e.seconds ?? 0) > 0 ? fistOf(e) : null;
+      const fist = windingFist(e, this.heroId);
       if (fist) {
         this.seconds = e.seconds!;
         this.age = 0;
         this.charging = true;
         this.fadeLeft = 0;
         this.winding = fist;
-      } else if (e.name === SWING_SIGNALS.landed && this.charging) {
+      } else if (fistStruck(e.name) && this.charging) {
         this.charging = false;
         this.fadeLeft = 0;
       } else if (e.name === SWING_SIGNALS.missed) this.cancel();

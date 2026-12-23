@@ -11,7 +11,8 @@ import { stepIndex } from './rules/story-steps';
 import { ARENA_WAVES, armForPractice, readyForPractice } from './levels/arena';
 import { BLOW_SIGNALS, isBlow, type BlastSettings } from './extensions/blaster';
 import { SWING_SIGNALS } from './extensions/basic-attack';
-import { linkCommand, LINK_SIGNALS } from './extensions/link';
+import { isBroken, LINK_SIGNALS } from './extensions/link';
+import { isCarrier } from './extensions/carriers';
 import { LAB } from './levels/lab';
 import { FLOOR_ORDER } from './levels/foundry';
 import { restLeft, WAVE_SIGNAL, waveOn } from './extensions/waves';
@@ -247,6 +248,17 @@ describe('Unrecalled scenarios', () => {
     expect(hero.hp - hero.maxHp * 0.2).toBeLessThanOrEqual(regen + 1e-9);
   });
 
+  it('sends no more than two loaders in any of the arena\'s waves', () => {
+    const state = untouchable(createGameState(content, 3, 'arena'));
+    const level = currentLevel(state);
+    for (let wave = 0; wave < 10; wave++) {
+      play(state, ARENA_WAVES.rest + 0.1);
+      const alive = level.enemies.filter((m) => !m.dead);
+      expect(alive.filter((m) => m.kind === 'loader').length).toBeLessThanOrEqual(2);
+      for (const e of alive) e.dead = true;
+    }
+  });
+
   it('gathers each wave\'s machines clear of the arena\'s walls, so none starts stuck in one', () => {
     const state = untouchable(createGameState(content, 3, 'arena'));
     const level = currentLevel(state);
@@ -427,17 +439,49 @@ describe('Unrecalled scenarios', () => {
     expect(machine!.hp).toBeGreaterThan(machine!.maxHp * 0.1);
   });
 
-  it('lets Link finish the feel lab\'s machine, which gets straight back up, and gives U-7 its fists and no EMP there', () => {
+  it('lets the attack button Link the feel lab\'s machine, which always carries a part and gets straight back up, and gives U-7 its fists and no EMP there', () => {
     const state = untouchable(createGameState(content, 1, LAB));
     armForPractice(state, null);
     expect(state.hero.weapon).toBe(null);
+    play(state, DT);
     const [machine] = currentLevel(state).enemies;
+    expect(isCarrier(machine!)).toBe(true);
     machine!.hp = machine!.maxHp * 0.2;
-    const linked = play(state, 3, [linkCommand(machine!.id)]);
+    const linked = play(state, 3, [{ type: 'attackNearest' }]);
     expect(linked.some((e) => e.type === 'Signal' && e.name === LINK_SIGNALS.finished)).toBe(true);
-    expect([machine!.dead, machine!.hp]).toEqual([false, machine!.maxHp]);
+    expect([machine!.dead, machine!.hp, isCarrier(machine!)]).toEqual([false, machine!.maxHp, true]);
     const burst = play(state, 1, [{ type: 'useSkill', slot: 0 }]);
     expect(burst.some((e) => e.type === 'SkillUsed')).toBe(false);
     expect(state.hero.resource).toBe(state.hero.maxResource);
+  });
+
+  it('holds the feel lab\'s machine calm: it stands facing U-7 and doesn\'t fight, even when hit, until it\'s let go', () => {
+    const state = createGameState(content, 1, LAB);
+    armForPractice(state, null);
+    const [machine] = currentLevel(state).enemies;
+    const { x, y } = machine!;
+    const calm = play(state, 10, [{ type: 'calmLab', on: true }]);
+    damageEnemy(state, machine!, 5, false, 0, 0, 0, []);
+    calm.push(...play(state, 10));
+    expect(calm.filter((e) => e.type === 'HeroHurt' || (e.type === 'Swung' && e.actorId === machine!.id))).toEqual([]);
+    expect([machine!.x, machine!.y]).toEqual([x, y]);
+    const { hero } = state;
+    const d = Math.hypot(hero.x - x, hero.y - y);
+    expect(machine!.facingX * (hero.x - x) / d + machine!.facingY * (hero.y - y) / d).toBeGreaterThan(0.99);
+
+    const fighting = play(state, 10, [{ type: 'calmLab', on: false }]);
+    expect(fighting.filter((e) => e.type === 'HeroHurt').length).toBeGreaterThan(0);
+  });
+
+  it('breaks the feel lab\'s machine on the panel\'s command, so the next press Links it', () => {
+    const state = createGameState(content, 1, LAB);
+    armForPractice(state, null);
+    const [machine] = currentLevel(state).enemies;
+    play(state, DT, [{ type: 'calmLab', on: true }, { type: 'breakLabMachine' }]);
+    expect(isBroken(state, machine!)).toBe(true);
+    expect(machine!.hp).toBeGreaterThan(machine!.maxHp * 0.2);
+    const linked = play(state, 3, [{ type: 'attackNearest' }]);
+    expect(linked.some((e) => e.type === 'Signal' && e.name === LINK_SIGNALS.finished)).toBe(true);
+    expect([machine!.dead, machine!.hp]).toEqual([false, machine!.maxHp]);
   });
 });

@@ -2,24 +2,31 @@ import { inGroup, tunable, type Tunable, type TuningAction } from '../../../engi
 import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-attack';
 import type { ComboSettings, HitKind } from '../extensions/combo';
 import type { DashSettings } from '../extensions/dash';
+import type { LinkSettings } from '../extensions/link';
+import type { LinkLook } from '../extensions/link-effects';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
-import { LAB_MACHINE } from '../levels/lab';
-import type { GameState } from '../rules/state';
+import { unrecalled } from '../extensions/unrecalled-state';
+import { LAB, LAB_MACHINE } from '../levels/lab';
+import type { Command, GameState } from '../rules/state';
 
 /**
  * The numbers of how fighting feels that `?debug`'s tuning panel changes live, in the state's own rules, so a change
  * takes effect from the next step: U-7's basic attack, its walking and dash, and the feel lab's machine. U-7's walk
  * speed is its own, set from its rules as it starts. Under Charge, how the fist glows and crackles as it winds up
  * (`charge`), from the next swing. Under Impact, how hard a blow lands: its look (`impact`), from the small EMP's dome
- * to the machine's flash, from the next swing, and in its rules U-7's step into the blow and recoil, and
- * the machine's knock-back. Under Combo, the combo's time scale (higher is slower), blade reach, finisher power and reset time, and under Combo
- * hits each hit's wind-up, reach and damage and the slam's radius, from the next swing.
+ * to the machine's flash, from the next swing, and in its rules U-7's step into the blow and recoil, and the machine's
+ * knock-back. Under Combo, the combo's time scale (higher is slower), blade reach, finisher power and reset time, and
+ * under Combo hits each hit's wind-up, reach and damage and the slam's radius, from the next swing. Under Link, how
+ * fast U-7 rushes up to the machine and from how far off it stops to drive in, how long it draws back and drives its
+ * hand in, how sharply the drive speeds up (the ease-in's power), and how hard the view is kicked and how bright the
+ * flash is as the hand goes in, from the next Link.
  */
-export function feelTunables(state: GameState, impact: PunchImpactLook, charge: PunchChargeLook): Tunable[] {
+export function feelTunables(state: GameState, impact: PunchImpactLook, charge: PunchChargeLook, link: LinkLook): Tunable[] {
   const { hero, rules } = state;
   const attack = rules.hero.melee.attack?.[BASIC_ATTACK] as BasicAttackSettings | undefined;
   const dash = rules.hero.moves?.dash as DashSettings | undefined;
+  const linking = rules.hero.moves?.link as LinkSettings | undefined;
   const machine = rules.enemies[LAB_MACHINE];
   return [
     ...(attack
@@ -81,6 +88,38 @@ export function feelTunables(state: GameState, impact: PunchImpactLook, charge: 
       tunable('machine flash', impact, 'machineFlash', { min: 0, max: 8, step: 0.1 }),
     ]),
     ...(attack?.combo ? comboTunables(attack.combo) : []),
+    ...(linking
+      ? inGroup('Link', [
+          tunable('rush speed', linking, 'rushSpeed', { min: 1, max: 40, step: 0.5 }),
+          tunable('drive from', linking, 'driveFrom', { min: 0, max: 3, step: 0.05 }),
+          tunable('anticipation seconds', linking, 'windUpSeconds', { min: 0, max: 0.6, step: 0.01 }),
+          tunable('reach seconds', linking, 'lungeSeconds', { min: 0.05, max: 1, step: 0.01 }),
+          tunable('acceleration', linking, 'drive', { min: 1, max: 6, step: 0.1 }),
+          tunable('impact kick', link, 'impactKick', { min: 0, max: 0.6, step: 0.01 }),
+          tunable('impact flash', link, 'impactFlash', { min: 0, max: 4, step: 0.05 }),
+        ])
+      : []),
+  ];
+}
+
+/**
+ * In the feel lab, buttons sending the lab's own commands: Calm machine, pressed while its machine is held calm, and
+ * Break it, which brings the machine down to just under broken. None on other levels.
+ */
+export function labActions(state: GameState, send: (command: Command) => void): TuningAction[] {
+  if (state.levelId !== LAB) return [];
+  // The command takes effect on the next step, so the button shows what was asked for rather than waiting for it.
+  let calm = unrecalled(state).labCalm;
+  return [
+    {
+      label: 'Calm machine',
+      run: () => {
+        calm = !calm;
+        send({ type: 'calmLab', on: calm });
+      },
+      pressed: () => calm,
+    },
+    { label: 'Break it', run: () => send({ type: 'breakLabMachine' }) },
   ];
 }
 

@@ -231,7 +231,11 @@ export type Command =
   /** The player chose a reply, by its id, in a conversation with this NPC. */
   | { type: 'reply'; npcId: number; id: string }
   /** Sets or clears one of the story's flags. */
-  | { type: 'setFlag'; flag: string; on: boolean };
+  | { type: 'setFlag'; flag: string; on: boolean }
+  /** Holds the feel lab's machines calm, or lets them fight again. */
+  | { type: 'calmLab'; on: boolean }
+  /** Brings the feel lab's machines down to just under broken, for trying Link on them. */
+  | { type: 'breakLabMachine' };
 
 export interface StepInput {
   commands: Command[];

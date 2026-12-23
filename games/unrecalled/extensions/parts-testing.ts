@@ -1,0 +1,71 @@
+import { currentLevel, type Command, type GameState, type SimEvent } from '../rules/state';
+import { arena, DT, OPEN_ROOM, TEST_ENEMIES, TEST_HERO, withBehaviours } from '../rules/testing';
+import { unrecalledStep } from '../step';
+import { BASIC, BASIC_ATTACK, type BasicAttackSettings } from './basic-attack';
+import type { ComboSettings, HitSettings } from './combo';
+import { LINK, type LinkSettings } from './link';
+import { SALVAGE, type SalvageSettings } from './salvage';
+import { newUnrecalledData } from './unrecalled-state';
+import { WRECK } from './wreck-ability';
+
+const FIST: HitSettings = {
+  swingSeconds: 0.3, windUp: 0.1, rooted: 0.1, reach: 0.4, arc: 120, power: 1, knockback: 0, charge: 1, stepIn: 0, recoil: 0,
+};
+const COMBO: ComboSettings = {
+  resetAfter: 0.8, timeScale: 1, bladeReach: 1, finisherPower: 1,
+  hits: { hook: FIST, slashA: { ...FIST, blade: true }, sweepB: { ...FIST, blade: true }, slamC: { ...FIST, blade: true, radius: 1.5 } },
+};
+const LINK_SETTINGS: LinkSettings = {
+  brokenBelow: 0.25, range: 3, reach: 0.15, rushSpeed: 15, driveFrom: 0.9, rushSeconds: 0.5,
+  windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5, seconds: 0.4, heal: 6,
+};
+const SALVAGE_SETTINGS: SalvageSettings = { range: 3, reach: 0.2, dash: 2.5, approachSeconds: 1, seconds: 0.6 };
+
+export const PRESS: Command = { type: 'attackNearest' };
+
+/**
+ * U-7 bare-handed at (5.5, 5.5) facing east, with the combo, Link and salvage, among machines that keep still: brutes
+ * and the lord (a boss) always carry a claw, dummies never. Its damage is always 10. The room is open, unless `rows`
+ * say otherwise.
+ */
+export function partsArena(enemies: Array<{ kind: string; x: number; y: number }>, rows = OPEN_ROOM): GameState {
+  const state = withBehaviours(
+    arena(rows, { x: 5.5, y: 5.5 }, enemies, 1, {
+      ...TEST_HERO,
+      damage: [10, 10],
+      melee: {
+        ...TEST_HERO.melee, critChance: 0,
+        attack: { [BASIC_ATTACK]: { ...FIST, aim: { cone: 120, range: 2.5 }, combo: structuredClone(COMBO) } satisfies BasicAttackSettings },
+      },
+      moves: { link: { ...LINK_SETTINGS }, salvage: { ...SALVAGE_SETTINGS } },
+    }),
+    { weaponAttacks: { [BASIC_ATTACK]: BASIC }, heroMoves: { link: LINK, salvage: SALVAGE }, abilities: { wreck: WRECK } },
+  );
+  const claw = (chance: number) => ({ wreck: { part: 'claw', chance } });
+  state.rules.enemies = {
+    ...TEST_ENEMIES,
+    brute: { ...TEST_ENEMIES.brute!, speed: 0, abilities: claw(1) },
+    dummy: { ...TEST_ENEMIES.dummy!, abilities: claw(0) },
+    lord: { ...TEST_ENEMIES.lord!, speed: 0, abilities: claw(1) },
+  };
+  state.game = newUnrecalledData();
+  return state;
+}
+
+/** Plays Unrecalled's own step for a while, sending `commands` on the first step. */
+export function play(state: GameState, seconds: number, commands: Command[] = []): SimEvent[] {
+  const events: SimEvent[] = [];
+  for (let i = 0; i < Math.round(seconds / DT); i++) {
+    events.push(...unrecalledStep(state, { commands: i === 0 ? commands : [], held: null, steer: null }, DT));
+  }
+  return events;
+}
+
+/** Brings the machine at `index` down to a fifth of its health: broken. */
+export function breakDown(state: GameState, index: number) {
+  const e = currentLevel(state).enemies[index]!;
+  e.hp = e.maxHp * 0.2;
+  return e;
+}
+
+export const signalNames = (events: SimEvent[]): string[] => events.flatMap((e) => (e.type === 'Signal' ? [e.name] : []));

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SimEvent } from '../rules/state';
 import { SWING_SIGNALS } from './basic-attack';
+import { LINK_SIGNALS } from './link';
 import { fistOf, FISTS, PunchWindUp } from './punch-wind-up';
 
 const HERO = 1;
@@ -83,5 +84,21 @@ describe('the fist a blow winds up', () => {
       windUp.react([swungAs(kind)]);
       expect([kind, windUp.windingUp, windUp.fist]).toEqual([kind, false, null]);
     }
+  });
+});
+
+describe('Link\'s drive', () => {
+  const started = (actorId = HERO): SimEvent => ({ type: 'Signal', name: LINK_SIGNALS.started, x: 0, y: 0, actorId, seconds: 0.4 });
+  const handIn: SimEvent = { type: 'Signal', name: LINK_SIGNALS.handIn, x: 1, y: 0, enemyId: 7, dirX: 1, dirY: 0 };
+
+  it('charges U-7\'s left fist until the hand goes in, then the glow is gone into the core', () => {
+    const windUp = new PunchWindUp(HERO);
+    windUp.react([started(9)]);
+    expect(windUp.windingUp).toBe(false);
+    windUp.react([started()]);
+    windUp.advance(0.2);
+    expect([windUp.fist, windUp.charge]).toEqual([FISTS.punch, 0.5]);
+    windUp.react([handIn]);
+    expect([windUp.windingUp, windUp.shown]).toEqual([false, 0]);
   });
 });

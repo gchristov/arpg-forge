@@ -6,6 +6,7 @@ import { currentLevel, type Command, type GameState, type SimEvent } from '../ru
 import { alarmSounding } from '../extensions/calm-machines';
 import { basicAttackSettings, swingReady, swingUnderWay } from '../extensions/basic-attack';
 import { unrecalledStep } from '../step';
+import { calmLab } from '../levels/lab';
 import { ScreenFade } from '../../../engine/ui/fade';
 import type { Level } from '../rules/level';
 import type { Play, Stage } from '../../../engine/game/game';
@@ -37,8 +38,6 @@ export interface GameHooks {
    * closes.
    */
   onWorldTap?(): boolean | void;
-  /** Called with the command a tap on the world became, for the game to send its own instead, such as a move on a tapped enemy. Not on touch, where taps only talk, read and open. */
-  commandForTap?(command: Command): Command;
 }
 
 /** U-7's hips bone, which its fighting clips carry its body by. */
@@ -51,8 +50,8 @@ const HIPS_EASE_SECONDS = 0.15;
  * and keys, clicks on the ground walk and on machines attack, and WASD walk as the stick does; on touch, the stick walks
  * and the buttons fight, and taps only talk to people, read things and open chests.
  *
- * `#<level id>` starts in that level, `?step=N` (or the step's name) at step N of the story and `?noEnemies` with no
- * enemies.
+ * `#<level id>` starts in that level, `?step=N` (or the step's name) at step N of the story, `?noEnemies` with no
+ * enemies and `?calm` with the feel lab's machine held calm.
  */
 export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   readonly state: GameState;
@@ -92,9 +91,10 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
       jumpToStep(this.state, named >= 0 ? named : Number(startStep));
     }
     if (params.has('noEnemies')) removeEnemies(this.state);
+    if (params.has('calm')) calmLab(this.state, true);
     this.view = new WorldView(this.state, stage.renderer, unrecalledLook, stage.labels, fade, stage.project, stage.models,
       (state) => alarmSounding(state, state.levelId));
-    this.controls = new Controls(stage, this.state);
+    this.controls = new Controls(stage);
   }
 
   listen(hooks: GameHooks): void {
@@ -210,7 +210,6 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
     if (state.hero.dead) return { type: 'respawn' };
     if (this.hooks?.onWorldTap?.() === false) return null;
     if (this.controls.scheme === 'touch') return interactionTapCommand(state, this.stage.renderer, x, y);
-    const command = tapCommand(state, this.stage.renderer, (kind) => view.scaleOf(kind), x, y, this.buildingsEnterOnTap);
-    return command && this.hooks?.commandForTap ? this.hooks.commandForTap(command) : command;
+    return tapCommand(state, this.stage.renderer, (kind) => view.scaleOf(kind), x, y, this.buildingsEnterOnTap);
   }
 }

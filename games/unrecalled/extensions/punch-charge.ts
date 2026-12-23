@@ -1,6 +1,6 @@
 import type { SimEvent } from '../rules/state';
 import { SWING_SIGNALS } from './basic-attack';
-import { fistOf, type Fist } from './punch-wind-up';
+import { fistStruck, windingFist, type Fist } from './punch-wind-up';
 import type { Point } from './forked-lightning';
 
 /**
@@ -86,7 +86,8 @@ export function flickerBounds(flicker: number): [number, number] {
 }
 
 /**
- * U-7's fist crackling with electric charge as it winds up a blow (`punch-wind-up.ts` says how far): short arcs jumping
+ * U-7's fist crackling with electric charge as it winds up a blow, or Link's drive (`punch-wind-up.ts` says how far,
+ * and which signals start and land it): short arcs jumping
  * along the forearm and fist and out into the air round it, laid afresh every few frames and more and longer as it
  * charges; sparks spitting off it, most towards the blow; and an unsteady flicker for its glow. As the blow lands the
  * charge goes into each machine struck as a bolt; a blow that hits nothing, or a swing cut short, lets it fizzle out
@@ -120,15 +121,15 @@ export class PunchCharge {
     let discharging: Fist | null = null;
     for (const e of events) {
       if (e.type !== 'Signal') continue;
-      if (e.name === SWING_SIGNALS.swung && e.actorId === this.heroId) {
+      const fist = windingFist(e, this.heroId);
+      if (fist || (e.name === SWING_SIGNALS.swung && e.actorId === this.heroId)) {
         discharging = null;
-        const fist = (e.seconds ?? 0) > 0 ? fistOf(e) : null;
         if (!fist) continue;
         this.charged = fist;
         this.sparksOwed = 0;
         this.lastCharge = 0;
         this.sinceArcs = Infinity;
-      } else if (e.name === SWING_SIGNALS.landed) {
+      } else if (fistStruck(e.name)) {
         discharging = this.charged ?? discharging;
         this.charged = null;
         const at = discharging && locate(discharging);

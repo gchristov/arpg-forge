@@ -53,10 +53,11 @@ const WAVE_POINTS = ROWS.flatMap((row, ty) => [...row].flatMap((ch, tx) => (ch =
 
 /**
  * The arena's waves (`extensions/waves.ts`): one group first, one more each wave, each a tenth tougher, with a rest of
- * eight seconds between them that patches U-7 up by nearly a third, for catching its breath.
+ * eight seconds between them that patches U-7 up by nearly a third, for catching its breath. Never more than two
+ * loaders a wave, since a pack of them swinging together leaves no gap to fight back in.
  */
 export const ARENA_WAVES: WaveSettings = {
-  rest: 8, restHeal: 0.3, groups: 1, moreEachWave: 1, strengthEachWave: 0.1, kinds: KINDS, points: WAVE_POINTS, minHeroDistance: 6,
+  rest: 8, restHeal: 0.3, mostEachWave: { loader: 2 }, groups: 1, moreEachWave: 1, strengthEachWave: 0.1, kinds: KINDS, points: WAVE_POINTS, minHeroDistance: 6,
 };
 
 export function buildArena(): LevelContent {

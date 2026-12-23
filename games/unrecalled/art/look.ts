@@ -10,6 +10,9 @@ import { WEAPON_NAMES } from '../content/hero';
 import { Ground, Prop } from '../content/tiles';
 import { coreGlow } from '../extensions/core-glow';
 import { glassShine } from '../extensions/glass-shine';
+import type { CarrierLook } from '../extensions/carrier-marks';
+import type { DriveClips } from '../extensions/link-drive';
+import type { LinkLook } from '../extensions/link-effects';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 
@@ -24,6 +27,15 @@ const colour = new THREE.Color();
 export const CORE_COLOUR = 0x3ac8ff;
 /** The sparks a broken machine throws off its core. */
 export const BROKEN_SPARK_COLOUR = 0xffa040;
+/**
+ * How a machine carrying a part is marked (`extensions/carrier-marks.ts`): a warm amber glow round where its part sits,
+ * `height` tiles up by kind, pulsing bigger and brighter once it's broken and ready to Link.
+ */
+export const CARRIER_LOOK: CarrierLook = {
+  colour: 0xff9a1f, size: 0.6, strength: 0.5, light: 0.9, lightRadius: 1.1,
+  pulseHz: 2.6, brokenSize: 1.6, brokenStrength: 2, brokenLight: 1.8,
+  heights: { crawler: 0.42, loader: 0.55, sentry: 0.95 },
+};
 /** How hard U-7's fists land, in U-7's core colour; tuned live with `?debug`'s panel. */
 export const PUNCH_IMPACT: PunchImpactLook = {
   domeSize: 1.3, domeBrightness: 1.6, strikes: 4, sparks: 28, arcs: 5, dust: 1, screenKick: 0.055, screenShake: 0.09,
@@ -41,6 +53,17 @@ export const CHARGE_COLOUR = 0xc4ecff;
  * left) is furthest ahead of `spine_02` along the way the model faces.
  */
 export const PUNCH_CLIP_IMPACT = 0.24 / 0.9;
+
+/**
+ * The clips Link's drive plays on U-7 (`extensions/link-drive.ts`): the `Punch` clip, whose left fist draws back a
+ * little over its first 0.15 s and jabs out furthest at 0.24 s (`PUNCH_CLIP_IMPACT`), both measured as that was; then,
+ * with the hand in the core, `AimOneHanded`, which holds the left arm out as far as the jab reaches.
+ */
+export const LINK_CLIPS: DriveClips = {
+  drive: 'Punch', seconds: 0.9, drawnBack: 0.15 / 0.9, struck: PUNCH_CLIP_IMPACT, hold: 'AimOneHanded', holdSeconds: 0.6,
+};
+/** How Link's drive and its hand going in look; tuned live with `?debug`'s panel. */
+export const LINK_LOOK: LinkLook = { drawBack: 0.2, driveLean: 0.25, impactKick: 0.16, impactShake: 0.3, impactFlash: 1, jolt: 1.6 };
 
 /**
  * Plain, even light, like a model viewer's, on every level. The only light of the game's own is U-7's core, carried

@@ -3,7 +3,7 @@ import { chance, int } from '../../../engine/core/rng';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 import { isSolidAt } from '../../../engine/world/tile-map';
 import { regrowEnemies } from './enemy-strength';
-import { hurtWithAbilities } from './abilities';
+import { hurtWithAbilities, leastHealthWithAbilities } from './abilities';
 import { brainOf } from './enemy-brain';
 import { heroUnharmed } from './hero-moves';
 import { advanceQuest } from './interaction';
@@ -83,14 +83,27 @@ export function damageEnemy(
   events: SimEvent[],
 ): void {
   if (e.dead) return;
-  events.push({ type: 'EnemyDamaged', enemyId: e.id, amount, crit, x: e.x, y: e.y });
-  hurtEnemy(state, e, amount, kx, ky, knockback, events);
+  const dealt = damageDealt(state, e, amount, events);
+  events.push({ type: 'EnemyDamaged', enemyId: e.id, amount: dealt > 0 ? Math.max(1, Math.round(dealt)) : 0, crit, x: e.x, y: e.y });
+  hurtEnemy(state, e, dealt, kx, ky, knockback, events);
 }
 
-/** Takes `amount` off an enemy without reporting it, for damage the caller reports its own way. */
+/**
+ * How much of `amount` a hit takes off an enemy: all of it, or with an ability keeping the enemy at some least health,
+ * no more than takes it down to that, and none once it's there.
+ */
+export function damageDealt(state: GameState, e: Enemy, amount: number, events: SimEvent[]): number {
+  const least = leastHealthWithAbilities(state, currentLevel(state), e, state.rules.enemies[e.kind]!, events);
+  return least > 0 ? Math.max(0, Math.min(amount, e.hp - least)) : amount;
+}
+
+/**
+ * Takes `amount` off an enemy, as `damageDealt` allows, without reporting it, for damage the caller reports its own
+ * way.
+ */
 export function hurtEnemy(state: GameState, e: Enemy, amount: number, kx: number, ky: number, knockback: number, events: SimEvent[]): void {
   if (e.dead) return;
-  e.hp -= amount;
+  e.hp -= damageDealt(state, e, amount, events);
   if (e.mode === 'idle' || e.mode === 'return') e.mode = 'chase';
   const type = state.rules.enemies[e.kind]!;
   const level = currentLevel(state);
@@ -102,7 +115,8 @@ export function hurtEnemy(state: GameState, e: Enemy, amount: number, kx: number
   else if (e.hp <= 0) killEnemy(state, e, events);
 }
 
-function killEnemy(state: GameState, e: Enemy, events: SimEvent[]): void {
+/** The enemy dies outright, whatever its health. */
+export function killEnemy(state: GameState, e: Enemy, events: SimEvent[]): void {
   e.dead = true;
   e.deadFor = 0;
   e.hp = 0;

@@ -6,7 +6,6 @@ import { ShownValues } from '../../../engine/ui/shown-values';
 import { ENEMIES } from '../content/enemies';
 import { EMP_SLOT, WEAPON_NAMES } from '../content/hero';
 import { dashCommand, dashCooldownLeft } from '../extensions/dash';
-import { linkActionCommand, type LinkAction } from '../extensions/link-target';
 import { restLeft } from '../extensions/waves';
 import { hudButtons } from './hud-buttons';
 import { QUEST } from '../story/quest';
@@ -31,10 +30,6 @@ export class Hud {
   empWithheld = false;
   /** Whether the objective shows at the top left: not in the practice arena, where no story runs. */
   objectiveShown = true;
-  /** Whether Link has a button, shown while there's a broken machine to finish or a wreck to salvage. */
-  linkButtonShown = true;
-  /** What the Link button does, as of the last update. */
-  private link: LinkAction | null = null;
 
   /** `holdAttack` hears the attack button pressed and let go: holding it keeps attacking. */
   constructor(send: (command: Command) => void, holdAttack: (held: boolean) => void, feed: FeedOptions) {
@@ -51,11 +46,6 @@ export class Hud {
       if (!(e.target as HTMLElement).closest('#logLines')) $('log').hidden = true;
     });
     holdButton($('bAttack'), holdAttack);
-    $('bLink').addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (this.link) send(linkActionCommand(this.link));
-    });
     onHudPress($('bSwap'), () => send({ type: 'swapWeapon' }));
     onHudPress($('bEmp'), () => send({ type: 'useSkill', slot: EMP_SLOT }));
     onHudPress($('bDash'), () => send(dashCommand()));
@@ -81,9 +71,7 @@ export class Hud {
       $('patchN').textContent = String(v);
       $('bPatch').classList.toggle('off', v <= 0);
     });
-    const buttons = hudButtons(state, { empWithheld: this.empWithheld, linkByButton: this.linkButtonShown });
-    this.link = buttons.link;
-    shown.set('link', this.link !== null, (v) => ($('bLink').hidden = !v));
+    const buttons = hudButtons(state, { empWithheld: this.empWithheld });
     const weapon = hero.weapon === null ? undefined : WEAPON_NAMES[hero.weapon];
     shown.set('attack', weapon?.attack ?? 'Punch', (v) => ($('attackName').textContent = v));
     // The swap button names the weapon it swaps to.

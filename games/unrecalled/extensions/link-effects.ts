@@ -1,32 +1,43 @@
 import * as THREE from 'three';
 import type { Game } from '../../../engine/game/game';
 import { softGlow } from '../effects/soft-glow';
+import { Sparks } from '../effects/sparks';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
 import { currentLevel, type Enemy, type SimEvent } from '../rules/state';
-import { ForkedLightning } from './forked-lightning';
-import { isBroken, LINK_MOVE, LINK_SIGNALS } from './link';
+import { partHeight, type CarrierLook } from './carrier-marks';
+import { isCarrier, PART_SIGNALS } from './carriers';
+import { ForkedLightning, type Point } from './forked-lightning';
+import {
+  easeIn, isBroken, LINK_MOVE, LINK_SIGNALS, linkDrive, linking, linkProgress, linkSettings, type LinkDrive, type LinkProgress,
+} from './link';
+import { DriveClip, type DriveClips } from './link-drive';
+import { JOLT, KICK_SECONDS } from './punch-impact';
 import { carriesPart, SALVAGE_MOVE, SALVAGE_SIGNALS, salvageProgress } from './salvage';
 
 /** The hand Link reaches in with, by its bone's name, and how high on a machine its core is, in tiles. */
 const LINK_HAND = 'hand_l';
 const CORE_HEIGHT = 0.5;
+/**
+ * The way the core's light drains up U-7's arm into its chest while its hand is in a core, joint by joint from the hand,
+ * by bone; it reaches the next joint at each equal share of the drain.
+ */
+const DRAIN_PATH = [LINK_HAND, 'lowerarm_l', 'upperarm_l', 'clavicle_l', 'spine_03'] as const;
 /** Where the hand is until U-7's model has loaded: ahead of its middle and up, in tiles. */
 const HAND_AHEAD = 0.3;
 const HAND_HEIGHT = 0.75;
-/** A broken machine throws a spark from its core about this often. */
+/** A broken carrier throws a spark from its core about this often. */
 const BROKEN_SPARK_SECONDS = 0.22;
-/** While the hand is in a core, the current between them is redrawn this often. */
+/** While the hand is in a core, the arcs between them and up the arm are laid afresh this often. */
 const CURRENT_SECONDS = 0.05;
 /** The ring round the target's feet, against its radius, and how fast and how far it and the hand pulse. */
 const RING_SPREAD = 1.6;
 const PULSE_HZ = 2.2;
 const RING_PULSE = 0.12;
-/** How much light the target gets from below while it's marked, and while U-7's hand is in it. */
-const MARKED_GLOW = 0.7;
+/** How much light the target gets from below while U-7's hand is in it. */
 const LINKED_GLOW = 1.2;
 /**
- * The hand's glow: how wide it is in tiles while a machine is marked and while it's in a core, how far it swells with
- * each pulse, and how much light it throws on the floor and round it.
+ * The hand's glow: how wide it is in tiles as it reaches and while it's in a core, how far it swells with each pulse,
+ * and how much light it throws on the floor and round it.
  */
 const HAND_GLOW_SIZE = 0.7;
 const HAND_GLOW_LINKED_SIZE = 1;
@@ -37,7 +48,7 @@ const HAND_LIGHT = 1.1;
  * over how many tiles round the hand; the punch's charge crackles over U-7's fist the same way.
  */
 export const HAND_CURRENT = { seconds: 0.12, strokes: 2, radius: 0.14 } as const;
-/** How quickly the hand's glow comes up when a machine is marked and dies away when none is, a second. */
+/** How quickly the hand's glow comes up as Link or salvage starts and dies away after, a second. */
 const HAND_FADE_RATE = 8;
 /**
  * A wreck with a part in it glints: about this often, in this colour, this big, and with this much light round it all
@@ -48,12 +59,45 @@ const GLINT_COLOUR = 0xfff0c0;
 const GLINT_SIZE = 0.35;
 const WRECK_GLOW = 0.35;
 const SALVAGED_RING = 0.45;
+/**
+ * How Link's drive and its hand going in look; each at 0 is off:
+ *
+ * - `drawBack`: how far U-7 leans back as it draws back, in radians.
+ * - `driveLean`: how far it leans into the drive by the time its hand goes in, in radians, the lean growing as the
+ *   drive speeds up.
+ * - `impactKick`: how far the view is kicked along the drive as the hand goes in, in tiles.
+ * - `impactShake`: how hard the view shakes as it goes in.
+ * - `impactFlash`: how bright the flash is at the core and over the machine, 1 at the look's own.
+ * - `jolt`: how hard the machine is rocked back by the hand, as a punch's jolt (`punch-impact.ts`).
+ */
+export interface LinkLook {
+  drawBack: number;
+  driveLean: number;
+  impactKick: number;
+  impactShake: number;
+  impactFlash: number;
+  jolt: number;
+}
+/**
+ * The flash as the hand goes in, at an `impactFlash` of 1: one in U-7's core colour this many tiles across for this
+ * long, a white-hot one inside it, and the machine lit up by this much.
+ */
+const IMPACT_FLASH = { size: 1, seconds: 0.25, whiteSize: 0.55, whiteSeconds: 0.12, machine: 3, machineSeconds: 0.12 };
+/** U-7's lean is set afresh each frame of the drive, held this long in case a frame is late. */
+const LEAN_HOLD = 0.1;
+/** The part torn out of a core: a dome this many tiles round, lasting this long, and sparks flying back towards U-7. */
+const TEAR_DOME = { radius: 0.8, seconds: 0.3 };
+const TEAR_SPARKS = 30;
 
 /**
- * Draws Link (`link.ts`) and salvaging (`salvage.ts`): sparks off the cores of broken machines and glints off wrecks
- * with a part in them; while there's one Link would finish or salvage, a ring round it lit from below and U-7's left
- * hand glowing bright in the same light, pulsing with it; a current between hand and machine while the hand is in,
- * the ring closing in as a wreck is salvaged; and a flash and a jolt as the hand goes in and as a machine dies.
+ * Draws Link (`link.ts`) and salvaging (`salvage.ts`): sparks off the cores of broken carriers and glints off wrecks
+ * with a part in them; while U-7 Links or salvages, a ring round the machine or wreck lit from below and U-7's left
+ * hand glowing bright, pulsing with it; while its hand is in a core, the core's light draining up U-7's arm to its
+ * chest as arcs of lightning, joint by joint; the ring closing in as a wreck is salvaged; and the part torn out with a
+ * small dome burst, a flash in the part's colour and sparks. Link's drive: U-7 leaning back as it draws back and into
+ * the drive as it speeds up, its clip keeping pace (`link-drive.ts`), its left fist charging as a punch's does
+ * (`swing-effects.ts`); and as the hand goes in, a bright flash at the core, the view kicked along the drive and shaken,
+ * and the machine flashing and rocked back.
  */
 export class LinkEffects {
   private untilSpark = 0;
@@ -61,24 +105,45 @@ export class LinkEffects {
   private untilHandSpark = 0;
   private untilCurrent = 0;
   private time = 0;
-  /** How strongly the hand glows, from 0 to 1, easing towards whether a machine is marked. */
+  /** How strongly the hand glows, from 0 to 1, easing towards whether U-7 Links or salvages. */
   private handStrength = 0;
   private readonly hand = { x: 0, y: 0, h: 0 };
   private readonly core = { x: 0, y: 0, h: CORE_HEIGHT };
+  private readonly joints: Point[] = DRAIN_PATH.map(() => ({ x: 0, y: 0, h: 0 }));
   private readonly lightning: ForkedLightning;
+  private readonly sparks: Sparks;
   private readonly ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private readonly handGlow: THREE.Sprite;
+  private readonly driveClip: DriveClip;
+  private readonly driveAt: LinkDrive = { drawnBack: 0, driven: 0 };
+  private readonly drainAt: LinkProgress = { enemyId: 0, share: 0 };
 
-  constructor(private readonly game: Game<UnrecalledPlay>, private readonly colour: number, private readonly sparkColour: number) {
+  constructor(
+    private readonly game: Game<UnrecalledPlay>,
+    private readonly colour: number,
+    private readonly sparkColour: number,
+    private readonly carrier: CarrierLook,
+    private readonly look: LinkLook,
+    clips: DriveClips,
+  ) {
+    const { renderer } = game;
+    const hero = String(game.state.hero.id);
+    this.driveClip = new DriveClip(clips, {
+      play: (clip, seconds) => renderer.playActor(hero, 'attack', seconds, { clip }),
+      retime: (seconds) => renderer.retimeActor(hero, seconds),
+    });
     const { lightning } = game.play.view;
     this.lightning = new ForkedLightning(lightning.strike.bind(lightning));
+    const sparks = new Sparks(renderer);
+    this.sparks = sparks;
+    renderer.animate({ update: (_, frameSeconds) => sparks.update(frameSeconds) });
     const glowing = { color: colour, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending };
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ ...glowing, opacity: 0.85 }));
     this.ring.visible = false;
     this.handGlow = new THREE.Sprite(softGlow(colour));
     this.handGlow.visible = false;
-    game.renderer.add(this.ring);
-    game.renderer.add(this.handGlow);
+    renderer.add(this.ring);
+    renderer.add(this.handGlow);
   }
 
   react(events: SimEvent[]): void {
@@ -88,66 +153,137 @@ export class LinkEffects {
       if (e.name === SALVAGE_SIGNALS.started) {
         renderer.effects.flash(e.x, e.y, 0.7, this.colour, 0.25);
         renderer.playActor(String(state.hero.id), 'attack', 0.4, { clip: 'AimOneHanded' });
-      } else if (e.name === SALVAGE_SIGNALS.taken) {
-        renderer.effects.flash(e.x, e.y, 1.2, GLINT_COLOUR, 0.35);
+      } else if (e.name === PART_SIGNALS.taken) {
+        renderer.effects.flash(e.x, e.y, 0.8, GLINT_COLOUR, 0.3);
         this.lightning.burst({ x: e.x, y: e.y, h: 0.2 }, this.colour, 0.25, 6, 0.8);
+      } else if (e.name === LINK_SIGNALS.started && e.actorId === state.hero.id) {
+        this.driveClip.start(linkSettings(state)?.windUpSeconds ?? 0);
       } else if (e.name === LINK_SIGNALS.handIn) {
-        renderer.effects.flash(e.x, e.y, 1, this.colour, 0.3);
-        this.lightning.burst({ x: e.x, y: e.y, h: CORE_HEIGHT }, this.colour, 0.25, 6, 1);
-        renderer.shake(0.3);
-        renderer.playActor(String(state.hero.id), 'attack', 0.6, { clip: 'AimOneHanded' });
+        this.driveClip.strike();
+        this.handIn(e.x, e.y, e.dirX ?? 0, e.dirY ?? 0, e.enemyId);
       } else if (e.name === LINK_SIGNALS.finished) {
-        renderer.effects.flash(e.x, e.y, 2, this.colour, 0.4);
-        this.game.play.view.domes.show(e.x, e.y, 1.2, this.colour, 0.35);
-        this.lightning.burst({ x: e.x, y: e.y, h: CORE_HEIGHT }, this.colour, 0.3, 12, 1.4);
-        renderer.shake(0.55);
+        this.tear(e.x, e.y, e.enemyId);
       }
     }
   }
 
-  /** Draws this frame's Link, `target` being the machine or wreck Link would finish or salvage now, or null. */
-  draw(frameSeconds: number, target: Enemy | null): void {
+  /**
+   * U-7's hand driving into the core of the machine `enemyId` at (`x`, `y`) along (`dirX`, `dirY`): a bright flash at
+   * the core and over the machine, forks, the view kicked along the drive and shaken, and the machine rocked back.
+   */
+  private handIn(x: number, y: number, dirX: number, dirY: number, enemyId: number | undefined): void {
+    const { renderer, state, play } = this.game;
+    const { look } = this;
+    const machine = currentLevel(state).enemies.find((e) => e.id === enemyId);
+    if (look.impactFlash > 0) {
+      renderer.effects.flash(x, y, IMPACT_FLASH.size * look.impactFlash, this.colour, IMPACT_FLASH.seconds);
+      renderer.effects.flash(x, y, IMPACT_FLASH.whiteSize * look.impactFlash, 0xffffff, IMPACT_FLASH.whiteSeconds);
+      if (machine) play.view.flash(machine.id, IMPACT_FLASH.machine * look.impactFlash, IMPACT_FLASH.machineSeconds);
+    }
+    this.lightning.burst({ x, y, h: CORE_HEIGHT }, this.colour, 0.25, 6, 1);
+    if (look.impactKick > 0) renderer.kick(dirX, dirY, look.impactKick, KICK_SECONDS);
+    if (look.impactShake > 0) renderer.shake(look.impactShake);
+    // The glow the fist charged with goes into the core; the hand's own takes over at once.
+    this.handStrength = 1;
+    if (!machine || look.jolt <= 0) return;
+    // Away from the hand: back if it faces U-7, forward if struck from behind, as a punch's jolt.
+    const facing = machine.facingX * dirX + machine.facingY * dirY;
+    play.view.kick(machine.id, dirX, dirY, JOLT.tiles * look.jolt);
+    play.view.tilt(machine.id, JOLT.radians * look.jolt * facing, JOLT.seconds);
+  }
+
+  /** The part torn out of the machine `enemyId` at (`x`, `y`): a small dome bursting, a flash, forks and sparks. */
+  private tear(x: number, y: number, enemyId: number | undefined): void {
+    const { renderer, state } = this.game;
+    const kind = currentLevel(state).enemies.find((e) => e.id === enemyId)?.kind;
+    const h = kind ? partHeight(this.carrier, kind) : CORE_HEIGHT;
+    renderer.effects.flash(x, y, 0.8, this.carrier.colour, 0.25);
+    this.game.play.view.domes.show(x, y, TEAR_DOME.radius, this.colour, TEAR_DOME.seconds, 1.4);
+    this.lightning.burst({ x, y, h }, this.colour, 0.3, 10, 1.3);
+    const { hero } = state;
+    const d = Math.hypot(hero.x - x, hero.y - y) || 1;
+    this.sparks.burst(x, y, h, (hero.x - x) / d, (hero.y - y) / d, TEAR_SPARKS, this.carrier.colour, 1.2);
+    renderer.shake(0.55);
+  }
+
+  draw(frameSeconds: number): void {
     this.time += frameSeconds;
     const { state, renderer } = this.game;
     const { hero } = state;
     const move = hero.move?.name === LINK_MOVE || hero.move?.name === SALVAGE_MOVE ? hero.move : null;
-    const linking = move ? currentLevel(state).enemies.find((e) => e.id === move.targetId) : undefined;
+    const target = move ? currentLevel(state).enemies.find((e) => e.id === move.targetId) : undefined;
     this.sparkBroken(frameSeconds);
     this.glintWrecks(frameSeconds);
-    const marked = linking ?? target ?? undefined;
+    const driving = this.drive(frameSeconds);
     const pulse = Math.sin(this.time * Math.PI * 2 * PULSE_HZ);
     const salvaged = salvageProgress(state);
-    const inCore = move !== null && (move.name === LINK_MOVE ? (move.memory.lunging ?? 0) <= 0 : (salvaged ?? 0) > 0);
-    this.drawHand(frameSeconds, marked, pulse, inCore);
-    this.ring.visible = Boolean(marked);
-    if (!marked) return;
-    this.ring.position.set(marked.x, 0.03, marked.y);
+    const drain = linkProgress(state, this.drainAt);
+    const inCore = drain !== null || (salvaged ?? 0) > 0;
+    this.drawHand(frameSeconds, driving ? undefined : target, pulse, inCore);
+    this.ring.visible = Boolean(target);
+    if (!target) return;
+    this.ring.position.set(target.x, 0.03, target.y);
     const closing = salvaged === null ? 1 : 1 - salvaged * (1 - SALVAGED_RING);
-    this.ring.scale.setScalar(marked.r * RING_SPREAD * closing * (1 + pulse * RING_PULSE));
-    renderer.glow(marked.x, marked.y, 1.4, this.colour, linking ? LINKED_GLOW : MARKED_GLOW);
+    this.ring.scale.setScalar(target.r * RING_SPREAD * closing * (1 + pulse * RING_PULSE));
+    renderer.glow(target.x, target.y, 1.4, this.colour, LINKED_GLOW);
     this.untilCurrent -= frameSeconds;
     if (!inCore || this.untilCurrent > 0) return;
     this.untilCurrent = CURRENT_SECONDS;
-    this.core.x = marked.x;
-    this.core.y = marked.y;
-    this.lightning.bolt(this.hand, this.core, this.colour, CURRENT_SECONDS * 1.6);
-    this.lightning.crawl(this.core, marked.r + 0.1, this.colour, CURRENT_SECONDS * 1.6, 3);
+    this.core.x = target.x;
+    this.core.y = target.y;
+    this.core.h = drain ? partHeight(this.carrier, target.kind) : CORE_HEIGHT;
+    const colour = drain ? this.carrier.colour : this.colour;
+    this.lightning.bolt(this.hand, this.core, colour, CURRENT_SECONDS * 1.6);
+    this.lightning.crawl(this.core, target.r + 0.1, colour, CURRENT_SECONDS * 1.6, 3);
+    if (drain) this.drainUpTheArm(drain.share);
   }
 
-  /** U-7's left hand glowing in the marked machine's light, swelling with its pulse and brighter still inside a core. */
-  private drawHand(frameSeconds: number, marked: Enemy | undefined, pulse: number, inCore: boolean): void {
+  /**
+   * Each frame of Link's drive: the clip kept in step with it, and U-7 leaning back as it draws back, then into the
+   * drive as it speeds up. Whether a drive is under way.
+   */
+  private drive(frameSeconds: number): boolean {
+    const { state, play } = this.game;
+    // A Link cut short, by its machine dying or a change of level, lets go of the drive's clip.
+    if (!linking(state)) this.driveClip.stop();
+    const drive = linkDrive(state, this.driveAt);
+    const settings = linkSettings(state);
+    if (!drive || !settings) return false;
+    const { drawnBack, driven } = drive;
+    this.driveClip.advance(frameSeconds, drawnBack, driven, settings);
+    const back = -this.look.drawBack * drawnBack;
+    const lean = back + (this.look.driveLean - back) * easeIn(driven, settings.drive);
+    play.view.tilt(state.hero.id, lean, LEAN_HOLD);
+    return true;
+  }
+
+  /** Arcs in the core's colour from U-7's hand up its arm, reaching a joint further with each share of the drain. */
+  private drainUpTheArm(share: number): void {
+    const { state, renderer } = this.game;
+    const id = String(state.hero.id);
+    const reached = Math.min(DRAIN_PATH.length - 1, Math.ceil(share * (DRAIN_PATH.length - 1)));
+    for (let k = 0; k <= reached; k++) {
+      if (!renderer.actorBone(id, DRAIN_PATH[k]!, this.joints[k]!)) return;
+      if (k === 0) continue;
+      this.lightning.bolt(this.joints[k - 1]!, this.joints[k]!, this.carrier.colour, CURRENT_SECONDS * 1.6, 1.3);
+      this.lightning.crawl(this.joints[k]!, 0.1, this.carrier.colour, CURRENT_SECONDS * 1.6, 2);
+    }
+  }
+
+  /** U-7's left hand glowing while it Links or salvages, swelling with the pulse and brighter still inside a core. */
+  private drawHand(frameSeconds: number, target: Enemy | undefined, pulse: number, inCore: boolean): void {
     const ease = Math.min(1, frameSeconds * HAND_FADE_RATE);
-    this.handStrength += ((marked && !this.game.state.hero.dead ? 1 : 0) - this.handStrength) * ease;
+    this.handStrength += ((target && !this.game.state.hero.dead ? 1 : 0) - this.handStrength) * ease;
     this.handGlow.visible = this.handStrength > 0.02;
     if (!this.handGlow.visible) return;
-    this.findHand(marked);
+    this.findHand(target);
     const { hand, handStrength } = this;
     const size = (inCore ? HAND_GLOW_LINKED_SIZE : HAND_GLOW_SIZE) * (1 + pulse * HAND_PULSE) * handStrength;
     this.handGlow.position.set(hand.x, hand.h, hand.y);
     this.handGlow.scale.setScalar(size);
     this.game.renderer.glow(hand.x, hand.y, 1.2, this.colour, HAND_LIGHT * handStrength);
     this.untilHandSpark -= frameSeconds;
-    if (this.untilHandSpark > 0 || !marked) return;
+    if (this.untilHandSpark > 0 || !target) return;
     this.untilHandSpark = HAND_CURRENT.seconds;
     this.lightning.crawl(hand, HAND_CURRENT.radius, this.colour, HAND_CURRENT.seconds * 1.4, HAND_CURRENT.strokes);
   }
@@ -183,15 +319,17 @@ export class LinkEffects {
     }
   }
 
+  /** A broken machine carrying a part, ready to Link, throws sparks off its core. */
   private sparkBroken(frameSeconds: number): void {
     this.untilSpark -= frameSeconds;
     if (this.untilSpark > 0) return;
     this.untilSpark = BROKEN_SPARK_SECONDS;
     const { state, play } = this.game;
     for (const e of currentLevel(state).enemies) {
-      if (!isBroken(state, e)) continue;
+      if (!isCarrier(e) || !isBroken(state, e)) continue;
       const a = Math.random() * Math.PI * 2;
-      play.view.lightning.strike(e.x, e.y, CORE_HEIGHT, e.x + Math.cos(a) * 0.45, e.y + Math.sin(a) * 0.45, 0.2 + Math.random() * 0.6, this.sparkColour, 0.12, 0, 0.45);
+      const h = partHeight(this.carrier, e.kind);
+      play.view.lightning.strike(e.x, e.y, h, e.x + Math.cos(a) * 0.45, e.y + Math.sin(a) * 0.45, h - 0.3 + Math.random() * 0.6, this.sparkColour, 0.12, 0, 0.45);
     }
   }
 }
