@@ -53,6 +53,14 @@ export function keysPush(held: ReadonlySet<string>, out: Vec2): Vec2 {
 }
 
 /** The command a key sends, or null for a key that does nothing. */
+/**
+ * A key as `KEYS` names it, from a keyboard event. Space is read by where it sits (`code`) as well as by what it types,
+ * since some keyboards, such as an iPad's keyboard dock, report it under another name or none.
+ */
+export function keyOf(e: { key: string; code: string }): string {
+  return e.code === 'Space' || e.key === 'Spacebar' ? ' ' : e.key;
+}
+
 export function keyCommand(key: string): Command | null {
   const action = KEYS[key.toLowerCase()];
   return action ? ACTIONS[action]() : null;
@@ -128,17 +136,18 @@ export class Controls {
         this.moveKeys.add(e.code);
         return;
       }
-      if (!KEYS[e.key.toLowerCase()]) return;
+      const key = keyOf(e);
+      if (!KEYS[key.toLowerCase()]) return;
       e.preventDefault();
       // A held key repeats; holding Space keeps attacking through `attackHeld` instead.
       if (e.repeat) return;
-      if (e.key === ' ') this.attackHeld = true;
-      const command = keyCommand(e.key);
+      if (key === ' ') this.attackHeld = true;
+      const command = keyCommand(key);
       if (command) stage.send(command);
     });
     addEventListener('keyup', (e) => {
       this.moveKeys.delete(e.code);
-      if (e.key === ' ') this.attackHeld = false;
+      if (keyOf(e) === ' ') this.attackHeld = false;
     });
     // Keys let go of while the page is in the background never send their keyup.
     addEventListener('blur', () => {

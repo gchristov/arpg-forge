@@ -4,7 +4,7 @@ import { unrecalledContent } from '../content/world';
 import { createGameState } from '../rules/setup';
 import { currentLevel } from '../rules/state';
 import { arena, OPEN_ROOM } from '../rules/testing';
-import { attackAgain, groundDirection, keyCommand, keysPush, schemeOf } from './controls';
+import { attackAgain, groundDirection, keyCommand, keyOf, keysPush, schemeOf } from './controls';
 
 describe('keys', () => {
   it('attack on space, patch on Q and dash on Shift, in either case', () => {
@@ -100,5 +100,13 @@ describe('schemeOf', () => {
   it('plays fingers and pens by touch, and the mouse and keys as on a computer', () => {
     expect(['touch', 'pen', 'mouse', 'keyboard'].map((kind) => schemeOf(kind as Parameters<typeof schemeOf>[0])))
       .toEqual(['touch', 'touch', 'pc', 'pc']);
+  });
+
+  it('reads Space by where it sits as well as by what it types, as some keyboards name it otherwise or not at all', () => {
+    for (const key of [' ', 'Spacebar', 'Unidentified', '']) {
+      expect(keyCommand(keyOf({ key, code: 'Space' }))).toEqual({ type: 'attackNearest' });
+    }
+    expect(keyOf({ key: 'Spacebar', code: '' })).toBe(' ');
+    expect(keyOf({ key: 'q', code: 'KeyQ' })).toBe('q');
   });
 });
