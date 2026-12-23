@@ -3,18 +3,12 @@ import { Banner } from './banner';
 import { onHudPress } from '../../../engine/ui/hud-button';
 import { ShownValues } from '../../../engine/ui/shown-values';
 import { dashCommand, dashCooldownLeft } from '../extensions/dash';
-import { restLeft } from '../extensions/waves';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
-const REST_BANNER = 'rest';
-
-/** What the HUD says in the rest between waves, counting down to the next. */
-const restBetweenWaves = (seconds: number) => ({ title: 'Rest', subtitle: `Next wave in ${seconds}` });
-
 /**
  * Unrecalled's HUD: scrap, level and sound at the top right, health and XP at the bottom left, the buttons (attack,
- * dash and patch kits), and banners for waves and the rests between them. On touch the buttons ring a big attack
+ * dash and patch kits), and a banner. On touch the buttons ring a big attack
  * button under the right thumb; with a mouse they run along the bottom, each with its key (`theme.css`, by
  * `body[data-controls]`).
  */
@@ -45,15 +39,6 @@ export class Hud {
     });
     shown.set('dashOff', dashCooldownLeft(state) > 0 || hero.move !== null, (v) => $('bDash').classList.toggle('off', v));
     shown.set('fallen', hero.dead, (v) => ($('fallen').hidden = !v));
-    // Counts down the rest after a wave is cleared; the next wave's own banner takes over from it. A rest that ends
-    // with no wave, such as when U-7 falls or the waves are switched off, takes its banner down, unless another has
-    // replaced it.
-    const rest = restLeft(state, state.levelId);
-    shown.set('rest', rest === null ? 0 : Math.ceil(rest), (v) => {
-      if (v <= 0) return this.bannerBox.hideIfShowing(REST_BANNER);
-      const { title, subtitle } = restBetweenWaves(v);
-      this.bannerBox.show(title, subtitle, Infinity, REST_BANNER);
-    });
   }
 
   /** A title and subtitle across the screen. Shown until replaced when `seconds` is Infinity. */

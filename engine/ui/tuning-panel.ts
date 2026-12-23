@@ -13,22 +13,28 @@ export interface Tunable {
   format?(value: number): string;
 }
 
-/** A button on the panel that runs `run`, shown pressed while `pressed` says so. */
+/**
+ * A button on the panel that runs `run`, shown pressed while `pressed` says so, under its group's heading, if any. Its
+ * label is read afresh whenever the panel shows itself, so a getter can show what the button is set to.
+ */
 export interface TuningAction {
   label: string;
+  group?: string;
   run(): void;
   pressed?(): boolean;
 }
 
 /**
- * What the panel holds besides its tunables: its class name, which places it on screen; a row of actions above the
- * tunables; more tunables folded away under a toggle labelled `details.label`, starting closed; and what Copy copies,
- * by default every tunable's value as JSON (`tuningJson`).
+ * What the panel holds besides its tunables: its class name, which places it on screen; rows of actions above the
+ * tunables, a row for each run of a group under its heading; more tunables folded away under a toggle labelled
+ * `details.label`, starting closed; actions at its foot, beside Copy; and what Copy copies, by default every tunable's
+ * value as JSON (`tuningJson`).
  */
 export interface TuningPanelOptions {
   className: string;
   actions?: readonly TuningAction[];
   details?: { label: string; tunables: readonly Tunable[] };
+  footer?: readonly TuningAction[];
   copy?(): string;
 }
 
@@ -47,15 +53,25 @@ export function inGroup(group: string, tunables: readonly Tunable[]): Tunable[] 
   return tunables.map((t) => ({ ...t, group }));
 }
 
-/** Tunables in runs of the same group, in order, as the panel shows them under each group's heading. */
-export function groupRuns(tunables: readonly Tunable[]): Array<{ group: string | undefined; tunables: Tunable[] }> {
-  const runs: Array<{ group: string | undefined; tunables: Tunable[] }> = [];
-  for (const t of tunables) {
+/** Items in runs of the same group, in order. */
+function runsOf<T extends { group?: string }>(items: readonly T[]): Array<{ group: string | undefined; items: T[] }> {
+  const runs: Array<{ group: string | undefined; items: T[] }> = [];
+  for (const item of items) {
     const last = runs[runs.length - 1];
-    if (last && last.group === t.group) last.tunables.push(t);
-    else runs.push({ group: t.group, tunables: [t] });
+    if (last && last.group === item.group) last.items.push(item);
+    else runs.push({ group: item.group, items: [item] });
   }
   return runs;
+}
+
+/** Tunables in runs of the same group, in order, as the panel shows them under each group's heading. */
+export function groupRuns(tunables: readonly Tunable[]): Array<{ group: string | undefined; tunables: Tunable[] }> {
+  return runsOf(tunables).map(({ group, items }) => ({ group, tunables: items }));
+}
+
+/** Actions in runs of the same group, in order, as the panel shows them, each run a row under its group's heading. */
+export function actionRuns(actions: readonly TuningAction[]): Array<{ group: string | undefined; actions: TuningAction[] }> {
+  return runsOf(actions).map(({ group, items }) => ({ group, actions: items }));
 }
 
 /** Every tunable's value now, by its label, as JSON. */
@@ -73,25 +89,30 @@ export const shownValue = (t: Tunable): string => (t.format ? t.format(t.get()) 
  * A debug panel of sliders that change numbers while the game runs, one per tunable, each showing its value, under
  * its group's heading; changes apply at once. After each change, or an action, every slider and action shows itself
  * afresh, so a tunable that moves others shows them moved. It opens and closes from a small button, starting closed,
- * and its Copy button copies the values. Keys and presses on it stay in it rather than reaching the game. Where it
- * sits is the game's, by its class name, with `open` added while it's open.
+ * and can be closed from code; its Copy button copies the values. Keys and presses on it stay in it rather than
+ * reaching the game. Where it sits is the game's, by its class name, with `open` added while it's open.
  */
 export class TuningPanel {
   private readonly shows: Array<() => void> = [];
+  private readonly root: HTMLElement;
+  private readonly body: HTMLElement;
 
   constructor(parent: HTMLElement, title: string, tunables: readonly Tunable[], options: TuningPanelOptions) {
-    const root = document.createElement('div');
+    const root = (this.root = document.createElement('div'));
     root.className = options.className;
     root.style.cssText =
       'z-index:99;overflow:auto;box-sizing:border-box;font:12px/1.4 ui-monospace,monospace;color:#d8f0c8;' +
       'background:rgba(0,0,0,.6);border-radius:4px;';
     for (const type of ['keydown', 'keyup', 'pointerdown'] as const) root.addEventListener(type, (e) => e.stopPropagation());
-    const body = document.createElement('div');
+    const body = (this.body = document.createElement('div'));
     body.style.cssText = 'padding:0 8px 8px;display:none';
     const toggle = foldingButton(title, body);
     toggle.addEventListener('click', () => root.classList.toggle('open', body.style.display !== 'none'));
     root.append(toggle, body);
-    if (options.actions?.length) body.appendChild(this.actionRow(options.actions));
+    for (const run of actionRuns(options.actions ?? [])) {
+      if (run.group !== undefined) body.appendChild(heading(run.group));
+      body.appendChild(this.actionRow(run.actions));
+    }
     this.addSliders(body, tunables);
     const all = [...tunables];
     if (options.details) {
@@ -101,11 +122,19 @@ export class TuningPanel {
       this.addSliders(details, options.details.tunables);
       all.push(...options.details.tunables);
     }
+    const foot = this.actionRow(options.footer ?? []);
+    foot.style.marginTop = '8px';
     const copy = button('Copy');
-    copy.style.marginTop = '8px';
     copy.addEventListener('click', () => void navigator.clipboard?.writeText(options.copy ? options.copy() : tuningJson(all)));
-    body.appendChild(copy);
+    foot.appendChild(copy);
+    body.appendChild(foot);
     parent.appendChild(root);
+  }
+
+  /** Folds the panel away, as its button does. */
+  close(): void {
+    this.body.style.display = 'none';
+    this.root.classList.remove('open');
   }
 
   private showAll(): void {
@@ -129,6 +158,7 @@ export class TuningPanel {
     for (const action of actions) {
       const b = button(action.label);
       const show = () => {
+        b.textContent = action.label;
         const pressed = action.pressed?.() ?? false;
         b.setAttribute('aria-pressed', String(pressed));
         b.style.background = pressed ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.1)';

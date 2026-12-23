@@ -10,9 +10,11 @@ import { isBroken, linkProgress, type LinkProgress } from './link';
  * How a machine carrying a part is marked: a glow of `colour` `size` tiles across and `strength` bright, where its part
  * sits, `heights` tiles up by kind (`defaultHeight` for a kind not listed), lighting the floor round it `lightRadius`
  * tiles wide at `light`. Once it's broken the glow pulses `pulseHz` times a second, swelling at each pulse's peak to
- * `brokenSize` times its size, `brokenStrength` times as bright and its light `brokenLight` times as strong.
+ * `brokenSize` times its size, `brokenStrength` times as bright and its light `brokenLight` times as strong. With
+ * `shown` false, nothing marks a carrier.
  */
 export interface CarrierLook {
+  shown: boolean;
   colour: number;
   size: number;
   strength: number;
@@ -70,6 +72,7 @@ export class CarrierMarks {
 
   draw(alpha: number, frameSeconds: number): void {
     this.time += frameSeconds;
+    if (!this.look.shown) return;
     const { state, renderer } = this.game;
     const drain = linkProgress(state, this.drain);
     this.glows.begin();

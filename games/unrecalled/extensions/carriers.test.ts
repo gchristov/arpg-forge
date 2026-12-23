@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { makeEnemy } from '../rules/spawning';
 import { currentLevel, type GameState } from '../rules/state';
 import { DT } from '../rules/testing';
-import { CARRIES, isCarrier, markCarriers } from './carriers';
+import { CARRIES, countCarriers, isCarrier, markCarriers } from './carriers';
+import { unrecalled } from './unrecalled-state';
 import { partsArena, play } from './parts-testing';
 
 /** `count` machines of `kind` appearing on U-7's level, with their wreck's part carried by `chance`. */
@@ -54,5 +55,27 @@ describe('carriers', () => {
     brute!.memory[CARRIES] = 0;
     markCarriers(state);
     expect(isCarrier(brute!)).toBe(true);
+  });
+
+  it('are counted on a level that counts them, rather than rolled, and rolled again where it doesn\'t', () => {
+    const state = partsArena([]);
+    countCarriers(state, state.levelId, 4);
+    const counted = appear(state, 'brute', 0.5, 8);
+    play(state, DT);
+    expect(counted.map(isCarrier)).toEqual([false, false, false, true, false, false, false, true]);
+    delete unrecalled(state).countedCarriers[state.levelId];
+    const rolled = appear(state, 'brute', 0.5, 40);
+    play(state, DT);
+    const share = rolled.filter(isCarrier).length / rolled.length;
+    expect(share).toBeGreaterThan(0.2);
+    expect(share).toBeLessThan(0.8);
+  });
+
+  it('are counted only among machines with a part', () => {
+    const state = partsArena([{ kind: 'dummy', x: 3, y: 3 }, { kind: 'brute', x: 7, y: 5.5 }, { kind: 'brute', x: 7, y: 7 }]);
+    state.rules.enemies.dummy = { ...state.rules.enemies.dummy!, abilities: {} };
+    countCarriers(state, state.levelId, 2);
+    play(state, DT);
+    expect(currentLevel(state).enemies.map(isCarrier)).toEqual([false, false, true]);
   });
 });

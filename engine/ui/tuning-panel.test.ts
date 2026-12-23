@@ -1,5 +1,56 @@
-import { describe, expect, it } from 'vitest';
-import { groupRuns, inGroup, shownValue, tunable, tuningJson, type Tunable } from './tuning-panel';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { actionRuns, groupRuns, inGroup, shownValue, tunable, TuningPanel, tuningJson, type Tunable } from './tuning-panel';
+
+/** Just enough of an element for the panel to be built and clicked without a browser. */
+class FakeElement {
+  className = '';
+  textContent = '';
+  readonly style: Record<string, string> = {};
+  readonly children: FakeElement[] = [];
+  private readonly listeners: Record<string, Array<() => void>> = {};
+  readonly classList = {
+    toggle: (name: string, on: boolean) => this.setClass(name, on),
+    remove: (name: string) => this.setClass(name, false),
+    contains: (name: string) => this.className.split(' ').includes(name),
+  };
+
+  addEventListener(type: string, listener: () => void): void {
+    (this.listeners[type] ??= []).push(listener);
+  }
+
+  click(): void {
+    for (const listener of this.listeners.click ?? []) listener();
+  }
+
+  append(...children: FakeElement[]): void {
+    this.children.push(...children);
+  }
+
+  appendChild(child: FakeElement): void {
+    this.children.push(child);
+  }
+
+  setAttribute(): void {}
+
+  constructor() {
+    const { style } = this;
+    // The panel sets most styles at once, and reads `display` back.
+    Object.defineProperty(style, 'cssText', {
+      get: () => '',
+      set: (css: string) => {
+        for (const rule of css.split(';')) {
+          const [name, value] = rule.split(':');
+          if (name && value !== undefined) style[name.trim()] = value.trim();
+        }
+      },
+    });
+  }
+
+  private setClass(name: string, on: boolean): void {
+    const names = this.className.split(' ').filter((n) => n && n !== name);
+    this.className = [...names, ...(on ? [name] : [])].join(' ');
+  }
+}
 
 describe('tuning', () => {
   it('reads and changes the number a tunable is bound to, in place', () => {
@@ -41,5 +92,36 @@ describe('tuning', () => {
     expect(runs.map((r) => [r.group, r.tunables.map((t) => t.label)])).toEqual([[undefined, ['a']], ['Impact', ['b', 'c']]]);
     runs[1]!.tunables[0]!.set(4);
     expect(settings.b).toBe(4);
+  });
+
+  it('shows actions in runs of their group, in order', () => {
+    const run = () => {};
+    const runs = actionRuns([
+      { label: 'a', group: 'Machines', run },
+      { label: 'b', group: 'Machines', run },
+      { label: 'c', group: 'U-7', run },
+      { label: 'd', run },
+    ]);
+    expect(runs.map((r) => [r.group, r.actions.map((a) => a.label)])).toEqual([
+      ['Machines', ['a', 'b']], ['U-7', ['c']], [undefined, ['d']],
+    ]);
+  });
+
+  describe('the panel', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('closes from code as from its button, and opens again from the button', () => {
+      vi.stubGlobal('document', { createElement: () => new FakeElement() });
+      const parent = new FakeElement();
+      const panel = new TuningPanel(parent as unknown as HTMLElement, 'Tools', [], { className: 'tuning' });
+      const [root] = parent.children;
+      const [toggle, body] = root!.children;
+      toggle!.click();
+      expect([root!.classList.contains('open'), body!.style.display]).toEqual([true, 'block']);
+      panel.close();
+      expect([root!.classList.contains('open'), body!.style.display]).toEqual([false, 'none']);
+      toggle!.click();
+      expect([root!.classList.contains('open'), body!.style.display]).toEqual([true, 'block']);
+    });
   });
 });

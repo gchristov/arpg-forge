@@ -113,7 +113,7 @@ export interface LevelState {
   enemies: Enemy[];
   items: GroundItem[];
   containers: ContainerState[];
-  /** The strength of enemies that turn up here later, such as a wave's hunters. */
+  /** The strength of enemies that turn up here later, such as machines added in the arena. */
   enemyStrength: number;
 }
 
@@ -131,7 +131,7 @@ export interface GameState {
     enemyGrowthPerHeroLevel?: number;
   };
   behaviours: Behaviours;
-  /** What the game keeps of its own, as plain data, such as how far its waves have come: its content's `newGame`. */
+  /** What the game keeps of its own, as plain data, such as whether the arena's machines fight back: its content's `newGame`. */
   game: unknown;
   /**
    * Who can't die, for trying fights out: the `hero`'s health stops at 1, and an enemy's (`enemies`) refills once it
@@ -151,10 +151,10 @@ export interface GameState {
 export const currentLevel = (state: GameState): LevelState => state.levels[state.levelId]!;
 
 /**
- * The practice arena's switches (`extensions/arena-switches.ts`): whether its `waves` come, whether its machines fight
- * back (`machinesFight`), and whether U-7 (`heroDeathless`) and its machines (`machinesDeathless`) can't die.
+ * The practice arena's switches (`extensions/arena-switches.ts`): whether its machines fight back (`machinesFight`), and
+ * whether U-7 (`heroDeathless`) and its machines (`machinesDeathless`) can't die.
  */
-export type ArenaSwitch = 'waves' | 'machinesFight' | 'heroDeathless' | 'machinesDeathless';
+export type ArenaSwitch = 'machinesFight' | 'heroDeathless' | 'machinesDeathless';
 
 /** What the player asked for, already resolved by the input layer into world terms. */
 export type Command =
@@ -168,8 +168,12 @@ export type Command =
   | { type: 'open'; index: number }
   /** Turns one of the practice arena's switches on or off. */
   | { type: 'arenaSwitch'; name: ArenaSwitch; on: boolean }
-  /** Drops a machine of `kind` in front of the hero, carrying its part. */
-  | { type: 'addMachine'; kind: string }
+  /** Has every `every`th machine added to the level carry its part, counting afresh: 0 for none, 1 for all. */
+  | { type: 'arenaCarriers'; every: number }
+  /** Drops `count` machines of `kind`, one by default, in front of the hero. */
+  | { type: 'addMachine'; kind: string; count?: number }
+  /** Sets the hero's level `by` levels up or down, never below 1, as levelling would leave it. */
+  | { type: 'shiftHeroLevel'; by: number }
   /** Brings the standing machine nearest the hero down to just under broken, for trying Link on it. */
   | { type: 'breakNearest' }
   /** Takes every machine, standing or fallen, off the level. */
@@ -193,7 +197,7 @@ export type SimEvent =
   | { type: 'EnemyKilled'; enemyId: number; kind: string; x: number; y: number }
   | { type: 'EnemyAlerted'; enemyId: number }
   /**
-   * Something a game's extensions report, by name, for its sounds, look and labels, such as a wave arriving; the way
+   * Something a game's extensions report, by name, for its sounds, look and labels, such as a blow landing; the way
    * it went (`dirX`, `dirY`, a unit vector) if it has one, such as a blow, the actor it's about (`actorId`) and how
    * long it lasts (`seconds`), such as a wind-up, and how long after that (`rest`), such as a swing after its blow,
    * which kind of it it is (`kind`), such as a hit of a combo, and how big it is against its usual (`scale`), such as

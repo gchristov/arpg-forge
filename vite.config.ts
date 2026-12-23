@@ -1,9 +1,10 @@
 import { defineConfig, type Plugin } from 'vitest/config';
 
-/** Each game's short address, such as `/ashen-hollow/`, and the folder its build lives in. */
+/** Each game's short address, such as `/ashen-hollow/`, and the folder its build lives in; a game's other pages too. */
 const GAMES: Record<string, string> = {
   'ashen-hollow': 'games/ashen-hollow/',
   unrecalled: 'games/unrecalled/',
+  'unrecalled/arena': 'games/unrecalled/arena/',
 };
 
 /** A page that sends the visitor on to the game, keeping any `?query` and `#hash`. */
@@ -22,7 +23,8 @@ function gameAddresses(): Plugin {
     name: 'game-addresses',
     generateBundle() {
       for (const [game, folder] of Object.entries(GAMES)) {
-        this.emitFile({ type: 'asset', fileName: `${game}/index.html`, source: redirectPage(`../${folder}`) });
+        const up = '../'.repeat(game.split('/').length);
+        this.emitFile({ type: 'asset', fileName: `${game}/index.html`, source: redirectPage(`${up}${folder}`) });
       }
     },
     configureServer(server) {
@@ -47,6 +49,7 @@ export default defineConfig({
         index: 'index.html',
         'ashen-hollow': 'games/ashen-hollow/index.html',
         unrecalled: 'games/unrecalled/index.html',
+        'unrecalled-arena': 'games/unrecalled/arena/index.html',
       },
     },
   },

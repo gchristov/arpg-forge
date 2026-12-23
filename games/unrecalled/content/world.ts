@@ -9,15 +9,15 @@ import { newUnrecalledData } from '../extensions/unrecalled-state';
 import { ENEMIES } from './enemies';
 import { HERO } from './hero';
 
-/** Unrecalled as the rules see it: the practice arena, where machines come at U-7 in waves. */
+/** Unrecalled as the rules see it: the practice arena, where machines are added from `?debug`'s Tools panel. */
 export function unrecalledContent(): GameContent {
   return {
     levels: [buildArena()],
     startLevel: ARENA,
     hero: HERO,
     enemies: ENEMIES,
-    // Machines keep pace with U-7, so a level gained makes fights easier without making them trivial.
-    enemyGrowthPerHeroLevel: 0.05,
+    // Machines grow a fifth stronger each level U-7 gains, a little less than U-7 itself, so it stays slightly ahead.
+    enemyGrowthPerHeroLevel: 0.2,
     abilities: { wreck: WRECK },
     newGame: newUnrecalledData,
     weaponAttacks: { [BASIC_ATTACK]: BASIC },

@@ -9,27 +9,22 @@ import { markCarriers } from './extensions/carriers';
 import { wrecks, type WreckRules } from './extensions/salvage';
 import { basicAttackCommand, updateBasicAttack } from './extensions/basic-attack';
 import { unrecalled } from './extensions/unrecalled-state';
-import { waves } from './extensions/waves';
-import { ARENA, ARENA_WAVES } from './levels/arena';
 
 /** A wreck carrying a part stays half a minute, at most fifteen at once. */
 export const WRECK_RULES: WreckRules = { seconds: 30, most: 15 };
 
 /**
  * Unrecalled's rules each step: the rules' own, with U-7 swinging its basic attack and the arena's switches and
- * buttons; the machines fighting, or standing where they are while they don't fight back; then the arena's waves,
- * which machines carry a part and wrecks of the fallen by `wreckRules`, before the dead whose fade is over are cleared
- * away.
+ * buttons; the machines fighting, or standing where they are while they don't fight back; then which machines carry
+ * a part and wrecks of the fallen by `wreckRules`, before the dead whose fade is over are cleared away.
  */
 export function unrecalledStepWith(wreckRules: WreckRules): Step {
-  const sendWaves = waves({ [ARENA]: ARENA_WAVES }, (state) => arenaSwitch(state, 'waves'));
   const leaveWrecks = wrecks(wreckRules);
   return (state, input, dt) => {
     const events = beginStep(state, dt);
     updateU7(state, input, dt, events);
     if (arenaSwitch(state, 'machinesFight')) moveEnemies(state, dt, events);
     else holdMachines(state, dt, events);
-    sendWaves(state, dt, events);
     markCarriers(state);
     leaveWrecks(state);
     removeFadedEnemies(state);
@@ -50,7 +45,7 @@ function updateU7(state: GameState, input: StepInput, dt: number, events: SimEve
   const { hero } = state;
   rememberSteer(state, steer);
   for (const command of input.commands) {
-    if (arenaCommand(state, command)) continue;
+    if (arenaCommand(state, command, events)) continue;
     if (basicAttackCommand(state, command, events)) continue;
     applyCommand(state, command, events);
   }
