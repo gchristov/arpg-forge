@@ -1,7 +1,7 @@
 import type { Vec2 } from '../../../engine/core/math';
 import { newBasicAttack, type BasicAttack } from './basic-attack';
 import { newCombo, type Combo } from './combo';
-import type { GameState } from '../rules/state';
+import type { ArenaSwitch, GameState } from '../rules/state';
 
 /** How far the waves on one level have come: the wave last sent, and the game time the next comes at, while it waits. */
 export interface WavesSoFar {
@@ -10,23 +10,23 @@ export interface WavesSoFar {
 }
 
 /**
- * What Unrecalled keeps of its own, as plain data: the floors whose alarm is sounding, each level's waves, U-7's basic
- * attack (`extensions/basic-attack.ts`) and where its combo is (`extensions/combo.ts`), the game time its dash is ready
- * again (`extensions/dash.ts`), the ground direction the player steers it this step, (0, 0) when not, and whether the
- * feel lab's machines are held calm (`levels/lab.ts`).
+ * What Unrecalled keeps of its own, as plain data: each level's waves, U-7's basic attack (`extensions/basic-attack.ts`)
+ * and where its combo is (`extensions/combo.ts`), the game time its dash is ready again (`extensions/dash.ts`), the
+ * ground direction the player steers it this step, (0, 0) when not, and whether the arena's waves come and its machines
+ * fight back (`extensions/arena-switches.ts`).
  */
 export interface UnrecalledData {
-  alarmed: Record<string, true>;
   waves: Record<string, WavesSoFar>;
   basicAttack: BasicAttack;
   combo: Combo;
   dashReadyAt: number;
   steer: Vec2;
-  labCalm: boolean;
+  arena: Record<Extract<ArenaSwitch, 'waves' | 'machinesFight'>, boolean>;
 }
 
 export const newUnrecalledData = (): UnrecalledData => ({
-  alarmed: {}, waves: {}, basicAttack: newBasicAttack(), combo: newCombo(), dashReadyAt: 0, steer: { x: 0, y: 0 }, labCalm: false,
+  waves: {}, basicAttack: newBasicAttack(), combo: newCombo(), dashReadyAt: 0, steer: { x: 0, y: 0 },
+  arena: { waves: true, machinesFight: true },
 });
 
 /** Unrecalled's own part of the state, which its content starts with `newUnrecalledData`. */

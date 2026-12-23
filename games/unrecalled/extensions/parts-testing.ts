@@ -9,7 +9,7 @@ import { newUnrecalledData } from './unrecalled-state';
 import { WRECK } from './wreck-ability';
 
 const FIST: HitSettings = {
-  swingSeconds: 0.3, windUp: 0.1, rooted: 0.1, reach: 0.4, arc: 120, power: 1, knockback: 0, charge: 1, stepIn: 0, recoil: 0,
+  swingSeconds: 0.3, windUp: 0.1, rooted: 0.1, reach: 0.4, arc: 120, power: 1, knockback: 0, stepIn: 0, recoil: 0,
 };
 const COMBO: ComboSettings = {
   resetAfter: 0.8, timeScale: 1, bladeReach: 1, finisherPower: 1,
@@ -25,7 +25,7 @@ export const PRESS: Command = { type: 'attackNearest' };
 
 /**
  * U-7 bare-handed at (5.5, 5.5) facing east, with the combo, Link and salvage, among machines that keep still: brutes
- * and the lord (a boss) always carry a claw, dummies never. Its damage is always 10. The room is open, unless `rows`
+ * and the lord always carry a claw, dummies never. Its damage is always 10. The room is open, unless `rows`
  * say otherwise.
  */
 export function partsArena(enemies: Array<{ kind: string; x: number; y: number }>, rows = OPEN_ROOM): GameState {

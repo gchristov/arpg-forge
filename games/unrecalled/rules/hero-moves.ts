@@ -1,5 +1,4 @@
 import { currentLevel, type Command, type Enemy, type GameState, type SimEvent } from './state';
-import { stopWeaponAttack } from './weapon-attacks';
 
 /** What a hero move gets whenever it's asked about the hero doing it. */
 export interface HeroMoveTurn<Settings> {
@@ -49,11 +48,10 @@ export function startMove(state: GameState, name: string, enemyId: number | null
   const target = enemyOnLevel(state, enemyId);
   if (enemyId !== null && !target) return;
   if (!move.begin({ state, target, events, settings: state.rules.hero.moves?.[name], memory })) return;
-  stopWeaponAttack(state, events);
   hero.move = { name, targetId: enemyId, memory };
   hero.targetId = null;
   hero.path = null;
-  hero.interact = null;
+  hero.opening = null;
 }
 
 const enemyOnLevel = (state: GameState, id: number | null): Enemy | null =>

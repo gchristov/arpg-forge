@@ -8,12 +8,8 @@ import { launchBrowser, serveDist } from './browser.mjs';
 const PAGES = [
   { path: '/', name: 'home' },
   { path: '/ashen-hollow/?debug', name: 'ashen-hollow', game: true },
-  // From the first step: the game opens on a scene that takes no taps.
-  { path: '/unrecalled/?debug&step=1', name: 'unrecalled', game: true, stick: true },
-  // The feel lab, with `?debug`'s tuning panel over it.
-  { path: '/unrecalled/?debug#lab', name: 'unrecalled-lab', game: true, stick: true },
-  // Animations being tried on U-7, beside the pack's own figure.
-  { path: '/games/unrecalled/sheet/', name: 'unrecalled-sheet' },
+  // The practice arena, with `?debug`'s Tune and Arena panels over it.
+  { path: '/unrecalled/?debug', name: 'unrecalled', game: true, stick: true },
 ];
 const SIZES = [
   { width: 1280, height: 800, label: 'desktop' },

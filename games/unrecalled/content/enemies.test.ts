@@ -8,10 +8,10 @@ import { HERO, U7_FIGHTING } from './hero';
 
 const HERO_PUNCH = U7_FIGHTING.basicAttack;
 
-/** A sentry fighting by the standard brain, without the calm that would take U-7 for one of its own. */
+/** A sentry fighting by the standard brain, without the part it may carry. */
 function sentryAt(x: number) {
   const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 });
-  state.rules.enemies.sentry = { ...ENEMIES.sentry!, brain: undefined, abilities: undefined };
+  state.rules.enemies.sentry = { ...ENEMIES.sentry!, abilities: undefined };
   const sentry = makeEnemy(state, 'sentry', x, 5.5, 1);
   currentLevel(state).enemies.push(sentry);
   return { state, sentry };

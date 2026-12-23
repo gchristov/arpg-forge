@@ -13,7 +13,7 @@ import { DASH, dashCommand, type DashSettings } from './dash';
 import { newUnrecalledData, unrecalled } from './unrecalled-state';
 
 const FIST: HitSettings = {
-  swingSeconds: 0.3, windUp: 0.1, rooted: 0.1, reach: 0.4, arc: 120, power: 1, knockback: 0, charge: 1, stepIn: 0, recoil: 0,
+  swingSeconds: 0.3, windUp: 0.1, rooted: 0.1, reach: 0.4, arc: 120, power: 1, knockback: 0, stepIn: 0, recoil: 0,
 };
 const BLADE: HitSettings = { ...FIST, blade: true, reach: 0.8, arc: 160 };
 const PUNCH: BasicAttackSettings = { ...FIST, aim: { cone: 120, range: 2.5 } };
@@ -97,17 +97,6 @@ describe('the combo', () => {
     expect(ins[0]).toBeGreaterThan(order.indexOf(COMBO_SIGNALS.slammed));
     expect(ins[0]).toBeLessThan(order.lastIndexOf('punch'));
     expect(bladeOut(state)).toBe(false);
-  });
-
-  it('starts again and folds the blade away when U-7 takes a weapon in hand', () => {
-    const { state } = ring([{ x: apart(0.2), y: 0 }]);
-    for (let k = 0; k < 3; k++) pressAndWait(state);
-    expect(bladeOut(state)).toBe(true);
-    state.rules.hero.weapons = { pipe: { attack: {} } };
-    state.hero.weapon = 'pipe';
-    const armed = play(state, DT);
-    expect(signals(armed, COMBO_SIGNALS.bladeIn)).toHaveLength(1);
-    expect([bladeOut(state), unrecalled(state).combo.step]).toEqual([false, 0]);
   });
 
   it('starts again from its first hit after a while without attacking, and folds the blade away', () => {

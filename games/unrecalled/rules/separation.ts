@@ -1,7 +1,7 @@
 import { moveBody } from '../../../engine/world/collision';
 import { currentLevel, type Actor, type GameState } from './state';
 
-/** The hero gives way less than enemies do; NPCs don't move at all. */
+/** The hero gives way less than enemies do. */
 const HERO_WEIGHT = 0.4;
 
 const bodies: Actor[] = [];
@@ -15,10 +15,6 @@ export function separateBodies(state: GameState): void {
   weights.length = 0;
   bodies.push(state.hero);
   weights.push(HERO_WEIGHT);
-  for (const n of ls.npcs) {
-    bodies.push(n);
-    weights.push(0);
-  }
   for (const e of ls.enemies) {
     if (e.dead) continue;
     bodies.push(e);

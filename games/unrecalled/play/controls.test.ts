@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMP_SLOT } from '../content/hero';
 import { DASH_MOVE } from '../extensions/dash';
-import { readyForPractice } from '../levels/arena';
 import { unrecalledContent } from '../content/world';
 import { createGameState } from '../rules/setup';
 import { currentLevel } from '../rules/state';
@@ -9,19 +7,19 @@ import { arena, OPEN_ROOM } from '../rules/testing';
 import { attackAgain, groundDirection, keyCommand, keysPush, schemeOf } from './controls';
 
 describe('keys', () => {
-  it('attack on space, patch on Q, swap weapons on R, the EMP on 1 and dash on Shift, in either case', () => {
+  it('attack on space, patch on Q and dash on Shift, in either case', () => {
     expect(keyCommand(' ')).toEqual({ type: 'attackNearest' });
     expect(keyCommand('q')).toEqual({ type: 'heal' });
     expect(keyCommand('Q')).toEqual({ type: 'heal' });
-    expect(keyCommand('r')).toEqual({ type: 'swapWeapon' });
-    expect(keyCommand('1')).toEqual({ type: 'useSkill', slot: EMP_SLOT });
     expect(keyCommand('Shift')).toEqual({ type: 'move', name: DASH_MOVE });
     expect(keyCommand('2')).toBe(null);
   });
 
-  it('do nothing for keys of no action, such as E or X', () => {
+  it('do nothing for keys of no action, such as E, X, R or 1', () => {
     expect(keyCommand('e')).toBe(null);
     expect(keyCommand('x')).toBe(null);
+    expect(keyCommand('r')).toBe(null);
+    expect(keyCommand('1')).toBe(null);
   });
 });
 
@@ -77,7 +75,6 @@ describe('the movement keys', () => {
 describe('holding the attack button', () => {
   it('with fists, presses every step U-7 is free, so the next swing follows as soon as it can', () => {
     const state = createGameState(unrecalledContent(), 1, 'arena');
-    readyForPractice(state, null);
     state.hero.targetId = 1;
     state.hero.attackCooldown = 0.2;
     expect(attackAgain(state)).toBe(true);

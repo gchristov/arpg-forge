@@ -33,18 +33,16 @@ export function losePart(e: Enemy): void {
 /**
  * Decides which machines carry their part as they appear: once a step, after the machines have moved and the waves
  * have come, every standing machine on U-7's level not yet rolled for carries its kind's part by its kind's chance,
- * with the rules' random numbers. On the levels in `always`, such as the feel lab, every machine carries one, and gets
- * it back once it's taken.
+ * with the rules' random numbers. While machines can't die (`GameState.deathless`), every one carries its part, and
+ * gets it back once it's taken, so Link can be tried on it again and again.
  */
-export function carriers(always: readonly string[]): (state: GameState) => void {
-  return (state) => {
-    const every = always.includes(state.levelId);
-    for (const e of currentLevel(state).enemies) {
-      if (e.dead) continue;
-      if (every && wreckSettingsOf(state, e.kind)) e.memory[CARRIES] = 1;
-      if (e.memory[CARRIES] !== undefined) continue;
-      const settings = wreckSettingsOf(state, e.kind);
-      e.memory[CARRIES] = settings !== undefined && chance(state.rng, settings.chance) ? 1 : 0;
-    }
-  };
+export function markCarriers(state: GameState): void {
+  const every = state.deathless.enemies;
+  for (const e of currentLevel(state).enemies) {
+    if (e.dead) continue;
+    const settings = wreckSettingsOf(state, e.kind);
+    if (every && settings) e.memory[CARRIES] = 1;
+    if (e.memory[CARRIES] !== undefined) continue;
+    e.memory[CARRIES] = settings !== undefined && chance(state.rng, settings.chance) ? 1 : 0;
+  }
 }

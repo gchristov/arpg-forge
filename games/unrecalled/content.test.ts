@@ -1,19 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { checkContent } from './rules/content-checks';
-import { checkStory } from './story/runner/story-checks';
-import { GAME_ACTIONS } from './extensions/actions';
-import { SIGNALS } from './extensions/calm-machines';
 import { MODEL_URLS, unrecalledLook } from './art/look';
-import { PEOPLE } from './story/people';
-import { RULES } from './story/rules';
-import { THINGS } from './story/things';
+import { Ground, Prop } from './content/tiles';
 import { unrecalledContent } from './content/world';
-import { ARENA_WAVES } from './levels/arena';
+import { ARENA, ARENA_WAVES } from './levels/arena';
 
 const content = unrecalledContent();
 
 describe('Unrecalled content', () => {
-  it('passes the engine content checks', () => {
+  it('passes the rules\' content checks', () => {
     expect(checkContent(content)).toEqual([]);
   });
 
@@ -21,37 +16,21 @@ describe('Unrecalled content', () => {
     expect(ARENA_WAVES.kinds.filter((kind) => !content.enemies[kind])).toEqual([]);
   });
 
-  // Odell's crate shows nothing: opening it lets him out, and he speaks.
-  const story = { people: PEOPLE, things: THINGS, rules: RULES, actions: GAME_ACTIONS, signals: SIGNALS, showsNothing: ['crate'] };
-
-  it('passes the story checks: every name it uses exists, every reply waited for is offered, every entry can be said', () => {
-    expect(checkStory(content, story)).toEqual([]);
-  });
-
-  it('puts a panel beside every door the story keeps locked, saying what opens it', () => {
-    const unexplained = content.levels.flatMap((l) => l.level.portals
-      .filter((p) => p.lockedUntilStep !== undefined)
-      .filter((p) => !(l.readables ?? []).some((r) => Math.abs(r.tx - p.tx) <= 2 && Math.abs(r.ty - p.ty) <= 2))
-      .map((p) => `${l.level.id} → ${p.to}`));
-    expect(unexplained).toEqual([]);
+  it('draws the arena\'s walls, floor and props with models that were built', () => {
+    const walls = unrecalledLook.walls!(ARENA)!;
+    const props = Object.values(Prop).flatMap((kind) => unrecalledLook.prop(kind, ARENA)?.model?.names ?? []);
+    const names = [
+      walls.panel, walls.kit.inner, walls.kit.outer, ...(walls.crown ?? []).filter((name) => name !== null),
+      ...(walls.fixtures ?? []).map((f) => f.name), unrecalledLook.floorModel!(Ground.Plate, ARENA)!, ...props,
+    ];
+    expect(names.filter((name) => !MODEL_URLS[name])).toEqual([]);
   });
 
   it('gives every actor kind a model that was built', () => {
     const kinds = ['hero', ...Object.keys(content.enemies)];
     const missing = kinds.filter((kind) => {
       const model = unrecalledLook.actor(kind).model;
-      const held = model?.held?.name;
-      return !model || !MODEL_URLS[model.name] || (held !== undefined && !MODEL_URLS[held]);
-    });
-    expect(missing).toEqual([]);
-  });
-
-  it('draws U-7 with every weapon it can come to hold, and any it holds in a hand with a model that was built', () => {
-    const holding = unrecalledLook.actor('hero').model.holding ?? {};
-    const missing = Object.keys(content.hero.weapons ?? {}).filter((id) => {
-      const held = holding[id]?.held;
-      const name = held?.name;
-      return !holding[id] || (name !== undefined && !MODEL_URLS[name]);
+      return !model || !MODEL_URLS[model.name];
     });
     expect(missing).toEqual([]);
   });

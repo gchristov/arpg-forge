@@ -15,7 +15,7 @@ const WANDER_RADIUS = 2.5;
 const WANDER_SPEED_SHARE = 0.35;
 /** Chasers give up beyond this multiple of their aggro range. */
 const GIVE_UP_AGGRO_MULTIPLE = 2.4;
-/** Non-boss enemies give up when lured this far from home. */
+/** Enemies give up when lured this far from home. */
 const LEASH = 16;
 /** Returning enemies heal this share of their health a second, and chase again if they see the hero this close. */
 const RETURN_HEAL_SHARE = 0.25;
@@ -124,10 +124,10 @@ export function sense(turn: EnemyTurn<unknown>): void {
 
 /** Idle: comes for the hero once it sees them, saying so, and wanders near home until then. */
 export function notice(turn: EnemyTurn<unknown>): void {
-  const { enemy: e, type, events } = turn;
+  const { enemy: e, events } = turn;
   if (turn.sees) {
     e.mode = 'chase';
-    events.push({ type: 'EnemyAlerted', enemyId: e.id, boss: Boolean(type.boss) });
+    events.push({ type: 'EnemyAlerted', enemyId: e.id });
     return;
   }
   wander(turn);
@@ -180,11 +180,11 @@ export function fight(turn: EnemyTurn<unknown>): void {
   const { state, level, enemy: e, type, dt, events, distance: d } = turn;
   const { hero } = state;
   const { map } = level.level;
-  const leashed = !type.boss && dist(e.x, e.y, e.homeX, e.homeY) > LEASH;
+  const leashed = dist(e.x, e.y, e.homeX, e.homeY) > LEASH;
   if (hero.dead || (!e.hunting && (d > type.aggro * GIVE_UP_AGGRO_MULTIPLE || leashed))) {
     e.mode = 'return';
     e.path = null;
-    events.push({ type: 'EnemyGaveUp', enemyId: e.id, boss: Boolean(type.boss) });
+    events.push({ type: 'EnemyGaveUp', enemyId: e.id });
     return;
   }
   const fx = (hero.x - e.x) / (d || 1);
@@ -229,7 +229,7 @@ function attack(state: GameState, e: Enemy, type: EnemyType, fx: number, fy: num
     const x = e.x + fx * SHOT_OFFSET;
     const y = e.y + fy * SHOT_OFFSET;
     state.projectiles.push({
-      kind: 'shot', slot: -1, x, y, prevX: x, prevY: y, vx: fx * SHOT_SPEED, vy: fy * SHOT_SPEED, life: SHOT_LIFETIME,
+      kind: 'shot', x, y, prevX: x, prevY: y, vx: fx * SHOT_SPEED, vy: fy * SHOT_SPEED, life: SHOT_LIFETIME,
       damage: enemyDamage(state, e, int(state.rng, type.damage[0], type.damage[1])),
     });
     events.push({ type: 'ShotFired', enemyId: e.id });

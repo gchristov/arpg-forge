@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeEnemy } from '../rules/spawning';
 import { currentLevel, type GameState } from '../rules/state';
 import { DT } from '../rules/testing';
-import { CARRIES, carriers, isCarrier } from './carriers';
+import { CARRIES, isCarrier, markCarriers } from './carriers';
 import { partsArena, play } from './parts-testing';
 
 /** `count` machines of `kind` appearing on U-7's level, with their wreck's part carried by `chance`. */
@@ -44,15 +44,15 @@ describe('carriers', () => {
     expect(machines.map(isCarrier)).toEqual(given);
   });
 
-  it('are every machine on the levels named, which get their part back once it\'s taken', () => {
+  it('are every machine while machines can\'t die, which get their part back once it\'s taken', () => {
     const state = partsArena([{ kind: 'brute', x: 7, y: 5.5 }]);
     state.rules.enemies.brute = { ...state.rules.enemies.brute!, abilities: { wreck: { part: 'claw', chance: 0 } } };
     const [brute] = currentLevel(state).enemies;
-    const markEvery = carriers([state.levelId]);
-    markEvery(state);
+    state.deathless.enemies = true;
+    markCarriers(state);
     expect(isCarrier(brute!)).toBe(true);
     brute!.memory[CARRIES] = 0;
-    markEvery(state);
+    markCarriers(state);
     expect(isCarrier(brute!)).toBe(true);
   });
 });

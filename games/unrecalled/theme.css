@@ -16,92 +16,28 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .bar{position:relative;height:16px;background:var(--panel);border:1px solid #2a3440;border-radius:3px;overflow:hidden}
 .bar i{position:absolute;inset:0;width:100%;transform-origin:left}
 .bar.hp i{background:linear-gradient(90deg,#8a2a24,#d8503a)}
-.bar.charge i{background:linear-gradient(90deg,#1a5a7a,var(--signal))}
 .bar span{position:relative;display:block;text-align:center;font:600 12px/16px var(--body);text-shadow:0 1px 2px #000}
 .buttons{display:flex;gap:8px;pointer-events:auto}
 .buttons button{font:600 14px/1 var(--body);color:var(--ink);background:var(--panel);border:1px solid #3a4a58;border-radius:6px;padding:14px 16px;min-width:76px}
 @media (max-width:440px){.buttons{gap:6px}.buttons button{min-width:0;padding:14px 10px;white-space:nowrap}.bars{width:min(40vw,240px)}}
-#bossbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 20px);width:min(320px,calc(100% - 32px));text-align:center;pointer-events:none}
-#bossbar .n{font:700 13px/1 var(--body);color:var(--warn);letter-spacing:.16em;text-transform:uppercase;text-shadow:0 1px 4px #000;margin-bottom:6px}
-#bossbar .bar{height:8px;border:1px solid #5a3018;background:#140c08;border-radius:4px;overflow:hidden}
-#bossbar .bar i{display:block;height:100%;width:100%;transform-origin:left;background:linear-gradient(#ffb070,#a04a1a);transition:transform .2s}
 #top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
-.objective{max-width:min(60vw,320px);text-shadow:0 1px 3px #000}
-.objective .loc{font:700 11px/1 var(--body);letter-spacing:.18em;text-transform:uppercase;color:var(--signal);margin-bottom:8px}
-/* What to do next has its own panel, apart from what's being said. */
-.objective .goal{background:rgba(10,14,18,.78);border:1px solid #2a3440;border-left:3px solid #e8c870;border-radius:6px;padding:8px 12px 10px}
-.objective .goal .h{font:700 10px/1 var(--body);letter-spacing:.18em;text-transform:uppercase;color:#e8c870;margin-bottom:5px}
-#quest{font:500 15px/1.3 var(--body);border-radius:4px;transition:background-color 1.2s}
-#quest.new{animation:newObjective 2.4s ease-out}
-@keyframes newObjective{0%,30%{color:#ffe0a0;text-shadow:0 0 12px rgba(255,190,100,.7),0 1px 3px #000}}
-/* Conversations and the lines said during play share one box at the foot of the screen, and look the same in it. */
-#feed,#dialog{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);transform:translateX(-50%);width:min(440px,calc(100% - 32px))}
-#feed{pointer-events:none;display:grid;align-items:end}
-#feed .line,#dialog{font:500 16px/1.45 var(--body);color:var(--ink);background:rgba(10,14,18,.9);border:1px solid #3a4a58;border-left:3px solid var(--signal);border-radius:6px;padding:14px 16px;box-sizing:border-box;min-height:99px}
-#feed .line{grid-area:1/1;transition:opacity .4s;animation:feedIn .3s ease-out}
-#feed .line.gone{opacity:0}
-/* A line put away as the next comes in goes at once, so the box starts afresh at the new line's size. */
-#feed .line.gone:not(:last-child){display:none}
-#feed .line b,#dialog .t{display:block;font:700 12px/1 var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--signal);margin-bottom:10px}
-#feed .line.own{font-style:italic;color:#c8d4dc;border-left-color:var(--muted)}
-/* Machines (the Foundry's speakers, the Order Engine, every terminal and panel) print in one code style. */
-#feed .line.foundry,#dialog.screen{border-left-color:#ff7a5a}
-#feed .line.foundry span,#dialog.screen #dlgP{font-family:ui-monospace,Menlo,monospace;font-size:14px;color:#ffb088}
-#feed .line.foundry b,#dialog.screen .t{color:#ff7a5a;font-style:normal}
-/* A terminal's block cursor, drawn without taking up room so the words don't shift as it moves. */
-.cursor{display:inline-block;position:relative;width:0;height:1em}
-.cursor::after{content:'';position:absolute;left:1px;top:.05em;width:.6em;height:1.1em;background:currentColor;opacity:.85}
-.cursor.idle::after{animation:blink 1s steps(1) infinite}
-@keyframes blink{50%{opacity:0}}
-/* Whoever is speaking looks out from the box's left. */
-#feed .line.pictured,#dialog.pictured{display:grid;grid-template-columns:64px 1fr;column-gap:14px;align-items:start}
-#feed .line.pictured img,#dialog img{width:64px;height:64px;border-radius:6px;background:radial-gradient(circle at 50% 35%,#a9b6c2,#4a5866 75%);border:1px solid #6a7a88;object-fit:cover}
-#dialog.pictured .choices{grid-column:1/-1}
-@media (max-width:440px){#feed .line.pictured,#dialog.pictured{grid-template-columns:52px 1fr;column-gap:12px}#feed .line.pictured img,#dialog img{width:52px;height:52px}}
-@keyframes feedIn{from{opacity:0}}
-@media (prefers-reduced-motion:reduce){#quest.new,#feed .line{animation:none}}
-.stats{display:grid;justify-items:end;gap:4px;font:600 14px/1 var(--body);text-shadow:0 1px 3px #000}
+.stats{margin-left:auto;display:grid;justify-items:end;gap:4px;font:600 14px/1 var(--body);text-shadow:0 1px 3px #000}
 #scrap{color:#e8c870}
 #lvl{color:var(--muted);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
 #mute{pointer-events:auto;width:32px;height:32px;margin-top:4px;border-radius:50%;background:var(--panel);border:1px solid #3a4a58;color:var(--muted);display:grid;place-items:center;padding:0}
 #mute[hidden]{display:none}
 #mute svg{width:17px;height:17px}
-#logOpen{pointer-events:auto;font:600 12px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--panel);border:1px solid #3a4a58;border-radius:16px;padding:8px 12px;margin-top:4px}
-#log{position:fixed;inset:0;z-index:7;background:rgba(4,6,8,.92);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 20px) 16px calc(env(safe-area-inset-bottom,0px) + 16px);box-sizing:border-box}
-#log .t{font:700 12px/1 var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--signal);margin-bottom:12px}
-#logLines{flex:1;overflow-y:auto;display:grid;align-content:start;gap:10px;max-width:560px;width:100%;margin:0 auto;touch-action:pan-y}
-#logLines .line{font:500 15px/1.4 var(--body)}
-#logLines .line b{display:block;font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:11px;color:var(--signal);margin-bottom:2px}
-#logLines .line.own{font-style:italic;color:#c8d4dc}
-#logLines .line.foundry{font-family:ui-monospace,Menlo,monospace;font-size:14px;color:#ffb088}
-#logLines .line.foundry b{color:#ff7a5a}
-#log .close{align-self:center;font:600 14px/1 var(--body);color:var(--ink);background:var(--panel);border:1px solid #3a4a58;border-radius:6px;padding:12px 24px;margin-top:12px}
 #mute.off .waves{display:none}
 .xp{height:4px;background:var(--panel);border-radius:2px;overflow:hidden}
 .xp i{display:block;height:100%;width:0;background:#e8c870;transition:width .3s}
 #bPatch b{display:inline-block;min-width:1.2em;margin-left:4px;color:#7ae08a}
 #bPatch.off{opacity:.45}
-#bSwap{border-color:#e8c870}
-#bSwap .swapIcon{color:#e8c870}
-#bEmp{position:relative;overflow:hidden;border-color:#8ae8ff}
-#bEmp.off,#bDash.off{opacity:.45}
+#bDash.off{opacity:.45}
 #bDash{border-color:#8ae8ff}
-#bEmp .cooldown{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#8ae8ff;transform-origin:left}
 #banner{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);width:calc(100% - 32px);text-align:center;pointer-events:none;opacity:0;transition:opacity .4s}
 #banner.show{opacity:1}
 #banner .t{font:800 clamp(24px,6.5vw,38px)/1.1 var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);text-shadow:0 2px 16px #000}
 #banner .s{font:500 16px/1.4 var(--body);color:var(--muted);margin-top:10px;text-shadow:0 1px 6px #000}
-#dialog p{margin:0 0 12px}
-#dialog .choices{display:flex;gap:8px;justify-content:flex-end}
-#dialog .choices[hidden]{display:none}
-#dialog .choices button{font:600 14px/1 var(--body);color:var(--ink);background:transparent;border:1px solid #3a4a58;border-radius:6px;padding:10px 14px}
-#dialog .choices em{font-style:normal;color:var(--muted);margin-left:8px}
-#end{position:fixed;inset:0;cursor:pointer;display:grid;place-items:center;text-align:center;padding:24px 16px;background:radial-gradient(ellipse at 50% 40%,rgba(20,40,52,.6),rgba(4,6,8,.96) 70%);z-index:6}
-#end .t{font:800 clamp(26px,7vw,44px)/1.15 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
-#end .s{font:800 clamp(26px,7vw,44px)/1.15 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--signal);margin-top:6px;text-shadow:0 0 28px rgba(106,216,255,.35)}
-#end .thanks{font:500 16px/1.4 var(--body);color:var(--muted);margin:28px 0 20px}
-#end .again{font:600 14px/1 var(--body);color:var(--muted);letter-spacing:.06em;animation:breathe 2.4s ease-in-out infinite}
-@keyframes breathe{50%{opacity:.4}}
 #fallen{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);width:calc(100% - 32px);text-align:center;pointer-events:none}
 #fallen .t{font:800 clamp(28px,8vw,44px)/1 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--warn);text-shadow:0 2px 16px #000}
 #fallen .s{font:600 14px/1 var(--body);letter-spacing:.24em;text-transform:uppercase;margin-top:14px;text-shadow:0 1px 4px #000;animation:pulse 2s ease-in-out infinite}
@@ -116,23 +52,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 @keyframes pulse{50%{opacity:.4}}
 @media (prefers-reduced-motion:reduce){#title .go{animation:none}}
 .world-text{font-family:var(--body)}
-.world-text,.world-tag{font-weight:700;text-shadow:0 0 3px #000,0 1px 3px #000}
+.world-text{font-weight:700;text-shadow:0 0 3px #000,0 1px 3px #000}
 .world-bar{height:4px;background:rgba(0,0,0,.7);border:1px solid rgba(0,0,0,.8);border-radius:2px;overflow:hidden}
 .world-bar i{background:linear-gradient(#ffb070,#a04a1a)}
-
-/* The ending plays as a scene: the HUD steps away, letterbox bars close in, and the picture comes up from black. */
-#cinema i{position:fixed;left:0;right:0;height:0;background:#000;pointer-events:none;transition:height 1.4s ease}
-#cinema i:first-child{top:0}
-#cinema i:last-child{bottom:0}
-body.cinematic #cinema i{height:12vh}
-#curtain{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 3.2s ease}
-#curtain.shut{opacity:1;transition:none}
-#curtain.closing{opacity:1;transition:opacity 1.2s ease}
-/* Between the letterbox bars, the lines of a scene sit just above the lower bar. */
-body.cinematic #feed{bottom:calc(12vh + 16px)}
-body.cinematic .world-text,body.cinematic .world-tag,body.cinematic .world-bar,body.cinematic #top,body.cinematic #hud,body.cinematic #bossbar{opacity:0;transition:opacity .6s;pointer-events:none}
-#end{animation:endIn 2.6s ease both}
-@keyframes endIn{from{opacity:0}}
 
 /* Key hints, shown beside each button while playing by mouse and keys. */
 .buttons kbd{display:none;margin-left:7px;padding:2px 5px;font:700 10px/1 var(--body);letter-spacing:.04em;color:var(--muted);background:#141b22;border:1px solid #4a5a68;border-radius:3px;vertical-align:1px}
@@ -141,9 +63,8 @@ body[data-controls=pc] .buttons kbd{display:inline-block}
 
 /*
  * Touch: a stick under the left thumb, drawn where it lands (resting faintly above the bars), and the buttons ringed
- * round a big attack button under the right thumb. Each button keeps its own place whether the others show or not:
- * those that come and go (the EMP, the dash) right beside attack, and the patch kits always further out, with
- * the swap beside them. Sizes go by the screen's shorter side, so on a tablet they're bigger and
+ * round a big attack button under the right thumb: the dash right beside attack, and the patch kits further out.
+ * Sizes go by the screen's shorter side, so on a tablet they're bigger and
  * further in from the edges. --stick-r matches the stick's radius in play/controls.ts.
  */
 body[data-controls=touch]{
@@ -165,10 +86,8 @@ body[data-controls=touch] .buttons button{
   bottom:calc(var(--cy) + var(--r) * sin(var(--a)) - var(--small) / 2);
 }
 body[data-controls=touch] #bAttack{right:var(--edge);bottom:calc(env(safe-area-inset-bottom,0px) + var(--edge));width:var(--attack);height:var(--attack);font-size:clamp(16px,4.2vmin,22px);border-width:2px;border-color:#6a7a88;background:rgba(20,28,36,.9)}
-body[data-controls=touch] #bEmp{--r:var(--ring);--a:135deg}
 body[data-controls=touch] #bDash{--r:var(--ring);--a:90deg}
 body[data-controls=touch] #bPatch{--r:var(--outer);--a:150deg}
-body[data-controls=touch] #bSwap{--r:var(--outer);--a:110deg;font-size:clamp(11px,2.8vmin,14px)}
 body[data-controls=touch] #bPatch b{margin:0}
 body[data-controls=touch] #stick{
   display:block;position:fixed;z-index:1;pointer-events:none;width:calc(var(--stick-r) * 2);height:calc(var(--stick-r) * 2);
@@ -178,18 +97,13 @@ body[data-controls=touch] #stick{
 }
 #stick i{position:absolute;left:50%;top:50%;width:var(--stick-r);height:var(--stick-r);margin:calc(var(--stick-r) / -2);border-radius:50%;background:rgba(138,232,255,.55);box-shadow:0 0 12px rgba(58,200,255,.5)}
 body[data-controls=touch] #stick.active{opacity:.9;transition:none}
-/* Upright, the lines said and dialogue sit above the ring of buttons rather than over it. */
-@media (orientation:portrait){
-  body[data-controls=touch]:not(.cinematic) :is(#feed,#dialog){bottom:calc(var(--cy) + var(--outer) + var(--small) / 2 + 8px)}
-}
-body.cinematic[data-controls] #stick{opacity:0}
 /*
- * `?debug`'s tuning panel: a small Tune button at the top left that opens into a narrow column down the left, kept in
- * the top of the screen, clear of the buttons on the right and of where the stick rests; it scrolls when tall. The
- * objective, at the top left outside the arena and the feel lab, moves down under the button, and the stats keep to
- * the right where there's no objective beside them.
+ * `?debug`'s panels, Tune and Arena: small buttons at the top left, one under the other, that open into a narrow column
+ * down the left, kept in the top of the screen, clear of the buttons on the right and of where the stick rests; the
+ * column scrolls when tall.
  */
-.tuning{position:fixed;left:calc(env(safe-area-inset-left,0px) + 8px);top:calc(env(safe-area-inset-top,0px) + 8px);max-width:min(40vw,300px);max-height:60vh;touch-action:pan-y}
+.tuning-panels{position:fixed;z-index:99;left:calc(env(safe-area-inset-left,0px) + 8px);top:calc(env(safe-area-inset-top,0px) + 8px);display:flex;flex-direction:column;align-items:flex-start;gap:4px;max-width:min(40vw,300px);max-height:60vh;overflow:auto;touch-action:pan-y}
+.tuning{flex:none;max-width:100%}
 .tuning.open{width:min(40vw,300px)}
 .tuning button{min-height:28px}
 .tuning input[type=range]{-webkit-appearance:none;appearance:none;height:28px;background:transparent}
@@ -197,5 +111,3 @@ body.cinematic[data-controls] #stick{opacity:0}
 .tuning input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:#d8f0c8}
 .tuning input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:rgba(255,255,255,.3)}
 .tuning input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#d8f0c8}
-body:has(.tuning) #top .objective{margin-top:36px}
-body:has(.tuning) #top .stats{margin-left:auto}

@@ -2,7 +2,6 @@ import type { Vec2 } from '../../../engine/core/math';
 import type { Stage } from '../../../engine/game/game';
 import { LastInput, likelyInputKind, type InputKind } from '../../../engine/input/last-input';
 import { VirtualStick, type StickSettings } from '../../../engine/input/virtual-stick';
-import { EMP_SLOT } from '../content/hero';
 import { basicAttackSettings } from '../extensions/basic-attack';
 import { dashCommand } from '../extensions/dash';
 import type { Command, GameState } from '../rules/state';
@@ -15,19 +14,15 @@ export const schemeOf = (kind: InputKind): ControlScheme => (kind === 'touch' ||
 /** What the player can do besides walking, each sent as a command. */
 const ACTIONS = {
   attack: (): Command => ({ type: 'attackNearest' }),
-  emp: (): Command => ({ type: 'useSkill', slot: EMP_SLOT }),
   dash: dashCommand,
   patch: (): Command => ({ type: 'heal' }),
-  swap: (): Command => ({ type: 'swapWeapon' }),
 } satisfies Record<string, () => Command>;
 
-/** The keys for actions, as `KeyboardEvent.key` in lower case: the part skills go 1, 2, 3 in the HUD's order. */
+/** The keys for actions, as `KeyboardEvent.key` in lower case. */
 export const KEYS: Record<string, keyof typeof ACTIONS> = {
   ' ': 'attack',
-  '1': 'emp',
   shift: 'dash',
   q: 'patch',
-  r: 'swap',
 };
 
 /**

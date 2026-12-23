@@ -26,7 +26,7 @@ const FORK_WIDTH = 0.55;
 const FORK_LIFE = 0.8;
 
 /**
- * Unrecalled's lightning, with the detail of the EMP's: bolts that kink along their way and throw off thinner forks,
+ * Unrecalled's lightning, in detail: bolts that kink along their way and throw off thinner forks,
  * which fork again, made of the engine's single strokes. Every stroke is laid afresh, so calling these every few
  * frames makes lightning that crackles and never holds still.
  */
