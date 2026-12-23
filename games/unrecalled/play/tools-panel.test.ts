@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { actionRuns } from '../../../engine/ui/tuning-panel';
 import type { Platform } from '../../../engine/platform/platform';
-import { LINK_LOOK, PUNCH_CHARGE, PUNCH_IMPACT } from '../art/look';
+import { LINK_LOOK, PUNCH_CHARGE, PUNCH_IMPACT, unrecalledLook } from '../art/look';
 import { unrecalledContent } from '../content/world';
 import { createGameState } from '../rules/setup';
 import type { Command } from '../rules/state';
+import { CameraTools, type CameraControl } from './camera-tools';
 import { ADDS, ToolsPanel } from './tools-panel';
 import { FeelKnobs, feelTunables } from './tuning';
 
@@ -13,13 +14,20 @@ function device(kept: Record<string, string> = {}): Platform & { kept: Record<st
   return { kept, load: (key) => kept[key] ?? null, save: (key, value) => void (kept[key] = value) };
 }
 
+/** A renderer's camera without a renderer: the look it frames with, changed in place. */
+function renderer(): CameraControl {
+  const cameraSettings = { ...unrecalledLook.camera };
+  return { cameraSettings, setCamera: (changes) => Object.assign(cameraSettings, changes) };
+}
+
 function panel(kept: Record<string, string> = {}, showStats: (on: boolean) => void = () => {}) {
   const sent: Command[] = [];
   const closed: number[] = [];
   const platform = device(kept);
   const state = createGameState(unrecalledContent(), 1);
   const knobs = new FeelKnobs(feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK }));
-  const tools = new ToolsPanel(state, platform, (command) => sent.push(command), knobs, showStats, () => closed.push(sent.length));
+  const camera = new CameraTools(renderer(), unrecalledLook.camera, platform);
+  const tools = new ToolsPanel(state, platform, (command) => sent.push(command), knobs, camera, showStats, () => closed.push(sent.length));
   const action = (label: string) => [...tools.actions(), ...tools.footer()].find((a) => a.label === label)!;
   return { tools, sent, platform, action, closed };
 }
@@ -33,7 +41,7 @@ describe('the Tools panel', () => {
       ['Switches', ['Carriers: 1 in 5', 'Machines fight back', 'U-7 can\'t die', 'Machines can\'t die']],
       ['Feel', ['Snappy', 'Default', 'Heavy', 'Explosive']],
     ]);
-    expect(tools.footer().map((a) => a.label)).toEqual(['Frame stats']);
+    expect(tools.footer().map((a) => a.label)).toEqual(['Frame stats', 'Reset camera']);
   });
 
   it('adds only machine kinds that exist', () => {
@@ -158,11 +166,17 @@ describe('the Tools panel', () => {
     expect(again).toEqual([true]);
   });
 
-  it('copies the arena\'s settings and the feel as JSON', () => {
+  it('shows the camera\'s sliders under Camera, after the feel knobs', () => {
+    const groups = panel().tools.tunables().map((t) => t.group ?? null);
+    expect(groups.indexOf('Camera')).toBe(groups.length - 5);
+  });
+
+  it('copies the arena\'s settings, the feel and the camera as JSON', () => {
     const { tools, action } = panel();
     action('U-7 can\'t die').run();
     const copied = JSON.parse(tools.json());
     expect(copied.arena).toEqual({ machinesFight: true, heroDeathless: true, machinesDeathless: false, carriers: '1 in 5', group: 1 });
     expect(copied.feel.preset).toBe('Default');
+    expect(copied.camera.pitch).toBe(unrecalledLook.camera.pitch);
   });
 });

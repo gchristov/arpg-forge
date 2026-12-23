@@ -1,7 +1,8 @@
 import type { Platform } from '../../../engine/platform/platform';
-import type { TuningAction } from '../../../engine/ui/tuning-panel';
+import type { Tunable, TuningAction } from '../../../engine/ui/tuning-panel';
 import { arenaSwitch } from '../extensions/arena-switches';
 import type { ArenaSwitch, Command, GameState } from '../rules/state';
+import type { CameraTools } from './camera-tools';
 import type { FeelKnobs } from './tuning';
 
 /** What each of the arena's switches is called on the panel. */
@@ -41,8 +42,9 @@ const STATS_SAVED_AS = 'debug.stats';
  * `?debug`'s Tools panel for setting the arena up to try a fight out, its buttons sending the arena's own commands
  * (`extensions/arena-switches.ts`): under Machines, adding a group of a kind in front of U-7, closing the panel so the
  * fight is in view, the group's size, breaking the nearest and clearing them away; under U-7, its level up and down;
- * under Switches, how many added machines carry parts and the arena's switches; under Feel, the feel presets; and at
- * its foot, Frame stats, which shows or hides `?debug`'s overlay of frame timings.
+ * under Switches, how many added machines carry parts and the arena's switches; under Feel, the feel presets, then
+ * the feel knobs and the camera's sliders (`CameraTools`); and at its foot, Frame stats, which shows or hides
+ * `?debug`'s overlay of frame timings, and Reset camera.
  * The switches, the carriers, the group's size and Frame stats are kept on the device, each change as it's made, and
  * the switches and the carriers are sent again as play starts, so the arena starts as it was left. U-7's level isn't kept.
  */
@@ -62,6 +64,7 @@ export class ToolsPanel {
     private readonly platform: Platform,
     private readonly send: (command: Command) => void,
     private readonly knobs: FeelKnobs,
+    private readonly camera: CameraTools,
     private readonly showStats: (on: boolean) => void = () => {},
     private readonly close: () => void = () => {},
   ) {
@@ -120,15 +123,20 @@ export class ToolsPanel {
     ];
   }
 
-  /** The buttons at the panel's foot, beside Copy. */
-  footer(): TuningAction[] {
-    return [{ label: 'Frame stats', run: () => this.flipStats(), pressed: () => this.stats }];
+  /** The panel's sliders below its buttons: the feel knobs, then the camera's. */
+  tunables(): Tunable[] {
+    return [...this.knobs.tunables(), ...this.camera.tunables()];
   }
 
-  /** The arena's switches, carriers and group size, and the feel knobs and every setting, as JSON. */
+  /** The buttons at the panel's foot, beside Copy. */
+  footer(): TuningAction[] {
+    return [{ label: 'Frame stats', run: () => this.flipStats(), pressed: () => this.stats }, this.camera.reset()];
+  }
+
+  /** The arena's switches, carriers and group size, the feel knobs and every setting, and the camera, as JSON. */
   json(): string {
     const arena = { ...this.on, carriers: CARRIER_RATES[this.carriers]!.label, group: this.group };
-    return JSON.stringify({ arena, feel: JSON.parse(this.knobs.json()) }, null, 2);
+    return JSON.stringify({ arena, feel: JSON.parse(this.knobs.json()), camera: this.camera.values() }, null, 2);
   }
 
   private nextGroup(): void {

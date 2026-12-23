@@ -23,6 +23,7 @@ import { Hud } from './ui/hud';
 import { UnrecalledPlay } from './play/unrecalled-play';
 import { FeelKnobs, feelTunables } from './play/tuning';
 import { ToolsPanel } from './play/tools-panel';
+import { CameraTools } from './play/camera-tools';
 import { TuningPanel } from '../../engine/ui/tuning-panel';
 
 const game = new Game<UnrecalledPlay>({
@@ -47,21 +48,23 @@ const hud = new Hud(
 // The HUD, the stick and the buttons follow the kind of input used last (`theme.css`).
 controls.onScheme((scheme) => (document.body.dataset.controls = scheme));
 
-// With `?debug`, a Tools panel sets the arena up and tunes how fighting feels while it's played, a few big knobs and
-// presets with the details folded away; its switches are kept on the device so a reload plays the arena as it was left.
+// With `?debug`, a Tools panel sets the arena up and tunes how fighting feels and the camera while it's played, a few
+// big knobs and presets with the details folded away; its switches and the camera are kept on the device so a reload
+// plays the arena as it was left.
 const tools = new URLSearchParams(location.search).has('debug') ? debugTools() : null;
 
 function debugTools(): ToolsPanel {
   const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE, LINK_LOOK);
   const knobs = new FeelKnobs(details);
   let tuning: TuningPanel | null = null;
+  const camera = new CameraTools(game.renderer, unrecalledLook.camera, platform);
   const panel = new ToolsPanel(
-    state, platform, (command) => game.send(command), knobs, (on) => game.showDebugOverlay(on), () => tuning?.close(),
+    state, platform, (command) => game.send(command), knobs, camera, (on) => game.showDebugOverlay(on), () => tuning?.close(),
   );
   const holder = document.createElement('div');
   holder.className = 'tuning-panels';
   document.body.append(holder);
-  tuning = new TuningPanel(holder, 'Tools', knobs.tunables(), {
+  tuning = new TuningPanel(holder, 'Tools', panel.tunables(), {
     className: 'tuning',
     actions: panel.actions(),
     details: { label: 'Details', tunables: details },
