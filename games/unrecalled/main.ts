@@ -55,11 +55,14 @@ const tools = new URLSearchParams(location.search).has('debug') ? debugTools() :
 function debugTools(): ToolsPanel {
   const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE, LINK_LOOK);
   const knobs = new FeelKnobs(details);
-  const panel = new ToolsPanel(state, platform, (command) => game.send(command), knobs, (on) => game.showDebugOverlay(on));
+  let tuning: TuningPanel | null = null;
+  const panel = new ToolsPanel(
+    state, platform, (command) => game.send(command), knobs, (on) => game.showDebugOverlay(on), () => tuning?.close(),
+  );
   const holder = document.createElement('div');
   holder.className = 'tuning-panels';
   document.body.append(holder);
-  new TuningPanel(holder, 'Tools', knobs.tunables(), {
+  tuning = new TuningPanel(holder, 'Tools', knobs.tunables(), {
     className: 'tuning',
     actions: panel.actions(),
     details: { label: 'Details', tunables: details },

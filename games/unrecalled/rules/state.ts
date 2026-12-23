@@ -154,7 +154,7 @@ export const currentLevel = (state: GameState): LevelState => state.levels[state
  * The practice arena's switches (`extensions/arena-switches.ts`): whether its machines fight back (`machinesFight`), and
  * whether U-7 (`heroDeathless`) and its machines (`machinesDeathless`) can't die.
  */
-export type ArenaSwitch = 'machinesFight' | 'allCarry' | 'heroDeathless' | 'machinesDeathless';
+export type ArenaSwitch = 'machinesFight' | 'heroDeathless' | 'machinesDeathless';
 
 /** What the player asked for, already resolved by the input layer into world terms. */
 export type Command =
@@ -168,7 +168,9 @@ export type Command =
   | { type: 'open'; index: number }
   /** Turns one of the practice arena's switches on or off. */
   | { type: 'arenaSwitch'; name: ArenaSwitch; on: boolean }
-  /** Drops `count` machines of `kind`, one by default, in front of the hero, each carrying its part. */
+  /** Has every `every`th machine added to the level carry its part, counting afresh: 0 for none, 1 for all. */
+  | { type: 'arenaCarriers'; every: number }
+  /** Drops `count` machines of `kind`, one by default, in front of the hero. */
   | { type: 'addMachine'; kind: string; count?: number }
   /** Sets the hero's level `by` levels up or down, never below 1, as levelling would leave it. */
   | { type: 'shiftHeroLevel'; by: number }

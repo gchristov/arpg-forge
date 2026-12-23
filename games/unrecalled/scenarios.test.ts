@@ -40,7 +40,7 @@ function arenaWith(kinds: string[], seed = 1): GameState {
   const state = createGameState(content, seed);
   state.hero.facingX = 1;
   state.hero.facingY = 0;
-  play(state, DT, [switched('allCarry', true), ...kinds.map((kind): Command => ({ type: 'addMachine', kind }))]);
+  play(state, DT, [{ type: 'arenaCarriers', every: 1 }, ...kinds.map((kind): Command => ({ type: 'addMachine', kind }))]);
   return state;
 }
 
@@ -247,14 +247,44 @@ describe('the arena\'s switches', () => {
     expect(dist(state.hero.x, state.hero.y, crawler!.x, crawler!.y)).toBeLessThan(3);
   });
 
-  it('roll whether an added machine carries its part, as for any machine, unless All carry parts is on', () => {
+  it('decide which of 15 added machines carry their part by count: 1 in 5 to start with, then None, 1 in 5, 1 in 3 and All', () => {
     const state = createGameState(content, 1);
-    play(state, DT, Array.from({ length: 12 }, (): Command => ({ type: 'addMachine', kind: 'crawler' })));
-    const carried = standing(state).filter((e) => isCarrier(e)).length;
-    expect(carried).toBeGreaterThan(0);
-    expect(carried).toBeLessThan(standing(state).length);
-    play(state, DT, [switched('allCarry', true)]);
-    expect(standing(state).every((e) => isCarrier(e))).toBe(true);
+    const carriersAmong15 = (every: number | null) => {
+      play(state, DT, [{ type: 'clearMachines' }, ...(every === null ? [] : [{ type: 'arenaCarriers', every } as Command])]);
+      let carried = 0;
+      for (let i = 0; i < 15; i++) {
+        play(state, DT, [{ type: 'addMachine', kind: 'crawler' }]);
+        carried += standing(state).filter((e) => isCarrier(e)).length;
+        play(state, DT, [{ type: 'clearMachines' }]);
+      }
+      return carried;
+    };
+    expect([null, 0, 5, 3, 1].map(carriersAmong15)).toEqual([3, 0, 3, 5, 15]);
+  });
+
+  it('give one carrier in a group of three at 1 in 3', () => {
+    const state = createGameState(content, 1);
+    play(state, DT, [{ type: 'arenaCarriers', every: 3 }, { type: 'addMachine', kind: 'loader', count: 3 }]);
+    expect(standing(state).map((e) => isCarrier(e))).toEqual([false, false, true]);
+  });
+
+  it('count afresh once the carriers are set again, leaving the machines already standing as they were', () => {
+    const state = createGameState(content, 1);
+    play(state, DT, [{ type: 'arenaCarriers', every: 3 }, { type: 'addMachine', kind: 'crawler', count: 2 }]);
+    play(state, DT, [{ type: 'arenaCarriers', every: 3 }, { type: 'addMachine', kind: 'crawler', count: 3 }]);
+    expect(standing(state).map((e) => isCarrier(e))).toEqual([false, false, false, false, true]);
+    play(state, DT, [{ type: 'arenaCarriers', every: 0 }]);
+    expect(standing(state).map((e) => isCarrier(e))).toEqual([false, false, false, false, true]);
+  });
+
+  it('make every standing machine a carrier once the carriers are set to All, or while machines can\'t die', () => {
+    for (const command of [{ type: 'arenaCarriers', every: 1 }, switched('machinesDeathless', true)] satisfies Command[]) {
+      const state = createGameState(content, 1);
+      play(state, DT, [{ type: 'arenaCarriers', every: 0 }, { type: 'addMachine', kind: 'crawler', count: 3 }]);
+      expect(standing(state).some((e) => isCarrier(e))).toBe(false);
+      play(state, DT, [command]);
+      expect(standing(state).map((e) => isCarrier(e))).toEqual([true, true, true]);
+    }
   });
 
   it('break the machine nearest U-7 to just under broken, so the next press Links it', () => {

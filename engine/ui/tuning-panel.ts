@@ -89,20 +89,22 @@ export const shownValue = (t: Tunable): string => (t.format ? t.format(t.get()) 
  * A debug panel of sliders that change numbers while the game runs, one per tunable, each showing its value, under
  * its group's heading; changes apply at once. After each change, or an action, every slider and action shows itself
  * afresh, so a tunable that moves others shows them moved. It opens and closes from a small button, starting closed,
- * and its Copy button copies the values. Keys and presses on it stay in it rather than reaching the game. Where it
- * sits is the game's, by its class name, with `open` added while it's open.
+ * and can be closed from code; its Copy button copies the values. Keys and presses on it stay in it rather than
+ * reaching the game. Where it sits is the game's, by its class name, with `open` added while it's open.
  */
 export class TuningPanel {
   private readonly shows: Array<() => void> = [];
+  private readonly root: HTMLElement;
+  private readonly body: HTMLElement;
 
   constructor(parent: HTMLElement, title: string, tunables: readonly Tunable[], options: TuningPanelOptions) {
-    const root = document.createElement('div');
+    const root = (this.root = document.createElement('div'));
     root.className = options.className;
     root.style.cssText =
       'z-index:99;overflow:auto;box-sizing:border-box;font:12px/1.4 ui-monospace,monospace;color:#d8f0c8;' +
       'background:rgba(0,0,0,.6);border-radius:4px;';
     for (const type of ['keydown', 'keyup', 'pointerdown'] as const) root.addEventListener(type, (e) => e.stopPropagation());
-    const body = document.createElement('div');
+    const body = (this.body = document.createElement('div'));
     body.style.cssText = 'padding:0 8px 8px;display:none';
     const toggle = foldingButton(title, body);
     toggle.addEventListener('click', () => root.classList.toggle('open', body.style.display !== 'none'));
@@ -127,6 +129,12 @@ export class TuningPanel {
     foot.appendChild(copy);
     body.appendChild(foot);
     parent.appendChild(root);
+  }
+
+  /** Folds the panel away, as its button does. */
+  close(): void {
+    this.body.style.display = 'none';
+    this.root.classList.remove('open');
   }
 
   private showAll(): void {
