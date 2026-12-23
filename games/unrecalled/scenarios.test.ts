@@ -2,17 +2,17 @@ import { hasLineOfSight } from '../../engine/world/line-of-sight';
 import { describe, expect, it } from 'vitest';
 import { dist } from '../../engine/core/math';
 import { gainXp } from './rules/combat';
+import { enemyDamage } from './rules/enemy-strength';
 import { createGameState } from './rules/setup';
 import { makeEnemy } from './rules/spawning';
 import { isBlocked } from '../../engine/world/collision';
 import { currentLevel, type ArenaSwitch, type Command, type GameState, type SimEvent } from './rules/state';
 import { unrecalledContent } from './content/world';
-import { ARENA, ARENA_WAVES } from './levels/arena';
+import { ARENA } from './levels/arena';
 import { SWING_SIGNALS } from './extensions/basic-attack';
 import { arenaSwitch } from './extensions/arena-switches';
 import { isBroken, LINK_SIGNALS } from './extensions/link';
 import { isCarrier } from './extensions/carriers';
-import { restLeft, WAVE_SIGNAL, waveOn } from './extensions/waves';
 import { unrecalledStep } from './step';
 
 const DT = 1 / 60;
@@ -27,7 +27,7 @@ function play(state: GameState, seconds: number, commands: Command[] = []): SimE
   return events;
 }
 
-/** A hero nothing can stop, so a test can watch the waves come without fighting them. */
+/** A hero nothing can stop, so a test can watch machines without fighting them. */
 function untouchable(state: GameState): GameState {
   state.hero.hp = state.hero.maxHp = 1e9;
   return state;
@@ -35,14 +35,12 @@ function untouchable(state: GameState): GameState {
 
 const switched = (name: ArenaSwitch, on: boolean): Command => ({ type: 'arenaSwitch', name, on });
 
-const waveSignals = (events: SimEvent[]) => events.filter((e) => e.type === 'Signal' && e.name === WAVE_SIGNAL);
-
-/** The practice arena with its waves off, U-7 facing east, and the machines added to it by the panel's commands. */
+/** The practice arena, U-7 facing east, and the machines added to it by the panel's commands. */
 function arenaWith(kinds: string[], seed = 1): GameState {
   const state = createGameState(content, seed);
   state.hero.facingX = 1;
   state.hero.facingY = 0;
-  play(state, DT, [switched('waves', false), ...kinds.map((kind): Command => ({ type: 'addMachine', kind }))]);
+  play(state, DT, [...kinds.map((kind): Command => ({ type: 'addMachine', kind }))]);
   return state;
 }
 
@@ -52,84 +50,8 @@ describe('Unrecalled scenarios', () => {
   it('opens in the practice arena, with U-7 bare-handed and the arena\'s switches as it plays by default', () => {
     const state = createGameState(content, 1);
     expect(state.levelId).toBe(ARENA);
-    expect([arenaSwitch(state, 'waves'), arenaSwitch(state, 'machinesFight')]).toEqual([true, true]);
+    expect(arenaSwitch(state, 'machinesFight')).toBe(true);
     expect([arenaSwitch(state, 'heroDeathless'), arenaSwitch(state, 'machinesDeathless')]).toEqual([false, false]);
-  });
-
-  it('sends the practice arena\'s machines at U-7 in waves, straight on', () => {
-    const state = createGameState(content, 1);
-    const events = play(state, ARENA_WAVES.rest + 6);
-    expect(waveSignals(events).length).toBe(1);
-    expect(events.some((e) => e.type === 'HeroHurt')).toBe(true);
-  });
-
-  it('sends the arena\'s waves after a rest, the next only once the last is down, each bigger and tougher', () => {
-    const state = untouchable(createGameState(content, 1));
-    const waveIn = (seconds: number) => waveSignals(play(state, seconds)).length;
-    expect(waveIn(ARENA_WAVES.rest - 0.1)).toBe(0);
-    expect(waveIn(0.2)).toBe(1);
-    const first = standing(state);
-    expect(first.every((e) => e.hunting)).toBe(true);
-    expect(waveIn(5)).toBe(0);
-    for (const e of first) e.dead = true;
-    expect(waveIn(ARENA_WAVES.rest + 0.1)).toBe(1);
-    const second = standing(state);
-    expect(waveOn(state, state.levelId)).toBe(2);
-    expect(Math.min(...second.map((e) => e.strength))).toBeGreaterThan(Math.max(...first.map((e) => e.strength)));
-  });
-
-  it('rests between the arena\'s waves, patching U-7 up by its share of full health and counting down', () => {
-    const state = createGameState(content, 1);
-    const { hero } = state;
-    play(state, ARENA_WAVES.rest + 0.1);
-    expect(waveOn(state, state.levelId)).toBe(1);
-    expect(restLeft(state, state.levelId)).toBe(null);
-    for (const e of currentLevel(state).enemies) e.dead = true;
-    hero.hp = hero.maxHp * 0.2;
-    hero.lastHurtAt = state.time;
-    play(state, 1 / 60);
-    expect(restLeft(state, state.levelId)).toBeCloseTo(ARENA_WAVES.rest, 1);
-    const before = hero.hp;
-    play(state, ARENA_WAVES.rest - 0.2);
-    const regen = state.rules.hero.healthRegen * (ARENA_WAVES.rest - state.rules.hero.healthRegenDelay);
-    expect(hero.hp - before).toBeGreaterThan(hero.maxHp * ARENA_WAVES.restHeal * 0.95);
-    expect(hero.hp - before).toBeLessThan(hero.maxHp * ARENA_WAVES.restHeal + regen);
-    expect(waveOn(state, state.levelId)).toBe(1);
-    play(state, 0.3);
-    expect(waveOn(state, state.levelId)).toBe(2);
-  });
-
-  it('patches U-7 up only in the rests between the arena\'s waves, not while it waits for the first', () => {
-    const state = createGameState(content, 1);
-    const { hero } = state;
-    hero.hp = hero.maxHp * 0.2;
-    hero.lastHurtAt = state.time;
-    play(state, ARENA_WAVES.rest - 0.2);
-    expect(waveOn(state, state.levelId)).toBe(0);
-    const regen = state.rules.hero.healthRegen * Math.max(0, ARENA_WAVES.rest - state.rules.hero.healthRegenDelay);
-    expect(hero.hp - hero.maxHp * 0.2).toBeLessThanOrEqual(regen + 1e-9);
-  });
-
-  it('sends no more than two loaders in any of the arena\'s waves', () => {
-    const state = untouchable(createGameState(content, 3));
-    for (let wave = 0; wave < 10; wave++) {
-      play(state, ARENA_WAVES.rest + 0.1);
-      const alive = standing(state);
-      expect(alive.filter((m) => m.kind === 'loader').length).toBeLessThanOrEqual(2);
-      for (const e of alive) e.dead = true;
-    }
-  });
-
-  it('gathers each wave\'s machines clear of the arena\'s walls, so none starts stuck in one', () => {
-    const state = untouchable(createGameState(content, 3));
-    const level = currentLevel(state);
-    for (let wave = 0; wave < 6; wave++) {
-      play(state, ARENA_WAVES.rest + 0.1);
-      for (const e of standing(state)) {
-        expect(isBlocked(level.level.map, e.x, e.y, e.r + 0.4)).toBe(false);
-        e.dead = true;
-      }
-    }
   });
 
   it('swings at a machine again and again with attack held', () => {
@@ -165,28 +87,77 @@ describe('Unrecalled scenarios', () => {
     expect([state.levelId, state.hero.dead, state.hero.x, state.hero.y]).toEqual([ARENA, false, start.x, start.y]);
   });
 
+  it('opens on an empty floor, where no machine ever comes on its own', () => {
+    const state = untouchable(createGameState(content, 1));
+    const events = play(state, 120);
+    expect(state.time).toBeCloseTo(120);
+    expect([currentLevel(state).enemies, events.filter((e) => e.type === 'HeroHurt')]).toEqual([[], []]);
+  });
+
   it('makes the machines keep pace as U-7 levels up', () => {
     const state = arenaWith(['loader']);
     const [loader] = currentLevel(state).enemies;
     const before = loader!.maxHp;
     gainXp(state, state.hero.xpNext, []);
     expect(state.hero.level).toBe(2);
-    // Five percent stronger, give or take rounding.
-    expect(Math.abs(loader!.maxHp - before * 1.05)).toBeLessThanOrEqual(1);
+    // A fifth stronger, give or take rounding.
+    expect(Math.abs(loader!.maxHp - before * 1.2)).toBeLessThanOrEqual(1);
+  });
+
+  it('adds machines a fifth stronger for each level U-7 has gained, U-7 itself growing a little more', () => {
+    const loaderAt = (level: number) => {
+      const state = arenaWith([]);
+      play(state, DT, [{ type: 'shiftHeroLevel', by: level - 1 }, { type: 'addMachine', kind: 'loader' }]);
+      const [loader] = standing(state);
+      return { hero: state.hero, loader: loader!, hits: [enemyDamage(state, loader!, 12), enemyDamage(state, loader!, 18)] };
+    };
+    const one = loaderAt(1);
+    expect([one.loader.maxHp, one.hits, one.hero.maxHp, one.hero.damage]).toEqual([60, [12, 18], 100, [5, 9]]);
+    const five = loaderAt(5);
+    expect([five.loader.maxHp, five.hits, five.hero.maxHp, five.hero.damage]).toEqual([108, [22, 32], 180, [13, 21]]);
+    const heroDamage = (five.hero.damage[0] + five.hero.damage[1]) / (one.hero.damage[0] + one.hero.damage[1]);
+    expect(heroDamage).toBeGreaterThan(five.loader.maxHp / one.loader.maxHp);
+  });
+});
+
+describe('U-7\'s level, set from the Tools panel', () => {
+  it('goes up as levelling would leave it, full of health, with the machines regrowing to match', () => {
+    const levelled = createGameState(content, 1);
+    for (let i = 0; i < 3; i++) gainXp(levelled, levelled.hero.xpNext, []);
+    const state = arenaWith(['loader']);
+    const [loader] = standing(state);
+    loader!.hp = loader!.maxHp / 2;
+    state.hero.hp = 10;
+    const events = play(state, DT, [{ type: 'shiftHeroLevel', by: 3 }]);
+    const { hero } = state;
+    expect([hero.level, hero.maxHp, hero.hp, hero.damage, hero.xpNext, hero.xp]).toEqual([
+      4, levelled.hero.maxHp, levelled.hero.maxHp, levelled.hero.damage, levelled.hero.xpNext, 0,
+    ]);
+    expect(events.filter((e) => e.type === 'LevelUp')).toEqual([{ type: 'LevelUp', level: 4 }]);
+    expect([loader!.maxHp, loader!.hp]).toEqual([Math.round(60 * 1.6), Math.round(60 * 1.6) / 2]);
+  });
+
+  it('goes down by undoing levels, never below 1, and the machines shrink back', () => {
+    const state = arenaWith(['loader']);
+    const [loader] = standing(state);
+    play(state, DT, [{ type: 'shiftHeroLevel', by: 2 }]);
+    const down = play(state, DT, [{ type: 'shiftHeroLevel', by: -1 }]);
+    const fresh = createGameState(content, 1).hero;
+    const atTwo = createGameState(content, 1);
+    gainXp(atTwo, atTwo.hero.xpNext, []);
+    expect([state.hero.level, state.hero.maxHp, state.hero.damage, state.hero.xpNext]).toEqual([
+      2, atTwo.hero.maxHp, atTwo.hero.damage, atTwo.hero.xpNext,
+    ]);
+    expect(down.filter((e) => e.type === 'LevelUp')).toEqual([]);
+    play(state, DT, [{ type: 'shiftHeroLevel', by: -5 }]);
+    expect([state.hero.level, state.hero.maxHp, state.hero.hp, state.hero.damage, state.hero.xpNext]).toEqual([
+      1, fresh.maxHp, fresh.maxHp, fresh.damage, fresh.xpNext,
+    ]);
+    expect(loader!.maxHp).toBe(60);
   });
 });
 
 describe('the arena\'s switches', () => {
-  it('send no wave while the waves are off, and send one after a full rest once they\'re back on', () => {
-    const state = untouchable(createGameState(content, 1));
-    const off = play(state, ARENA_WAVES.rest - 1, [switched('waves', false)]);
-    expect([waveSignals(off), waveSignals(play(state, 30))]).toEqual([[], []]);
-    expect([standing(state), restLeft(state, state.levelId)]).toEqual([[], null]);
-    const on = play(state, ARENA_WAVES.rest - 0.1, [switched('waves', true)]);
-    expect(waveSignals(on)).toEqual([]);
-    expect(waveSignals(play(state, 0.2)).length).toBe(1);
-  });
-
   it('hold the machines back while they don\'t fight: each stands, turns to face U-7 and flinches when hit, then fights again', () => {
     const state = arenaWith(['loader', 'crawler', 'sentry']);
     const machines = standing(state);
@@ -241,6 +212,26 @@ describe('the arena\'s switches', () => {
     }
     for (const a of added) for (const b of added) if (a !== b) expect(dist(a.x, a.y, b.x, b.y)).toBeGreaterThanOrEqual(a.r + b.r);
     expect(play(state, 6).some((e) => e.type === 'HeroHurt')).toBe(true);
+  });
+
+  it('add a group of 1, 3 or 5 of each kind in front of U-7, each in its sight and none overlapping', () => {
+    for (const count of [1, 3, 5]) {
+      for (const kind of ['crawler', 'loader', 'sentry']) {
+        const state = arenaWith([]);
+        play(state, DT, [{ type: 'addMachine', kind, count }]);
+        const added = standing(state);
+        const { hero } = state;
+        const { map } = currentLevel(state).level;
+        expect(added.length, `${count} ${kind}`).toBe(count);
+        for (const e of added) {
+          expect(e.x - hero.x, kind).toBeGreaterThan(0);
+          expect(hasLineOfSight(map, hero.x, hero.y, e.x, e.y, e.r), kind).toBe(true);
+        }
+        for (const a of [hero, ...added]) {
+          for (const b of added) if (a !== b) expect(dist(a.x, a.y, b.x, b.y), kind).toBeGreaterThanOrEqual(a.r + b.r);
+        }
+      }
+    }
   });
 
   it('add a machine nearer when a wall stands in the way, and none of a kind there is no such machine', () => {
@@ -301,7 +292,7 @@ describe('the arena\'s switches', () => {
     state.hero.y = state.hero.prevY = 10.5;
     state.hero.facingX = 0;
     state.hero.facingY = -1;
-    play(state, DT, [switched('waves', false), switched('machinesFight', false), { type: 'addMachine', kind: 'loader' }]);
+    play(state, DT, [switched('machinesFight', false), { type: 'addMachine', kind: 'loader' }]);
     const [loader] = standing(state);
     expect(hasLineOfSight(currentLevel(state).level.map, state.hero.x, state.hero.y, loader!.x, loader!.y, loader!.r)).toBe(true);
   });

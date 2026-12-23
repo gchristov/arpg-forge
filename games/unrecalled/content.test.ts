@@ -3,17 +3,13 @@ import { checkContent } from './rules/content-checks';
 import { MODEL_URLS, unrecalledLook } from './art/look';
 import { Ground, Prop } from './content/tiles';
 import { unrecalledContent } from './content/world';
-import { ARENA, ARENA_WAVES } from './levels/arena';
+import { ARENA } from './levels/arena';
 
 const content = unrecalledContent();
 
 describe('Unrecalled content', () => {
   it('passes the rules\' content checks', () => {
     expect(checkContent(content)).toEqual([]);
-  });
-
-  it("sends only machine kinds that exist in the arena's waves", () => {
-    expect(ARENA_WAVES.kinds.filter((kind) => !content.enemies[kind])).toEqual([]);
   });
 
   it('draws the arena\'s walls, floor and props with models that were built', () => {

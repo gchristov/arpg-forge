@@ -98,9 +98,8 @@ body[data-controls=touch] #stick{
 #stick i{position:absolute;left:50%;top:50%;width:var(--stick-r);height:var(--stick-r);margin:calc(var(--stick-r) / -2);border-radius:50%;background:rgba(138,232,255,.55);box-shadow:0 0 12px rgba(58,200,255,.5)}
 body[data-controls=touch] #stick.active{opacity:.9;transition:none}
 /*
- * `?debug`'s panels, Tune and Arena: small buttons at the top left, one under the other, that open into a narrow column
- * down the left, kept in the top of the screen, clear of the buttons on the right and of where the stick rests; the
- * column scrolls when tall.
+ * `?debug`'s Tools panel: a small button at the top left that opens into a narrow column down the left, kept in the
+ * top of the screen, clear of the buttons on the right and of where the stick rests; the column scrolls when tall.
  */
 .tuning-panels{position:fixed;z-index:99;left:calc(env(safe-area-inset-left,0px) + 8px);top:calc(env(safe-area-inset-top,0px) + 8px);display:flex;flex-direction:column;align-items:flex-start;gap:4px;max-width:min(40vw,300px);max-height:60vh;overflow:auto;touch-action:pan-y}
 .tuning{flex:none;max-width:100%}

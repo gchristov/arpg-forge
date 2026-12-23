@@ -8,8 +8,9 @@ import { launchBrowser, serveDist } from './browser.mjs';
 const PAGES = [
   { path: '/', name: 'home' },
   { path: '/ashen-hollow/?debug', name: 'ashen-hollow', game: true },
-  // The practice arena, with `?debug`'s Tune and Arena panels over it.
+  // For now the game opens into the practice arena, as the arena's own address does, with `?debug`'s Tools panel.
   { path: '/unrecalled/?debug', name: 'unrecalled', game: true, stick: true },
+  { path: '/unrecalled/arena/?debug', name: 'unrecalled-arena', game: true, stick: true },
 ];
 const SIZES = [
   { width: 1280, height: 800, label: 'desktop' },

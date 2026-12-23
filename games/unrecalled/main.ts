@@ -20,11 +20,10 @@ import { SwingEffects } from './extensions/swing-effects';
 import { SWING_SIGNALS } from './extensions/basic-attack';
 import { BladeEffects } from './extensions/blade-effects';
 import { COMBO_SIGNALS, isCut } from './extensions/combo';
-import { WAVE_SIGNAL, waveOn } from './extensions/waves';
 import { Hud } from './ui/hud';
 import { UnrecalledPlay } from './play/unrecalled-play';
 import { FeelKnobs, feelTunables } from './play/tuning';
-import { ArenaPanel } from './play/arena-panel';
+import { ToolsPanel } from './play/tools-panel';
 import { TuningPanel } from '../../engine/ui/tuning-panel';
 
 const game = new Game<UnrecalledPlay>({
@@ -49,22 +48,25 @@ const hud = new Hud(
 // The HUD, the stick and the buttons follow the kind of input used last (`theme.css`).
 controls.onScheme((scheme) => (document.body.dataset.controls = scheme));
 
-// With `?debug`, panels tune how fighting feels while it's played, a few big knobs and presets with the details folded
-// away, and set the arena up, its switches kept on the device so a reload plays the arena as it was left.
-const arena = new URLSearchParams(location.search).has('debug') ? new ArenaPanel(state, platform, (command) => game.send(command), (on) => game.showDebugOverlay(on)) : null;
-if (arena) {
+// With `?debug`, a Tools panel sets the arena up and tunes how fighting feels while it's played, a few big knobs and
+// presets with the details folded away; its switches are kept on the device so a reload plays the arena as it was left.
+const tools = new URLSearchParams(location.search).has('debug') ? debugTools() : null;
+
+function debugTools(): ToolsPanel {
   const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE, LINK_LOOK);
   const knobs = new FeelKnobs(details);
-  const panels = document.createElement('div');
-  panels.className = 'tuning-panels';
-  document.body.append(panels);
-  new TuningPanel(panels, 'Tune', knobs.tunables(), {
+  const panel = new ToolsPanel(state, platform, (command) => game.send(command), knobs, (on) => game.showDebugOverlay(on));
+  const holder = document.createElement('div');
+  holder.className = 'tuning-panels';
+  document.body.append(holder);
+  new TuningPanel(holder, 'Tools', knobs.tunables(), {
     className: 'tuning',
-    actions: knobs.presetActions(),
+    actions: panel.actions(),
     details: { label: 'Details', tunables: details },
-    copy: () => knobs.json(),
+    footer: panel.footer(),
+    copy: () => panel.json(),
   });
-  new TuningPanel(panels, 'Arena', [], { className: 'tuning', actions: arena.actions(), copy: () => arena.json() });
+  return panel;
 }
 
 const synth = new Synth();
@@ -205,10 +207,6 @@ function react(events: SimEvent[]): void {
           const part = partOf(state, kind);
           labels.text(e.x, e.y, 60 * PX * view.scaleOf(kind), `+ ${PART_NAMES[part ?? ''] ?? part}`, '#8ae8ff', 16);
         }
-        if (e.name === WAVE_SIGNAL) {
-          const wave = waveOn(state, state.levelId) || 1;
-          hud.banner(`Wave ${wave}`, wave === 1 ? 'Machines incoming' : 'More of them', 1.5);
-        }
         break;
       }
       case 'HeroHurt':
@@ -251,7 +249,7 @@ game.run({
   onStart() {
     synth.unlock();
     $('title').hidden = true;
-    arena?.start();
+    tools?.start();
     const { level } = currentLevel(state);
     hud.banner(level.name, level.subtitle, 3);
   },

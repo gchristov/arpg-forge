@@ -7,13 +7,14 @@ import { makeEnemy } from '../rules/spawning';
 import { currentLevel, type ArenaSwitch, type Command, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { CARRIES } from './carriers';
 import { breakMachine } from './link';
+import { shiftHeroLevel } from './hero-level';
 import { unrecalled } from './unrecalled-state';
 
 /**
  * The practice arena's switches and buttons, for trying fights out from `?debug`'s panel, each a command so it plays
- * out in the rules like any other: whether waves come, whether the machines fight back, and whether U-7 and the
- * machines can't die; and machines added in front of U-7, broken or cleared away. A new game has waves coming and
- * machines fighting back, and anything can die. See EXTENSIONS.md.
+ * out in the rules like any other: whether the machines fight back, and whether U-7 and the machines can't die;
+ * machines added in front of U-7, broken or cleared away; and U-7's level set up or down. A new game has machines
+ * fighting back, and anything can die. See EXTENSIONS.md.
  */
 
 /**
@@ -55,13 +56,16 @@ export function setArenaSwitch(state: GameState, name: ArenaSwitch, on: boolean)
 }
 
 /** Carries out the arena's own commands, from the debug panel: whether it was one. */
-export function arenaCommand(state: GameState, command: Command): boolean {
+export function arenaCommand(state: GameState, command: Command, events: SimEvent[]): boolean {
   switch (command.type) {
     case 'arenaSwitch':
       setArenaSwitch(state, command.name, command.on);
       return true;
     case 'addMachine':
-      addMachine(state, command.kind);
+      for (let i = 0; i < (command.count ?? 1); i++) addMachine(state, command.kind);
+      return true;
+    case 'shiftHeroLevel':
+      shiftHeroLevel(state, command.by, events);
       return true;
     case 'breakNearest': {
       const nearest = nearestMachine(state);
@@ -78,7 +82,7 @@ export function arenaCommand(state: GameState, command: Command): boolean {
 
 /**
  * Drops a machine of `kind` about `ADD_AHEAD` tiles in front of U-7, beside or nearer if a wall or another machine is
- * in the way, facing U-7, carrying its part and hunting U-7 as a wave's machines do. Nothing if there's no such kind or
+ * in the way, facing U-7, carrying its part and hunting U-7 down wherever it is. Nothing if there's no such kind or
  * no room.
  */
 function addMachine(state: GameState, kind: string): void {
