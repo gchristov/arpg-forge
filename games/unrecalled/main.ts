@@ -51,7 +51,7 @@ controls.onScheme((scheme) => (document.body.dataset.controls = scheme));
 
 // With `?debug`, panels tune how fighting feels while it's played, a few big knobs and presets with the details folded
 // away, and set the arena up, its switches kept on the device so a reload plays the arena as it was left.
-const arena = new URLSearchParams(location.search).has('debug') ? new ArenaPanel(state, platform, (command) => game.send(command)) : null;
+const arena = new URLSearchParams(location.search).has('debug') ? new ArenaPanel(state, platform, (command) => game.send(command), (on) => game.showDebugOverlay(on)) : null;
 if (arena) {
   const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE, LINK_LOOK);
   const knobs = new FeelKnobs(details);

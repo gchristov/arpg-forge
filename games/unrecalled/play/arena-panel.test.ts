@@ -65,4 +65,17 @@ describe('the arena panel', () => {
       { type: 'clearMachines' },
     ]);
   });
+
+  it('shows the frame stats as kept on the device, on at first, and hides them on a press, keeping that', () => {
+    const shown: boolean[] = [];
+    const platform = device();
+    const arena = new ArenaPanel(createGameState(unrecalledContent(), 1), platform, () => {}, (on) => shown.push(on));
+    const stats = arena.actions().find((a) => a.label === 'Frame stats')!;
+    expect([shown, stats.pressed!()]).toEqual([[true], true]);
+    stats.run();
+    expect([shown, stats.pressed!(), platform.kept['debug.stats']]).toEqual([[true, false], false, 'off']);
+    const again: boolean[] = [];
+    new ArenaPanel(createGameState(unrecalledContent(), 1), platform, () => {}, (on) => again.push(on));
+    expect(again).toEqual([false]);
+  });
 });

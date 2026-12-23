@@ -140,6 +140,11 @@ export class Game<P extends AnyPlay> {
     return this.play.state;
   }
 
+  /** Shows or hides the `?debug` overlay of frame timings, such as from a game's own debug settings. */
+  showDebugOverlay(on: boolean): void {
+    if (this.debug) this.debug.shown = on;
+  }
+
   /** Queues a command for the next step, such as one from a HUD button. Ignored until the game starts. */
   send(command: CommandOf<P>): void {
     this.pending.push(command);

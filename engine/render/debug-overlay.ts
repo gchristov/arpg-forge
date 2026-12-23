@@ -31,6 +31,11 @@ export class DebugOverlay {
     parent.appendChild(this.element);
   }
 
+  /** Shows or hides the overlay; it keeps measuring while hidden. */
+  set shown(on: boolean) {
+    this.element.hidden = !on;
+  }
+
   /** A line of extra detail shown under the timings, such as draw calls. */
   note(extra: string): void {
     this.extra = extra;
