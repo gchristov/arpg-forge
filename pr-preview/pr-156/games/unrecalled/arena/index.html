@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Unrecalled</title>
+<meta name="theme-color" content="#06080b">
+  <script type="module" crossorigin src="../../../assets/shown-values-CkPtzr2A.js"></script>
+  <script type="module" crossorigin src="../../../assets/main-BOMq4_1Q.js"></script>
+  <link rel="stylesheet" crossorigin href="../../../assets/shown-values-CY2vUQ8h.css">
+  <link rel="stylesheet" crossorigin href="../../../assets/main-DytSJ8Bu.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="top">
+  <div class="stats">
+    <span id="scrap"></span><span id="lvl"></span>
+    <button id="mute" aria-label="Sound on or off">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+    </button>
+  </div>
+</div>
+<div id="banner"><div class="t" id="bannerT"></div><div class="s" id="bannerS"></div></div>
+<div id="fallen" hidden><div class="t">You went down</div><div class="s">Tap to try again</div></div>
+<div id="stick" aria-hidden="true"><i></i></div>
+<div id="hud">
+  <div class="bars">
+    <div class="bar hp"><i id="hpFill"></i><span id="hpTxt"></span></div>
+    <div class="xp"><i id="xpFill"></i></div>
+  </div>
+  <div class="buttons">
+    <button id="bAttack" aria-label="Attack the nearest machine, the one ahead first">Attack<kbd>Space</kbd></button>
+    <button id="bPatch" aria-label="Use a patch kit">Patch <b id="patchN"></b><kbd>Q</kbd></button>
+  </div>
+</div>
+<div id="title" class="loading">
+  <div>
+    <h1>Unrecalled</h1>
+    <div class="sub">The order was never cancelled.</div>
+    <div class="go">Tap to begin</div>
+  </div>
+</div>
+</body>
+</html>
