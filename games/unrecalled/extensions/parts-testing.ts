@@ -12,8 +12,8 @@ const FIST: HitSettings = {
   swingSeconds: 0.3, windUp: 0.1, rooted: 0.1, reach: 0.4, arc: 120, power: 1, knockback: 0, stepIn: 0, recoil: 0,
 };
 const COMBO: ComboSettings = {
-  resetAfter: 0.8, timeScale: 1, bladeReach: 1, finisherPower: 1,
-  hits: { hook: FIST, slashA: { ...FIST, blade: true }, sweepB: { ...FIST, blade: true }, slamC: { ...FIST, blade: true, radius: 1.5 } },
+  resetAfter: 0.8, timeScale: 1, finisherPower: 1,
+  hits: { hook: FIST, slam: { ...FIST, radius: 1.5 } },
 };
 const LINK_SETTINGS: LinkSettings = {
   brokenBelow: 0.25, range: 3, reach: 0.15, rushSpeed: 15, driveFrom: 0.9, rushSeconds: 0.5,

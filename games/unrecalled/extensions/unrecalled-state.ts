@@ -7,22 +7,20 @@ import type { ArenaSwitch, GameState } from '../rules/state';
 
 /**
  * What Unrecalled keeps of its own, as plain data: U-7's basic attack (`extensions/basic-attack.ts`)
- * and where its combo is (`extensions/combo.ts`), the game time its dash is ready again (`extensions/dash.ts`), the
- * ground direction the player steers it this step, (0, 0) when not, whether the arena's machines fight back
+ * and where its combo is (`extensions/combo.ts`), the ground direction the player steers it this step, (0, 0) when not, whether the arena's machines fight back
  * (`extensions/arena-switches.ts`), and the levels that decide their carriers by count rather than by chance, by level
  * id (`extensions/carriers.ts`): the arena, one in five to start with.
  */
 export interface UnrecalledData {
   basicAttack: BasicAttack;
   combo: Combo;
-  dashReadyAt: number;
   steer: Vec2;
   arena: Record<Extract<ArenaSwitch, 'machinesFight'>, boolean>;
   countedCarriers: Record<string, CountedCarriers>;
 }
 
 export const newUnrecalledData = (): UnrecalledData => ({
-  basicAttack: newBasicAttack(), combo: newCombo(), dashReadyAt: 0, steer: { x: 0, y: 0 },
+  basicAttack: newBasicAttack(), combo: newCombo(), steer: { x: 0, y: 0 },
   arena: { machinesFight: true },
   countedCarriers: { [ARENA]: { every: 5, counted: 0 } },
 });

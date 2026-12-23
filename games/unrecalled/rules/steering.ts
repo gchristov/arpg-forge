@@ -10,7 +10,7 @@ const STEER_AHEAD = 0.5;
 /**
  * Walks the hero straight the way the player steers (`steer`, a ground direction up to length 1, or null), sliding
  * along walls, and stops it the step steering ends. Steering lets go of any target and of anything the hero was walking
- * to, but a swing already under way and a running move, such as a dash, finish first.
+ * to, but a swing already under way and a running move, such as a finishing blow, finish first.
  */
 export function steerHero(state: GameState, steer: Vec2 | null): void {
   const { hero } = state;

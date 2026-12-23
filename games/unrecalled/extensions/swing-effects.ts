@@ -9,7 +9,6 @@ import type { UnrecalledPlay } from '../play/unrecalled-play';
 import { currentLevel, type SimEvent } from '../rules/state';
 import { swingUnderWay } from './basic-attack';
 import type { HitKind } from './combo';
-import { DASH_MOVE } from './dash';
 import { ForkedLightning } from './forked-lightning';
 import { HitClips, type HitClip } from './hit-clips';
 import { linking, linkRushing } from './link';
@@ -18,10 +17,10 @@ import { PunchCharge, type ChargeDrawing, type PunchChargeLook } from './punch-c
 import { PunchImpact, type ImpactDrawing, type PunchImpactLook } from './punch-impact';
 import { PunchWindUp } from './punch-wind-up';
 
-/** The dash leaves a streak of light behind U-7: a glow left each frame, fading over `seconds`. */
-const STREAK = { radius: 0.55, intensity: 1.6, seconds: 0.22 };
-/** At most this many of the streak's glows at once, enough for a dash at a low frame rate. */
-const STREAK_GLOWS = 24;
+/** Link's rush up to a machine leaves a streak of light behind U-7: a glow left each frame, fading over `seconds`. */
+const RUSH_STREAK = { radius: 0.55, intensity: 1.6, seconds: 0.22 };
+/** At most this many of the streak's glows at once, enough for a rush at a low frame rate. */
+const RUSH_STREAK_GLOWS = 24;
 /**
  * The fist's glow over a wind-up, from its start to the blow: how big it is across, in tiles, how bright, how far its
  * light reaches and how strong that is, each at a fist glow of 1 and for the punch's fist, the size and reach scaled by
@@ -59,16 +58,16 @@ export interface ChargeStyle {
 }
 
 /**
- * Draws U-7's basic attack (`basic-attack.ts`) and dash (`dash.ts`): each punch charges U-7's left fist, and each hook
- * its right (`FISTS` in `punch-wind-up.ts`), the way Link's hand
- * glows, brighter and hotter (`punch-wind-up.ts`) with a flicker, Link's current crawling over it and crackling with
- * electric charge (`punch-charge.ts`); each hit of the combo plays its clip (`hit-clips.ts`) so its blow in the clip
- * lands as the rules' does; each blow of the fists lands with its impact, a small burst of energy (`punch-impact.ts`), smaller for
- * the hook, and the slam's on each machine it comes down on; and the dash, and Link's rush up to a machine, leave a
- * fading streak of light behind U-7.
+ * Draws U-7's basic attack (`basic-attack.ts`) and Link's rush (`link.ts`): each punch charges U-7's left fist, and each
+ * hook and slam its right (`FISTS` in `punch-wind-up.ts`), the way Link's hand glows, brighter and hotter
+ * (`punch-wind-up.ts`) with a flicker, Link's current crawling over it and crackling with electric charge
+ * (`punch-charge.ts`); each hit of the combo plays its clip (`hit-clips.ts`) so its blow in the clip lands as the
+ * rules' does; each blow of the fists lands with its impact, a small burst of energy (`punch-impact.ts`), smaller for
+ * the hook, and the slam's on each machine it comes down on; and Link's rush up to a machine leaves a fading streak of
+ * light behind U-7.
  */
 export class SwingEffects {
-  private readonly streak = Array.from({ length: STREAK_GLOWS }, () => ({ x: 0, y: 0, age: Infinity }));
+  private readonly streak = Array.from({ length: RUSH_STREAK_GLOWS }, () => ({ x: 0, y: 0, age: Infinity }));
   private nextGlow = 0;
   private readonly impacts: PunchImpact[];
   private readonly clips: HitClips;
@@ -134,7 +133,7 @@ export class SwingEffects {
     this.impacts = [
       new PunchImpact(looks.punch, drawing, ['punch']),
       new PunchImpact(looks.hook, drawing, ['hook']),
-      new PunchImpact(looks.slam, drawing, ['slamC']),
+      new PunchImpact(looks.slam, drawing, ['slam']),
     ];
     const hero = String(game.state.hero.id);
     this.clips = new HitClips(game.state.hero.id, clips, {
@@ -169,16 +168,16 @@ export class SwingEffects {
     this.clips.advance(frameSeconds, hero, swingUnderWay(state) !== null);
     this.drawWindUp(frameSeconds);
     this.drawDomeLight(frameSeconds);
-    if (hero.move?.name === DASH_MOVE || linkRushing(state)) {
+    if (linkRushing(state)) {
       const glow = this.streak[this.nextGlow]!;
       glow.x = hero.x;
       glow.y = hero.y;
       glow.age = 0;
-      this.nextGlow = (this.nextGlow + 1) % STREAK_GLOWS;
+      this.nextGlow = (this.nextGlow + 1) % RUSH_STREAK_GLOWS;
     }
     for (const glow of this.streak) {
-      if (glow.age >= STREAK.seconds) continue;
-      renderer.glow(glow.x, glow.y, STREAK.radius, this.colour, STREAK.intensity * (1 - glow.age / STREAK.seconds));
+      if (glow.age >= RUSH_STREAK.seconds) continue;
+      renderer.glow(glow.x, glow.y, RUSH_STREAK.radius, this.colour, RUSH_STREAK.intensity * (1 - glow.age / RUSH_STREAK.seconds));
       glow.age += frameSeconds;
     }
   }

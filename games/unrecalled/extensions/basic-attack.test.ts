@@ -5,14 +5,12 @@ import { currentLevel, type Command, type Enemy, type GameState, type SimEvent }
 import { arena, DT, ofType, OPEN_ROOM, TEST_HERO, withBehaviours } from '../rules/testing';
 import { unrecalledStep } from '../step';
 import { BASIC, BASIC_ATTACK, swingUnderWay, SWING_SIGNALS, type BasicAttackSettings } from './basic-attack';
-import { DASH, DASH_MOVE, dashCommand, type DashSettings } from './dash';
 import { newUnrecalledData } from './unrecalled-state';
 
 const SETTINGS: BasicAttackSettings = {
   swingSeconds: 0.45, windUp: 0, rooted: 0.15, reach: 1.2, arc: 120, aim: { cone: 120, range: 2.5 },
   power: 1, knockback: 0.1, stepIn: 0, recoil: 0,
 };
-const DASH_SETTINGS: DashSettings = { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 };
 const PRESS: Command = { type: 'attackNearest' };
 
 const HERO_X = 8.5;
@@ -30,9 +28,8 @@ function ring(offsets: Vec2[], settings = SETTINGS): { state: GameState; dummies
       ...TEST_HERO,
       damage: [10, 10],
       melee: { ...TEST_HERO.melee, critChance: 0, attack: { [BASIC_ATTACK]: settings } },
-      moves: { dash: DASH_SETTINGS },
     }),
-    { weaponAttacks: { [BASIC_ATTACK]: BASIC }, heroMoves: { dash: DASH } },
+    { weaponAttacks: { [BASIC_ATTACK]: BASIC } },
   );
   state.game = newUnrecalledData();
   const dummies = offsets.map((o) => makeEnemy(state, 'dummy', HERO_X + o.x, HERO_Y + o.y, 1));
@@ -239,17 +236,6 @@ describe('the basic attack', () => {
     const events = play(state, 1, [PRESS], { x: 0, y: 1 }, true);
     expect(swings(events)).toHaveLength(3);
     expect(state.hero.y).toBeCloseTo(HERO_Y, 5);
-  });
-
-  it('is cancelled by a dash before its blow, and can swing again at once after', () => {
-    const { state, dummies: [machine] } = ring([{ x: apart(0.5), y: 0 }], { ...SETTINGS, windUp: 0.1 });
-    play(state, DT, [PRESS]);
-    const dashing = play(state, 0.4, [dashCommand()], { x: 0, y: 1 });
-    expect(swingUnderWay(state)).toBe(null);
-    expect(damage(dashing, machine!)).toEqual([]);
-    expect(state.hero.y - HERO_Y).toBeGreaterThan(2);
-    expect(state.hero.move?.name ?? null).not.toBe(DASH_MOVE);
-    expect(swings(play(state, DT, [PRESS]))).toHaveLength(1);
   });
 
   it('steps U-7 forward into the blow by its step-in over the wind-up, the same every time', () => {

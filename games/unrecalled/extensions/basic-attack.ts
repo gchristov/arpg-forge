@@ -6,7 +6,6 @@ import { currentLevel, type Command, type Enemy, type GameState, type Hero, type
 import { closeInOn, hasTarget, type WeaponAttack } from '../rules/weapon-attacks';
 import { comboSwung, hitScale, hitSettings, nextHit, updateCombo, type ComboSettings, type HitKind, type HitSettings, type SwingSettings } from './combo';
 import { angleOff, edgeGap, newSwing, strikeDue, swingEnd, SWING_SIGNALS, type Swing } from './combo-blows';
-import { DASH_MOVE, dashReady } from './dash';
 import { linking, linkWith, readyForLink } from './link';
 import { SALVAGE_MOVE, salvageTarget } from './salvage';
 import { steeredWay, unrecalled } from './unrecalled-state';
@@ -100,21 +99,12 @@ export const BASIC: WeaponAttack<BasicAttackSettings> = {
 
 /**
  * Before a command reaches U-7: whether the basic attack deals with it instead. Attacking with nothing chosen swings
- * where U-7 stands, and leaves a salvage under way to finish, so mashing attack beside a wreck still takes its part;
- * and a dash that's ready cancels a swing under way, then goes ahead, the combo keeping its place.
+ * where U-7 stands, and leaves a salvage under way to finish, so mashing attack beside a wreck still takes its part.
  */
 export function basicAttackCommand(state: GameState, command: Command, events: SimEvent[]): boolean {
-  if (!basicAttackSettings(state)) return false;
-  if (command.type === 'attackNearest') {
-    if (state.hero.move?.name !== SALVAGE_MOVE && commandReachesHero(state, command)) press(state, null, events);
-    return true;
-  }
-  const attack = basicAttackOf(state);
-  if (attack.swing && command.type === 'move' && command.name === DASH_MOVE && dashReady(state)) {
-    attack.swing = null;
-    attack.readyAt = state.time;
-  }
-  return false;
+  if (!basicAttackSettings(state) || command.type !== 'attackNearest') return false;
+  if (state.hero.move?.name !== SALVAGE_MOVE && commandReachesHero(state, command)) press(state, null, events);
+  return true;
 }
 
 /**
@@ -173,7 +163,7 @@ export function updateBasicAttack(state: GameState, dt: number, events: SimEvent
     if (swing.struck && swing.seconds >= swingEnd(swing.hit)) attack.swing = null;
   }
   const attacking = attack.swing !== null || waiting || closingIn || (free && hero.targetId !== null) || linking(state);
-  updateCombo(state, settings?.combo, attack.swing !== null, attacking, events);
+  updateCombo(state, settings?.combo, attack.swing !== null, attacking);
   if (attack.swing !== null || waiting) return 'stand';
   return closingIn ? 'closeIn' : 'free';
 }
@@ -195,7 +185,7 @@ function startSwing(state: GameState, settings: BasicAttackSettings, target: Ene
   // Never again before this swing's blow has struck, however short the time between swings is set.
   const nextSwing = Math.max(hit.swingSeconds, swingEnd(hit));
   attack.readyAt = state.time + nextSwing;
-  comboSwung(state, settings.combo, hit, events);
+  comboSwung(state);
   events.push({
     type: 'Signal', name: SWING_SIGNALS.swung, x: hero.x, y: hero.y, actorId: hero.id, seconds: hit.windUp,
     rest: nextSwing - hit.windUp, kind,

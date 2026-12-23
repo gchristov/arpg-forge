@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { DASH_MOVE } from '../extensions/dash';
 import { unrecalledContent } from '../content/world';
 import { createGameState } from '../rules/setup';
 import { currentLevel } from '../rules/state';
@@ -7,15 +6,15 @@ import { arena, OPEN_ROOM } from '../rules/testing';
 import { attackAgain, groundDirection, keyCommand, keyOf, keysPush, schemeOf } from './controls';
 
 describe('keys', () => {
-  it('attack on space, patch on Q and dash on Shift, in either case', () => {
+  it('attack on space and patch on Q, in either case', () => {
     expect(keyCommand(' ')).toEqual({ type: 'attackNearest' });
     expect(keyCommand('q')).toEqual({ type: 'heal' });
     expect(keyCommand('Q')).toEqual({ type: 'heal' });
-    expect(keyCommand('Shift')).toEqual({ type: 'move', name: DASH_MOVE });
     expect(keyCommand('2')).toBe(null);
   });
 
-  it('do nothing for keys of no action, such as E, X, R or 1', () => {
+  it('do nothing for keys of no action, such as Shift, E, X, R or 1', () => {
+    expect(keyCommand('Shift')).toBe(null);
     expect(keyCommand('e')).toBe(null);
     expect(keyCommand('x')).toBe(null);
     expect(keyCommand('r')).toBe(null);
@@ -78,7 +77,7 @@ describe('holding the attack button', () => {
     state.hero.targetId = 1;
     state.hero.attackCooldown = 0.2;
     expect(attackAgain(state)).toBe(true);
-    state.hero.move = { name: DASH_MOVE, targetId: null, memory: {} };
+    state.hero.move = { name: 'link', targetId: null, memory: {} };
     expect(attackAgain(state)).toBe(false);
   });
 

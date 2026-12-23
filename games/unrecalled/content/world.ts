@@ -1,7 +1,6 @@
 import type { GameContent } from '../rules/content';
 import { ARENA, buildArena } from '../levels/arena';
 import { BASIC, BASIC_ATTACK } from '../extensions/basic-attack';
-import { DASH } from '../extensions/dash';
 import { LINK } from '../extensions/link';
 import { WRECK } from '../extensions/wreck-ability';
 import { SALVAGE } from '../extensions/salvage';
@@ -21,6 +20,6 @@ export function unrecalledContent(): GameContent {
     abilities: { wreck: WRECK },
     newGame: newUnrecalledData,
     weaponAttacks: { [BASIC_ATTACK]: BASIC },
-    heroMoves: { link: LINK, salvage: SALVAGE, dash: DASH },
+    heroMoves: { link: LINK, salvage: SALVAGE },
   };
 }

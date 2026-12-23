@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SimEvent } from '../rules/state';
 import { SWING_SIGNALS } from './basic-attack';
+import { COMBO_SIGNALS } from './combo';
 import { LINK_SIGNALS } from './link';
 import { fistOf, FISTS, PunchWindUp } from './punch-wind-up';
 
@@ -78,12 +79,21 @@ describe('the fist a blow winds up', () => {
     expect(fistOf({})).toBe(FISTS.punch);
   });
 
-  it('winds up no fist for the blade\'s hits', () => {
-    for (const kind of ['slashA', 'sweepB', 'slamC']) {
-      const windUp = new PunchWindUp(HERO);
-      windUp.react([swungAs(kind)]);
-      expect([kind, windUp.windingUp, windUp.fist]).toEqual([kind, false, null]);
-    }
+  it('charges the slam\'s right fist, the one its clip brings down, a little bigger than the punch\'s', () => {
+    const windUp = new PunchWindUp(HERO);
+    windUp.react([swungAs('slam')]);
+    windUp.advance(0.1);
+    expect([windUp.windingUp, windUp.fist?.hand, windUp.fist?.elbow]).toEqual([true, 'hand_r', 'lowerarm_r']);
+    expect(windUp.fist!.glow).toBeGreaterThan(FISTS.punch.glow);
+    expect(windUp.charge).toBeCloseTo(0.5, 9);
+  });
+
+  it('puts the slam\'s glow out as it comes down, on nothing as on machines', () => {
+    const windUp = new PunchWindUp(HERO);
+    windUp.react([swungAs('slam')]);
+    windUp.advance(0.1);
+    windUp.react([{ type: 'Signal', name: COMBO_SIGNALS.slammed, x: 1, y: 0, kind: 'slam' }]);
+    expect([windUp.windingUp, windUp.shown]).toEqual([false, 0]);
   });
 });
 

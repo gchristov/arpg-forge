@@ -2,13 +2,12 @@ import type { Command, GameState } from '../rules/state';
 import { Banner } from './banner';
 import { onHudPress } from '../../../engine/ui/hud-button';
 import { ShownValues } from '../../../engine/ui/shown-values';
-import { dashCommand, dashCooldownLeft } from '../extensions/dash';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
 /**
- * Unrecalled's HUD: scrap, level and sound at the top right, health and XP at the bottom left, the buttons (attack,
- * dash and patch kits), and a banner. On touch the buttons ring a big attack
+ * Unrecalled's HUD: scrap, level and sound at the top right, health and XP at the bottom left, the buttons (attack
+ * and patch kits), and a banner. On touch the buttons ring a big attack
  * button under the right thumb; with a mouse they run along the bottom, each with its key (`theme.css`, by
  * `body[data-controls]`).
  */
@@ -19,7 +18,6 @@ export class Hud {
   /** `holdAttack` hears the attack button pressed and let go: holding it keeps attacking. */
   constructor(send: (command: Command) => void, holdAttack: (held: boolean) => void) {
     holdButton($('bAttack'), holdAttack);
-    onHudPress($('bDash'), () => send(dashCommand()));
     onHudPress($('bPatch'), () => send({ type: 'heal' }));
   }
 
@@ -37,7 +35,6 @@ export class Hud {
       $('patchN').textContent = String(v);
       $('bPatch').classList.toggle('off', v <= 0);
     });
-    shown.set('dashOff', dashCooldownLeft(state) > 0 || hero.move !== null, (v) => $('bDash').classList.toggle('off', v));
     shown.set('fallen', hero.dead, (v) => ($('fallen').hidden = !v));
   }
 

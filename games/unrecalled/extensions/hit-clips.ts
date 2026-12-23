@@ -20,7 +20,7 @@ export interface ClipPlayer {
   retime(seconds: number): void;
 }
 
-/** What U-7 is doing that a recovery clip waits for, or gives way to: walking, a move such as a dash or Link, or dying. */
+/** What U-7 is doing that a recovery clip waits for, or gives way to: walking, a move such as Link, or dying. */
 export interface HeroPose {
   moving: boolean;
   move: unknown;
@@ -68,7 +68,7 @@ export class HitClips {
 
   /**
    * Each frame: the recovery clip once the hit's clip is over, if U-7 stands, neither walking nor `swinging`; a move,
-   * such as a dash or Link, or death, drops it.
+   * such as Link, or death, drops it.
    */
   advance(frameSeconds: number, hero: HeroPose, swinging: boolean): void {
     if (this.recovery === null) return;
