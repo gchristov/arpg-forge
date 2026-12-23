@@ -49,17 +49,17 @@ const hud = new Hud(
 controls.onScheme((scheme) => (document.body.dataset.controls = scheme));
 
 // With `?debug`, a Tools panel sets the arena up and tunes how fighting feels and the camera while it's played, a few
-// big knobs and presets with the details folded away; its switches and the camera are kept on the device so a reload
-// plays the arena as it was left.
+// big knobs and presets with the details folded away; nothing on it is kept, so every load starts from the game's
+// defaults.
 const tools = new URLSearchParams(location.search).has('debug') ? debugTools() : null;
 
 function debugTools(): ToolsPanel {
   const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE, LINK_LOOK);
   const knobs = new FeelKnobs(details);
   let tuning: TuningPanel | null = null;
-  const camera = new CameraTools(game.renderer, unrecalledLook.camera, platform);
+  const camera = new CameraTools(game.renderer, unrecalledLook.camera);
   const panel = new ToolsPanel(
-    state, platform, (command) => game.send(command), knobs, camera, (on) => game.showDebugOverlay(on), () => tuning?.close(),
+    state, (command) => game.send(command), knobs, camera, (on) => game.showDebugOverlay(on), () => tuning?.close(),
   );
   const holder = document.createElement('div');
   holder.className = 'tuning-panels';

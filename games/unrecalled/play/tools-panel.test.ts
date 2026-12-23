@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { actionRuns } from '../../../engine/ui/tuning-panel';
-import type { Platform } from '../../../engine/platform/platform';
 import { LINK_LOOK, PUNCH_CHARGE, PUNCH_IMPACT, unrecalledLook } from '../art/look';
 import { unrecalledContent } from '../content/world';
 import { createGameState } from '../rules/setup';
@@ -9,27 +8,21 @@ import { CameraTools, type CameraControl } from './camera-tools';
 import { ADDS, ToolsPanel } from './tools-panel';
 import { FeelKnobs, feelTunables } from './tuning';
 
-/** A device that keeps what it's given, starting with `kept`. */
-function device(kept: Record<string, string> = {}): Platform & { kept: Record<string, string> } {
-  return { kept, load: (key) => kept[key] ?? null, save: (key, value) => void (kept[key] = value) };
-}
-
 /** A renderer's camera without a renderer: the look it frames with, changed in place. */
 function renderer(): CameraControl {
   const cameraSettings = { ...unrecalledLook.camera };
   return { cameraSettings, setCamera: (changes) => Object.assign(cameraSettings, changes) };
 }
 
-function panel(kept: Record<string, string> = {}, showStats: (on: boolean) => void = () => {}) {
+function panel(showStats: (on: boolean) => void = () => {}) {
   const sent: Command[] = [];
   const closed: number[] = [];
-  const platform = device(kept);
   const state = createGameState(unrecalledContent(), 1);
   const knobs = new FeelKnobs(feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK }));
-  const camera = new CameraTools(renderer(), unrecalledLook.camera, platform);
-  const tools = new ToolsPanel(state, platform, (command) => sent.push(command), knobs, camera, showStats, () => closed.push(sent.length));
+  const camera = new CameraTools(renderer(), unrecalledLook.camera);
+  const tools = new ToolsPanel(state, (command) => sent.push(command), knobs, camera, showStats, () => closed.push(sent.length));
   const action = (label: string) => [...tools.actions(), ...tools.footer()].find((a) => a.label === label)!;
-  return { tools, sent, platform, action, closed };
+  return { tools, sent, action, closed };
 }
 
 describe('the Tools panel', () => {
@@ -49,7 +42,7 @@ describe('the Tools panel', () => {
     expect(Object.keys(ADDS).filter((kind) => !enemies[kind])).toEqual([]);
   });
 
-  it('shows each switch as the game starts, with nothing kept on the device, and sends them all as play starts', () => {
+  it('shows each switch as the game starts and sends them all as play starts', () => {
     const { tools, sent, action } = panel();
     expect(['Machines fight back', 'U-7 can\'t die', 'Machines can\'t die'].map((label) => action(label).pressed!()))
       .toEqual([true, false, false]);
@@ -62,30 +55,37 @@ describe('the Tools panel', () => {
     ]);
   });
 
-  it('starts each switch as kept on the device', () => {
-    const { tools, sent, action } = panel({ 'arena.machinesFight': 'off', 'arena.heroDeathless': 'on' });
-    expect([action('Machines fight back').pressed!(), action('U-7 can\'t die').pressed!()]).toEqual([false, true]);
-    tools.start();
-    expect(sent.filter((c) => c.type === 'arenaSwitch' && (c.name === 'machinesFight' || c.name === 'heroDeathless'))).toEqual([
-      { type: 'arenaSwitch', name: 'machinesFight', on: false },
-      { type: 'arenaSwitch', name: 'heroDeathless', on: true },
-    ]);
+  it('starts at the game\'s defaults, whatever another panel was set to', () => {
+    const before = panel();
+    before.action('Machines fight back').run();
+    before.action('U-7 can\'t die').run();
+    before.tools.actions().find((a) => a.label.startsWith('Group'))!.run();
+    before.tools.actions().find((a) => a.label.startsWith('Carriers'))!.run();
+    before.action('Frame stats').run();
+    before.tools.tunables().find((t) => t.label.startsWith('pitch'))!.set(70);
+    const shown: boolean[] = [];
+    const { tools, action } = panel((on) => shown.push(on));
+    expect(['Machines fight back', 'U-7 can\'t die', 'Machines can\'t die'].map((label) => action(label).pressed!()))
+      .toEqual([true, false, false]);
+    expect(tools.actions().some((a) => a.label === 'Group: 1')).toBe(true);
+    expect(tools.actions().some((a) => a.label === 'Carriers: 1 in 5')).toBe(true);
+    expect([shown, action('Frame stats').pressed!()]).toEqual([[false], false]);
+    expect(tools.tunables().find((t) => t.label.startsWith('pitch'))!.get()).toBe(unrecalledLook.camera.pitch);
   });
 
-  it('flips a switch on a press, sending it and keeping it on the device', () => {
-    const { sent, platform, action } = panel();
+  it('flips a switch on a press, sending it', () => {
+    const { sent, action } = panel();
     action('Machines fight back').run();
-    expect([action('Machines fight back').pressed!(), platform.kept['arena.machinesFight']]).toEqual([false, 'off']);
+    expect(action('Machines fight back').pressed!()).toBe(false);
     action('Machines fight back').run();
-    expect(platform.kept['arena.machinesFight']).toBe('on');
     expect(sent).toEqual([
       { type: 'arenaSwitch', name: 'machinesFight', on: false },
       { type: 'arenaSwitch', name: 'machinesFight', on: true },
     ]);
   });
 
-  it('cycles the carriers through None, 1 in 5, 1 in 3 and All, sending each and keeping it on the device', () => {
-    const { sent, platform, tools } = panel();
+  it('cycles the carriers through None, 1 in 5, 1 in 3 and All, sending each', () => {
+    const { sent, tools } = panel();
     const carriers = tools.actions().find((a) => a.label.startsWith('Carriers'))!;
     const labels: string[] = [];
     for (let i = 0; i < 4; i++) {
@@ -94,16 +94,6 @@ describe('the Tools panel', () => {
     }
     expect(labels).toEqual(['Carriers: 1 in 3', 'Carriers: All', 'Carriers: None', 'Carriers: 1 in 5']);
     expect(sent.map((c) => (c.type === 'arenaCarriers' ? c.every : null))).toEqual([3, 1, 0, 5]);
-    carriers.run();
-    expect(platform.kept['arena.carriers']).toBe('1 in 3');
-  });
-
-  it('starts the carriers as kept on the device, sending them as play starts', () => {
-    const { tools, sent, action } = panel({ 'arena.carriers': 'All' });
-    expect(action('Carriers: All')).toBeDefined();
-    tools.start();
-    expect(sent[sent.length - 1]).toEqual({ type: 'arenaCarriers', every: 1 });
-    expect(panel({ 'arena.carriers': 'Some' }).tools.actions().some((a) => a.label === 'Carriers: 1 in 5')).toBe(true);
   });
 
   it('closes the panel once machines are added, so the fight is in view, and on no other press', () => {
@@ -116,8 +106,8 @@ describe('the Tools panel', () => {
     expect(adds).toHaveLength(Object.keys(ADDS).length);
   });
 
-  it('adds a group of each kind at the size the Group button cycles through, kept on the device', () => {
-    const { sent, platform, tools } = panel();
+  it('adds a group of each kind at the size the Group button cycles through', () => {
+    const { sent, tools } = panel();
     const group = tools.actions().find((a) => a.label.startsWith('Group'))!;
     const sizes: number[] = [];
     for (let i = 0; i < 4; i++) {
@@ -126,9 +116,7 @@ describe('the Tools panel', () => {
       group.run();
     }
     expect(sizes).toEqual([1, 3, 5, 1]);
-    expect([group.label, platform.kept['arena.group']]).toEqual(['Group: 3', '3']);
-    expect(panel({ 'arena.group': '5' }).tools.actions().some((a) => a.label === 'Group: 5')).toBe(true);
-    expect(panel({ 'arena.group': '7' }).tools.actions().some((a) => a.label === 'Group: 1')).toBe(true);
+    expect(group.label).toBe('Group: 3');
   });
 
   it('adds each kind, breaks the nearest, clears them and sets U-7\'s level up and down by sending the arena\'s commands', () => {
@@ -155,15 +143,12 @@ describe('the Tools panel', () => {
     action('Default').run();
   });
 
-  it('hides the frame stats at first, shows them on a press and keeps that on the device', () => {
+  it('hides the frame stats at first and shows them on a press', () => {
     const shown: boolean[] = [];
-    const { platform, action } = panel({}, (on) => shown.push(on));
+    const { action } = panel((on) => shown.push(on));
     expect([shown, action('Frame stats').pressed!()]).toEqual([[false], false]);
     action('Frame stats').run();
-    expect([shown, action('Frame stats').pressed!(), platform.kept['debug.stats']]).toEqual([[false, true], true, 'on']);
-    const again: boolean[] = [];
-    panel(platform.kept, (on) => again.push(on));
-    expect(again).toEqual([true]);
+    expect([shown, action('Frame stats').pressed!()]).toEqual([[false, true], true]);
   });
 
   it('shows the camera\'s sliders under Camera, after the feel knobs', () => {
@@ -180,9 +165,9 @@ describe('the Tools panel', () => {
     expect(copied.camera.pitch).toBe(unrecalledLook.camera.pitch);
   });
 
-  it('puts every setting back as the game starts on Reset all, keeping that on the device', () => {
+  it('puts every setting back as the game starts on Reset all', () => {
     const shown: boolean[] = [];
-    const { tools, sent, platform, action } = panel({}, (on) => shown.push(on));
+    const { tools, sent, action } = panel((on) => shown.push(on));
     const feel = tools.tunables().map((t) => t.get());
     action('Machines fight back').run();
     action('U-7 can\'t die').run();
@@ -199,7 +184,6 @@ describe('the Tools panel', () => {
     expect(tools.actions().some((a) => a.label === 'Carriers: 1 in 5')).toBe(true);
     expect(action('Frame stats').pressed!()).toBe(false);
     expect(shown[shown.length - 1]).toBe(false);
-    expect(platform.kept['arena.machinesFight']).toBe('on');
     expect(sent).toContainEqual({ type: 'arenaSwitch', name: 'heroDeathless', on: false });
     expect(sent).toContainEqual({ type: 'arenaCarriers', every: 5 });
   });

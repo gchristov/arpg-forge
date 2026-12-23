@@ -1,4 +1,3 @@
-import type { Platform } from '../../../engine/platform/platform';
 import type { CameraLook } from '../../../engine/render/look';
 import type { Tunable, TuningAction } from '../../../engine/ui/tuning-panel';
 
@@ -25,23 +24,15 @@ export const CAMERA_SLIDERS: Record<CameraSetting, { label: string; min: number;
 
 const SETTINGS = Object.keys(CAMERA_SLIDERS) as CameraSetting[];
 
-/** Where the camera's settings are kept on the device, as JSON, once a slider has moved. */
-export const CAMERA_SAVED_AS = 'debug.camera';
-
 /**
  * The Tools panel's Camera sliders, changing the camera live through `control`, and its Reset camera button, back to
- * `own`, the game's own camera look. What the sliders are set to is kept on the device as they move and applied as
- * soon as the tools are made, before play starts; Reset forgets it.
+ * `own`, the game's own camera look. Nothing is kept on the device: every load starts from the game's own camera.
  */
 export class CameraTools {
   constructor(
     private readonly control: CameraControl,
     private readonly own: CameraLook,
-    private readonly platform: Platform,
-  ) {
-    const kept = this.kept();
-    if (kept) this.apply(kept);
-  }
+  ) {}
 
   /** The sliders, under Camera. */
   tunables(): Tunable[] {
@@ -49,10 +40,7 @@ export class CameraTools {
       ...CAMERA_SLIDERS[setting],
       group: 'Camera',
       get: () => this.values()[setting],
-      set: (value: number) => {
-        this.apply({ ...this.values(), [setting]: value });
-        this.platform.save(CAMERA_SAVED_AS, JSON.stringify(this.values()));
-      },
+      set: (value: number) => this.apply({ ...this.values(), [setting]: value }),
       ...(setting === 'fieldOfView' ? { format: (value: number) => (value > 0 ? String(value) : 'flat') } : {}),
     }));
   }
@@ -63,7 +51,6 @@ export class CameraTools {
       run: () => {
         const { pitch, fieldOfView, closeness, portrait, screenOffset } = this.own;
         this.control.setCamera({ pitch, fieldOfView, closeness, portrait, screenOffset });
-        this.platform.save(CAMERA_SAVED_AS, '{}');
       },
     };
   }
@@ -85,23 +72,5 @@ export class CameraTools {
     const { portraitCloseness, ...rest } = values;
     const portrait = portraitCloseness === undefined ? {} : { portrait: { ...this.control.cameraSettings.portrait, closeness: portraitCloseness } };
     this.control.setCamera({ ...rest, ...portrait });
-  }
-
-  /** The settings kept on the device, each within its slider's range, or null with none. */
-  private kept(): Partial<Record<CameraSetting, number>> | null {
-    let saved: unknown;
-    try {
-      saved = JSON.parse(this.platform.load(CAMERA_SAVED_AS) ?? 'null');
-    } catch {
-      return null;
-    }
-    if (!saved || typeof saved !== 'object') return null;
-    const kept: Partial<Record<CameraSetting, number>> = {};
-    for (const setting of SETTINGS) {
-      const value = (saved as Record<string, unknown>)[setting];
-      const { min, max } = CAMERA_SLIDERS[setting];
-      if (typeof value === 'number' && Number.isFinite(value)) kept[setting] = Math.min(max, Math.max(min, value));
-    }
-    return Object.keys(kept).length ? kept : null;
   }
 }

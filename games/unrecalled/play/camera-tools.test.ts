@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Platform } from '../../../engine/platform/platform';
 import type { CameraLook } from '../../../engine/render/look';
-import { CAMERA_SAVED_AS, CameraTools, type CameraControl } from './camera-tools';
+import { CameraTools, type CameraControl } from './camera-tools';
 
 const OWN: CameraLook = {
   pitch: 50, fieldOfView: 32, closeness: 2.2, portrait: { closeness: 1.65 },
@@ -22,55 +21,37 @@ function renderer(): CameraControl & { changes: number } {
   return control;
 }
 
-function device(kept: Record<string, string> = {}): Platform & { kept: Record<string, string> } {
-  return { kept, load: (key) => kept[key] ?? null, save: (key, value) => void (kept[key] = value) };
-}
-
 const slider = (tools: CameraTools, label: string) => tools.tunables().find((t) => t.label === label)!;
 
 describe('the camera tools', () => {
   it('show the camera as the game frames it, under Camera', () => {
-    const tools = new CameraTools(renderer(), OWN, device());
+    const tools = new CameraTools(renderer(), OWN);
     expect(tools.tunables().every((t) => t.group === 'Camera')).toBe(true);
     expect(tools.values()).toEqual({ pitch: 50, fieldOfView: 32, closeness: 2.2, portraitCloseness: 1.65, screenOffset: 24 });
   });
 
-  it('change the camera live and keep it on the device, applied again as the tools are made', () => {
+  it('change the camera live', () => {
     const camera = renderer();
-    const platform = device();
-    const tools = new CameraTools(camera, OWN, platform);
+    const tools = new CameraTools(camera, OWN);
     slider(tools, 'pitch°').set(70);
     slider(tools, 'closeness upright').set(1.2);
     slider(tools, 'field of view°').set(0);
     expect(camera.cameraSettings).toMatchObject({ pitch: 70, fieldOfView: 0, closeness: 2.2, portrait: { closeness: 1.2 } });
     expect(slider(tools, 'field of view°').format!(0)).toBe('flat');
-
-    const reloaded = renderer();
-    new CameraTools(reloaded, OWN, platform);
-    expect(reloaded.cameraSettings).toMatchObject({ pitch: 70, fieldOfView: 0, portrait: { closeness: 1.2 } });
   });
 
-  it("goes back to the game's own camera on Reset, and forgets what was kept", () => {
+  it("goes back to the game's own camera on Reset", () => {
     const camera = renderer();
-    const platform = device();
-    const tools = new CameraTools(camera, OWN, platform);
+    const tools = new CameraTools(camera, OWN);
     slider(tools, 'pitch°').set(70);
     slider(tools, 'screen offset px').set(100);
     tools.reset().run();
     expect(tools.values()).toEqual({ pitch: 50, fieldOfView: 32, closeness: 2.2, portraitCloseness: 1.65, screenOffset: 24 });
-    const reloaded = renderer();
-    new CameraTools(reloaded, OWN, platform);
-    expect(reloaded.changes).toBe(0);
   });
 
-  it('leave the camera alone with nothing kept, or nothing they can read, and keep what was kept within range', () => {
-    for (const kept of [{} as Record<string, string>, { [CAMERA_SAVED_AS]: 'not json' }, { [CAMERA_SAVED_AS]: '{"pitch":"steep"}' }]) {
-      const camera = renderer();
-      new CameraTools(camera, OWN, device(kept));
-      expect(camera.changes).toBe(0);
-    }
+  it('leave the camera alone as they are made', () => {
     const camera = renderer();
-    new CameraTools(camera, OWN, device({ [CAMERA_SAVED_AS]: '{"pitch":200,"closeness":0}' }));
-    expect(camera.cameraSettings).toMatchObject({ pitch: 80, closeness: 0.5 });
+    new CameraTools(camera, OWN);
+    expect(camera.changes).toBe(0);
   });
 });
