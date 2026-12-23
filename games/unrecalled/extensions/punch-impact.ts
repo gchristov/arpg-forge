@@ -4,9 +4,9 @@ import { SWING_SIGNALS } from './basic-attack';
 /**
  * How hard a blow of U-7's fists lands, for the look only; each at 0 is off:
  *
- * - `domeSize`: how wide the small EMP's dome of energy is where the blow struck, in tiles across.
- * - `domeBrightness`: how bright the dome and its light are, 1 at the EMP's own.
- * - `strikes`: how many of the EMP's branching bolts strike from the dome's middle onto the machine, inside the dome.
+ * - `domeSize`: how wide the dome of energy is where the blow struck, in tiles across.
+ * - `domeBrightness`: how bright the dome and its light are, 1 at a dome's usual brightness.
+ * - `strikes`: how many branching bolts strike from the dome's middle onto the machine, inside the dome.
  * - `sparks`: how many sparks fly off the machine, onwards along the blow.
  * - `arcs`: how many arcs crackle over the machine.
  * - `dust`: how thick the ring of dust kicked up round the machine's feet is, 1 at its look's own.
@@ -52,12 +52,11 @@ const FLASH_SECONDS = 0.05;
 
 /** What a blow's impact is drawn with: Unrecalled's own effects and the renderer, or a test's stand-ins. */
 export interface ImpactDrawing {
-  /** The EMP's dome, `size` tiles across, at `brightness`, for `seconds`, with its light. */
+  /** A dome of energy, `size` tiles across, at `brightness`, for `seconds`, with its light. */
   dome(x: number, y: number, size: number, brightness: number, seconds: number): void;
   /**
-   * One of the EMP's branching bolts, after waiting `delay` seconds: from the middle of the dome at (x, y), `radius`
-   * tiles across and `height` tiles up, onto the machine's body round (toX, toY), kept inside the dome, as the EMP's
-   * bolts are.
+   * A branching bolt, after waiting `delay` seconds: from the middle of the dome at (x, y), `radius`
+   * tiles across and `height` tiles up, onto the machine's body round (toX, toY), kept inside the dome.
    */
   strike(x: number, y: number, height: number, radius: number, toX: number, toY: number, delay: number): void;
   sparks(x: number, y: number, height: number, dirX: number, dirY: number, count: number, spread: number): void;
@@ -82,8 +81,8 @@ export interface Struck {
 }
 
 /**
- * Each blow of U-7's basic attack landing like a small EMP (`basic-attack.ts`'s `swingLanded` signal, at the point
- * struck and with the way the blow went): the EMP's dome where it struck; its branching bolts striking from the dome's
+ * Each blow of U-7's basic attack landing with a burst of energy (`basic-attack.ts`'s `swingLanded` signal, at the point
+ * struck and with the way the blow went): a dome of energy where it struck; its branching bolts striking from the dome's
  * middle onto the machine, inside the dome; sparks flying off onwards; arcs crawling over the machine; dust kicked up round its
  * feet; the view kicked along the blow and shaken; and the machine rocked away from it, flashing white. The rules'
  * knock-back slides it back.

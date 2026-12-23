@@ -3,32 +3,12 @@ import '@fontsource/alegreya-sans/700.css';
 import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
 import { PX } from './art/pixel';
-import { servicePrice } from './rules/interaction';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
-import { ConversationView } from './story/runner/conversation-view';
-import { StoryRunner } from './story/runner/story-runner';
-import { DialogBox } from './ui/dialog-box';
-import { PRINTING, SPEAKING } from './ui/typewriter';
-import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, heroGlow, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PUNCH_IMPACT, SCAN_COLOUR, SCANNER_EYES, unrecalledLook } from './art/look';
+import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, heroGlow, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PUNCH_IMPACT, unrecalledLook } from './art/look';
 import { BLADE_HIT, HIT_CLIPS, HOOK_IMPACT, PLASMA_BLADE, SLAM, SLAM_IMPACT } from './art/combo-look';
-import { chainsawEngine } from './audio/chainsaw';
 import { unrecalledSounds } from './audio/sounds';
-import { ENDING, levelUp, MACHINE_SCANS, scrapDropped, waveArrived } from './story/lines';
-import { NPCS, PEOPLE } from './story/people';
-import { UPRIVER } from './story/quest';
-import { RULES } from './story/rules';
-import { THINGS } from './story/things';
-import { VOICES } from './story/voices';
-import { PART_NAMES, WEAPON_NAMES } from './content/hero';
-import { placeOf, type Place } from './content/places';
+import { PART_NAMES } from './content/hero';
 import { unrecalledContent } from './content/world';
-import { drawPortraits } from './ui/portrait-drawing';
-import { ARENA, armForPractice, readyForPractice } from './levels/arena';
-import { LAB } from './levels/lab';
-import type { GameAction } from './extensions/actions';
-import { AssemblyWakes } from './extensions/assembly-wakes';
-import { BlastEffects } from './extensions/blast-effects';
-import { isBlow } from './extensions/blaster';
 import { LINK_SIGNALS } from './extensions/link';
 import { PART_SIGNALS, partOf } from './extensions/carriers';
 import { SALVAGE_SIGNALS } from './extensions/salvage';
@@ -41,12 +21,10 @@ import { SWING_SIGNALS } from './extensions/basic-attack';
 import { BladeEffects } from './extensions/blade-effects';
 import { COMBO_SIGNALS, isCut } from './extensions/combo';
 import { WAVE_SIGNAL, waveOn } from './extensions/waves';
-import { CutSpray } from './extensions/cut-spray';
-import { MachineScans } from './extensions/machine-scans';
 import { Hud } from './ui/hud';
-import { Portraits } from './ui/portraits';
 import { UnrecalledPlay } from './play/unrecalled-play';
-import { FeelKnobs, feelTunables, labActions } from './play/tuning';
+import { FeelKnobs, feelTunables } from './play/tuning';
+import { ArenaPanel } from './play/arena-panel';
 import { TuningPanel } from '../../engine/ui/tuning-panel';
 
 const game = new Game<UnrecalledPlay>({
@@ -58,47 +36,35 @@ const game = new Game<UnrecalledPlay>({
   play: (stage) => new UnrecalledPlay(stage, unrecalledContent()),
 });
 const { state, labels, platform } = game;
-const { view } = game.play;
+const { view, controls } = game.play;
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
-const dialog = new DialogBox({ root: $('dialog'), title: $('dlgT'), text: $('dlgP'), choices: $('dlgO') }, SPEAKING);
-const portraits = new Portraits(async (sitters) => drawPortraits(await game.loadedModels(), sitters));
-const { controls } = game.play;
 const hud = new Hud(
   (command) => game.send(command),
   (held) => {
     controls.attackHeld = held;
-    if (!held) return;
-    dialog.close();
-    game.send({ type: 'attackNearest' });
-  },
-  {
-    portraitOf: (from) => portraits.of(from),
-    // Machines print their words, as a terminal does.
-    paceOf: (from) => (from?.voice === 'foundry' ? PRINTING : SPEAKING),
+    if (held) game.send({ type: 'attackNearest' });
   },
 );
 
 // The HUD, the stick and the buttons follow the kind of input used last (`theme.css`).
 controls.onScheme((scheme) => (document.body.dataset.controls = scheme));
 
-// The practice arena and the feel lab, reached only by their addresses, are for fighting: no story runs there.
-const practising = state.levelId === ARENA || state.levelId === LAB;
-hud.objectiveShown = !practising;
-const params = new URLSearchParams(location.search);
-const weapon = params.get('weapon');
-if (state.levelId === ARENA) readyForPractice(state, weapon);
-if (state.levelId === LAB) armForPractice(state, weapon);
-// With `?debug`, a panel tunes how fighting feels while it's played: a few big knobs and presets, the details folded away,
-// and in the feel lab buttons to calm and break its machine.
-if (params.has('debug')) {
+// With `?debug`, panels tune how fighting feels while it's played, a few big knobs and presets with the details folded
+// away, and set the arena up, its switches kept on the device so a reload plays the arena as it was left.
+const arena = new URLSearchParams(location.search).has('debug') ? new ArenaPanel(state, platform, (command) => game.send(command), (on) => game.showDebugOverlay(on)) : null;
+if (arena) {
   const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE, LINK_LOOK);
   const knobs = new FeelKnobs(details);
-  new TuningPanel(document.body, 'Tune', knobs.tunables(), {
+  const panels = document.createElement('div');
+  panels.className = 'tuning-panels';
+  document.body.append(panels);
+  new TuningPanel(panels, 'Tune', knobs.tunables(), {
     className: 'tuning',
-    actions: [...knobs.presetActions(), ...labActions(state, (command) => game.send(command))],
+    actions: knobs.presetActions(),
     details: { label: 'Details', tunables: details },
     copy: () => knobs.json(),
   });
+  new TuningPanel(panels, 'Arena', [], { className: 'tuning', actions: arena.actions(), copy: () => arena.json() });
 }
 
 const synth = new Synth();
@@ -108,8 +74,6 @@ synth.muted = !SOUND_OFFERED || platform.load('muted') !== 'false';
 const sfx = unrecalledSounds(synth);
 /** Cuts short the sound of U-7's fist charging, for a charge that fizzles out. */
 let stopWindUp = (): void => {};
-const chainsaw = chainsawEngine(synth);
-let playing = false;
 const showMuted = (): void => {
   $('mute').classList.toggle('off', synth.muted);
   $('mute').setAttribute('aria-pressed', String(!synth.muted));
@@ -140,17 +104,11 @@ void game.modelsLoaded.then(() => {
 });
 
 const REFUSALS: Record<RefusalReason, string> = {
-  noResource: 'No charge',
   noHealingItems: 'No patch kits',
   fullHealth: 'Already patched up',
 };
 
 const kindOf = (enemyId: number | undefined): string | undefined => currentLevel(state).enemies.find((e) => e.id === enemyId)?.kind;
-/** Whether the machine with this id looks U-7 over with a beam when it recognises it. */
-const scans = (enemyId: number | undefined): boolean => enemyId !== undefined && SCANNER_EYES[kindOf(enemyId) ?? ''] !== undefined;
-const machineScans = new MachineScans(game, unrecalledLook, SCANNER_EYES, SCAN_COLOUR);
-const cutSpray = new CutSpray(game, unrecalledLook);
-const blastEffects = new BlastEffects(game, CORE_COLOUR);
 const swingEffects = new SwingEffects(game, CORE_COLOUR, { punch: PUNCH_IMPACT, hook: HOOK_IMPACT, slam: SLAM_IMPACT }, HIT_CLIPS, {
   look: PUNCH_CHARGE,
   colour: CHARGE_COLOUR,
@@ -162,128 +120,6 @@ const swingEffects = new SwingEffects(game, CORE_COLOUR, { punch: PUNCH_IMPACT, 
 const bladeEffects = new BladeEffects(game, PLASMA_BLADE, BLADE_HIT, SLAM, CORE_COLOUR, CHARGE_COLOUR, PUNCH_DUST_COLOUR);
 const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR, CARRIER_LOOK, LINK_LOOK, LINK_CLIPS);
 const carrierMarks = new CarrierMarks(game, CARRIER_LOOK);
-
-/** Shows conversations and readings in the dialogue box, with a portrait for people and every page kept in the log. */
-const conversation = new ConversationView(dialog, {
-  send: (command) => game.send(command),
-  price: (npcId, index) => {
-    const npc = currentLevel(state).npcs.find((n) => n.id === npcId);
-    const service = npc && NPCS[npc.kind]?.services[index];
-    return service ? servicePrice(state.hero, service) : 0;
-  },
-  money: () => state.hero.gold,
-  pace: (talk) => (talk.screen ? PRINTING : talk.written ? null : SPEAKING),
-  onPage: (talk, text) => {
-    hud.remember(text, { name: talk.title, voice: 'page' });
-    showPortrait(talk.screen || talk.written ? undefined : portraits.ofName(talk.title));
-    $('dialog').classList.toggle('screen', Boolean(talk.screen));
-  },
-});
-
-/** The speaker's face beside a page of dialogue; signs and screens have none. */
-function showPortrait(url: string | undefined): void {
-  const picture = $('dlgPic') as HTMLImageElement;
-  picture.hidden = !url;
-  $('dialog').classList.toggle('pictured', Boolean(url));
-  if (url) picture.src = url;
-}
-
-/** After a purchase: getting patched up closes the dialogue, other services refresh it with the new prices. */
-function reactToService(npcId: number, index: number, x: number, y: number): void {
-  const npc = currentLevel(state).npcs.find((n) => n.id === npcId);
-  const service = npc && NPCS[npc.kind]?.services[index];
-  if (!service) return;
-  if (service.type === 'restore') {
-    labels.text(x, y, 46 * PX, 'Patched up', '#7ae08a', 15);
-    dialog.close();
-    return;
-  }
-  if (service.type === 'upgradeMelee') labels.text(x, y, 46 * PX, 'Upgraded', '#e8c870', 15);
-  if (dialog.npcId === npcId) story.talk(npcId);
-}
-
-/** Where U-7 was last frame: the place, which level it's on, and how far east. */
-let place: { at: Place; levelId: string; x: number } | null = null;
-
-/**
- * Banners the place U-7 has walked into within a level, such as from the town into the woods. Moving between
- * levels has its own banner, and getting back up after a fall moves U-7 further than a walk does.
- */
-function showPlace(): void {
-  const at = placeOf(state, place?.at ?? null);
-  const walked = place !== null && place.levelId === state.levelId && Math.abs(state.hero.x - place.x) < 1;
-  if (walked && at.name !== place!.at.name) hud.banner(at.name, at.subtitle, 2);
-  place = { at, levelId: state.levelId, x: state.hero.x };
-}
-
-/** The Assembly upriver waking a storey at a time in the last scene: one of Unrecalled's own actions. */
-const assemblyWakes = new AssemblyWakes(game, {
-  light: () => {
-    sfx.clank();
-    sfx.slam();
-  },
-  awake: () => {
-    sfx.slam();
-    sfx.siren();
-  },
-});
-
-/** Unrecalled's story: what people say, what things show, its rules and its scenes (`story/`). */
-const story = new StoryRunner(RULES, {
-  state,
-  send: (command) => game.send(command),
-  conversation,
-  people: PEOPLE,
-  things: THINGS,
-  voices: VOICES,
-  say: (text, from) => hud.say(text, from),
-  quiet: () => hud.quiet,
-  banner: (title, subtitle, seconds) => hud.banner(title, subtitle, seconds),
-  sound: () => {},
-  cinematic: (on) => {
-    if (on) dialog.close();
-    document.body.classList.toggle('cinematic', on);
-  },
-  cut: (point, closeness) => {
-    game.cutTo(point);
-    if (closeness !== undefined) game.renderer.setCloseness(closeness);
-  },
-  fade: (how) => {
-    const curtain = $('curtain');
-    if (how === 'out') {
-      curtain.classList.add('closing');
-      return;
-    }
-    // Up from black: shut at once, then let the curtain's own transition lift it.
-    curtain.classList.remove('closing');
-    curtain.classList.add('shut');
-    requestAnimationFrame(() => requestAnimationFrame(() => curtain.classList.remove('shut')));
-  },
-  // Unrecalled's own actions, named in extensions/actions.ts and listed in EXTENSIONS.md.
-  actions: {
-    // The EMP's button waits until it has burst out once, after the override.
-    withholdEmp: () => {
-      hud.empWithheld = true;
-    },
-    showEmp: () => {
-      hud.empWithheld = false;
-    },
-    assemblyWakes: () => assemblyWakes.play(performance.now()),
-    endCard: () => {
-      $('endT').textContent = ENDING.title;
-      $('endS').textContent = ENDING.subtitle;
-      $('endThanks').textContent = ENDING.thanks;
-      $('end').hidden = false;
-    },
-  } satisfies Record<GameAction, () => void | Promise<void>>,
-});
-
-// Tapping the closing card starts the game again from the beginning.
-$('end').addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  e.stopPropagation();
-  location.assign(location.pathname);
-});
 
 /** Unrecalled's sounds for the rules' events. */
 function playSounds(events: SimEvent[]): void {
@@ -298,38 +134,21 @@ function playSounds(events: SimEvent[]): void {
   if (slammed) sfx.slam();
   for (const e of events) {
     switch (e.type) {
-      case 'Swung':
-        if (e.actorId === state.hero.id) sfx.rev();
-        break;
       case 'EnemyDamaged':
         if (!punched && !cut) sfx.clank();
         break;
       case 'HeroHurt':
         sfx.hurt();
         break;
-      case 'SkillUsed':
-        if (e.skill === 'emp') sfx.emp();
-        else sfx.zap();
-        break;
-      case 'Exploded':
-        sfx.crackle();
-        break;
       case 'PickedUp':
         if (e.kind === 'gold') sfx.scrap();
-        else if (e.kind === 'healingItem') sfx.patch();
-        else sfx.swap();
-        break;
-      case 'WeaponSwapped':
-        sfx.swap();
+        else sfx.patch();
         break;
       case 'Healed':
         sfx.patch();
         break;
       case 'LevelUp':
         sfx.level();
-        break;
-      case 'TransitionStarted':
-        sfx.door();
         break;
       case 'HeroDied':
         sfx.powerDown();
@@ -338,8 +157,7 @@ function playSounds(events: SimEvent[]): void {
         sfx.pew();
         break;
       case 'Signal':
-        if (e.name === 'alarm') sfx.siren();
-        if (isBlow(e.name) || e.name === LINK_SIGNALS.finished) sfx.slam();
+        if (e.name === LINK_SIGNALS.finished) sfx.slam();
         if (e.name === LINK_SIGNALS.handIn || e.name === SALVAGE_SIGNALS.started) sfx.crackle();
         if (e.name === PART_SIGNALS.taken) sfx.cache();
         if (e.name === DASH_SIGNAL) sfx.zap();
@@ -352,7 +170,6 @@ function playSounds(events: SimEvent[]): void {
         }
         if (e.name === COMBO_SIGNALS.bladeOut) sfx.shing();
         if (e.name === COMBO_SIGNALS.bladeIn) sfx.bladeFold();
-        if (e.name === 'recognised' && scans(e.enemyId)) sfx.scan();
         break;
       case 'EnemyAlerted':
         sfx.beep();
@@ -360,17 +177,8 @@ function playSounds(events: SimEvent[]): void {
       case 'ContainerOpened':
         sfx.cache();
         break;
-      case 'Read':
-        sfx.read();
-        break;
-      case 'PortalLocked':
-        sfx.sealed();
-        break;
       case 'Refused':
         if (e.reason !== 'fullHealth') sfx.deny();
-        break;
-      case 'ServiceUsed':
-        sfx.cache();
         break;
     }
   }
@@ -379,19 +187,11 @@ function playSounds(events: SimEvent[]): void {
 /** Unrecalled's words and banners for the rules' events; the engine shows the rest in the world. */
 function react(events: SimEvent[]): void {
   playSounds(events);
-  blastEffects.react(events);
   linkEffects.react(events);
   swingEffects.react(events);
   bladeEffects.react(events);
-  if (!practising) story.react(events);
   for (const e of events) {
     switch (e.type) {
-      case 'EnteredLevel': {
-        const { level } = currentLevel(state);
-        const walkedIn = !state.hero.dead && events.every((other) => other.type !== 'HeroRespawned');
-        if (walkedIn && e.levelId !== UPRIVER.levelId) hud.banner(level.name, level.subtitle, 2);
-        break;
-      }
       case 'EnemyDamaged': {
         const kind = kindOf(e.enemyId);
         // A hit on a carrier already as low as U-7's fists take it deals nothing, and shows no number.
@@ -401,14 +201,13 @@ function react(events: SimEvent[]): void {
       }
       case 'Signal': {
         const kind = kindOf(e.enemyId);
-        if (e.name === 'recognised' && kind && scans(e.enemyId)) labels.text(e.x, e.y, 70 * PX * view.scaleOf(kind), MACHINE_SCANS, '#ff8a6a', 15);
         if (e.name === PART_SIGNALS.taken && kind) {
           const part = partOf(state, kind);
           labels.text(e.x, e.y, 60 * PX * view.scaleOf(kind), `+ ${PART_NAMES[part ?? ''] ?? part}`, '#8ae8ff', 16);
         }
         if (e.name === WAVE_SIGNAL) {
-          const { title, subtitle } = waveArrived(waveOn(state, state.levelId) || 1);
-          hud.banner(title, subtitle, 1.5);
+          const wave = waveOn(state, state.levelId) || 1;
+          hud.banner(`Wave ${wave}`, wave === 1 ? 'Machines incoming' : 'More of them', 1.5);
         }
         break;
       }
@@ -422,25 +221,17 @@ function react(events: SimEvent[]): void {
         labels.text(e.x, e.y, 50 * PX, REFUSALS[e.reason], '#8a98a6', 13);
         break;
       case 'LevelUp':
-        labels.text(state.hero.x, state.hero.y, 70 * PX, levelUp(e.level), '#e8c870', 18);
+        labels.text(state.hero.x, state.hero.y, 70 * PX, `Level ${e.level}`, '#e8c870', 18);
         break;
       case 'PickedUp':
         if (e.kind === 'gold') labels.text(e.x, e.y, 30 * PX, `+${e.amount} scrap`, '#e8c870', 13);
-        else if (e.kind === 'healingItem') labels.text(e.x, e.y, 30 * PX, '+1 patch kit', '#7ae08a', 13);
-        else labels.text(e.x, e.y, 30 * PX, `+ ${WEAPON_NAMES[e.weapon!]?.name ?? e.weapon}`, '#e8c870', 15);
-        break;
-      case 'WeaponSwapped':
-        labels.text(e.x, e.y, 60 * PX, WEAPON_NAMES[e.weapon]?.name ?? e.weapon, '#e8c870', 14);
+        else labels.text(e.x, e.y, 30 * PX, '+1 patch kit', '#7ae08a', 13);
         break;
       case 'HeroDied':
-        dialog.close();
         hud.hideBanner();
         break;
-      case 'ServiceUsed':
-        reactToService(e.npcId, e.service, e.x, e.y);
-        break;
       case 'HeroRespawned':
-        if (e.goldLost) hud.say(scrapDropped(e.goldLost));
+        if (e.goldLost) labels.text(state.hero.x, state.hero.y, 70 * PX, `-${e.goldLost} scrap`, '#e8c870', 15);
         break;
     }
   }
@@ -448,16 +239,8 @@ function react(events: SimEvent[]): void {
 
 game.run({
   react,
-  update: (s) => {
-    showPlace();
-    hud.update(s, place!.at.name);
-    chainsaw.update(s, playing);
-    assemblyWakes.update(performance.now());
-  },
+  update: (s) => hud.update(s),
   draw: (alpha, frameSeconds) => {
-    machineScans.draw(alpha);
-    cutSpray.draw(frameSeconds);
-    blastEffects.draw(frameSeconds);
     swingEffects.draw(frameSeconds);
     bladeEffects.draw(frameSeconds);
     linkEffects.draw(frameSeconds);
@@ -467,20 +250,9 @@ game.run({
   },
   onStart() {
     synth.unlock();
-    playing = true;
     $('title').hidden = true;
+    arena?.start();
     const { level } = currentLevel(state);
     hud.banner(level.name, level.subtitle, 3);
-    if (!practising) story.start();
-  },
-  // Tapping the world or pushing the stick walks away from a conversation, which can be picked up again by talking.
-  // Things read and scenes stay until their own button closes them, and the tap or push is dropped, so a line can't be
-  // lost to a stray tap.
-  onWorldTap: () => {
-    if (story.inScene) return false;
-    if ($('dialog').hidden) return true;
-    if (dialog.npcId === null) return false;
-    dialog.close();
-    return true;
   },
 });

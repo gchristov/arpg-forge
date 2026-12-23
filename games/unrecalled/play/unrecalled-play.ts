@@ -1,25 +1,18 @@
 import { lerp, type Vec2 } from '../../../engine/core/math';
 import type { GameContent } from '../rules/content';
 import { createGameState } from '../rules/setup';
-import { jumpToStep, removeEnemies } from '../rules/shortcuts';
 import { currentLevel, type Command, type GameState, type SimEvent } from '../rules/state';
-import { alarmSounding } from '../extensions/calm-machines';
 import { basicAttackSettings, swingReady, swingUnderWay } from '../extensions/basic-attack';
 import { unrecalledStep } from '../step';
-import { calmLab } from '../levels/lab';
-import { ScreenFade } from '../../../engine/ui/fade';
 import type { Level } from '../rules/level';
 import type { Play, Stage } from '../../../engine/game/game';
 import { attackAgain, Controls, groundDirection } from './controls';
 import { easeTowards } from './ease-towards';
-import { interactionTapCommand, tapCommand } from './tap-command';
+import { chestTapCommand, tapCommand } from './tap-command';
 import { WorldView } from './world-view';
 import { unrecalledLook } from '../art/look';
 
-/** How long the screen takes to fade to black or back, moving between levels. */
-const FADE_SECONDS = 0.3;
-
-/** What the game does on top of what its play shows: sounds, text, its HUD and dialogue. */
+/** What the game does on top of what its play shows: sounds, text and its HUD. */
 export interface GameHooks {
   /** Called with each step's events, after they've been shown in the world. */
   react(events: SimEvent[]): void;
@@ -32,12 +25,6 @@ export interface GameHooks {
   draw?(alpha: number, frameSeconds: number): void;
   /** Called when play starts, after the title screen. */
   onStart?(): void;
-  /**
-   * Called when a tap on the world is about to become a command, or the stick starts a push, for example to close a
-   * dialogue. Returning false drops the tap or the push, for example while something is open that only its own button
-   * closes.
-   */
-  onWorldTap?(): boolean | void;
 }
 
 /** U-7's hips bone, which its fighting clips carry its body by. */
@@ -48,10 +35,7 @@ const HIPS_EASE_SECONDS = 0.15;
 /**
  * Unrecalled's play: its rules, drawn by its `WorldView`, played by the `Controls` of the input used last. With a mouse
  * and keys, clicks on the ground walk and on machines attack, and WASD walk as the stick does; on touch, the stick walks
- * and the buttons fight, and taps only talk to people, read things and open chests.
- *
- * `#<level id>` starts in that level, `?step=N` (or the step's name) at step N of the story, `?noEnemies` with no
- * enemies and `?calm` with the feel lab's machine held calm.
+ * and the buttons fight, and taps only open chests.
  */
 export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   readonly state: GameState;
@@ -61,14 +45,7 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   private holdWalks = false;
   /** The machine a held click is on, which swings at it again each time U-7 can, as holding attack does. */
   private holdAttacksOn: number | null = null;
-  /** Close up, a building fills much of the screen, so a tap on it is more often meant as a walk past it. */
-  private readonly buildingsEnterOnTap = false;
   readonly controls: Controls;
-  /**
-   * Whether the stick's current push steers U-7: not when it started while something open had to be closed first.
-   * Null until a push starts.
-   */
-  private steers: boolean | null = null;
   private readonly steer: Vec2 = { x: 0, y: 0 };
   private readonly east: Vec2 = { x: 0, y: 0 };
   private readonly south: Vec2 = { x: 0, y: 0 };
@@ -79,21 +56,8 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   private followsHips = 0;
 
   constructor(private readonly stage: Stage<Command>, content: GameContent) {
-    const fade = new ScreenFade(document.body, FADE_SECONDS, '#000');
-    const { params } = stage;
-    const jumpTo = location.hash.slice(1);
-    const startLevel = content.levels.some((l) => l.level.id === jumpTo) ? jumpTo : content.startLevel;
-    this.state = createGameState(content, (Math.random() * 2 ** 32) >>> 0, startLevel);
-    const startStep = params.get('step');
-    // A step by its name or its number: `?step=sawFound` or `?step=5`. A name no step has is left alone.
-    const named = this.state.rules.quest.findIndex((s) => s.id === startStep);
-    if (startStep !== null && (/^\d+$/.test(startStep) || named >= 0)) {
-      jumpToStep(this.state, named >= 0 ? named : Number(startStep));
-    }
-    if (params.has('noEnemies')) removeEnemies(this.state);
-    if (params.has('calm')) calmLab(this.state, true);
-    this.view = new WorldView(this.state, stage.renderer, unrecalledLook, stage.labels, fade, stage.project, stage.models,
-      (state) => alarmSounding(state, state.levelId));
+    this.state = createGameState(content, (Math.random() * 2 ** 32) >>> 0);
+    this.view = new WorldView(this.state, stage.renderer, unrecalledLook, stage.labels, stage.project);
     this.controls = new Controls(stage);
   }
 
@@ -163,9 +127,7 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   held(screen: Vec2 | null): Vec2 | null {
     if (!screen) this.holdAttacksOn = null;
     if (!screen || !this.holdWalks) return null;
-    const picked = this.stage.renderer.pick(screen.x, screen.y);
-    if (!picked || ('structure' in picked && this.buildingsEnterOnTap)) return null;
-    return picked.ground;
+    return this.stage.renderer.pick(screen.x, screen.y)?.ground ?? null;
   }
 
   debugNote(): string {
@@ -173,24 +135,19 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   }
 
   /**
-   * The ground direction the stick, or else the movement keys, steer U-7, or null. A push that starts while something
-   * open must be closed by its own button, as for a tap, doesn't steer until it's let go; holding attack stands U-7 to
-   * fight, unless it swings its basic attack, which steering aims.
+   * The ground direction the stick, or else the movement keys, steer U-7, or null. Holding attack stands U-7 to fight,
+   * unless it swings its basic attack, which steering aims.
    */
   private steered(): Vec2 | null {
     const { controls } = this;
     const { stick } = controls;
     const push = stick.active ? this.push : controls.keysPushOf(this.push);
-    if (!push) {
-      this.steers = null;
-      return null;
-    }
+    if (!push) return null;
     if (stick.active) {
       push.x = stick.x;
       push.y = stick.y;
     }
-    this.steers ??= this.hooks?.onWorldTap?.() !== false;
-    if (!this.steers || (controls.attackHeld && basicAttackSettings(this.state) === null)) return null;
+    if (controls.attackHeld && basicAttackSettings(this.state) === null) return null;
     const { renderer } = this.stage;
     const { hero } = this.state;
     const at = renderer.screenPosition(hero.x, hero.y, 0, this.at);
@@ -203,13 +160,11 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
     return groundDirection(push.x, push.y, east, south, this.steer);
   }
 
-  /** While the rules move between levels taps do nothing, and once the hero has fallen any tap rises again. */
+  /** Once the hero has fallen any tap gets it back up. */
   private commandForTap(x: number, y: number): Command | null {
     const { state, view } = this;
-    if (state.transition) return null;
     if (state.hero.dead) return { type: 'respawn' };
-    if (this.hooks?.onWorldTap?.() === false) return null;
-    if (this.controls.scheme === 'touch') return interactionTapCommand(state, this.stage.renderer, x, y);
-    return tapCommand(state, this.stage.renderer, (kind) => view.scaleOf(kind), x, y, this.buildingsEnterOnTap);
+    if (this.controls.scheme === 'touch') return chestTapCommand(state, this.stage.renderer, x, y);
+    return tapCommand(state, this.stage.renderer, (kind) => view.scaleOf(kind), x, y);
   }
 }

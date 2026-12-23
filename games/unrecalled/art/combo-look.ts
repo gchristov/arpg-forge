@@ -39,7 +39,7 @@ export const SLAM_IMPACT: PunchImpactLook = {
 };
 
 /**
- * The slam landing: the EMP's dome in U-7's core colour, as big as the slam's reach so it covers every machine it hits,
+ * The slam landing: a dome of energy in U-7's core colour, as big as the slam's reach so it covers every machine it hits,
  * a wide ring of dust and a strong shake.
  */
 export const SLAM: SlamLook = {

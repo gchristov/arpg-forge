@@ -3,19 +3,9 @@ import type { Synth } from '../../../engine/audio/synth';
 /** A heavy steel plate's ring: each partial's pitch, how long it rings and how loud it starts. */
 const CLANG = [[176, 0.5, 0.075], [418, 0.4, 0.05], [731, 0.3, 0.035], [1129, 0.2, 0.022]] as const;
 
-/** Unrecalled's sound recipes: metal, servos, sparks and sirens, all made by the synth rather than recorded. */
+/** Unrecalled's sound recipes: metal, servos and sparks, all made by the synth rather than recorded. */
 export function unrecalledSounds(s: Synth) {
   return {
-    /** The chainsaw revved at nothing. */
-    rev: () => {
-      s.tone(70, 0.4, 'sawtooth', 0.05, 2.4);
-      s.noise(0.3, 0.06, 1800, 1.2);
-    },
-    /** A weapon taken in hand: a latch clicking home and a servo whirring. */
-    swap: () => {
-      s.noise(0.04, 0.16, 3800, 5);
-      s.tone(420, 0.14, 'square', 0.03, 1.8, 0.04);
-    },
     /** U-7's fist swung at nothing: a short rush of air. */
     whoosh: () => {
       s.noise(0.14, 0.07, 700, 0.9);
@@ -154,12 +144,7 @@ export function unrecalledSounds(s: Synth) {
       s.tone(300, 0.18, 'sawtooth', 0.05, 3);
       s.noise(0.15, 0.1, 5000, 2);
     },
-    emp: () => {
-      s.tone(70, 0.5, 'sine', 0.25, 0.6);
-      s.tone(200, 0.45, 'sawtooth', 0.05, 6);
-      s.noise(0.5, 0.18, 4200, 1.5, 0.05);
-    },
-    /** Sparks where the EMP goes off. */
+    /** Sparks, as a hand goes into a machine's core or a wreck. */
     crackle: () => {
       s.noise(0.3, 0.2, 3000, 1.2);
       s.tone(110, 0.25, 'square', 0.04, 0.5);
@@ -170,19 +155,10 @@ export function unrecalledSounds(s: Synth) {
     },
     patch: () => [0, 0.06, 0.12].forEach((d) => s.noise(0.04, 0.12, 2600, 6, d)),
     level: () => [392, 523, 659, 784, 1046].forEach((f, i) => s.tone(f, 0.22, 'square', 0.05, 1, i * 0.08)),
-    door: () => {
-      s.noise(0.4, 0.12, 900, 0.8);
-      s.tone(90, 0.2, 'square', 0.06, 0.8, 0.3);
-    },
     powerDown: () => s.tone(440, 1.4, 'sawtooth', 0.08, 0.15),
     /** A sentry's shot. */
     pew: () => s.tone(1400, 0.16, 'square', 0.035, 0.35),
-    scan: () => s.tone(600, 0.6, 'sine', 0.04, 2.5),
     beep: () => s.tone(990, 0.08, 'square', 0.025),
-    siren: () => [0, 0.45, 0.9].forEach((d) => {
-      s.tone(620, 0.22, 'sawtooth', 0.05, 1, d);
-      s.tone(460, 0.22, 'sawtooth', 0.05, 1, d + 0.22);
-    }),
     slam: () => {
       s.noise(0.6, 0.35, 180, 0.6);
       s.tone(55, 0.55, 'sine', 0.28, 0.5);
@@ -191,8 +167,6 @@ export function unrecalledSounds(s: Synth) {
       s.noise(0.15, 0.12, 1400, 3);
       [1046, 1318, 1568].forEach((f, i) => s.tone(f, 0.14, 'triangle', 0.05, 1, 0.1 + i * 0.06));
     },
-    read: () => [1200, 1500, 1200].forEach((f, i) => s.tone(f, 0.05, 'square', 0.025, 1, i * 0.07)),
-    sealed: () => s.tone(110, 0.3, 'sawtooth', 0.06, 0.9),
     deny: () => s.tone(150, 0.14, 'square', 0.05),
   };
 }

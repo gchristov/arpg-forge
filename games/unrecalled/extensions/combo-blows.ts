@@ -4,7 +4,6 @@ import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 import { isSolidAt, type TileMap } from '../../../engine/world/tile-map';
 import { damageEnemy } from '../rules/combat';
 import { currentLevel, type Enemy, type GameState, type Hero, type SimEvent } from '../rules/state';
-import { meleeOf } from '../rules/weapons';
 import { COMBO_SIGNALS, comboStruck, type HitKind, type HitSettings } from './combo';
 
 const DEGREES = Math.PI / 180;
@@ -105,18 +104,17 @@ export function furthestOpen(map: TileMap, x: number, y: number, dirX: number, d
   return open;
 }
 
-/** A blow from (`fromX`, `fromY`) landing on `e`: its damage, its knock-back away from there and the charge it earns. */
+/** A blow from (`fromX`, `fromY`) landing on `e`: its damage and its knock-back away from there. */
 function landOn(state: GameState, swing: Swing, e: Enemy, fromX: number, fromY: number, events: SimEvent[]): void {
   const { hero } = state;
   const { hit } = swing;
-  const melee = meleeOf(state);
+  const { melee } = state.rules.hero;
   const crit = chance(state.rng, melee.critChance);
-  const roll = range(state.rng, hero.damage[0], hero.damage[1]) + hero.bonusDamage;
+  const roll = range(state.rng, hero.damage[0], hero.damage[1]);
   const amount = Math.max(1, Math.round(roll * hit.power * (crit ? melee.critMultiplier : 1)));
   const d = dist(fromX, fromY, e.x, e.y);
   const dirX = d > 0 ? (e.x - fromX) / d : swing.aimX;
   const dirY = d > 0 ? (e.y - fromY) / d : swing.aimY;
-  hero.resource = Math.min(hero.maxResource, hero.resource + hit.charge);
   events.push({
     type: 'Signal', name: SWING_SIGNALS.landed, x: e.x - dirX * e.r, y: e.y - dirY * e.r, enemyId: e.id, dirX, dirY,
     kind: swing.kind,

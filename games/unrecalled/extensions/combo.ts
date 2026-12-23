@@ -25,7 +25,6 @@ export const isCut = (kind: string | undefined): boolean => CUTS.has(kind);
  * - `reach` and `arc`: the blow hits every machine within `reach` in an arc `arc` degrees wide ahead of U-7; a press
  *   walks U-7 into `reach` of the machine it aims at first.
  * - `power`: times a roll of U-7's damage; `knockback`: tiles each machine hit is pushed back.
- * - `charge`: what each machine hit earns for the EMP.
  * - `stepIn`: tiles U-7 steps forward into the blow over its wind-up, planting its weight.
  * - `recoil`: tiles U-7 is thrown back by a blow that lands, over the time it stands after it.
  */
@@ -37,7 +36,6 @@ export interface SwingSettings {
   arc: number;
   power: number;
   knockback: number;
-  charge: number;
   stepIn: number;
   recoil: number;
 }
@@ -149,7 +147,7 @@ export function comboStruck(state: GameState): void {
 }
 
 /**
- * Each step: with no combo (U-7 isn't fighting with its fists), its place is lost and the blade folds away. Otherwise
+ * Each step: with no combo, its place is lost and the blade folds away. Otherwise
  * the combo starts again, folding the blade away, once its finisher's swing is over (while U-7 is `swinging`, it
  * isn't), even with attack held, and `resetAfter` seconds after U-7 last attacked; while it's `attacking` (swinging,
  * or going at a machine to), the combo keeps going.

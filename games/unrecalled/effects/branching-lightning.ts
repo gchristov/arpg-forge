@@ -12,7 +12,7 @@ export interface Bounds {
 }
 
 /**
- * The EMP's lightning: strokes that sprout thinner, shorter branches partway along, which branch again, like real
+ * Branching lightning: strokes that sprout thinner, shorter branches partway along, which branch again, like real
  * lightning, made of the game's single strokes (`Lightning`).
  */
 export class BranchingLightning {

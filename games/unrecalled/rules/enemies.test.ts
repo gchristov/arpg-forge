@@ -2,6 +2,7 @@ import type { AbilityTurn } from './abilities';
 import { keepTime, sense, wander, type EnemyBrain } from './enemy-brain';
 import { describe, expect, it } from 'vitest';
 import { dist } from '../../../engine/core/math';
+import { damageEnemy } from './combat';
 import { currentLevel } from './state';
 import { arena, ofType, OPEN_ROOM, run, withBehaviours } from './testing';
 
@@ -53,8 +54,9 @@ describe('enemy behaviour', () => {
 
   it('wakes up and chases when hit', () => {
     const state = arena(OPEN_ROOM, { x: 2.5, y: 5.5 }, [{ kind: 'brute', x: 12.5, y: 5.5 }]);
-    run(state, 1.5, [{ type: 'useSkill', slot: 0 }]);
-    expect(enemiesOf(state)[0]!.mode).toBe('chase');
+    const brute = enemiesOf(state)[0]!;
+    damageEnemy(state, brute, 1, false, 0, 0, 0, []);
+    expect(brute.mode).toBe('chase');
   });
 
   it('shoots from range when it can see the hero, and the shot hurts', () => {
@@ -139,19 +141,6 @@ describe('rooted enemies', () => {
     expect(ofType(events, 'ShotFired').length).toBeGreaterThan(0);
     run(state, 1);
     expect(shooter.x).toBeGreaterThan(6.8);
-  });
-});
-
-describe('bosses', () => {
-  it('is not knocked back by hits', () => {
-    const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'lord', x: 6.5, y: 5.5 }]);
-    const lord = enemiesOf(state)[0]!;
-    lord.windUp = -1;
-    lord.attackCooldown = 99;
-    const before = lord.x;
-    const events = run(state, 0.4, [{ type: 'attack', enemyId: lord.id }]);
-    expect(ofType(events, 'EnemyDamaged').length).toBeGreaterThan(0);
-    expect(lord.x).toBeLessThanOrEqual(before);
   });
 });
 

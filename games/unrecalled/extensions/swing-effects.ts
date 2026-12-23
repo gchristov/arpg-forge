@@ -63,7 +63,7 @@ export interface ChargeStyle {
  * its right (`FISTS` in `punch-wind-up.ts`), the way Link's hand
  * glows, brighter and hotter (`punch-wind-up.ts`) with a flicker, Link's current crawling over it and crackling with
  * electric charge (`punch-charge.ts`); each hit of the combo plays its clip (`hit-clips.ts`) so its blow in the clip
- * lands as the rules' does; each blow of the fists lands with its impact, a small EMP (`punch-impact.ts`), smaller for
+ * lands as the rules' does; each blow of the fists lands with its impact, a small burst of energy (`punch-impact.ts`), smaller for
  * the hook, and the slam's on each machine it comes down on; and the dash, and Link's rush up to a machine, leave a
  * fading streak of light behind U-7.
  */
@@ -239,8 +239,8 @@ export class SwingEffects {
 }
 
 /**
- * One of the EMP's branching bolts from the middle of a dome at (x, y), `radius` tiles across and `h` up, onto a
- * machine's body somewhere round (toX, toY), branching inside the dome as the EMP's do.
+ * A branching bolt from the middle of a dome at (x, y), `radius` tiles across and `h` up, onto a
+ * machine's body somewhere round (toX, toY), branching inside the dome.
  */
 function strikeOnto(
   branching: BranchingLightning, x: number, y: number, h: number, radius: number, toX: number, toY: number, colour: number,

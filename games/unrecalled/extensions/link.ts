@@ -14,7 +14,7 @@ import { isCarrier, losePart, PART_SIGNALS } from './carriers';
  * `lungeSeconds` until it's within `reach`, slow at first and faster and faster (`easeIn` to the power `drive`), its
  * hand going in as the drive ends, then holds its hand in the core for `seconds`, tears the part out and the machine
  * dies, giving U-7 back `heal` health. Nothing interrupts it once started and nothing hurts U-7 while it lasts, the rush
- * included; the machine is held where it is. Bosses can't be finished this way.
+ * included; the machine is held where it is.
  */
 export interface LinkSettings {
   brokenBelow: number;
@@ -51,7 +51,7 @@ const settingsOf = (state: GameState): LinkSettings | undefined => state.rules.h
 /** Whether a machine is broken: low enough on health to be finished by Link. */
 export function isBroken(state: GameState, e: Enemy): boolean {
   const settings = settingsOf(state);
-  return settings !== undefined && !e.dead && !state.rules.enemies[e.kind]?.boss && e.hp <= e.maxHp * settings.brokenBelow;
+  return settings !== undefined && !e.dead && e.hp <= e.maxHp * settings.brokenBelow;
 }
 
 /** Whether a machine is ready for Link: it carries a part and is broken. */
@@ -66,10 +66,13 @@ export function justBroken(state: GameState, e: Enemy): number {
   return settings ? e.maxHp * settings.brokenBelow * JUST_BROKEN : 0;
 }
 
-/** Brings a standing machine's health down to just under broken, so the next press can Link it if it carries a part. */
+/**
+ * Brings a standing machine's health down to just under broken, so the next press can Link it if it carries a part;
+ * one already lower is left as it is.
+ */
 export function breakMachine(state: GameState, e: Enemy): void {
   const health = justBroken(state, e);
-  if (health > 0 && !e.dead) e.hp = health;
+  if (health > 0 && !e.dead) e.hp = Math.min(e.hp, health);
 }
 
 /** Whether U-7 can link with this machine now: it carries a part, is broken, near enough and in sight. */

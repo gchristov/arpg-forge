@@ -25,7 +25,7 @@ export function steerHero(state: GameState, steer: Vec2 | null): void {
   }
   if (hero.dead || hero.move !== null || hero.swing >= 0) return;
   hero.targetId = null;
-  hero.interact = null;
+  hero.opening = null;
   const x = hero.x + (steer!.x / length) * STEER_AHEAD;
   const y = hero.y + (steer!.y / length) * STEER_AHEAD;
   const ahead = state.steering && hero.path?.length === 1 ? hero.path[0]! : null;

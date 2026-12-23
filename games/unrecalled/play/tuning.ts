@@ -6,15 +6,16 @@ import type { LinkSettings } from '../extensions/link';
 import type { LinkLook } from '../extensions/link-effects';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
-import { unrecalled } from '../extensions/unrecalled-state';
-import { LAB, LAB_MACHINE } from '../levels/lab';
-import type { Command, GameState } from '../rules/state';
+import type { GameState } from '../rules/state';
+
+/** The machine whose numbers the panel tunes: the loader, big and slow enough to read every hit on. */
+const TUNED_MACHINE = 'loader';
 
 /**
  * The numbers of how fighting feels that `?debug`'s tuning panel changes live, in the state's own rules, so a change
- * takes effect from the next step: U-7's basic attack, its walking and dash, and the feel lab's machine. U-7's walk
- * speed is its own, set from its rules as it starts. Under Charge, how the fist glows and crackles as it winds up
- * (`charge`), from the next swing. Under Impact, how hard a blow lands: its look (`impact`), from the small EMP's dome
+ * takes effect from the next step: U-7's basic attack, its walking and dash, and the loader. U-7's walk speed is its
+ * own, set from its rules as it starts. Under Charge, how the fist glows and crackles as it winds up (`charge`), from
+ * the next swing. Under Impact, how hard a blow lands: its look (`impact`), from the dome of energy where it strikes
  * to the machine's flash, from the next swing, and in its rules U-7's step into the blow and recoil, and the machine's
  * knock-back. Under Combo, the combo's time scale (higher is slower), blade reach, finisher power and reset time, and
  * under Combo hits each hit's wind-up, reach and damage and the slam's radius, from the next swing. Under Link, how
@@ -27,7 +28,7 @@ export function feelTunables(state: GameState, impact: PunchImpactLook, charge: 
   const attack = rules.hero.melee.attack?.[BASIC_ATTACK] as BasicAttackSettings | undefined;
   const dash = rules.hero.moves?.dash as DashSettings | undefined;
   const linking = rules.hero.moves?.link as LinkSettings | undefined;
-  const machine = rules.enemies[LAB_MACHINE];
+  const machine = rules.enemies[TUNED_MACHINE];
   return [
     ...(attack
       ? inGroup('Attack', [
@@ -49,7 +50,7 @@ export function feelTunables(state: GameState, impact: PunchImpactLook, charge: 
         ])
       : []),
     ...(machine
-      ? inGroup('Lab machine', [
+      ? inGroup('Loader', [
           tunable('machine walk speed', machine, 'speed', { min: 0, max: 5, step: 0.1 }),
           tunable('machine attack cooldown', machine, 'cooldown', { min: 0.2, max: 5, step: 0.05 }),
           // One number for its hit, in place of the range a hit's damage is rolled from.
@@ -99,27 +100,6 @@ export function feelTunables(state: GameState, impact: PunchImpactLook, charge: 
           tunable('impact flash', link, 'impactFlash', { min: 0, max: 4, step: 0.05 }),
         ])
       : []),
-  ];
-}
-
-/**
- * In the feel lab, buttons sending the lab's own commands: Calm machine, pressed while its machine is held calm, and
- * Break it, which brings the machine down to just under broken. None on other levels.
- */
-export function labActions(state: GameState, send: (command: Command) => void): TuningAction[] {
-  if (state.levelId !== LAB) return [];
-  // The command takes effect on the next step, so the button shows what was asked for rather than waiting for it.
-  let calm = unrecalled(state).labCalm;
-  return [
-    {
-      label: 'Calm machine',
-      run: () => {
-        calm = !calm;
-        send({ type: 'calmLab', on: calm });
-      },
-      pressed: () => calm,
-    },
-    { label: 'Break it', run: () => send({ type: 'breakLabMachine' }) },
   ];
 }
 

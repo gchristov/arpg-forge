@@ -8,11 +8,6 @@ export function heroLevelGrowth(state: GameState): number {
   return 1 + (state.rules.enemyGrowthPerHeroLevel ?? 0) * (state.hero.level - 1);
 }
 
-/** The strength an enemy of `kind` takes from where it stands. Bosses are tuned on their own and ignore it. */
-export function areaStrength(state: GameState, kind: string, strength: number): number {
-  return state.rules.enemies[kind]?.boss ? 1 : strength;
-}
-
 /** An enemy's health at full: its kind's, times its strength and the hero's level growth. */
 export function enemyMaxHp(state: GameState, enemy: Pick<Enemy, 'kind' | 'strength'>): number {
   return Math.round(state.rules.enemies[enemy.kind]!.hp * enemy.strength * heroLevelGrowth(state));

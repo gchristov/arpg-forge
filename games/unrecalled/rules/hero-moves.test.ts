@@ -91,8 +91,8 @@ describe('hero moves', () => {
   it('is a content mistake for the hero to have settings for a move the game has none for', () => {
     const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 });
     const content = {
-      levels: Object.values(state.levels).map((l) => ({ level: l.level, spawns: [], npcs: [] })),
-      startLevel: 'home', hero: { ...state.rules.hero, moves: { leap: {} } }, enemies: {}, npcRadius: 0.3, npcs: {}, quest: [{}],
+      levels: Object.values(state.levels).map((l) => ({ level: l.level, spawns: [] })),
+      startLevel: 'testRoom', hero: { ...state.rules.hero, moves: { leap: {} } }, enemies: {},
     };
     expect(checkContent(content)).toContain('the hero has settings for the move "leap", which the game has no hero move for');
   });

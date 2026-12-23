@@ -23,7 +23,6 @@ describe('dash', () => {
     const state = dashRoom([{ kind: 'dummy', x: 5.5, y: 9.5 }]);
     const events = run(state, DASH_SECONDS, [dashCommand()]);
     expect(ofType(events, 'Signal').map((s) => s.name)).toEqual([DASH_SIGNAL]);
-    expect(state.hero.resource).toBeGreaterThanOrEqual(TEST_HERO.resource);
     expect(state.hero.x).toBeCloseTo(5.5 + DASH_SETTINGS.distance, 1);
     expect(Math.abs(state.hero.y - 5.5)).toBeLessThan(0.1);
     expect([state.hero.move, state.hero.targetId]).toEqual([null, null]);

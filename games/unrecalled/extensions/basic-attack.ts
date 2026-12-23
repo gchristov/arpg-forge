@@ -4,7 +4,6 @@ import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 import { commandReachesHero, startMove } from '../rules/hero-moves';
 import { currentLevel, type Command, type Enemy, type GameState, type Hero, type SimEvent } from '../rules/state';
 import { closeInOn, hasTarget, type WeaponAttack } from '../rules/weapon-attacks';
-import { meleeOf } from '../rules/weapons';
 import { comboSwung, hitScale, hitSettings, nextHit, updateCombo, type ComboSettings, type HitKind, type HitSettings, type SwingSettings } from './combo';
 import { angleOff, edgeGap, newSwing, strikeDue, swingEnd, SWING_SIGNALS, type Swing } from './combo-blows';
 import { DASH_MOVE, dashReady } from './dash';
@@ -54,9 +53,9 @@ export type SwingFooting = 'stand' | 'closeIn' | 'free';
 
 const DEGREES = Math.PI / 180;
 
-/** U-7's basic attack settings while it fights with its fists: when it has nothing in its hand whose attack takes over. */
+/** U-7's basic attack settings, if its melee attacks that way. */
 export function basicAttackSettings(state: GameState): BasicAttackSettings | null {
-  return (meleeOf(state).attack?.[BASIC_ATTACK] as BasicAttackSettings | undefined) ?? null;
+  return (state.rules.hero.melee.attack?.[BASIC_ATTACK] as BasicAttackSettings | undefined) ?? null;
 }
 
 const basicAttackOf = (state: GameState): BasicAttack => unrecalled(state).basicAttack;
@@ -128,7 +127,7 @@ export function press(state: GameState, at: Enemy | null, events: SimEvent[]): v
   const settings = basicAttackSettings(state);
   const { hero } = state;
   if (!settings || hero.dead || hero.move !== null) return;
-  hero.interact = null;
+  hero.opening = null;
   hero.targetId = null;
   hero.path = null;
   hero.moving = false;

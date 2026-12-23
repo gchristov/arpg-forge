@@ -7,14 +7,12 @@ import { LINK_MOVE, type LinkSettings } from '../extensions/link';
 import type { LinkLook } from '../extensions/link-effects';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
-import { LAB } from '../levels/lab';
 import { createGameState } from '../rules/setup';
-import type { Command } from '../rules/state';
-import { FEEL_KNOBS, FEEL_PRESETS, FeelKnobs, feelTunables, KNOB_RANGE, labActions, type FeelKnob } from './tuning';
+import { FEEL_KNOBS, FEEL_PRESETS, FeelKnobs, feelTunables, KNOB_RANGE, type FeelKnob } from './tuning';
 
 describe('the tuning panel', () => {
   it('lists the wind-up and reach of the basic attack, changing its rules in place', () => {
-    const state = createGameState(unrecalledContent(), 1, LAB);
+    const state = createGameState(unrecalledContent(), 1);
     const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK });
     const settings = state.rules.hero.melee.attack![BASIC_ATTACK] as BasicAttackSettings;
     const windUp = tunables.find((t) => t.label === 'wind-up seconds')!;
@@ -28,7 +26,7 @@ describe('the tuning panel', () => {
   });
 
   it('lists how hard a blow lands under Impact, each slider from 0, changing the look and the rules in place', () => {
-    const state = createGameState(unrecalledContent(), 1, LAB);
+    const state = createGameState(unrecalledContent(), 1);
     const impact: PunchImpactLook = { ...PUNCH_IMPACT };
     const tunables = feelTunables(state, impact, { ...PUNCH_CHARGE }, { ...LINK_LOOK });
     const group = groupRuns(tunables).find((run) => run.group === 'Impact')!;
@@ -58,7 +56,7 @@ describe('the tuning panel', () => {
   });
 
   it('lists how the fist crackles under Charge, each slider from 0, changing the look in place', () => {
-    const state = createGameState(unrecalledContent(), 1, LAB);
+    const state = createGameState(unrecalledContent(), 1);
     const charge: PunchChargeLook = { ...PUNCH_CHARGE };
     const tunables = feelTunables(state, { ...PUNCH_IMPACT }, charge, { ...LINK_LOOK });
     const group = groupRuns(tunables).find((run) => run.group === 'Charge')!;
@@ -73,7 +71,7 @@ describe('the tuning panel', () => {
   });
 
   it('lists Link\'s rush, drive and impact under Link, changing its rules and look in place', () => {
-    const state = createGameState(unrecalledContent(), 1, LAB);
+    const state = createGameState(unrecalledContent(), 1);
     const look: LinkLook = { ...LINK_LOOK };
     const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, look);
     const group = groupRuns(tunables).find((run) => run.group === 'Link')!;
@@ -108,7 +106,7 @@ describe('the combo on the tuning panel', () => {
     (state.rules.hero.melee.attack![BASIC_ATTACK] as BasicAttackSettings).combo!;
 
   it('lists the combo\'s time scale, blade reach, finisher power and reset time under Combo, changing its rules in place', () => {
-    const state = createGameState(unrecalledContent(), 1, LAB);
+    const state = createGameState(unrecalledContent(), 1);
     const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK });
     const group = groupRuns(tunables).find((run) => run.group === 'Combo')!;
     expect(group.tunables.map((t) => t.label)).toEqual(['combo time ×', 'blade reach', 'finisher power', 'reset time']);
@@ -123,7 +121,7 @@ describe('the combo on the tuning panel', () => {
   });
 
   it('makes the combo quicker with the Tempo knob up, its time scale going down', () => {
-    const state = createGameState(unrecalledContent(), 1, LAB);
+    const state = createGameState(unrecalledContent(), 1);
     const knobs = new FeelKnobs(feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK }));
     const settings = combo(state);
     const before = settings.timeScale;
@@ -137,22 +135,22 @@ describe('the combo on the tuning panel', () => {
 });
 
 describe('the feel knobs', () => {
-  const labKnobs = () => {
-    const state = createGameState(unrecalledContent(), 1, LAB);
+  const arenaKnobs = () => {
+    const state = createGameState(unrecalledContent(), 1);
     const details = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK });
     return { details, knobs: new FeelKnobs(details) };
   };
   const valuesOf = (details: readonly Tunable[]) => new Map(details.map((t) => [t.label, t.get()]));
   const knobs = Object.keys(FEEL_KNOBS) as FeelKnob[];
 
-  it('each moves only settings the lab has', () => {
-    const labels = new Set(labKnobs().details.map((t) => t.label));
+  it('each moves only settings the panel has', () => {
+    const labels = new Set(arenaKnobs().details.map((t) => t.label));
     for (const knob of knobs) for (const label of FEEL_KNOBS[knob].settings) expect(labels.has(label), label).toBe(true);
   });
 
   it('each scales exactly its own settings from where they started, and nothing else, and at 1 puts them back', () => {
     for (const knob of knobs) {
-      const { details, knobs: feel } = labKnobs();
+      const { details, knobs: feel } = arenaKnobs();
       const start = valuesOf(details);
       try {
         feel.set(knob, 2);
@@ -174,7 +172,7 @@ describe('the feel knobs', () => {
   });
 
   it('turned from end to end, keep each setting inside its slider', () => {
-    const { details, knobs: feel } = labKnobs();
+    const { details, knobs: feel } = arenaKnobs();
     try {
       for (const knob of knobs) {
         for (const value of [KNOB_RANGE.min, KNOB_RANGE.max]) {
@@ -193,7 +191,7 @@ describe('the feel knobs', () => {
   });
 
   it('show as their knob, ×1.0 at the start', () => {
-    const sliders = labKnobs().knobs.tunables();
+    const sliders = arenaKnobs().knobs.tunables();
     expect(sliders.map((t) => [t.group, t.label])).toEqual([
       [undefined, 'Speed'], [undefined, 'Weight'], [undefined, 'Flash'], [undefined, 'Reach'],
       ['Combo', 'Tempo'], ['Combo', 'Blade reach'], ['Combo', 'Finisher power'], ['Combo', 'Reset time'],
@@ -203,7 +201,7 @@ describe('the feel knobs', () => {
   });
 
   it('are set all at once by a preset, which stays chosen until a knob moves', () => {
-    const { details, knobs: feel } = labKnobs();
+    const { details, knobs: feel } = arenaKnobs();
     const start = valuesOf(details);
     try {
       expect(feel.preset).toBe('Default');
@@ -222,7 +220,7 @@ describe('the feel knobs', () => {
   });
 
   it('copy the knobs, the preset and every detail setting', () => {
-    const { details, knobs: feel } = labKnobs();
+    const { details, knobs: feel } = arenaKnobs();
     try {
       feel.choose('Heavy');
       const copied = JSON.parse(feel.json());
@@ -232,18 +230,5 @@ describe('the feel knobs', () => {
     } finally {
       feel.choose('Default');
     }
-  });
-
-  it('in the feel lab only, toggles its machine calm and breaks it by sending the lab\'s commands', () => {
-    const content = unrecalledContent();
-    expect(labActions(createGameState(content, 1, 'arena'), () => {})).toEqual([]);
-    const sent: Command[] = [];
-    const [calm, breakIt] = labActions(createGameState(content, 1, LAB), (command) => sent.push(command));
-    expect([calm!.label, calm!.pressed!(), breakIt!.label]).toEqual(['Calm machine', false, 'Break it']);
-    calm!.run();
-    expect(calm!.pressed!()).toBe(true);
-    calm!.run();
-    breakIt!.run();
-    expect(sent).toEqual([{ type: 'calmLab', on: true }, { type: 'calmLab', on: false }, { type: 'breakLabMachine' }]);
   });
 });

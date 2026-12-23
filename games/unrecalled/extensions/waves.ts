@@ -42,13 +42,19 @@ export function restLeft(state: GameState, levelId: string): number | null {
 
 /**
  * Sends waves on U-7's level if it's one of those in `byLevel`, by their ids, once a step after the machines have
- * moved. A wave's machines hunt U-7 down wherever it is and never give up. See EXTENSIONS.md.
+ * moved, while `on` says they come; while they don't, no rest runs, and once they come again the next wave rests
+ * first. A wave's machines hunt U-7 down wherever it is and never give up. See EXTENSIONS.md.
  */
-export function waves(byLevel: Record<string, WaveSettings>): (state: GameState, dt: number, events: SimEvent[]) => void {
+export function waves(
+  byLevel: Record<string, WaveSettings>,
+  on: (state: GameState) => boolean,
+): (state: GameState, dt: number, events: SimEvent[]) => void {
   return (state, dt, events) => {
     const level = currentLevel(state);
     const settings = byLevel[level.level.id];
-    if (settings) sendWave(state, level, settings, dt, events);
+    if (!settings) return;
+    if (on(state)) sendWave(state, level, settings, dt, events);
+    else delete unrecalled(state).waves[level.level.id]?.nextAt;
   };
 }
 

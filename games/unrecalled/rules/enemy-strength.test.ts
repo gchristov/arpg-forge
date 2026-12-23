@@ -8,27 +8,27 @@ import { OPEN_ROOM, ofType, run, TEST_ENEMIES, TEST_HERO } from './testing';
 
 function level(id: string, extra: Partial<LevelContent> = {}): LevelContent {
   return {
-    level: { id, name: id, subtitle: '', outdoor: false, map: mapFromRows(OPEN_ROOM), start: { x: 2.5, y: 2.5 }, portals: [], lights: [], structures: [] },
-    spawns: [], npcs: [], ...extra,
+    level: { id, name: id, subtitle: '', map: mapFromRows(OPEN_ROOM), start: { x: 2.5, y: 2.5 }, portals: [], lights: [], structures: [] },
+    spawns: [], ...extra,
   };
 }
 
 function game(levels: LevelContent[], growth?: number): GameState {
   const content: GameContent = {
-    levels, startLevel: levels[0]!.level.id, hero: TEST_HERO, enemies: TEST_ENEMIES, npcRadius: 0.32, npcs: {}, quest: [{}],
+    levels, startLevel: levels[0]!.level.id, hero: TEST_HERO, enemies: TEST_ENEMIES,
     ...(growth === undefined ? {} : { enemyGrowthPerHeroLevel: growth }),
   };
   return createGameState(content, 1);
 }
 
 describe('enemy strength', () => {
-  it('makes enemies on a deeper level tougher, an enemy placed tougher or easier than its level, and leaves bosses as they are', () => {
+  it('makes enemies on a deeper level tougher, and an enemy placed tougher or easier than its level', () => {
     const state = game([
       level('outside', { spawns: [{ kind: 'brute', x: 10.5, y: 10.5, strength: 0.8 }] }),
-      level('deep', { enemyStrength: 1.5, spawns: [{ kind: 'brute', x: 10.5, y: 10.5 }, { kind: 'lord', x: 14.5, y: 14.5 }] }),
+      level('deep', { enemyStrength: 1.5, spawns: [{ kind: 'brute', x: 10.5, y: 10.5 }] }),
     ]);
     expect(state.levels.outside!.enemies.map((e) => e.maxHp)).toEqual([24]);
-    expect(state.levels.deep!.enemies.map((e) => [e.kind, e.maxHp, e.hp])).toEqual([['brute', 45, 45], ['lord', 400, 400]]);
+    expect(state.levels.deep!.enemies.map((e) => [e.kind, e.maxHp, e.hp])).toEqual([['brute', 45, 45]]);
   });
 
   it('makes a tougher enemy hit harder', () => {

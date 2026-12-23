@@ -1,4 +1,3 @@
-import { dist, lerp } from '../../../engine/core/math';
 import { brainOf } from './enemy-brain';
 import { currentLevel, type Enemy, type GameState, type LevelState, type SimEvent } from './state';
 
@@ -34,15 +33,5 @@ function updateEnemy(state: GameState, level: LevelState, enemy: Enemy, dt: numb
   const type = state.rules.enemies[enemy.kind]!;
   const { brain, settings } = brainOf(state, type);
   brain.update({ state, level, enemy, type, dt, events, settings, memory: enemy.memory, distance: 0, sees: false, rooted: false });
-}
-
-/** NPCs turn to look at the hero when close. */
-export function updateNpcs(state: GameState): void {
-  const { hero } = state;
-  for (const n of currentLevel(state).npcs) {
-    if (dist(n.x, n.y, hero.x, hero.y) >= 3) continue;
-    n.facingX = lerp(n.facingX, hero.x - n.x, 0.05);
-    n.facingY = lerp(n.facingY, hero.y - n.y, 0.05);
-  }
 }
 
