@@ -26,8 +26,9 @@ export const BROKEN_SPARK_COLOUR = 0xffa040;
  * How a machine carrying a part is marked (`extensions/carrier-marks.ts`): a warm amber glow round where its part sits,
  * `height` tiles up by kind, pulsing bigger and brighter once it's broken and ready to Link.
  */
+// Carriers aren't marked for now, until how to show them is decided; they still carry parts and are Linked.
 export const CARRIER_LOOK: CarrierLook = {
-  colour: 0xff9a1f, size: 0.6, strength: 0.5, light: 0.9, lightRadius: 1.1,
+  shown: false, colour: 0xff9a1f, size: 0.6, strength: 0.5, light: 0.9, lightRadius: 1.1,
   pulseHz: 2.6, brokenSize: 1.6, brokenStrength: 2, brokenLight: 1.8,
   heights: { crawler: 0.42, loader: 0.55, sentry: 0.95 },
 };
