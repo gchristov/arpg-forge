@@ -35,12 +35,12 @@ function untouchable(state: GameState): GameState {
 
 const switched = (name: ArenaSwitch, on: boolean): Command => ({ type: 'arenaSwitch', name, on });
 
-/** The practice arena, U-7 facing east, and the machines added to it by the panel's commands. */
+/** The practice arena, U-7 facing east, and the machines added to it by the panel's commands, all carrying parts. */
 function arenaWith(kinds: string[], seed = 1): GameState {
   const state = createGameState(content, seed);
   state.hero.facingX = 1;
   state.hero.facingY = 0;
-  play(state, DT, [...kinds.map((kind): Command => ({ type: 'addMachine', kind }))]);
+  play(state, DT, [switched('allCarry', true), ...kinds.map((kind): Command => ({ type: 'addMachine', kind }))]);
   return state;
 }
 
@@ -245,6 +245,16 @@ describe('the arena\'s switches', () => {
     expect(others).toEqual([]);
     expect(isBlocked(map, crawler!.x, crawler!.y, crawler!.r)).toBe(false);
     expect(dist(state.hero.x, state.hero.y, crawler!.x, crawler!.y)).toBeLessThan(3);
+  });
+
+  it('roll whether an added machine carries its part, as for any machine, unless All carry parts is on', () => {
+    const state = createGameState(content, 1);
+    play(state, DT, Array.from({ length: 12 }, (): Command => ({ type: 'addMachine', kind: 'crawler' })));
+    const carried = standing(state).filter((e) => isCarrier(e)).length;
+    expect(carried).toBeGreaterThan(0);
+    expect(carried).toBeLessThan(standing(state).length);
+    play(state, DT, [switched('allCarry', true)]);
+    expect(standing(state).every((e) => isCarrier(e))).toBe(true);
   });
 
   it('break the machine nearest U-7 to just under broken, so the next press Links it', () => {

@@ -29,7 +29,7 @@ describe('the Tools panel', () => {
     expect(actionRuns(tools.actions()).map((run) => [run.group, run.actions.map((a) => a.label)])).toEqual([
       ['Machines', ['Add crawler', 'Add loader', 'Add sentry', 'Group: 1', 'Break nearest', 'Clear machines']],
       ['U-7', ['Level up', 'Level down']],
-      ['Switches', ['Machines fight back', 'U-7 can\'t die', 'Machines can\'t die']],
+      ['Switches', ['Machines fight back', 'All carry parts', 'U-7 can\'t die', 'Machines can\'t die']],
       ['Feel', ['Snappy', 'Default', 'Heavy', 'Explosive']],
     ]);
     expect(tools.footer().map((a) => a.label)).toEqual(['Frame stats']);
@@ -42,11 +42,12 @@ describe('the Tools panel', () => {
 
   it('shows each switch as the game starts, with nothing kept on the device, and sends them all as play starts', () => {
     const { tools, sent, action } = panel();
-    expect(['Machines fight back', 'U-7 can\'t die', 'Machines can\'t die'].map((label) => action(label).pressed!()))
-      .toEqual([true, false, false]);
+    expect(['Machines fight back', 'All carry parts', 'U-7 can\'t die', 'Machines can\'t die'].map((label) => action(label).pressed!()))
+      .toEqual([true, false, false, false]);
     tools.start();
     expect(sent).toEqual([
       { type: 'arenaSwitch', name: 'machinesFight', on: true },
+      { type: 'arenaSwitch', name: 'allCarry', on: false },
       { type: 'arenaSwitch', name: 'heroDeathless', on: false },
       { type: 'arenaSwitch', name: 'machinesDeathless', on: false },
     ]);
@@ -56,7 +57,7 @@ describe('the Tools panel', () => {
     const { tools, sent, action } = panel({ 'arena.machinesFight': 'off', 'arena.heroDeathless': 'on' });
     expect([action('Machines fight back').pressed!(), action('U-7 can\'t die').pressed!()]).toEqual([false, true]);
     tools.start();
-    expect(sent.slice(0, 2)).toEqual([
+    expect(sent.filter((c) => c.type === 'arenaSwitch' && (c.name === 'machinesFight' || c.name === 'heroDeathless'))).toEqual([
       { type: 'arenaSwitch', name: 'machinesFight', on: false },
       { type: 'arenaSwitch', name: 'heroDeathless', on: true },
     ]);
@@ -128,7 +129,7 @@ describe('the Tools panel', () => {
     const { tools, action } = panel();
     action('U-7 can\'t die').run();
     const copied = JSON.parse(tools.json());
-    expect(copied.arena).toEqual({ machinesFight: true, heroDeathless: true, machinesDeathless: false, group: 1 });
+    expect(copied.arena).toEqual({ machinesFight: true, allCarry: false, heroDeathless: true, machinesDeathless: false, group: 1 });
     expect(copied.feel.preset).toBe('Default');
   });
 });

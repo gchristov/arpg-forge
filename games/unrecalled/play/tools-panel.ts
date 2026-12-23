@@ -7,6 +7,7 @@ import type { FeelKnobs } from './tuning';
 /** What each of the arena's switches is called on the panel. */
 const SWITCH_LABELS: Record<ArenaSwitch, string> = {
   machinesFight: 'Machines fight back',
+  allCarry: 'All carry parts',
   heroDeathless: 'U-7 can\'t die',
   machinesDeathless: 'Machines can\'t die',
 };

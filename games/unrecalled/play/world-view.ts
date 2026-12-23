@@ -1,9 +1,11 @@
 import { lerp } from '../../../engine/core/math';
 import type { GameLook } from './play-look';
 import { actorPose } from './actor-pose';
+import { carrierLookOf } from '../art/look';
 import { PX } from '../art/pixel';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
-import { currentLevel, type Actor, type GameState, type SimEvent } from '../rules/state';
+import { currentLevel, type Actor, type Enemy, type GameState, type SimEvent } from '../rules/state';
+import { CARRIES } from '../extensions/carriers';
 import { inBounds, tileIndex } from '../../../engine/world/tile-map';
 import type { Project, WorldLabels } from '../../../engine/ui/world-labels';
 import { BranchingLightning } from '../effects/branching-lightning';
@@ -150,7 +152,7 @@ export class WorldView {
     this.drawActor(state.hero, alpha);
     labels.beginBars();
     for (const e of ls.enemies) {
-      this.drawActor(e, alpha, e.dead ? Math.max(0, 1 - Math.max(0, e.deadFor - e.remainsFor)) : 1);
+      this.drawActor(e, alpha, e.dead ? Math.max(0, 1 - Math.max(0, e.deadFor - e.remainsFor)) : 1, lookOf(e));
       const scale = this.scaleOf(e.kind);
       if (!e.dead && (e.hp < e.maxHp || e.id === state.hero.targetId)) {
         const x = lerp(e.prevX, e.x, alpha);
@@ -193,7 +195,7 @@ export class WorldView {
     this.tilts.tilt(id, radians, seconds);
   }
 
-  private drawActor(actor: Actor & { dead?: boolean }, alpha: number, fade = 1): void {
+  private drawActor(actor: Actor & { dead?: boolean }, alpha: number, fade = 1, kind = actor.kind): void {
     let x = lerp(actor.prevX, actor.x, alpha);
     let y = lerp(actor.prevY, actor.y, alpha);
     const kick = this.kicks.offset(actor.id);
@@ -201,11 +203,11 @@ export class WorldView {
     y += kick.y;
     // How fast it actually moved in the last step: wandering, backing away and chasing all differ.
     const speed = Math.hypot(actor.x - actor.prevX, actor.y - actor.prevY) / this.stepSeconds;
-    const look = this.look.actor(actor.kind);
+    const look = this.look.actor(kind);
     const { light } = look;
     const pose = actorPose(look, actor.moving, Boolean(actor.dead), speed);
     this.renderer.setActor(
-      String(actor.id), actor.kind, x, y, actor.facingX, actor.facingY,
+      String(actor.id), kind, x, y, actor.facingX, actor.facingY,
       {
         ...pose,
         lean: (pose.lean ?? 0) + this.tilts.of(actor.id),
@@ -226,3 +228,9 @@ export class WorldView {
     }
   }
 }
+
+/**
+ * The look a machine is drawn with: a carrier's own, tinted, for as long as it's on the level, since a figure keeps the
+ * look it was first drawn with.
+ */
+const lookOf = (e: Enemy): string => (e.memory[CARRIES] === 1 ? carrierLookOf(e.kind) : e.kind);

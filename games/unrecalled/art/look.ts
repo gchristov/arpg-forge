@@ -143,6 +143,17 @@ const ACTORS: Record<string, PlayActorLook> = {
   },
 };
 
+/** The warm gold a machine that carries a part is drawn in, over its own colours. */
+const CARRIER_TINT = 0xffc46a;
+
+/** The look of a machine of `kind` that carries a part: its own, tinted gold. */
+export const carrierLookOf = (kind: string): string => `${kind}.carrier`;
+
+for (const kind of ['crawler', 'loader', 'sentry']) {
+  const own = ACTORS[kind]!;
+  ACTORS[carrierLookOf(kind)] = { ...own, model: { ...own.model!, tint: CARRIER_TINT } };
+}
+
 /** Liquid thrown off an actor: mostly a fine spray with now and then a fat drop, splatting where it lands and lying a while. */
 const SPATTER: SpatterLook = {
   gravity: 9.8,

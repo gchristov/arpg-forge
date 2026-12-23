@@ -1,3 +1,4 @@
+import { unrecalled } from './unrecalled-state';
 import { chance } from '../../../engine/core/rng';
 import { currentLevel, type Enemy, type GameState } from '../rules/state';
 
@@ -33,11 +34,11 @@ export function losePart(e: Enemy): void {
 /**
  * Decides which machines carry their part as they appear: once a step, after the machines have moved, every
  * standing machine on U-7's level not yet rolled for carries its kind's part by its kind's chance,
- * with the rules' random numbers. While machines can't die (`GameState.deathless`), every one carries its part, and
- * gets it back once it's taken, so Link can be tried on it again and again.
+ * with the rules' random numbers. While machines can't die (`GameState.deathless`) or the arena's All carry parts
+ * switch is on, every one carries its part, and gets it back once it's taken, so Link can be tried on it again and again.
  */
 export function markCarriers(state: GameState): void {
-  const every = state.deathless.enemies;
+  const every = state.deathless.enemies || unrecalled(state).arena.allCarry;
   for (const e of currentLevel(state).enemies) {
     if (e.dead) continue;
     const settings = wreckSettingsOf(state, e.kind);

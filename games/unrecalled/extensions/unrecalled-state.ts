@@ -13,12 +13,12 @@ export interface UnrecalledData {
   combo: Combo;
   dashReadyAt: number;
   steer: Vec2;
-  arena: Record<Extract<ArenaSwitch, 'machinesFight'>, boolean>;
+  arena: Record<Extract<ArenaSwitch, 'machinesFight' | 'allCarry'>, boolean>;
 }
 
 export const newUnrecalledData = (): UnrecalledData => ({
   basicAttack: newBasicAttack(), combo: newCombo(), dashReadyAt: 0, steer: { x: 0, y: 0 },
-  arena: { machinesFight: true },
+  arena: { machinesFight: true, allCarry: false },
 });
 
 /** Unrecalled's own part of the state, which its content starts with `newUnrecalledData`. */

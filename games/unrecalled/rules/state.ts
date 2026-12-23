@@ -154,7 +154,7 @@ export const currentLevel = (state: GameState): LevelState => state.levels[state
  * The practice arena's switches (`extensions/arena-switches.ts`): whether its machines fight back (`machinesFight`), and
  * whether U-7 (`heroDeathless`) and its machines (`machinesDeathless`) can't die.
  */
-export type ArenaSwitch = 'machinesFight' | 'heroDeathless' | 'machinesDeathless';
+export type ArenaSwitch = 'machinesFight' | 'allCarry' | 'heroDeathless' | 'machinesDeathless';
 
 /** What the player asked for, already resolved by the input layer into world terms. */
 export type Command =

@@ -5,7 +5,6 @@ import { isSolidAt } from '../../../engine/world/tile-map';
 import { keepTime, sense, type EnemyTurn } from '../rules/enemy-brain';
 import { makeEnemy } from '../rules/spawning';
 import { currentLevel, type ArenaSwitch, type Command, type Enemy, type GameState, type SimEvent } from '../rules/state';
-import { CARRIES } from './carriers';
 import { breakMachine } from './link';
 import { shiftHeroLevel } from './hero-level';
 import { unrecalled } from './unrecalled-state';
@@ -82,7 +81,8 @@ export function arenaCommand(state: GameState, command: Command, events: SimEven
 
 /**
  * Drops a machine of `kind` about `ADD_AHEAD` tiles in front of U-7, beside or nearer if a wall or another machine is
- * in the way, facing U-7, carrying its part and hunting U-7 down wherever it is. Nothing if there's no such kind or
+ * in the way, facing U-7 and hunting U-7 down wherever it is; whether it carries its part is rolled as for any machine
+ * (`carriers.ts`), or it does while All carry parts is on. Nothing if there's no such kind or
  * no room.
  */
 function addMachine(state: GameState, kind: string): void {
@@ -96,7 +96,6 @@ function addMachine(state: GameState, kind: string): void {
   const d = dist(at.x, at.y, hero.x, hero.y) || 1;
   machine.facingX = (hero.x - at.x) / d;
   machine.facingY = (hero.y - at.y) / d;
-  machine.memory[CARRIES] = 1;
   machine.hunting = true;
   machine.mode = 'chase';
   level.enemies.push(machine);
