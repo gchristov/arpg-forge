@@ -143,8 +143,8 @@ const ACTORS: Record<string, PlayActorLook> = {
   },
 };
 
-/** The warm gold a machine that carries a part is drawn in, over its own colours. */
-const CARRIER_TINT = 0xffc46a;
+/** The soft warm tint a machine that carries a part is drawn in, over its own colours. */
+const CARRIER_TINT = 0xffe4b8;
 
 /** The look of a machine of `kind` that carries a part: its own, tinted gold. */
 export const carrierLookOf = (kind: string): string => `${kind}.carrier`;
