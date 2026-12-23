@@ -58,6 +58,9 @@ export class ToolsPanel {
   /** Which of `CARRIER_RATES` it's set to. */
   private carriers: number;
   private stats: boolean;
+  /** The switches as the game starts, and every feel setting as the panel was made, for Reset all. */
+  private readonly ownSwitches: Record<ArenaSwitch, boolean>;
+  private readonly ownFeel: number[];
 
   constructor(
     state: GameState,
@@ -68,6 +71,8 @@ export class ToolsPanel {
     private readonly showStats: (on: boolean) => void = () => {},
     private readonly close: () => void = () => {},
   ) {
+    this.ownSwitches = Object.fromEntries(SWITCHES.map((name) => [name, arenaSwitch(state, name)])) as Record<ArenaSwitch, boolean>;
+    this.ownFeel = knobs.tunables().map((t) => t.get());
     this.on = Object.fromEntries(SWITCHES.map((name) => {
       const kept = platform.load(savedAs(name));
       return [name, kept === null ? arenaSwitch(state, name) : kept === 'on'];
@@ -130,13 +135,38 @@ export class ToolsPanel {
 
   /** The buttons at the panel's foot, beside Copy. */
   footer(): TuningAction[] {
-    return [{ label: 'Frame stats', run: () => this.flipStats(), pressed: () => this.stats }, this.camera.reset()];
+    return [
+      { label: 'Frame stats', run: () => this.flipStats(), pressed: () => this.stats },
+      this.camera.reset(),
+      { label: 'Reset all', run: () => this.resetAll() },
+    ];
   }
 
   /** The arena's switches, carriers and group size, the feel knobs and every setting, and the camera, as JSON. */
   json(): string {
     const arena = { ...this.on, carriers: CARRIER_RATES[this.carriers]!.label, group: this.group };
     return JSON.stringify({ arena, feel: JSON.parse(this.knobs.json()), camera: this.camera.values() }, null, 2);
+  }
+
+  /**
+   * Puts everything back as the game starts: the switches, carriers, group size and frame stats, every feel setting and
+   * the camera, keeping that on the device.
+   */
+  private resetAll(): void {
+    for (const name of SWITCHES) {
+      this.on[name] = this.ownSwitches[name];
+      this.platform.save(savedAs(name), this.on[name] ? 'on' : 'off');
+      this.send({ type: 'arenaSwitch', name, on: this.on[name] });
+    }
+    this.group = GROUP_SIZES[0]!;
+    this.platform.save(GROUP_SAVED_AS, String(this.group));
+    this.carriers = FIRST_CARRIER_RATE;
+    this.platform.save(CARRIERS_SAVED_AS, CARRIER_RATES[this.carriers]!.label);
+    this.sendCarriers();
+    if (this.stats) this.flipStats();
+    this.knobs.tunables().forEach((t, i) => t.set(this.ownFeel[i]!));
+    this.knobs.choose('Default');
+    this.camera.reset().run();
   }
 
   private nextGroup(): void {

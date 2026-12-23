@@ -41,7 +41,7 @@ describe('the Tools panel', () => {
       ['Switches', ['Carriers: 1 in 5', 'Machines fight back', 'U-7 can\'t die', 'Machines can\'t die']],
       ['Feel', ['Snappy', 'Default', 'Heavy', 'Explosive']],
     ]);
-    expect(tools.footer().map((a) => a.label)).toEqual(['Frame stats', 'Reset camera']);
+    expect(tools.footer().map((a) => a.label)).toEqual(['Frame stats', 'Reset camera', 'Reset all']);
   });
 
   it('adds only machine kinds that exist', () => {
@@ -178,5 +178,29 @@ describe('the Tools panel', () => {
     expect(copied.arena).toEqual({ machinesFight: true, heroDeathless: true, machinesDeathless: false, carriers: '1 in 5', group: 1 });
     expect(copied.feel.preset).toBe('Default');
     expect(copied.camera.pitch).toBe(unrecalledLook.camera.pitch);
+  });
+
+  it('puts every setting back as the game starts on Reset all, keeping that on the device', () => {
+    const shown: boolean[] = [];
+    const { tools, sent, platform, action } = panel({}, (on) => shown.push(on));
+    const feel = tools.tunables().map((t) => t.get());
+    action('Machines fight back').run();
+    action('U-7 can\'t die').run();
+    tools.actions().find((a) => a.label.startsWith('Group'))!.run();
+    tools.actions().find((a) => a.label.startsWith('Carriers'))!.run();
+    action('Frame stats').run();
+    action('Heavy').run();
+    tools.tunables().find((t) => t.label.startsWith('pitch'))!.set(70);
+    sent.length = 0;
+    action('Reset all').run();
+    expect(tools.tunables().map((t) => t.get())).toEqual(feel);
+    expect(['Machines fight back', 'U-7 can\'t die'].map((label) => action(label).pressed!())).toEqual([true, false]);
+    expect(tools.actions().some((a) => a.label === 'Group: 1')).toBe(true);
+    expect(tools.actions().some((a) => a.label === 'Carriers: 1 in 5')).toBe(true);
+    expect(action('Frame stats').pressed!()).toBe(false);
+    expect(shown[shown.length - 1]).toBe(false);
+    expect(platform.kept['arena.machinesFight']).toBe('on');
+    expect(sent).toContainEqual({ type: 'arenaSwitch', name: 'heroDeathless', on: false });
+    expect(sent).toContainEqual({ type: 'arenaCarriers', every: 5 });
   });
 });
