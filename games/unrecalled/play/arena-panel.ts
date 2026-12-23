@@ -25,7 +25,7 @@ const STATS_SAVED_AS = 'debug.stats';
  * The arena's switches and buttons on `?debug`'s panel, each sending the arena's own command
  * (`extensions/arena-switches.ts`). The switches are kept on the device, every change as it's made, and sent again as
  * play starts, so the arena starts as it was left. Frame stats shows or hides the `?debug` overlay of frame timings,
- * kept on the device too.
+ * hidden until it's turned on, and kept on the device too.
  */
 export class ArenaPanel {
   /**
@@ -45,7 +45,7 @@ export class ArenaPanel {
       const kept = platform.load(savedAs(name));
       return [name, kept === null ? arenaSwitch(state, name) : kept === 'on'];
     })) as Record<ArenaSwitch, boolean>;
-    this.stats = platform.load(STATS_SAVED_AS) !== 'off';
+    this.stats = platform.load(STATS_SAVED_AS) === 'on';
     showStats(this.stats);
   }
 

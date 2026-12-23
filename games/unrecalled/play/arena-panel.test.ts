@@ -66,16 +66,16 @@ describe('the arena panel', () => {
     ]);
   });
 
-  it('shows the frame stats as kept on the device, on at first, and hides them on a press, keeping that', () => {
+  it('hides the frame stats at first, shows them on a press and keeps that on the device', () => {
     const shown: boolean[] = [];
     const platform = device();
     const arena = new ArenaPanel(createGameState(unrecalledContent(), 1), platform, () => {}, (on) => shown.push(on));
     const stats = arena.actions().find((a) => a.label === 'Frame stats')!;
-    expect([shown, stats.pressed!()]).toEqual([[true], true]);
+    expect([shown, stats.pressed!()]).toEqual([[false], false]);
     stats.run();
-    expect([shown, stats.pressed!(), platform.kept['debug.stats']]).toEqual([[true, false], false, 'off']);
+    expect([shown, stats.pressed!(), platform.kept['debug.stats']]).toEqual([[false, true], true, 'on']);
     const again: boolean[] = [];
     new ArenaPanel(createGameState(unrecalledContent(), 1), platform, () => {}, (on) => again.push(on));
-    expect(again).toEqual([false]);
+    expect(again).toEqual([true]);
   });
 });
