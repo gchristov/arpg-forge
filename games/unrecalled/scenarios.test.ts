@@ -1,3 +1,4 @@
+import { hasLineOfSight } from '../../engine/world/line-of-sight';
 import { describe, expect, it } from 'vitest';
 import { dist } from '../../engine/core/math';
 import { gainXp } from './rules/combat';
@@ -276,6 +277,39 @@ describe('the arena\'s switches', () => {
     state.hero.targetId = loader!.id;
     play(state, DT, [{ type: 'clearMachines' }]);
     expect([currentLevel(state).enemies, state.hero.targetId]).toEqual([[], null]);
+  });
+
+  it('break nearest leaves a machine already below broken as it is, rather than healing it', () => {
+    const state = untouchable(arenaWith(['loader']));
+    const [loader] = standing(state);
+    loader!.hp = 3;
+    play(state, DT, [switched('machinesFight', false), { type: 'breakNearest' }]);
+    expect(loader!.hp).toBe(3);
+  });
+
+  it('clear the machines\' shots out of the air with them', () => {
+    const state = untouchable(arenaWith(['sentry']));
+    for (let t = 0; t < 8 && state.projectiles.length === 0; t += DT) play(state, DT);
+    expect(state.projectiles.length).toBeGreaterThan(0);
+    play(state, DT, [{ type: 'clearMachines' }]);
+    expect(state.projectiles).toEqual([]);
+  });
+
+  it('add a machine where U-7 can see it, never behind the cache', () => {
+    const state = createGameState(content, 1);
+    state.hero.x = state.hero.prevX = 19.5;
+    state.hero.y = state.hero.prevY = 10.5;
+    state.hero.facingX = 0;
+    state.hero.facingY = -1;
+    play(state, DT, [switched('waves', false), switched('machinesFight', false), { type: 'addMachine', kind: 'loader' }]);
+    const [loader] = standing(state);
+    expect(hasLineOfSight(currentLevel(state).level.map, state.hero.x, state.hero.y, loader!.x, loader!.y, loader!.r)).toBe(true);
+  });
+
+  it('leave held machines ready to swing but no more, so they don\'t all swing at once when they fight again', () => {
+    const state = untouchable(arenaWith(['loader', 'loader', 'crawler']));
+    play(state, 20, [switched('machinesFight', false)]);
+    for (const e of standing(state)) expect(e.attackCooldown).toBeGreaterThanOrEqual(0);
   });
 
   it('play out the same for the same seed and the same commands', () => {

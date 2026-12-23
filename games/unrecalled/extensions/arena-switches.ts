@@ -1,5 +1,6 @@
 import { dist, lerp } from '../../../engine/core/math';
 import { isBlocked } from '../../../engine/world/collision';
+import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 import { isSolidAt } from '../../../engine/world/tile-map';
 import { keepTime, sense, type EnemyTurn } from '../rules/enemy-brain';
 import { makeEnemy } from '../rules/spawning';
@@ -99,8 +100,8 @@ function addMachine(state: GameState, kind: string): void {
 
 /**
  * Where a machine `radius` tiles round can stand in front of U-7: `ADD_AHEAD` tiles ahead, or else a tile or two to
- * either side, or else nearer, the first spot clear of walls by `WALL_CLEARANCE` and of every other body. Null if
- * there's none.
+ * either side, or else nearer, the first spot clear of walls by `WALL_CLEARANCE` and of every other body, with nothing
+ * in the way from U-7. Null if there's none.
  */
 function roomFor(state: GameState, radius: number): { x: number; y: number } | null {
   const { hero } = state;
@@ -115,6 +116,7 @@ function roomFor(state: GameState, radius: number): { x: number; y: number } | n
       const x = hero.x + fx * d - fy * side;
       const y = hero.y + fy * d + fx * side;
       if (isSolidAt(map, x, y) || isBlocked(map, x, y, radius + WALL_CLEARANCE)) continue;
+      if (!hasLineOfSight(map, hero.x, hero.y, x, y, radius)) continue;
       if (bodies.some((b) => dist(b.x, b.y, x, y) < b.r + radius)) continue;
       return { x, y };
     }
@@ -135,9 +137,10 @@ function nearestMachine(state: GameState): Enemy | null {
   return best;
 }
 
-/** Takes every machine off the level, standing or fallen, and lets go of any U-7 was going for. */
+/** Takes every machine off the level, standing or fallen, with their shots in the air, and lets go of any U-7 was going for. */
 function clearMachines(state: GameState): void {
   currentLevel(state).enemies.length = 0;
+  state.projectiles.length = 0;
   const { hero } = state;
   hero.targetId = null;
   if (hero.move && hero.move.targetId !== null) hero.move = null;
@@ -161,6 +164,8 @@ export function holdMachines(state: GameState, dt: number, events: SimEvent[]): 
     if (!keepTime(turn)) continue;
     sense(turn);
     enemy.windUp = -1;
+    // Ready to swing once fighting resumes, but no more than ready, so held machines don't all swing at once.
+    enemy.attackCooldown = Math.max(enemy.attackCooldown, 0);
     enemy.path = null;
     const { hero } = state;
     enemy.facingX = lerp(enemy.facingX, (hero.x - enemy.x) / (turn.distance || 1), FACING_RATE);

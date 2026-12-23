@@ -66,10 +66,13 @@ export function justBroken(state: GameState, e: Enemy): number {
   return settings ? e.maxHp * settings.brokenBelow * JUST_BROKEN : 0;
 }
 
-/** Brings a standing machine's health down to just under broken, so the next press can Link it if it carries a part. */
+/**
+ * Brings a standing machine's health down to just under broken, so the next press can Link it if it carries a part;
+ * one already lower is left as it is.
+ */
 export function breakMachine(state: GameState, e: Enemy): void {
   const health = justBroken(state, e);
-  if (health > 0 && !e.dead) e.hp = health;
+  if (health > 0 && !e.dead) e.hp = Math.min(e.hp, health);
 }
 
 /** Whether U-7 can link with this machine now: it carries a part, is broken, near enough and in sight. */
