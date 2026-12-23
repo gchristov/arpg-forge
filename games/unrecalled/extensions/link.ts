@@ -200,26 +200,43 @@ function drive(state: GameState, target: Enemy, memory: Record<string, number>, 
   hero.moving = false;
 }
 
-/** How far U-7's hand has drained the core it's in, from 0 to 1, and which machine's; null while it isn't in one. */
-export function linkProgress(state: GameState): { enemyId: number; share: number } | null {
+/** How far U-7's hand has drained the core it's in, from 0 to 1, and which machine's. */
+export interface LinkProgress {
+  enemyId: number;
+  share: number;
+}
+
+/** How far U-7 is through drawing back and driving its hand in, each from 0 to 1. */
+export interface LinkDrive {
+  drawnBack: number;
+  driven: number;
+}
+
+/** Link's settings in U-7's rules, if it has the move. */
+export const linkSettings = (state: GameState): LinkSettings | undefined => settingsOf(state);
+
+/** Fills `out` with how far U-7's hand has drained the core it's in, and returns it; null while it isn't in one. */
+export function linkProgress(state: GameState, out: LinkProgress): LinkProgress | null {
   const { move } = state.hero;
   const settings = settingsOf(state);
   if (move?.name !== LINK_MOVE || !settings || move.targetId === null || (move.memory.inCore ?? -1) < 0) return null;
-  return { enemyId: move.targetId, share: Math.min(1, move.memory.inCore! / settings.seconds) };
+  out.enemyId = move.targetId;
+  out.share = Math.min(1, move.memory.inCore! / settings.seconds);
+  return out;
 }
 
 /**
- * How far U-7 is through drawing back and driving its hand in, each from 0 to 1, with the settings they're timed by;
- * null while it isn't Linking, while it rushes up and once its hand is in.
+ * Fills `out` with how far U-7 is through drawing back and driving its hand in, and returns it; null while it isn't
+ * Linking, while it rushes up and once its hand is in.
  */
-export function linkDrive(state: GameState): { drawnBack: number; driven: number; settings: LinkSettings } | null {
+export function linkDrive(state: GameState, out: LinkDrive): LinkDrive | null {
   const { move } = state.hero;
   const settings = settingsOf(state);
   if (move?.name !== LINK_MOVE || !settings || (move.memory.inCore ?? -1) >= 0 || (move.memory.rushed ?? -1) >= 0) return null;
   const elapsed = move.memory.elapsed ?? 0;
-  const drawnBack = settings.windUpSeconds > 0 ? Math.min(1, elapsed / settings.windUpSeconds) : 1;
-  const driven = settings.lungeSeconds > 0 ? Math.min(1, Math.max(0, (elapsed - settings.windUpSeconds) / settings.lungeSeconds)) : 1;
-  return { drawnBack, driven, settings };
+  out.drawnBack = settings.windUpSeconds > 0 ? Math.min(1, elapsed / settings.windUpSeconds) : 1;
+  out.driven = settings.lungeSeconds > 0 ? Math.min(1, Math.max(0, (elapsed - settings.windUpSeconds) / settings.lungeSeconds)) : 1;
+  return out;
 }
 
 /** The drive's share of its time counts as over from here, so the seconds added up step by step end it on time. */

@@ -101,12 +101,13 @@ export const BASIC: WeaponAttack<BasicAttackSettings> = {
 
 /**
  * Before a command reaches U-7: whether the basic attack deals with it instead. Attacking with nothing chosen swings
- * where U-7 stands; and a dash that's ready cancels a swing under way, then goes ahead, the combo keeping its place.
+ * where U-7 stands, and leaves a salvage under way to finish, so mashing attack beside a wreck still takes its part;
+ * and a dash that's ready cancels a swing under way, then goes ahead, the combo keeping its place.
  */
 export function basicAttackCommand(state: GameState, command: Command, events: SimEvent[]): boolean {
   if (!basicAttackSettings(state)) return false;
   if (command.type === 'attackNearest') {
-    if (commandReachesHero(state, command)) press(state, null, events);
+    if (state.hero.move?.name !== SALVAGE_MOVE && commandReachesHero(state, command)) press(state, null, events);
     return true;
   }
   const attack = basicAttackOf(state);

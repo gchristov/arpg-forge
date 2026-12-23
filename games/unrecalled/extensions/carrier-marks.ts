@@ -4,7 +4,7 @@ import { GlowPoints } from '../effects/glow-points';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
 import { currentLevel, type Enemy } from '../rules/state';
 import { isCarrier } from './carriers';
-import { isBroken, linkProgress } from './link';
+import { isBroken, linkProgress, type LinkProgress } from './link';
 
 /**
  * How a machine carrying a part is marked: a glow of `colour` `size` tiles across and `strength` bright, where its part
@@ -61,6 +61,7 @@ export function carrierGlow(look: CarrierLook, broken: boolean, drained: number,
 export class CarrierMarks {
   private readonly glows: GlowPoints;
   private readonly glow: CarrierGlow = { size: 0, strength: 0, light: 0 };
+  private readonly drain: LinkProgress = { enemyId: 0, share: 0 };
   private time = 0;
 
   constructor(private readonly game: Game<UnrecalledPlay>, private readonly look: CarrierLook) {
@@ -70,7 +71,7 @@ export class CarrierMarks {
   draw(alpha: number, frameSeconds: number): void {
     this.time += frameSeconds;
     const { state, renderer } = this.game;
-    const drain = linkProgress(state);
+    const drain = linkProgress(state, this.drain);
     this.glows.begin();
     for (const e of currentLevel(state).enemies) {
       if (!isCarrier(e)) continue;

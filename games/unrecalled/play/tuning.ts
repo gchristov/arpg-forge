@@ -15,12 +15,12 @@ import type { Command, GameState } from '../rules/state';
  * takes effect from the next step: U-7's basic attack, its walking and dash, and the feel lab's machine. U-7's walk
  * speed is its own, set from its rules as it starts. Under Charge, how the fist glows and crackles as it winds up
  * (`charge`), from the next swing. Under Impact, how hard a blow lands: its look (`impact`), from the small EMP's dome
- * to the machine's flash, from the next swing, and in its rules U-7's step into the blow and recoil, and
- * the machine's knock-back. Under Combo, the combo's time scale (higher is slower), blade reach, finisher power and reset time, and under Combo
- * hits each hit's wind-up, reach and damage and the slam's radius, from the next swing. Under Parts, whether a carrier
- * killed before it's Linked loses its part or drops it in its wreck, from the next kill. Under Link, how fast U-7 rushes up to the
- * machine and from how far off it stops to drive in, how long it draws back and drives its hand in, how sharply the drive speeds up (the ease-in's power), and how hard the view is kicked and
- * how bright the flash is as the hand goes in, from the next Link.
+ * to the machine's flash, from the next swing, and in its rules U-7's step into the blow and recoil, and the machine's
+ * knock-back. Under Combo, the combo's time scale (higher is slower), blade reach, finisher power and reset time, and
+ * under Combo hits each hit's wind-up, reach and damage and the slam's radius, from the next swing. Under Link, how
+ * fast U-7 rushes up to the machine and from how far off it stops to drive in, how long it draws back and drives its
+ * hand in, how sharply the drive speeds up (the ease-in's power), and how hard the view is kicked and how bright the
+ * flash is as the hand goes in, from the next Link.
  */
 export function feelTunables(state: GameState, impact: PunchImpactLook, charge: PunchChargeLook, link: LinkLook): Tunable[] {
   const { hero, rules } = state;

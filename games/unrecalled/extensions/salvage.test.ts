@@ -64,6 +64,16 @@ describe('salvage', () => {
     expect(state.hero.move).toBeNull();
   });
 
+  it('carries on to take the part while attack is mashed', () => {
+    const { state, brute } = killedCarrier();
+    const events = play(state, DT, [PRESS]);
+    for (let t = 0; t < 1.5 && carriesPart(brute); t += 0.25) {
+      events.push(...play(state, 0.25, [PRESS]));
+    }
+    expect(signalNames(events)).toContain(PART_SIGNALS.taken);
+    expect(carriesPart(brute)).toBe(false);
+  });
+
   it('gives way to a machine in aim: the press hits the machine', () => {
     const { state } = killedCarrier();
     currentLevel(state).enemies.push(makeEnemy(state, 'dummy', 5.5, 6.4, 1));

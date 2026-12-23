@@ -84,7 +84,7 @@ export function damageEnemy(
 ): void {
   if (e.dead) return;
   const dealt = damageDealt(state, e, amount, events);
-  events.push({ type: 'EnemyDamaged', enemyId: e.id, amount: Math.round(dealt), crit, x: e.x, y: e.y });
+  events.push({ type: 'EnemyDamaged', enemyId: e.id, amount: dealt > 0 ? Math.max(1, Math.round(dealt)) : 0, crit, x: e.x, y: e.y });
   hurtEnemy(state, e, dealt, kx, ky, knockback, events);
 }
 

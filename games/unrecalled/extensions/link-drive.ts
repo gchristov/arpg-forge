@@ -20,6 +20,8 @@ export interface DriveClips {
 
 /** The drive's clip never quite stops, so it can be stretched again from where it is: at least this share a second. */
 const SLOWEST = 0.01;
+/** A drive cut short runs the rest of its clip over this long, so U-7's own clips take over from it. */
+const LET_GO_SECONDS = 0.1;
 
 /**
  * How far through the drive's clip U-7 is, as a share of it: through the draw-back at the clip's own pace as U-7 draws
@@ -70,5 +72,15 @@ export class DriveClip {
     if (this.told === null) return;
     this.told = null;
     this.player.play(this.clips.hold, this.clips.holdSeconds);
+  }
+
+  /**
+   * The Link ends before the hand goes in, such as when the machine dies of something else: the clip, slowed to keep
+   * pace with the drive, runs out at once, rather than leaving U-7 held in its pose.
+   */
+  stop(): void {
+    if (this.told === null) return;
+    this.told = null;
+    this.player.retime(LET_GO_SECONDS);
   }
 }

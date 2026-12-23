@@ -17,7 +17,8 @@ export interface WreckRules {
 /**
  * Salvaging a wreck: one carrying a part within `range` tiles of U-7 (past both their edges) and in sight. U-7 dashes
  * up to it at `dash` times its speed, for at most `approachSeconds`, until within `reach`, then holds its hand in it for
- * `seconds` and takes the part. Any command, such as walking away, stops it; hits don't, but they still hurt.
+ * `seconds` and takes the part. Any command, such as walking away, stops it, but a press of attack leaves it be
+ * (`basicAttackCommand`); hits don't, but they still hurt.
  */
 export interface SalvageSettings {
   range: number;

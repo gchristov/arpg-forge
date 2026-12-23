@@ -56,6 +56,24 @@ describe('the clip of Link\'s drive', () => {
     expect([clip.name, clip.seconds]).toEqual(['Hold', 0.5]);
   });
 
+  it('lets go of the clip at once when the Link ends before the hand goes in, and stays let go', () => {
+    const { clip, player, frame } = playedClip();
+    const drive = new DriveClip(CLIPS, player);
+    const timing = { windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5 };
+    drive.start(0.15);
+    drive.advance(1 / 60, 1, 0, timing);
+    frame(1 / 60);
+    drive.stop();
+    frame(0.1);
+    expect(clip.at).toBeCloseTo(1, 9);
+    const after = { ...clip };
+    // Each frame with no Link under way stops it again, which leaves whatever U-7 plays next alone.
+    drive.stop();
+    drive.advance(1 / 60, 1, 0.5, timing);
+    drive.strike();
+    expect(clip).toEqual(after);
+  });
+
   it('plays U-7\'s Punch clip, drawing back before it strikes', () => {
     expect(LINK_CLIPS.drawnBack).toBeGreaterThan(0);
     expect(LINK_CLIPS.drawnBack).toBeLessThan(LINK_CLIPS.struck);

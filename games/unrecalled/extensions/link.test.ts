@@ -6,7 +6,7 @@ import { DT, OPEN_ROOM, ofType } from '../rules/testing';
 import { CARRIES, isCarrier, PART_SIGNALS } from './carriers';
 import { COMBO_HITS } from './combo';
 import { SWING_SIGNALS } from './combo-blows';
-import { easeIn, isBroken, LINK_MOVE, LINK_SIGNALS, linkDrive, linkRushing, type LinkSettings } from './link';
+import { easeIn, isBroken, LINK_MOVE, LINK_SIGNALS, linkDrive, linkProgress, linkRushing, type LinkSettings } from './link';
 import { breakDown, partsArena, play, PRESS, signalNames } from './parts-testing';
 import { carriesPart } from './salvage';
 import { unrecalled } from './unrecalled-state';
@@ -28,6 +28,8 @@ describe('the ease-in of Link\'s drive', () => {
   });
 });
 
+const driveOf = (state: ReturnType<typeof partsArena>) => linkDrive(state, { drawnBack: 0, driven: 0 });
+
 describe('Link\'s drive', () => {
   const settingsOf = (state: ReturnType<typeof partsArena>) => state.rules.hero.moves![LINK_MOVE] as LinkSettings;
   const edgeGap = (state: ReturnType<typeof partsArena>, e: Enemy) => e.x - state.hero.x - state.hero.r - e.r;
@@ -45,7 +47,7 @@ describe('Link\'s drive', () => {
     const events = play(state, windUpSeconds - DT, [PRESS]);
     expect(signalNames(events)).toContain(LINK_SIGNALS.started);
     expect(state.hero.x).toBeCloseTo(start, 9);
-    expect(linkDrive(state)).toMatchObject({ driven: 0 });
+    expect(driveOf(state)).toMatchObject({ driven: 0 });
     const firstHalf = play(state, lungeSeconds / 2);
     const halfway = state.hero.x;
     const secondHalf = play(state, lungeSeconds / 2 + DT);
@@ -54,7 +56,23 @@ describe('Link\'s drive', () => {
     expect(signalNames(firstHalf)).not.toContain(LINK_SIGNALS.handIn);
     expect(signalNames(secondHalf)).toContain(LINK_SIGNALS.handIn);
     expect(edgeGap(state, brute)).toBeLessThanOrEqual(reach + 0.01);
-    expect(linkDrive(state)).toBeNull();
+    expect(driveOf(state)).toBeNull();
+  });
+
+  it('is read into objects the look keeps, rather than new ones each frame', () => {
+    const state = partsArena([{ kind: 'brute', x: CLOSE, y: 5.5 }]);
+    play(state, DT);
+    breakDown(state, 0);
+    const drive = { drawnBack: 0, driven: 0 };
+    const drain = { enemyId: 0, share: 0 };
+    play(state, settingsOf(state).windUpSeconds + DT, [PRESS]);
+    expect(linkDrive(state, drive)).toBe(drive);
+    expect(drive.drawnBack).toBe(1);
+    expect(linkProgress(state, drain)).toBeNull();
+    play(state, settingsOf(state).lungeSeconds + settingsOf(state).seconds / 2);
+    expect(linkProgress(state, drain)).toBe(drain);
+    expect(drain.share).toBeGreaterThan(0);
+    expect(drain.enemyId).toBe(currentLevel(state).enemies[0]!.id);
   });
 
   it('from close by has no rush: U-7 draws back as the press lands', () => {
@@ -75,7 +93,7 @@ describe('Link\'s drive', () => {
     const start = state.hero.x;
     const pressed = play(state, DT, [PRESS]);
     expect(signalNames(pressed)).not.toContain(LINK_SIGNALS.started);
-    expect([linkRushing(state), state.hero.moving, linkDrive(state)]).toEqual([true, true, null]);
+    expect([linkRushing(state), state.hero.moving, driveOf(state)]).toEqual([true, true, null]);
     expect(state.hero.x - start).toBeCloseTo(rushSpeed * DT, 5);
     const events: SimEvent[] = [];
     let rushed = DT;
@@ -227,6 +245,24 @@ describe('Link, on the attack button', () => {
     play(state, 1);
     expect(brute.dead).toBe(true);
   });
+
+  it('goes through no doorway U-7 rushes over until it\'s done, then takes U-7 through the one it stands in', () => {
+    const state = partsArena([{ kind: 'brute', x: 8.58, y: 5.5 }]);
+    play(state, DT);
+    const brute = breakDown(state, 0);
+    currentLevel(state).level.portals.push(
+      { tx: 6, ty: 5, to: 'home', stepOut: { x: 0, y: 1 } },
+      { tx: 7, ty: 5, to: 'home', stepOut: { x: 0, y: 1 } },
+    );
+    const events = play(state, DT, [PRESS]);
+    while (state.hero.move) {
+      expect(state.transition).toBeNull();
+      events.push(...play(state, DT));
+    }
+    expect([signalNames(events), brute.dead, Math.floor(state.hero.x)]).toEqual([expect.arrayContaining([PART_SIGNALS.taken]), true, 7]);
+    play(state, DT);
+    expect(state.transition?.to).toBe('home');
+  });
 });
 
 describe('U-7\'s hits on a carrier', () => {
@@ -287,6 +323,14 @@ describe('U-7\'s hits on a carrier', () => {
     hurtEnemy(state, brute, 50, 0, 0, 0, events);
     expect([brute.dead, brute.hp]).toEqual([false, JUST_BROKEN]);
     expect(ofType(events, 'EnemyDamaged').map((h) => h.amount)).toEqual([0]);
+  });
+
+  it('show a hit that takes less than a point off it as a point', () => {
+    const { state, machines: [brute] } = aHitFromDying('punch');
+    brute.hp = JUST_BROKEN + 0.25;
+    const events: SimEvent[] = [];
+    damageEnemy(state, brute, 10, false, 0, 0, 0, events);
+    expect([brute.hp, ofType(events, 'EnemyDamaged').map((h) => h.amount)]).toEqual([JUST_BROKEN, [1]]);
   });
 
   it('kill it as any machine with a weapon in hand, which can\'t Link, its part staying in its wreck', () => {

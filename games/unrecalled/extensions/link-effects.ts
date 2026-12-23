@@ -7,7 +7,9 @@ import { currentLevel, type Enemy, type SimEvent } from '../rules/state';
 import { partHeight, type CarrierLook } from './carrier-marks';
 import { isCarrier, PART_SIGNALS } from './carriers';
 import { ForkedLightning, type Point } from './forked-lightning';
-import { easeIn, isBroken, LINK_MOVE, LINK_SIGNALS, linkDrive, linkProgress } from './link';
+import {
+  easeIn, isBroken, LINK_MOVE, LINK_SIGNALS, linkDrive, linking, linkProgress, linkSettings, type LinkDrive, type LinkProgress,
+} from './link';
 import { DriveClip, type DriveClips } from './link-drive';
 import { JOLT, KICK_SECONDS } from './punch-impact';
 import { carriesPart, SALVAGE_MOVE, SALVAGE_SIGNALS, salvageProgress } from './salvage';
@@ -113,6 +115,8 @@ export class LinkEffects {
   private readonly ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private readonly handGlow: THREE.Sprite;
   private readonly driveClip: DriveClip;
+  private readonly driveAt: LinkDrive = { drawnBack: 0, driven: 0 };
+  private readonly drainAt: LinkProgress = { enemyId: 0, share: 0 };
 
   constructor(
     private readonly game: Game<UnrecalledPlay>,
@@ -153,7 +157,7 @@ export class LinkEffects {
         renderer.effects.flash(e.x, e.y, 0.8, GLINT_COLOUR, 0.3);
         this.lightning.burst({ x: e.x, y: e.y, h: 0.2 }, this.colour, 0.25, 6, 0.8);
       } else if (e.name === LINK_SIGNALS.started && e.actorId === state.hero.id) {
-        this.driveClip.start(linkDrive(state)?.settings.windUpSeconds ?? 0);
+        this.driveClip.start(linkSettings(state)?.windUpSeconds ?? 0);
       } else if (e.name === LINK_SIGNALS.handIn) {
         this.driveClip.strike();
         this.handIn(e.x, e.y, e.dirX ?? 0, e.dirY ?? 0, e.enemyId);
@@ -213,7 +217,7 @@ export class LinkEffects {
     const driving = this.drive(frameSeconds);
     const pulse = Math.sin(this.time * Math.PI * 2 * PULSE_HZ);
     const salvaged = salvageProgress(state);
-    const drain = linkProgress(state);
+    const drain = linkProgress(state, this.drainAt);
     const inCore = drain !== null || (salvaged ?? 0) > 0;
     this.drawHand(frameSeconds, driving ? undefined : target, pulse, inCore);
     this.ring.visible = Boolean(target);
@@ -240,9 +244,12 @@ export class LinkEffects {
    */
   private drive(frameSeconds: number): boolean {
     const { state, play } = this.game;
-    const drive = linkDrive(state);
-    if (!drive) return false;
-    const { drawnBack, driven, settings } = drive;
+    // A Link cut short, by its machine dying or a change of level, lets go of the drive's clip.
+    if (!linking(state)) this.driveClip.stop();
+    const drive = linkDrive(state, this.driveAt);
+    const settings = linkSettings(state);
+    if (!drive || !settings) return false;
+    const { drawnBack, driven } = drive;
     this.driveClip.advance(frameSeconds, drawnBack, driven, settings);
     const back = -this.look.drawBack * drawnBack;
     const lean = back + (this.look.driveLean - back) * easeIn(driven, settings.drive);

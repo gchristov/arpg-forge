@@ -8,6 +8,7 @@ import { advanceTransition, beginStep, enterPortalUnderHero, updateWorld, type S
 import { soundAlarms } from './extensions/calm-machines';
 import { goForDownedAfterSkill } from './extensions/downed';
 import { carriers } from './extensions/carriers';
+import { linking } from './extensions/link';
 import { wrecks, type WreckRules } from './extensions/salvage';
 import { basicAttackCommand, updateBasicAttack } from './extensions/basic-attack';
 import { unrecalled } from './extensions/unrecalled-state';
@@ -47,7 +48,8 @@ export const unrecalledStep = unrecalledStepWith(WRECK_RULES);
 
 /**
  * The engine's `updateHero`, with U-7's basic attack taking attack presses and walking's place while it swings, U-7
- * going for a machine that's down straight after any command that used a skill, and facing the way it walks at once.
+ * going for a machine that's down straight after any command that used a skill, facing the way it walks at once, and
+ * going through no doorway while it Links.
  */
 function updateU7(state: GameState, input: StepInput, dt: number, events: SimEvent[]): void {
   updateHeroTimers(state, dt, events);
@@ -70,7 +72,8 @@ function updateU7(state: GameState, input: StepInput, dt: number, events: SimEve
     updateHeroMovement(state, input.held, dt, events);
     if (hero.moving && hero.move === null) faceTheWayMoved(hero, x, y);
   }
-  enterPortalUnderHero(state, events);
+  // A Link holds its machine and plays out to the end, so U-7 goes through a doorway it rushed over once it's done.
+  if (!linking(state)) enterPortalUnderHero(state, events);
   noticeApproaches(state, events);
 }
 
