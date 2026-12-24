@@ -30,7 +30,9 @@
 // can be painted too.
 //
 // `copies` sets copies of the whole model side by side as one model, each turned and moved, such as a pair of a kit's
-// fans (tools/assets/model-copies.mjs), before any of those.
+// fans (tools/assets/model-copies.mjs), before any of those. `slim: { amount, bones }` then pulls a character's skin
+// that share of the way in towards the named bones (every bone when none are named), round each bone's own line,
+// keeping its skeleton and animations (tools/assets/model-slim.mjs), so every part carved from it after fits it.
 //
 // Downloads are cached in tools/assets/cache (gitignored). The output goes in a `models/` folder beside the manifest.
 import { execFileSync } from 'node:child_process';
@@ -48,6 +50,7 @@ import { addFrame } from './model-frame.mjs';
 import { addMachinery } from './model-machinery.mjs';
 import { addReactor } from './model-reactor.mjs';
 import { addSeams } from './model-seams.mjs';
+import { slimModel } from './model-slim.mjs';
 import { addRaisedCopy, paintParts, splitPart } from './model-parts.mjs';
 
 const manifestPath = process.argv[2];
@@ -213,6 +216,7 @@ for (const model of manifest.models) {
     }
   }
   if (model.copies) arrangeCopies(doc, model.copies);
+  if (model.slim) slimModel(doc, model.slim);
   for (const rule of model.split ?? []) splitPart(doc, rule);
   if (model.seams) addSeams(doc, model.seams);
   if (model.frame) addFrame(doc, model.frame);

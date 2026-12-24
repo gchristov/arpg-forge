@@ -42,8 +42,26 @@
         "Melee_Hook_Rec"
       ],
       "keepMaterials": [
-        "MI_Superhero_Male"
+        "MI_Superhero_Male",
+        "MI_Peasant"
       ],
+      "slim": {
+        "amount": 0.22,
+        "bones": [
+          "spine_02",
+          "spine_03",
+          "clavicle_l",
+          "clavicle_r",
+          "upperarm_l",
+          "upperarm_r",
+          "lowerarm_l",
+          "lowerarm_r",
+          "thigh_l",
+          "thigh_r",
+          "calf_l",
+          "calf_r"
+        ]
+      },
       "split": [
         {
           "material": "MI_Superhero_Male",
@@ -145,6 +163,18 @@
             "calf_r"
           ],
           "below": 0.15
+        },
+        {
+          "material": "MI_Peasant",
+          "into": "Metal",
+          "bones": [
+            "foot_l",
+            "foot_r",
+            "ball_l",
+            "ball_r",
+            "calf_l",
+            "calf_r"
+          ]
         }
       ],
       "seams": {

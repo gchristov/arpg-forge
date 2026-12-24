@@ -4,18 +4,22 @@ set -e
 # Usage: ./games/unrecalled/art/people/make.sh
 #
 # Makes the "people" pack the game's models.json builds U-7 from, in tools/assets/cache/people: Quaternius's
-# Universal Base Characters, given the Universal Animation Libraries' animations (the first and the second). Run it
-# before ./tools/assets/build-models.sh whenever the cache is empty.
+# Universal Base Characters in the shoes of his Modular Character Outfits – Fantasy, given the Universal Animation
+# Libraries' animations (the first and the second). Run it before ./tools/assets/build-models.sh whenever the cache is
+# empty.
 #
-# The character pack is only published on itch.io, so it's downloaded by hand (CC0, pay what you want):
+# The two character packs are only published on itch.io, so they're downloaded by hand (both CC0, pay what you want):
 #   https://quaternius.itch.io/universal-base-characters   → unzip into tools/assets/cache/ubc
+#   https://quaternius.itch.io/modular-character-outfits-fantasy → unzip into tools/assets/cache/outfits
 
 cd "$(dirname "$0")/../../../.."
 CACHE=tools/assets/cache
-if [ ! -d "$CACHE/ubc" ]; then
-  echo "❌ $CACHE/ubc is missing: download it by hand (see the top of this script)."
-  exit 1
-fi
+for pack in ubc outfits; do
+  if [ ! -d "$CACHE/$pack" ]; then
+    echo "❌ $CACHE/$pack is missing: download it by hand (see the top of this script)."
+    exit 1
+  fi
+done
 
 # The base characters' glTF files name some textures `<name>_png.png` that the pack ships only as `<name>.png`.
 BASE="$CACHE/ubc/Universal Base Characters[Standard]/Base Characters/Godot - UE"
