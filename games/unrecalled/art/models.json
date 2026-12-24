@@ -43,7 +43,9 @@
       ],
       "keepMaterials": [
         "MI_Superhero_Male",
-        "Shoes"
+        "Shoes",
+        "Seam",
+        "Stud"
       ],
       "slim": {
         "amount": 0.15,
@@ -144,15 +146,6 @@
             "thigh_l",
             "thigh_r"
           ]
-        },
-        {
-          "material": "MI_Superhero_Male",
-          "into": "Metal",
-          "bones": [
-            "calf_l",
-            "calf_r"
-          ],
-          "below": 0.16
         }
       ],
       "seams": {

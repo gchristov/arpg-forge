@@ -62,7 +62,8 @@ function fan(polygon, out) {
   for (let k = 1; k + 1 < polygon.length; k++) out.push(polygon[0], polygon[k], polygon[k + 1]);
 }
 
-function addVertices(primitive, count, added) {
+/** Adds a vertex to `primitive` for each of `added`, blended `t` of the way from vertex `a` to `b`, after its first `count`. */
+export function addVertices(primitive, count, added) {
   const grow = (accessor) => {
     const old = accessor.getArray();
     const grown = new old.constructor(old.length + added.length * accessor.getElementSize());

@@ -18,8 +18,11 @@ const placeKey = (p) => p.map((v) => Math.round(v / SAME_PLACE)).join(',');
  * `studs.size` across on it every `studs.every` metres, in a material of its own (`studs.material`, `studs.colour`).
  */
 export function addSeams(doc, { between: [first, second], material: name, colour, width, raise, studs }) {
+  // A material of that name already in the model, such as one a game's build script laid a band of its own in, is
+  // painted the same, so the band matches the seams.
   const metal = (materialName, c) =>
-    doc.createMaterial(materialName).setBaseColorFactor([...linear(c), 1]).setMetallicFactor(0.9).setRoughnessFactor(0.35);
+    (doc.getRoot().listMaterials().find((m) => m.getName() === materialName) ?? doc.createMaterial(materialName))
+      .setBaseColorFactor([...linear(c), 1]).setMetallicFactor(0.9).setRoughnessFactor(0.35);
   const [material, studMaterial] = [metal(name, colour), metal(studs.material, studs.colour)];
   const dome = ball(studs.size / 2, STUD_RINGS);
   let seams = 0;

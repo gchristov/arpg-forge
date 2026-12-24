@@ -1,9 +1,12 @@
 // U-7's shoes: the outfits pack's peasant boots, on the same rig as the body, without the gaiter laced round their
 // shaft, so the glass calves and what runs inside them still show. They're fitted to U-7 as solid chrome pieces: moved
-// onto its feet, their collars closed round its ankles, their leather's creases smoothed away and drawn in a material
-// of their own with no leather maps.
+// onto its feet and made smaller to suit its slim legs, their collars closed round its ankles and finished with a
+// studded band and a cap (shoe-cuff.mjs), their leather's creases smoothed away, their soles rounded off
+// (shoe-subdivide.mjs), and drawn in a material of their own with no leather maps.
 import { compactPrimitive, mergeDocuments } from '@gltf-transform/functions';
 import { cutAlong } from '../../../../tools/assets/triangle-cut.mjs';
+import { BAND, finishRims } from './shoe-cuff.mjs';
+import { subdivideBelow, weld } from './shoe-subdivide.mjs';
 
 const BOOTS = 'tools/assets/cache/outfits/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Feet.gltf';
 /** In metres: the shoe, the boots' piece lying wholly below this, is kept; the gaiter reaches well over it. */
@@ -12,16 +15,27 @@ const SHOE_TOP = 0.2;
 const COLLAR = 0.045;
 /** In metres: how far out from the ankle's glass the closed collar stands, so the glass doesn't poke through it. */
 const COLLAR_GAP = 0.004;
-/**
- * In metres: the height the shoe's rim is raised to, just under the middle of the seam where U-7's chrome calf meets
- * its glass (cut at 0.213 m by the calf's `split` in models.json), so the seam's band sits on the rim as a cuff.
- */
+/** In metres: the height the shoe's rim is raised to, round the bottom of the glass leg. */
 const RIM = 0.208;
+/**
+ * How much smaller the shoe is made round the foot bone (the pack's is made for a bulkier leg): all of it, across,
+ * along and in height, up to `from` metres, fading to its full size at `to`, so its collar still holds the leg.
+ */
+const SHRINK = { by: 0.8, from: 0.06, to: 0.16 };
+/** How much shorter again the toe is, ahead of the ball of the foot. */
+const TOE = 0.8;
+/** In metres: the shoe's triangles below this, the sole and the toe and heel, are subdivided to round their outline. */
+const SOLE = 0.025;
 /**
  * In metres: the bare feet and ankles are cut off up to here, just under the shoe's rim, so the glass's edge is hidden
  * and none of the leg inside the shoe pokes through it as the foot turns.
  */
 const FEET_TOP = RIM - 0.01;
+/**
+ * In metres: the heights the collar is fitted round the glass at, from where the legs are cut off to over the rim, so
+ * it hugs the leg it holds rather than the wider ankle below.
+ */
+const SECTIONS = [FEET_TOP, (FEET_TOP + RIM) / 2, RIM, RIM + 0.01];
 /** Passes of smoothing over the shoe's shape, each taking its creases down without shrinking it. */
 const SMOOTHING = 3;
 /** The shoes' own material: chrome painted on by the model build, with none of the leather's maps. */
@@ -49,6 +63,36 @@ function invert(m) {
   ].map((row) => row.map((value) => value / det));
   const t = [0, 1, 2].map((k) => -(r[k][0] * m[12] + r[k][1] * m[13] + r[k][2] * m[14]));
   return [r[0][0], r[1][0], r[2][0], 0, r[0][1], r[1][1], r[2][1], 0, r[0][2], r[1][2], r[2][2], 0, ...t, 1];
+}
+
+/** The places where the edges of `primitive`'s triangles cross each of `heights`. */
+function sectionsOf(primitive, heights) {
+  const position = primitive.getAttribute('POSITION');
+  const indices = primitive.getIndices().getArray();
+  const crossings = [];
+  for (let t = 0; t < indices.length; t += 3) {
+    for (let k = 0; k < 3; k++) {
+      const [a, b] = [position.getElement(indices[t + k], []), position.getElement(indices[t + ((k + 1) % 3)], [])];
+      for (const h of heights) {
+        if ((a[1] - h) * (b[1] - h) >= 0) continue;
+        const along = (h - a[1]) / (b[1] - a[1]);
+        crossings.push(a.map((x, i) => x + (b[i] - x) * along));
+      }
+    }
+  }
+  return crossings;
+}
+
+/**
+ * Cuts the triangles of `primitive` along a ring `depth` down from its top, so the collar has points there to draw
+ * onto the ankle's outline: its triangles reach far down, and between points so far apart its side would stand out
+ * through the band.
+ */
+function ringAt(primitive, depth) {
+  const position = primitive.getAttribute('POSITION');
+  const top = Math.max(...[...new Set(primitive.getIndices().getArray())].map((v) => height(position, v)));
+  const { inside, outside } = cutAlong(primitive, (v) => height(position, v) - (top - depth));
+  primitive.getIndices().setArray(new Uint32Array([...inside, ...outside]));
 }
 
 /** Keeps the triangles of `primitive` that `keep` takes, given the corners and number of each. */
@@ -116,17 +160,18 @@ function fitToBody(primitive, moves) {
 }
 
 /**
- * The ankle's glass on the side `side` (1 left, -1 right), over the collar below `top`: its points
- * (`near`), and the middle and half size, across and front to back, of its outline with the collar's gap round it.
+ * The ankle's glass on the side `side` (1 left, -1 right), over the collar below `top`: its points (`near`), and the
+ * middle and half size, across and front to back, of its outline at `SECTIONS`, with the collar's gap round it.
  */
 function ankleOutline(glass, side, top) {
-  const near = glass.filter(({ at: [x, y] }) => Math.sign(x) === side && y > top - COLLAR && y < top + 0.01);
-  const [xs, zs] = [near.map(({ at }) => at[0]), near.map(({ at }) => at[2])];
+  const near = glass.points.filter(({ at: [x, y] }) => Math.sign(x) === side && y > top - COLLAR && y < top + 0.01);
+  const outline = glass.sections.filter(([x]) => Math.sign(x) === side);
+  const [xs, zs] = [outline.map((at) => at[0]), outline.map((at) => at[2])];
   const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
   const middle = [(minX + maxX) / 2, (minZ + maxZ) / 2];
   const half = [(maxX - minX) / 2, (maxZ - minZ) / 2];
   // Grown until the ellipse holds all the glass, which is squarer than an ellipse fitted inside its bounds.
-  const grow = Math.max(...near.map(({ at: [x, , z] }) => Math.hypot((x - middle[0]) / half[0], (z - middle[1]) / half[1])));
+  const grow = Math.max(...outline.map(([x, , z]) => Math.hypot((x - middle[0]) / half[0], (z - middle[1]) / half[1])));
   return { near, middle, half: half.map((h) => h * grow + COLLAR_GAP) };
 }
 
@@ -145,21 +190,42 @@ function blendWeights(primitive, v, to, share) {
 }
 
 /**
+ * Makes the shoe on each side smaller round its foot bone, its sole kept on the ground, and its toe shorter again ahead
+ * of the ball of the foot. `feet` holds each side's foot and ball bone places in the body's bind pose.
+ */
+function shrink(primitive, feet) {
+  const position = primitive.getAttribute('POSITION');
+  for (const v of new Set(primitive.getIndices().getArray())) {
+    const [x, y, z] = position.getElement(v, []);
+    const { foot, ball } = feet[Math.sign(x) > 0 ? 'l' : 'r'];
+    const s = Math.min(1, Math.max(0, (y - SHRINK.from) / (SHRINK.to - SHRINK.from)));
+    const by = SHRINK.by + (1 - SHRINK.by) * s * s * (3 - 2 * s);
+    const along = foot[2] + (z - foot[2]) * by;
+    const toe = foot[2] + (ball[2] - foot[2]) * SHRINK.by;
+    position.setElement(v, [foot[0] + (x - foot[0]) * by, y * by, along > toe ? toe + (along - toe) * TOE : along]);
+  }
+}
+
+/**
  * Closes each shoe's collar round its ankle: over the top `COLLAR` of the shoe, its sides are drawn smoothly onto the
- * outline of the ankle's glass, all the way at the rim, so the opening hugs the leg with no gap to see into, and
+ * outline of the ankle's glass, all the way over the band at the rim, so the opening hugs the leg, and
  * stretched up so the rim's top reaches `RIM`. Its skin weights are drawn over to the glass's too, so the collar bends
- * with the leg rather than the foot, and the leg doesn't poke through it as the foot turns.
+ * with the leg rather than the foot, and the leg doesn't poke through it as the foot turns. Returns each side's outline.
  */
 function closeCollar(primitive, glass) {
   const position = primitive.getAttribute('POSITION');
   const used = [...new Set(primitive.getIndices().getArray())];
+  const outlines = [];
   for (const side of [1, -1]) {
     const ours = used.filter((v) => Math.sign(position.getElement(v, [])[0]) === side);
     const top = Math.max(...ours.map((v) => height(position, v)));
-    const { near, middle: [mx, mz], half: [hx, hz] } = ankleOutline(glass, side, top);
+    const { near, middle, half } = ankleOutline(glass, side, top);
+    const [[mx, mz], [hx, hz]] = [middle, half];
+    outlines.push({ middle, half });
     for (const v of ours) {
       const [x, y, z] = position.getElement(v, []);
-      const s = Math.min(1, Math.max(0, (y - (top - COLLAR)) / COLLAR));
+      // All the way over the band's height, so the band lies flush on it.
+      const s = Math.min(1, Math.max(0, (y - (top - COLLAR)) / (COLLAR - BAND)));
       const pull = s * s * (3 - 2 * s);
       const reach = Math.hypot((x - mx) / hx, (z - mz) / hz);
       if (pull === 0 || reach === 0) continue;
@@ -169,9 +235,10 @@ function closeCollar(primitive, glass) {
       blendWeights(primitive, v, near.reduce((best, g) => (away(g) < away(best) ? g : best)), pull);
     }
   }
+  return outlines;
 }
 
-/** Levels the shoe's rim, its only open edge, at `RIM` all round, so the seam above it meets it evenly. */
+/** Levels the shoe's rim, its only open edge, at `RIM` all round, so the band round it is even. */
 function levelRim(primitive, places) {
   const position = primitive.getAttribute('POSITION');
   for (const place of places.filter((p) => p.edge)) {
@@ -184,17 +251,19 @@ function levelRim(primitive, places) {
 
 /**
  * Smooths the shoe's shape (Taubin's smoothing: a step towards the middle of each point's neighbours and a slightly
- * larger one back, so creases go but the shape doesn't shrink), leaving its open edges where they are.
+ * larger one back, so creases go but the shape doesn't shrink), leaving its open edges and the band under the rim
+ * where they are.
  */
 function smoothShape(primitive, places) {
   const position = primitive.getAttribute('POSITION');
   const at = new Map(places.map((place) => [place, position.getElement(place.vertices[0], [])]));
+  const fixed = new Set(places.filter((place) => place.edge || place.neighbours.size === 0 || at.get(place)[1] >= RIM - BAND - 1e-4));
   for (let pass = 0; pass < SMOOTHING * 2; pass++) {
     const step = pass % 2 === 0 ? 0.5 : -0.53;
     const next = new Map();
     for (const place of places) {
       const p = at.get(place);
-      if (place.edge || place.neighbours.size === 0) {
+      if (fixed.has(place)) {
         next.set(place, p);
         continue;
       }
@@ -235,16 +304,20 @@ export async function wearShoes(io, doc, own) {
   const skin = root.listSkins()[0];
   const jointIndex = new Map(skin.listJoints().map((joint, i) => [joint.getName(), i]));
   const bodyBinds = skin.listJoints().map((_, i) => invert(skin.getInverseBindMatrices().getElement(i, [])));
-  const glass = [];
+  const placeOf = (bone) => bodyBinds[jointIndex.get(bone)].slice(12, 15);
+  const feet = Object.fromEntries(['l', 'r'].map((side) => [side, { foot: placeOf(`foot_${side}`), ball: placeOf(`ball_${side}`) }]));
+  const glass = { points: [], sections: [] };
   for (const primitive of [...own].flatMap((node) => node.getMesh()?.listPrimitives() ?? [])) {
-    const [position, joints, weights] = ['POSITION', 'JOINTS_0', 'WEIGHTS_0'].map((s) => primitive.getAttribute(s));
-    for (const v of new Set(primitive.getIndices().getArray())) {
-      glass.push({ at: position.getElement(v, []), joints: joints.getElement(v, []), weights: weights.getElement(v, []) });
-    }
-    const { inside: kept } = cutAlong(primitive, (v) => height(position, v) - FEET_TOP);
+    glass.sections.push(...sectionsOf(primitive, SECTIONS));
+    const { inside: kept } = cutAlong(primitive, (v) => height(primitive.getAttribute('POSITION'), v) - FEET_TOP);
     primitive.getIndices().setArray(new Uint32Array(kept));
     // Without the feet's vertices, so the shares of the body the model build splits by are of the body as it's drawn.
     compactPrimitive(primitive);
+    // Of the leg as it's kept, so the collar takes the skin of the glass it holds, not of the foot cut off below.
+    const [position, joints, weights] = ['POSITION', 'JOINTS_0', 'WEIGHTS_0'].map((s) => primitive.getAttribute(s));
+    for (const v of new Set(primitive.getIndices().getArray())) {
+      glass.points.push({ at: position.getElement(v, []), joints: joints.getElement(v, []), weights: weights.getElement(v, []) });
+    }
   }
   const before = new Set(root.listNodes());
   mergeDocuments(doc, await io.read(BOOTS));
@@ -266,17 +339,34 @@ export async function wearShoes(io, doc, own) {
       fitToBody(primitive, moves);
       const joints = primitive.getAttribute('JOINTS_0');
       joints.setArray(joints.getArray().map((joint) => remap[joint]));
-      closeCollar(primitive, glass);
+      weld(primitive);
+      compactPrimitive(primitive);
+      shrink(primitive, feet);
+      subdivideBelow(primitive, SOLE);
+      ringAt(primitive, BAND);
+      const outlines = closeCollar(primitive, glass);
       const places = placesOf(primitive);
       levelRim(primitive, places);
       smoothShape(primitive, places);
       smoothNormals(primitive, places);
+      finishRims(doc, mesh, primitive, outlines, RIM, rimSkin(primitive, places));
       primitive.getMaterial().setName(SHOES).setNormalTexture(null).setOcclusionTexture(null).setMetallicRoughnessTexture(null);
     }
     node.setSkin(skin).setMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     root.listScenes()[0].addChild(node);
     own.add(node);
   }
+}
+
+/** The skin, `{ joints, weights }`, of the point on the rim of `primitive`, whose places are `places`, nearest a place. */
+function rimSkin(primitive, places) {
+  const [position, joints, weights] = ['POSITION', 'JOINTS_0', 'WEIGHTS_0'].map((s) => primitive.getAttribute(s));
+  const rim = places.filter((place) => place.edge).map(({ vertices: [v] }) => v);
+  return (p) => {
+    const away = (v) => Math.hypot(...position.getElement(v, []).map((x, k) => x - p[k]));
+    const nearest = rim.reduce((best, v) => (away(v) < away(best) ? v : best));
+    return { joints: joints.getElement(nearest, []), weights: weights.getElement(nearest, []) };
+  };
 }
 
 /** The height of the top of the piece each triangle of `primitive` belongs to, pieces joined where corners meet. */
