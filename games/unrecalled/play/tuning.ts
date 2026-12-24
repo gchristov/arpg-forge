@@ -1,6 +1,7 @@
 import { inGroup, tunable, type Tunable, type TuningAction } from '../../../engine/ui/tuning-panel';
 import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-attack';
 import type { ComboSettings, FistHit, HitKind } from '../extensions/combo';
+import type { ArmourCoatLook } from '../extensions/armour-coat';
 import type { DashSettings } from '../extensions/dash';
 import type { HitLook, HitLooks } from '../extensions/hit-looks';
 import type { LinkSettings } from '../extensions/link';
@@ -28,8 +29,9 @@ const TUNED_MACHINE = 'loader';
  * fast U-7 rushes up to the machine and from how far off it stops to drive in, how long it draws back and drives its
  * hand in, how sharply the drive speeds up (the ease-in's power), and how hard the view is kicked and how bright the
  * flash is as the hand goes in, from the next Link. Under Parts look, how a part lying on the floor hovers, bobs and
- * spins, and how bright its beam is (`parts.floor`), and how fast the thrusters' fans turn idling and dashing and how
- * bright their exhaust is (`parts.thrusters`), at once.
+ * spins, and how bright its beam is (`parts.floor`), how fast the thrusters' fans turn idling and dashing and how
+ * bright their exhaust is (`parts.thrusters`), and the metalness, roughness and rim of the coat plating puts on U-7
+ * (`parts.coat`), at once.
  */
 export function feelTunables(
   state: GameState,
@@ -37,7 +39,7 @@ export function feelTunables(
   charge: PunchChargeLook,
   link: LinkLook,
   combo?: { hits: HitLooks; slam: SlamLook },
-  parts?: { floor: FloorPartLook; thrusters: ThrusterLook },
+  parts?: { floor: FloorPartLook; thrusters: ThrusterLook; coat: ArmourCoatLook },
 ): Tunable[] {
   const { hero, rules } = state;
   const attack = rules.hero.melee.attack?.[BASIC_ATTACK] as BasicAttackSettings | undefined;
@@ -130,6 +132,9 @@ export function feelTunables(
           tunable('fans idle spin (turns/s)', parts.thrusters, 'idleSpin', { min: 0, max: 5, step: 0.05 }),
           tunable('fans dash spin (turns/s)', parts.thrusters, 'dashSpin', { min: 0, max: 30, step: 0.5 }),
           tunable('exhaust brightness', parts.thrusters.exhaust, 'brightness', { min: 0, max: 6, step: 0.1 }),
+          tunable('plating metalness', parts.coat, 'metalness', { min: 0, max: 1, step: 0.01 }),
+          tunable('plating roughness', parts.coat, 'roughness', { min: 0, max: 1, step: 0.01 }),
+          tunable('plating rim', parts.coat.rim, 'strength', { min: 0, max: 1, step: 0.01 }),
         ])
       : []),
   ];

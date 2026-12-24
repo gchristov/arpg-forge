@@ -25,6 +25,17 @@ interface Spark {
 }
 
 /**
+ * How a set of sparks looks against the usual: `size` times as thick and long, and starting `whiteness` of the way from
+ * their colour to white (0 their own colour throughout, 0.8 the usual).
+ */
+export interface SparksLook {
+  size: number;
+  whiteness: number;
+}
+
+const USUAL: SparksLook = { size: 1, whiteness: 0.8 };
+
+/**
  * Hot sparks thrown off something struck: bright streaks flying out, arcing down and burning out, cooling from white
  * to their colour. Every spark lives in one instanced mesh, so a burst costs one draw call, made up front.
  */
@@ -40,8 +51,8 @@ export class Sparks {
   private readonly way = new THREE.Vector3();
   private readonly shade = new THREE.Color();
 
-  /** `world` is what they're drawn in, such as the game's renderer. */
-  constructor(world: { add(object: THREE.Object3D): void }) {
+  /** `world` is what they're drawn in, such as the game's renderer; `look` how they look against the usual. */
+  constructor(world: { add(object: THREE.Object3D): void }, private readonly look: SparksLook = USUAL) {
     // A unit streak along z, so it turns to face its flight.
     const streak = new THREE.BoxGeometry(1, 1, 1);
     const material = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -100,10 +111,11 @@ export class Sparks {
       this.way.set(s.vx, s.vh, s.vy);
       const speed = this.way.length() || 1;
       this.turn.setFromUnitVectors(ALONG, this.way.divideScalar(speed));
-      this.scale.set(THICKNESS, THICKNESS, Math.max(THICKNESS, speed * STREAK_SECONDS) * left);
+      const thickness = THICKNESS * this.look.size;
+      this.scale.set(thickness, thickness, Math.max(thickness, speed * STREAK_SECONDS * this.look.size) * left);
       this.position.set(s.x, s.h, s.y);
       this.mesh.setMatrixAt(i, this.matrix.compose(this.position, this.turn, this.scale));
-      this.mesh.setColorAt(i, this.shade.copy(s.colour).lerp(WHITE, left * 0.8).multiplyScalar(1.5 * left));
+      this.mesh.setColorAt(i, this.shade.copy(s.colour).lerp(WHITE, left * this.look.whiteness).multiplyScalar(1.5 * left));
     }
     this.mesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;

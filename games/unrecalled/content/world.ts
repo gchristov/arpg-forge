@@ -4,6 +4,7 @@ import { BASIC, BASIC_ATTACK } from '../extensions/basic-attack';
 import { CARRIER } from '../extensions/carrier-ability';
 import { DASH } from '../extensions/dash';
 import { LINK } from '../extensions/link';
+import { PLATING } from '../extensions/plating';
 import { newUnrecalledData } from '../extensions/unrecalled-state';
 import { ENEMIES } from './enemies';
 import { HERO } from './hero';
@@ -21,5 +22,6 @@ export function unrecalledContent(): GameContent {
     newGame: newUnrecalledData,
     weaponAttacks: { [BASIC_ATTACK]: BASIC },
     heroMoves: { link: LINK, dash: DASH },
+    heroGuards: { plating: PLATING },
   };
 }

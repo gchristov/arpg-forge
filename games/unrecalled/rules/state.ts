@@ -184,6 +184,8 @@ export type Command =
   | { type: 'dropPart'; part: string }
   /** Takes off every part the hero wears. */
   | { type: 'takePartsOff' }
+  /** Breaks the plating the hero wears, as a hit taking all that's left of it would. */
+  | { type: 'breakPlating' }
   /** Clears every part off the floor. */
   | { type: 'clearFloorParts' };
 
@@ -208,12 +210,12 @@ export type SimEvent =
    * Something a game's extensions report, by name, for its sounds, look and labels, such as a blow landing; the way
    * it went (`dirX`, `dirY`, a unit vector) if it has one, such as a blow, the actor it's about (`actorId`) and how
    * long it lasts (`seconds`), such as a wind-up, and how long after that (`rest`), such as a swing after its blow,
-   * which kind of it it is (`kind`), such as a hit of a combo, and how big it is against its usual (`scale`), such as
-   * a finisher's power.
+   * which kind of it it is (`kind`), such as a hit of a combo, how big it is against its usual (`scale`), such as
+   * a finisher's power, and how much of something is left after it (`left`), such as armour after a hit.
    */
   | {
     type: 'Signal'; name: string; x: number; y: number; enemyId?: number; dirX?: number; dirY?: number; actorId?: number;
-    seconds?: number; rest?: number; kind?: string; radius?: number; scale?: number; blade?: boolean;
+    seconds?: number; rest?: number; kind?: string; radius?: number; scale?: number; blade?: boolean; left?: number;
   }
   | { type: 'EnemyGaveUp'; enemyId: number }
   | { type: 'HeroHurt'; amount: number; x: number; y: number }

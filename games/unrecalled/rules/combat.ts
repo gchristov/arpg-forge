@@ -4,6 +4,7 @@ import { isSolidAt } from '../../../engine/world/tile-map';
 import { regrowEnemies } from './enemy-strength';
 import { hurtWithAbilities, leastHealthWithAbilities } from './abilities';
 import { brainOf } from './enemy-brain';
+import { guardedDamage } from './hero-guards';
 import { heroUnharmed } from './hero-moves';
 import { knockBack } from './knockback';
 import { dropEnemyLoot } from './loot';
@@ -122,12 +123,14 @@ export function gainXp(state: GameState, amount: number, events: SimEvent[]): vo
   }
 }
 
+/** Hurts the hero, the hit going first to whatever guards them (`hero-guards.ts`) and the rest to their health. */
 export function hurtHero(state: GameState, amount: number, events: SimEvent[]): void {
   const { hero } = state;
   if (hero.dead || heroUnharmed(state) || state.time < hero.unharmedUntil) return;
-  const damage = Math.max(1, Math.round(amount));
-  hero.hp -= damage;
   hero.lastHurtAt = state.time;
+  const damage = guardedDamage(state, Math.max(1, Math.round(amount)), events);
+  if (damage <= 0) return;
+  hero.hp -= damage;
   events.push({ type: 'HeroHurt', amount: damage, x: hero.x, y: hero.y });
   if (hero.hp < 1 && state.deathless.hero) hero.hp = 1;
   else if (hero.hp <= 0) {

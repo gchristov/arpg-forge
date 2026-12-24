@@ -16,6 +16,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .bar{position:relative;height:16px;background:var(--panel);border:1px solid #2a3440;border-radius:3px;overflow:hidden}
 .bar i{position:absolute;inset:0;width:100%;transform-origin:left}
 .bar.hp i{background:linear-gradient(90deg,#8a2a24,#d8503a)}
+/* The plating U-7 wears, a thin steel bar on top of its health, there only while it wears some. */
+.bar.plating{height:7px;margin-bottom:-3px}
+.bar.plating i{background:linear-gradient(90deg,#4a525b,#aeb6bf)}
 .bar span{position:relative;display:block;text-align:center;font:600 12px/16px var(--body);text-shadow:0 1px 2px #000}
 .buttons{display:flex;gap:8px;pointer-events:auto}
 .buttons button{font:600 14px/1 var(--body);color:var(--ink);background:var(--panel);border:1px solid #3a4a58;border-radius:6px;padding:14px 16px;min-width:76px}

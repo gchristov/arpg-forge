@@ -1,5 +1,6 @@
 import type { EnemyAbility } from './abilities';
 import type { EnemyBrain } from './enemy-brain';
+import type { HeroGuard } from './hero-guards';
 import type { HeroMove } from './hero-moves';
 import type { WeaponAttack } from './weapon-attacks';
 import type { Level } from './level';
@@ -130,4 +131,6 @@ export interface GameContent {
   weaponAttacks?: Record<string, WeaponAttack<never>>;
   /** The game's own hero moves, by the names its `move` commands and the hero's `moves` use. */
   heroMoves?: Record<string, HeroMove<never>>;
+  /** The game's own guards, which take the hero's hits before their health, by name, run in the order given. */
+  heroGuards?: Record<string, HeroGuard>;
 }

@@ -1,18 +1,22 @@
 import { dist } from '../../../engine/core/math';
 import { moveBody } from '../../../engine/world/collision';
 import { currentLevel, type GameState, type SimEvent } from '../rules/state';
+import { platingWanted, putPlatingOn, restorePlating, takePlatingOff } from './plating';
 import { unrecalled } from './unrecalled-state';
 
-/** The parts U-7 can wear: thrusters, which give it the dash (`dash.ts`), and the plasma blade, the combo's blade hits (`combo.ts`). */
-export type PartId = 'thrusters' | 'plasmaBlade';
+/**
+ * The parts U-7 can wear: thrusters, which give it the dash (`dash.ts`), the plasma blade, the combo's blade hits
+ * (`combo.ts`), and plating, which takes hits before its health (`plating.ts`).
+ */
+export type PartId = 'thrusters' | 'plasmaBlade' | 'plating';
 /** Where on U-7 a part is worn, one part to a slot. */
-export type Slot = 'back' | 'rightArm';
+export type Slot = 'back' | 'rightArm' | 'chest';
 
-/** Each part's slot: the thrusters on U-7's back and the plasma blade in its right arm. */
-export const PART_SLOTS: Readonly<Record<PartId, Slot>> = { thrusters: 'back', plasmaBlade: 'rightArm' };
+/** Each part's slot: the thrusters on U-7's back, the plasma blade in its right arm and plating over its chest. */
+export const PART_SLOTS: Readonly<Record<PartId, Slot>> = { thrusters: 'back', plasmaBlade: 'rightArm', plating: 'chest' };
 
 export const PART_IDS = Object.keys(PART_SLOTS) as PartId[];
-export const SLOTS: readonly Slot[] = ['back', 'rightArm'];
+export const SLOTS: readonly Slot[] = ['back', 'rightArm', 'chest'];
 
 /** A part lying on the floor of a level, by its own id, since when (game time). */
 export interface FloorPart {
@@ -25,24 +29,26 @@ export interface FloorPart {
 }
 
 /**
- * What U-7 wears, by slot; the parts lying on the floor; the one on the floor offered for a slot that holds another,
- * while U-7 stands by it, by its id; and those the player chose to leave lying, not offered again until U-7 has walked
- * away from them.
+ * What U-7 wears, by slot, and what's left of its plating, 0 while it wears none; the parts lying on the floor; the one
+ * on the floor offered for a slot that holds another, while U-7 stands by it, by its id; and those the player chose to
+ * leave lying, not offered again until U-7 has walked away from them.
  */
 export interface Parts {
   worn: Partial<Record<Slot, PartId>>;
+  plating: number;
   floor: FloorPart[];
   nextId: number;
   offered: number | null;
   declined: number[];
 }
 
-export const newParts = (): Parts => ({ worn: {}, floor: [], nextId: 1, offered: null, declined: [] });
+export const newParts = (): Parts => ({ worn: {}, plating: 0, floor: [], nextId: 1, offered: null, declined: [] });
 
 /**
  * How parts are worn and lie on the floor: each part goes in its slot (`slots`); one within `reach` tiles of U-7's edge
  * is picked up, once it has lain `settleSeconds` (landing where it was thrown); one left lying is gone after `seconds`;
- * and at most `most` lie on the floor at once, the oldest gone as another drops past them.
+ * at most `most` lie on the floor at once, the oldest gone as another drops past them; and plating holds `plating`
+ * when whole.
  */
 export interface PartRules {
   slots: Readonly<Record<PartId, Slot>>;
@@ -50,6 +56,7 @@ export interface PartRules {
   settleSeconds: number;
   seconds: number;
   most: number;
+  plating: number;
 }
 
 /**
@@ -102,9 +109,10 @@ export function dropPart(
  * Each step, once U-7 has moved: parts left lying their `seconds` are gone, and the oldest past the `most` that may lie
  * on the floor, which every part dropped since the last step counts towards, even one dropped and picked up on the same
  * step; U-7 going down loses what it wears; and
- * U-7 picks up each part within reach whose slot is empty, wearing it at once (`partWorn`). A part for a slot that holds
+ * U-7 picks up each part within reach whose slot is empty, wearing it at once (`partWorn`). Plating picked up over
+ * plating that has taken hits makes it whole again and is used up (`platingRestored`). A part for a slot that holds
  * another is offered, the nearest first, until the player swaps it in or keeps what's worn (`choosePart`), or U-7
- * walks away; one the same as what's worn stays where it lies.
+ * walks away; one the same as what's worn stays where it lies, such as plating over plating that's whole.
  */
 export function updateParts(state: GameState, rules: PartRules, events: SimEvent[]): void {
   const parts = partsOf(state);
@@ -121,9 +129,14 @@ export function updateParts(state: GameState, rules: PartRules, events: SimEvent
   removeWhere(parts.declined, (id) => !parts.floor.some((p) => p.id === id && near(p)));
   for (let k = 0; k < parts.floor.length; k++) {
     const p = parts.floor[k]!;
-    if (!inReach(p) || parts.worn[rules.slots[p.part]] !== undefined) continue;
-    parts.floor.splice(k--, 1);
-    wear(state, rules, p, events);
+    if (!inReach(p)) continue;
+    if (parts.worn[rules.slots[p.part]] === undefined) {
+      parts.floor.splice(k--, 1);
+      wear(state, rules, p, events);
+    } else if (p.part === 'plating' && platingWanted(state, rules.plating)) {
+      parts.floor.splice(k--, 1);
+      restorePlating(state, rules.plating, events);
+    }
   }
   let offered: FloorPart | null = null;
   for (const p of parts.floor) {
@@ -156,6 +169,7 @@ export function choosePart(state: GameState, rules: PartRules, swap: boolean, ev
 export function takeAllOff(state: GameState): void {
   const parts = partsOf(state);
   for (const slot of SLOTS) delete parts.worn[slot];
+  takePlatingOff(state);
   parts.offered = null;
   parts.declined.length = 0;
 }
@@ -168,10 +182,11 @@ export function clearFloorParts(state: GameState): void {
   parts.declined.length = 0;
 }
 
-/** Puts `taken` on, sending `partWorn` where it lay. */
+/** Puts `taken` on, sending `partWorn` where it lay; plating goes on whole. */
 function wear(state: GameState, rules: PartRules, taken: FloorPart, events: SimEvent[]): void {
   partsOf(state).worn[rules.slots[taken.part]] = taken.part;
   events.push({ type: 'Signal', name: PART_SIGNALS.worn, x: taken.x, y: taken.y, actorId: state.hero.id, kind: taken.part });
+  if (taken.part === 'plating') putPlatingOn(state, rules.plating, events);
 }
 
 function removeWhere<T>(items: T[], gone: (item: T) => boolean): void {

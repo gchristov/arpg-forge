@@ -1,6 +1,6 @@
 import { currentLevel, type Command, type GameState, type SimEvent } from '../rules/state';
 import { arena, DT, OPEN_ROOM, TEST_ENEMIES, TEST_HERO, withBehaviours } from '../rules/testing';
-import { unrecalledStep } from '../step';
+import { PART_RULES, unrecalledStep } from '../step';
 import { BASIC, BASIC_ATTACK, type BasicAttackSettings } from './basic-attack';
 import { CARRIER } from './carrier-ability';
 import type { ComboSettings, HitSettings } from './combo';
@@ -8,6 +8,7 @@ import { DASH, type DashSettings } from './dash';
 import { LINK, type LinkSettings } from './link';
 import { newUnrecalledData, unrecalled } from './unrecalled-state';
 import { PART_SLOTS, type PartId } from './parts';
+import { PLATING } from './plating';
 
 const FIST: HitSettings = {
   swingSeconds: 0.3, windUp: 0.1, rooted: 0.1, reach: 0.4, arc: 120, power: 1, knockback: 0, stepIn: 0, recoil: 0,
@@ -40,7 +41,10 @@ export function partsArena(enemies: Array<{ kind: string; x: number; y: number }
       },
       moves: { link: { ...LINK_SETTINGS }, dash: { ...DASH_SETTINGS } },
     }),
-    { weaponAttacks: { [BASIC_ATTACK]: BASIC }, heroMoves: { link: LINK, dash: DASH }, abilities: { carrier: CARRIER } },
+    {
+      weaponAttacks: { [BASIC_ATTACK]: BASIC }, heroMoves: { link: LINK, dash: DASH }, abilities: { carrier: CARRIER },
+      heroGuards: { plating: PLATING },
+    },
   );
   const carrier = (chance: number) => ({ carrier: { chance } });
   state.rules.enemies = {
@@ -53,10 +57,11 @@ export function partsArena(enemies: Array<{ kind: string; x: number; y: number }
   return state;
 }
 
-/** Puts `parts` on U-7 at once, as if picked up. */
-export function wearing(state: GameState, ...parts: PartId[]): GameState {
-  const { worn } = unrecalled(state).parts;
-  for (const part of parts) worn[PART_SLOTS[part]] = part;
+/** Puts `parts` on U-7 at once, as if picked up; plating whole. */
+export function wearing(state: GameState, ...ids: PartId[]): GameState {
+  const parts = unrecalled(state).parts;
+  for (const id of ids) parts.worn[PART_SLOTS[id]] = id;
+  if (ids.includes('plating')) parts.plating = PART_RULES.plating;
   return state;
 }
 
