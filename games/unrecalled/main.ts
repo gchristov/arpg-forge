@@ -57,7 +57,7 @@ controls.onScheme((scheme) => (document.body.dataset.controls = scheme));
 const tools = new URLSearchParams(location.search).has('debug') ? debugTools() : null;
 
 function debugTools(): ToolsPanel {
-  const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE, LINK_LOOK, { hits: HIT_LOOKS, slam: SLAM });
+  const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE, LINK_LOOK, { hits: HIT_LOOKS, slam: SLAM }, FLOOR_PART);
   const knobs = new FeelKnobs(details);
   let tuning: TuningPanel | null = null;
   const camera = new CameraTools(game.renderer);
@@ -131,7 +131,7 @@ const slamEffects = new SlamEffects(game, SLAM, PUNCH_IMPACT, HIT_LOOKS.slam, {
   dome: CORE_COLOUR, bolts: CHARGE_COLOUR, dust: PUNCH_DUST_COLOUR, cracks: CRACK_COLOUR, crackGlow: CORE_COLOUR,
 });
 const bladeEffects = new BladeEffects(game, PLASMA_BLADE, BLADE_HIT, CORE_COLOUR, CHARGE_COLOUR);
-const partEffects = new PartEffects(game, FLOOR_PART, PLASMA_BLADE, PART_NAMES, PART_RULES, CORE_COLOUR);
+const partEffects = new PartEffects(game, FLOOR_PART, PLASMA_BLADE, PART_NAMES, PART_RULES);
 const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR, CARRIER_LOOK, LINK_LOOK, LINK_CLIPS);
 const carrierMarks = new CarrierMarks(game, CARRIER_LOOK);
 

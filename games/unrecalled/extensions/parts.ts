@@ -118,7 +118,7 @@ export function updateParts(state: GameState, rules: PartRules, events: SimEvent
     const p = parts.floor[k]!;
     if (!inReach(p) || parts.worn[rules.slots[p.part]] !== undefined) continue;
     parts.floor.splice(k--, 1);
-    wear(state, rules, p.part, events);
+    wear(state, rules, p, events);
   }
   let offered: FloorPart | null = null;
   for (const p of parts.floor) {
@@ -143,7 +143,7 @@ export function choosePart(state: GameState, rules: PartRules, swap: boolean, ev
   }
   const was = parts.worn[rules.slots[offered.part]];
   removeWhere(parts.floor, (p) => p === offered);
-  wear(state, rules, offered.part, events);
+  wear(state, rules, offered, events);
   if (was) parts.declined.push(dropPart(state, was, offered.x, offered.y, offered.x, offered.y, events).id);
 }
 
@@ -163,10 +163,10 @@ export function clearFloorParts(state: GameState): void {
   parts.declined.length = 0;
 }
 
-function wear(state: GameState, rules: PartRules, part: PartId, events: SimEvent[]): void {
-  partsOf(state).worn[rules.slots[part]] = part;
-  const { hero } = state;
-  events.push({ type: 'Signal', name: PART_SIGNALS.worn, x: hero.x, y: hero.y, actorId: hero.id, kind: part });
+/** Puts `taken` on, sending `partWorn` where it lay. */
+function wear(state: GameState, rules: PartRules, taken: FloorPart, events: SimEvent[]): void {
+  partsOf(state).worn[rules.slots[taken.part]] = taken.part;
+  events.push({ type: 'Signal', name: PART_SIGNALS.worn, x: taken.x, y: taken.y, actorId: state.hero.id, kind: taken.part });
 }
 
 function removeWhere<T>(items: T[], gone: (item: T) => boolean): void {

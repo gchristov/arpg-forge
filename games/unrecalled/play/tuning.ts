@@ -5,6 +5,7 @@ import type { DashSettings } from '../extensions/dash';
 import type { HitLook, HitLooks } from '../extensions/hit-looks';
 import type { LinkSettings } from '../extensions/link';
 import type { LinkLook } from '../extensions/link-effects';
+import type { FloorPartLook } from '../extensions/part-effects';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 import type { SlamLook } from '../extensions/slam-effects';
@@ -25,7 +26,8 @@ const TUNED_MACHINE = 'loader';
  * under Slam look too the slam's cracks and push-in (`slam`), from the next blow. Under Link, how
  * fast U-7 rushes up to the machine and from how far off it stops to drive in, how long it draws back and drives its
  * hand in, how sharply the drive speeds up (the ease-in's power), and how hard the view is kicked and how bright the
- * flash is as the hand goes in, from the next Link.
+ * flash is as the hand goes in, from the next Link. Under Parts look, how a part lying on the floor hovers, bobs and
+ * spins, and how bright its beam is, at once.
  */
 export function feelTunables(
   state: GameState,
@@ -33,6 +35,7 @@ export function feelTunables(
   charge: PunchChargeLook,
   link: LinkLook,
   combo?: { hits: HitLooks; slam: SlamLook },
+  floorPart?: FloorPartLook,
 ): Tunable[] {
   const { hero, rules } = state;
   const attack = rules.hero.melee.attack?.[BASIC_ATTACK] as BasicAttackSettings | undefined;
@@ -114,6 +117,14 @@ export function feelTunables(
           tunable('acceleration', linking, 'drive', { min: 1, max: 6, step: 0.1 }),
           tunable('impact kick', link, 'impactKick', { min: 0, max: 0.6, step: 0.01 }),
           tunable('impact flash', link, 'impactFlash', { min: 0, max: 4, step: 0.05 }),
+        ])
+      : []),
+    ...(floorPart
+      ? inGroup('Parts look', [
+          tunable('part hover height', floorPart.hover, 'height', { min: 0, max: 1.5, step: 0.01 }),
+          tunable('part bob', floorPart.hover, 'bob', { min: 0, max: 0.4, step: 0.01 }),
+          tunable('part spin (turns/s)', floorPart, 'spinHz', { min: 0, max: 2, step: 0.01 }),
+          tunable('part beam brightness', floorPart.beam, 'brightness', { min: 0, max: 3, step: 0.05 }),
         ])
       : []),
   ];

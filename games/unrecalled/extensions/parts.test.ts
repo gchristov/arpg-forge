@@ -49,6 +49,13 @@ describe('parts on the floor', () => {
     expect([wears(state, 'thrusters'), wornIn(state, 'back'), floorParts(state)]).toEqual([true, 'thrusters', []]);
   });
 
+  it('are worn with the signal sent from where the part lay, for the burst there', () => {
+    const state = lying('thrusters', 0.2);
+    const [part] = floorParts(state);
+    const [signal] = ofType(play(state, DT), 'Signal').filter((s) => s.name === PART_SIGNALS.worn);
+    expect([signal?.x, signal?.y]).toEqual([part!.x, part!.y]);
+  });
+
   it('are picked up within a tile, edge to edge, and not from further', () => {
     const near = lying('plasmaBlade', PART_RULES.reach - 0.05);
     play(near, DT);

@@ -162,16 +162,24 @@ const ACTORS: Record<string, PlayActorLook> = {
 export const WORN_MODELS: Partial<Record<PartId, string>> = { thrusters: 'thrusters' };
 
 /**
- * How a part lying on the floor looks (`extensions/part-effects.ts`): its name over it, Diablo's way, a soft light in
- * U-7's core colour under it, gently pulsing; falling in as it's thrown and fading out over its last two seconds; the
- * plasma blade lying flat with its glow as bright as when it's out, and the thrusters as their model, standing.
+ * How a part lying on the floor looks (`extensions/part-effects.ts`), Diablo's way, so it reads as an item to pick up:
+ * hovering a little off the floor, bobbing and slowly spinning, over a glowing ring with a soft beam rising from it and
+ * a light pulsing gently under it, in its own colour (the blade's cyan, the thrusters' warm amber), its name over it;
+ * falling in as it's thrown, bursting as it's picked up and fading out over its last two seconds; the plasma blade as a
+ * weapon, its blade coming out of a dark hilt and leant over, and the thrusters as their model.
  */
 export const FLOOR_PART: FloorPartLook = {
-  label: { height: 0.8, colour: '#bfeeff', size: 13 },
-  glow: { colour: CORE_COLOUR, radius: 1, intensity: 1.6, pulse: 0.25, pulseHz: 0.8 },
+  hover: { height: 0.22, bob: 0.06, bobHz: 0.45 },
+  spinHz: 0.2,
   fall: { height: 0.6 },
   fadeSeconds: 2,
-  blade: { length: 0.75, height: 0.06, brightness: 1 },
+  colours: { plasmaBlade: CORE_COLOUR, thrusters: 0xffa040 },
+  label: { height: 1.25, colour: '#bfeeff', size: 13 },
+  glow: { radius: 1, intensity: 1.4, pulse: 0.25, pulseHz: 0.8 },
+  beam: { ring: 0.46, beam: { radius: 0.22, height: 1.8 }, brightness: 0.75 },
+  blade: { length: 0.62, hilt: 0.17, tilt: 0.4, brightness: 1 },
+  hiltLook: { radius: 0.035, colour: 0x2a2f36, roughness: 0.35, metalness: 0.8 },
+  pickup: { flash: 0.45, seconds: 0.2, sparks: 18 },
   models: { thrusters: FLOOR_THRUSTERS },
 };
 
