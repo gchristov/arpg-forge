@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { damageEnemy, hurtEnemy, hurtHero } from '../rules/combat';
 import { currentLevel, type Enemy, type SimEvent } from '../rules/state';
 import { DT, OPEN_ROOM, ofType } from '../rules/testing';
-import { CARRIES, isCarrier, PART_SIGNALS } from './carriers';
+import { CARRIES, isCarrier, partCarried } from './carriers';
 import { COMBO_HITS } from './combo';
 import { SWING_SIGNALS } from './combo-blows';
 import { easeIn, isBroken, LINK_MOVE, LINK_SIGNALS, linkDrive, linkProgress, linkRushing, type LinkSettings } from './link';
-import { breakDown, partsArena, play, PRESS, signalNames } from './parts-testing';
-import { carriesPart } from './salvage';
+import { breakDown, partsArena, play, PRESS, signalNames, wearing } from './parts-testing';
+import { floorParts, PART_SIGNALS } from './parts';
 import { unrecalled } from './unrecalled-state';
 
 describe('the ease-in of Link\'s drive', () => {
@@ -130,9 +130,9 @@ describe('Link\'s drive', () => {
         rushing ||= linkRushing(state);
         hurtHero(state, 40, []);
         expect(state.hero.hp, `${x} at ${t.toFixed(3)}`).toBe(state.hero.maxHp);
-        taken = signalNames(play(state, DT)).includes(PART_SIGNALS.taken);
+        taken = signalNames(play(state, DT)).includes(PART_SIGNALS.dropped);
       }
-      expect([x, rushing, taken, brute.dead, carriesPart(brute), state.hero.move]).toEqual([x, rush > 0, true, true, false, null]);
+      expect([x, rushing, taken, brute.dead, partCarried(brute), state.hero.move]).toEqual([x, rush > 0, true, true, null, null]);
     }
   });
 
@@ -147,7 +147,7 @@ describe('Link\'s drive', () => {
     expect(linkRushing(state)).toBe(true);
     const events = play(state, 2);
     expect(state.hero.x).toBeLessThan(7 - state.hero.r + 0.01);
-    expect(signalNames(events)).toEqual(expect.arrayContaining([LINK_SIGNALS.started, LINK_SIGNALS.handIn, PART_SIGNALS.taken]));
+    expect(signalNames(events)).toEqual(expect.arrayContaining([LINK_SIGNALS.started, LINK_SIGNALS.handIn, PART_SIGNALS.dropped]));
     expect([brute.dead, state.hero.move]).toEqual([true, null]);
   });
 
@@ -203,16 +203,23 @@ describe('Link, on the attack button', () => {
     expect(signalNames(events)).toContain(SWING_SIGNALS.swung);
   });
 
-  it('tears the part out as the machine dies, gives it to U-7 and patches it up a little', () => {
+  it('tears the part out as the machine dies, dropping it on the floor past the machine, and patches U-7 up a little', () => {
     const state = partsArena([{ kind: 'brute', x: 7.2, y: 5.5 }]);
     play(state, DT);
     const brute = breakDown(state, 0);
+    const carried = partCarried(brute);
     state.hero.hp = 50;
     const events = play(state, 1.2, [PRESS]);
     expect(brute.dead).toBe(true);
-    expect(signalNames(events).filter((n) => n === LINK_SIGNALS.finished || n === PART_SIGNALS.taken)).toEqual([LINK_SIGNALS.finished, PART_SIGNALS.taken]);
+    expect(signalNames(events).filter((n) => n === LINK_SIGNALS.finished || n === PART_SIGNALS.dropped))
+      .toEqual([LINK_SIGNALS.finished, PART_SIGNALS.dropped]);
     expect(ofType(events, 'Healed').map((h) => h.amount)).toEqual([6]);
-    expect(carriesPart(brute)).toBe(false);
+    expect(partCarried(brute)).toBeNull();
+    const [dropped] = floorParts(state);
+    expect(dropped!.part).toBe(carried);
+    // Flung past the machine, the far side from U-7, as far past its edge as Link's fling.
+    expect(dropped!.x).toBeCloseTo(brute.x + brute.r + (state.rules.hero.moves![LINK_MOVE] as LinkSettings).fling, 1);
+    expect(dropped!.x).toBeGreaterThan(state.hero.x);
     expect(state.hero.move).toBeNull();
   });
 
@@ -226,7 +233,7 @@ describe('Link, on the attack button', () => {
     play(state, 1.2, [PRESS]);
     expect([brute.dead, unrecalled(state).combo.step]).toEqual([true, 2]);
     const next = play(state, 0.3, [PRESS]);
-    expect(ofType(next, 'Signal').find((s) => s.name === SWING_SIGNALS.swung)?.kind).toBe(COMBO_HITS[2]);
+    expect(ofType(next, 'Signal').find((s) => s.name === SWING_SIGNALS.swung)?.kind).toBe('slam');
   });
 
   it('goes on to the end whatever the player presses meanwhile, and nothing hurts U-7 while it lasts', () => {
@@ -248,10 +255,13 @@ describe('U-7\'s hits on a carrier', () => {
 
   /**
    * A carrier ahead of U-7, an ordinary machine beside it and another carrier at U-7's side, each a hit from dying,
-   * before the combo's hit `kind`.
+   * before the combo's hit `kind`, U-7 wearing the plasma blade so the combo has every hit.
    */
   function aHitFromDying(kind: (typeof COMBO_HITS)[number]) {
-    const state = partsArena([{ kind: 'brute', x: 6.25, y: 5.5 }, { kind: 'dummy', x: 6.25, y: 6.1 }, { kind: 'brute', x: 5.5, y: 6.2 }]);
+    const state = wearing(
+      partsArena([{ kind: 'brute', x: 6.25, y: 5.5 }, { kind: 'dummy', x: 6.25, y: 6.1 }, { kind: 'brute', x: 5.5, y: 6.2 }]),
+      'plasmaBlade',
+    );
     play(state, DT);
     const machines = currentLevel(state).enemies as [Enemy, Enemy, Enemy];
     for (const e of machines) e.hp = 8;
@@ -329,9 +339,8 @@ describe('a press of attack with a carrier ready for Link in range', () => {
     const events: SimEvent[] = [];
     for (let t = 0; t < 40 && machines.some((e) => !e.dead); t += DT) events.push(...play(state, DT, [PRESS]));
     expect(machines.map((e) => e.dead)).toEqual(machines.map(() => true));
-    const taken = ofType(events, 'Signal').filter((s) => s.name === PART_SIGNALS.taken).map((s) => s.enemyId);
-    const carriers = machines.filter((e) => e.kind === 'brute').map((e) => e.id);
-    expect(taken.sort()).toEqual(carriers.sort());
-    expect(machines.some(carriesPart)).toBe(false);
+    const dropped = ofType(events, 'Signal').filter((s) => s.name === PART_SIGNALS.dropped);
+    expect(dropped).toHaveLength(machines.filter((e) => e.kind === 'brute').length);
+    expect(machines.some((e) => partCarried(e) !== null)).toBe(false);
   });
 });

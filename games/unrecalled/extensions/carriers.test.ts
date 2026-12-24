@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { makeEnemy } from '../rules/spawning';
 import { currentLevel, type GameState } from '../rules/state';
 import { DT } from '../rules/testing';
-import { CARRIES, countCarriers, isCarrier, markCarriers } from './carriers';
+import { CARRIES, countCarriers, isCarrier, markCarriers, partCarried } from './carriers';
+import { floorParts, PART_SIGNALS } from './parts';
+import { ofType } from '../rules/testing';
 import { unrecalled } from './unrecalled-state';
 import { partsArena, play } from './parts-testing';
 
-/** `count` machines of `kind` appearing on U-7's level, with their wreck's part carried by `chance`. */
+/** `count` machines of `kind` appearing on U-7's level, each carrying a part by `chance`. */
 function appear(state: GameState, kind: string, chance: number, count: number) {
-  state.rules.enemies[kind] = { ...state.rules.enemies[kind]!, abilities: { wreck: { part: 'claw', chance } } };
+  state.rules.enemies[kind] = { ...state.rules.enemies[kind]!, abilities: { carrier: { chance } } };
   const level = currentLevel(state);
   const machines = Array.from({ length: count }, (_, k) => makeEnemy(state, kind, 2 + (k % 15), 2 + Math.floor(k / 15) * 0.1, 1));
   level.enemies.push(...machines);
@@ -30,6 +32,43 @@ describe('carriers', () => {
     expect(roll()).toEqual(first);
   });
 
+  it('carry the thrusters or the plasma blade, chosen at random as each is marked, the same for the same seed', () => {
+    const roll = (seed: number) => {
+      const state = partsArena([]);
+      state.rng.state = seed;
+      const brutes = appear(state, 'brute', 1, 60);
+      play(state, DT);
+      return brutes.map(partCarried);
+    };
+    const first = roll(7);
+    const thrusters = first.filter((part) => part === 'thrusters').length;
+    expect(thrusters + first.filter((part) => part === 'plasmaBlade').length).toBe(first.length);
+    expect(thrusters).toBeGreaterThan(15);
+    expect(thrusters).toBeLessThan(45);
+    expect(roll(7)).toEqual(first);
+    expect(roll(8)).not.toEqual(first);
+  });
+
+  it('carry nothing once they\'re not carriers', () => {
+    const state = partsArena([{ kind: 'dummy', x: 7, y: 7 }]);
+    play(state, DT);
+    expect(partCarried(currentLevel(state).enemies[0]!)).toBeNull();
+  });
+
+  it('drop their part where they fall when something other than Link kills them', () => {
+    const state = partsArena([{ kind: 'brute', x: 8, y: 7 }]);
+    play(state, DT);
+    const [brute] = currentLevel(state).enemies;
+    const part = partCarried(brute!);
+    // Killed outright, as nothing of U-7's own can while it carries a part.
+    brute!.hp = 0;
+    brute!.dead = true;
+    const events = play(state, DT);
+    expect(ofType(events, 'Signal').map((s) => s.name)).toContain(PART_SIGNALS.dropped);
+    expect(floorParts(state).map((p) => [p.part, p.x, p.y])).toEqual([[part, brute!.x, brute!.y]]);
+    expect(partCarried(brute!)).toBeNull();
+  });
+
   it('come of every machine of a kind whose chance is 1, of none whose chance is 0, and of none with no part', () => {
     const state = partsArena([{ kind: 'brute', x: 7, y: 5.5 }, { kind: 'dummy', x: 7, y: 7 }, { kind: 'shooter', x: 7, y: 9 }]);
     play(state, DT);
@@ -47,13 +86,13 @@ describe('carriers', () => {
 
   it('are every machine while machines can\'t die, which get their part back once it\'s taken', () => {
     const state = partsArena([{ kind: 'brute', x: 7, y: 5.5 }]);
-    state.rules.enemies.brute = { ...state.rules.enemies.brute!, abilities: { wreck: { part: 'claw', chance: 0 } } };
+    state.rules.enemies.brute = { ...state.rules.enemies.brute!, abilities: { carrier: { chance: 0 } } };
     const [brute] = currentLevel(state).enemies;
     state.deathless.enemies = true;
-    markCarriers(state);
+    markCarriers(state, []);
     expect(isCarrier(brute!)).toBe(true);
     brute!.memory[CARRIES] = 0;
-    markCarriers(state);
+    markCarriers(state, []);
     expect(isCarrier(brute!)).toBe(true);
   });
 

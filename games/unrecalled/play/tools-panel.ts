@@ -35,11 +35,12 @@ const FIRST_CARRIER_RATE = 1;
  * `?debug`'s Tools panel for setting the arena up to try a fight out, its buttons sending the arena's own commands
  * (`extensions/arena-switches.ts`): under Machines, adding a group of a kind in front of U-7, closing the panel so the
  * fight is in view, the group's size, breaking the nearest and clearing them away; under U-7, its level up and down;
- * under Switches, how many added machines carry parts and the arena's switches; under Feel, the feel presets, then
- * the feel knobs and the camera's sliders (`CameraTools`); and at its foot, Frame stats, which shows or hides
+ * under Parts, the plasma blade or the thrusters dropped on the floor in front of U-7, and every part it wears taken
+ * off; under Switches, how many added machines carry parts and the arena's switches; under Feel, the feel presets,
+ * then the feel knobs and the camera's sliders (`CameraTools`); and at its foot, Frame stats, which shows or hides
  * `?debug`'s overlay of frame timings, Reset camera, and Reset all, which puts everything back as the page started:
  * the switches, carriers, group size and frame stats, every feel knob and Details slider with the Default preset, the
- * camera, U-7 at level 1 and no machines.
+ * camera, U-7 at level 1 wearing nothing, no machines and no parts on the floor.
  * Nothing is kept on the device: every load starts from the game's defaults, the switches and the carriers as the arena
  * starts, a group of 1 and frame stats hidden.
  */
@@ -105,6 +106,9 @@ export class ToolsPanel {
       { label: 'Clear machines', group: 'Machines', run: () => this.send({ type: 'clearMachines' }) },
       { label: 'Level up', group: 'U-7', run: () => this.send({ type: 'shiftHeroLevel', by: 1 }) },
       { label: 'Level down', group: 'U-7', run: () => this.send({ type: 'shiftHeroLevel', by: -1 }) },
+      { label: 'Drop blade', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'plasmaBlade' }) },
+      { label: 'Drop thrusters', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'thrusters' }) },
+      { label: 'Unequip all', group: 'Parts', run: () => this.send({ type: 'takePartsOff' }) },
       {
         get label() {
           return `Carriers: ${carriers()}`;
@@ -141,7 +145,8 @@ export class ToolsPanel {
 
   /**
    * Puts everything back as the page started: the switches, carriers, group size and frame stats, every feel knob and
-   * detail setting with the Default preset, the camera, U-7's level and the machines.
+   * detail setting with the Default preset, the camera, U-7's level and the parts it wears, the machines and the parts
+   * on the floor.
    */
   private resetAll(): void {
     for (const name of SWITCHES) {
@@ -160,6 +165,8 @@ export class ToolsPanel {
     const level = this.state.hero.level;
     if (level > 1) this.send({ type: 'shiftHeroLevel', by: 1 - level });
     this.send({ type: 'clearMachines' });
+    this.send({ type: 'takePartsOff' });
+    this.send({ type: 'clearFloorParts' });
   }
 
   private nextGroup(): void {

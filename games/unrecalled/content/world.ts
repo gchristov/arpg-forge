@@ -1,9 +1,9 @@
 import type { GameContent } from '../rules/content';
 import { ARENA, buildArena } from '../levels/arena';
 import { BASIC, BASIC_ATTACK } from '../extensions/basic-attack';
+import { CARRIER } from '../extensions/carrier-ability';
+import { DASH } from '../extensions/dash';
 import { LINK } from '../extensions/link';
-import { WRECK } from '../extensions/wreck-ability';
-import { SALVAGE } from '../extensions/salvage';
 import { newUnrecalledData } from '../extensions/unrecalled-state';
 import { ENEMIES } from './enemies';
 import { HERO } from './hero';
@@ -17,9 +17,9 @@ export function unrecalledContent(): GameContent {
     enemies: ENEMIES,
     // Machines grow a fifth stronger each level U-7 gains, a little less than U-7 itself, so it stays slightly ahead.
     enemyGrowthPerHeroLevel: 0.2,
-    abilities: { wreck: WRECK },
+    abilities: { carrier: CARRIER },
     newGame: newUnrecalledData,
     weaponAttacks: { [BASIC_ATTACK]: BASIC },
-    heroMoves: { link: LINK, salvage: SALVAGE },
+    heroMoves: { link: LINK, dash: DASH },
   };
 }

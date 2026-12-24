@@ -177,7 +177,15 @@ export type Command =
   /** Brings the standing machine nearest the hero down to just under broken, for trying Link on it. */
   | { type: 'breakNearest' }
   /** Takes every machine, standing or fallen, off the level. */
-  | { type: 'clearMachines' };
+  | { type: 'clearMachines' }
+  /** Swaps the part offered in for what the hero wears in its slot (`swap`), or keeps what's worn. */
+  | { type: 'choosePart'; swap: boolean }
+  /** Drops a part, by the game's id for it, on the floor in front of the hero. */
+  | { type: 'dropPart'; part: string }
+  /** Takes off every part the hero wears. */
+  | { type: 'takePartsOff' }
+  /** Clears every part off the floor. */
+  | { type: 'clearFloorParts' };
 
 export interface StepInput {
   commands: Command[];
@@ -205,7 +213,7 @@ export type SimEvent =
    */
   | {
     type: 'Signal'; name: string; x: number; y: number; enemyId?: number; dirX?: number; dirY?: number; actorId?: number;
-    seconds?: number; rest?: number; kind?: string; radius?: number; scale?: number;
+    seconds?: number; rest?: number; kind?: string; radius?: number; scale?: number; blade?: boolean;
   }
   | { type: 'EnemyGaveUp'; enemyId: number }
   | { type: 'HeroHurt'; amount: number; x: number; y: number }

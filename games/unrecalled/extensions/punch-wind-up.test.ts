@@ -79,6 +79,11 @@ describe('the fist a blow winds up', () => {
     expect(fistOf({})).toBe(FISTS.punch);
   });
 
+  it('charges no fist for a swing of the blade, the slam with the blade worn among them', () => {
+    expect(fistOf({ kind: 'slam', blade: true })).toBeNull();
+    expect(fistOf({ kind: 'slam' })).toBe(FISTS.slam);
+  });
+
   it('charges the slam\'s right fist, the one its clip brings down, for the slam', () => {
     const windUp = new PunchWindUp(HERO);
     windUp.react([swungAs('slam')]);

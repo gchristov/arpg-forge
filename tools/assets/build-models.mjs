@@ -29,6 +29,9 @@
 // over. They run in that order: split, seams, frame, machinery, core, brain, raised copy, then paint, so the new parts
 // can be painted too.
 //
+// `copies` sets copies of the whole model side by side as one model, each turned and moved, such as a pair of a kit's
+// fans (tools/assets/model-copies.mjs), before any of those.
+//
 // Downloads are cached in tools/assets/cache (gitignored). The output goes in a `models/` folder beside the manifest.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -40,6 +43,7 @@ import { dedup, meshopt, prune, quantize, resample, textureCompress } from '@glt
 import { MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
 import { addBrain } from './model-brain.mjs';
+import { arrangeCopies } from './model-copies.mjs';
 import { addFrame } from './model-frame.mjs';
 import { addMachinery } from './model-machinery.mjs';
 import { addReactor } from './model-reactor.mjs';
@@ -208,6 +212,7 @@ for (const model of manifest.models) {
       animation.dispose();
     }
   }
+  if (model.copies) arrangeCopies(doc, model.copies);
   for (const rule of model.split ?? []) splitPart(doc, rule);
   if (model.seams) addSeams(doc, model.seams);
   if (model.frame) addFrame(doc, model.frame);

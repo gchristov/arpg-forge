@@ -10,6 +10,7 @@ import { currentLevel, type SimEvent } from '../rules/state';
 import { swingUnderWay } from './basic-attack';
 import type { HitKind } from './combo';
 import { ForkedLightning } from './forked-lightning';
+import { DASH_MOVE } from './dash';
 import { HitClips, type HitClip } from './hit-clips';
 import { fistGlowAt, hitLookOf, type FistGlowAt, type HitLooks } from './hit-looks';
 import { linking, linkRushing } from './link';
@@ -18,7 +19,10 @@ import { PunchCharge, type ChargeDrawing, type PunchChargeLook } from './punch-c
 import { PunchImpact, type ImpactDrawing, type PunchImpactLook } from './punch-impact';
 import { PunchWindUp } from './punch-wind-up';
 
-/** Link's rush up to a machine leaves a streak of light behind U-7: a glow left each frame, fading over `seconds`. */
+/**
+ * The dash, and Link's rush up to a machine, leave a streak of light behind U-7: a glow left each frame, fading over
+ * `seconds`.
+ */
 const RUSH_STREAK = { radius: 0.55, intensity: 1.6, seconds: 0.22 };
 /** At most this many of the streak's glows at once, enough for a rush at a low frame rate. */
 const RUSH_STREAK_GLOWS = 24;
@@ -45,13 +49,13 @@ export interface ChargeStyle {
 }
 
 /**
- * Draws U-7's basic attack (`basic-attack.ts`) and Link's rush (`link.ts`): each punch charges U-7's left fist, and each
- * hook and slam its right (`FISTS` in `punch-wind-up.ts`), the way Link's hand glows, brighter and hotter
- * (`punch-wind-up.ts`) with a flicker, Link's current crawling over it and crackling with electric charge
+ * Draws U-7's basic attack (`basic-attack.ts`), its dash (`dash.ts`) and Link's rush (`link.ts`): each punch charges
+ * U-7's left fist, and each hook and slam its right (`FISTS` in `punch-wind-up.ts`), the way Link's hand glows, brighter
+ * and hotter (`punch-wind-up.ts`) with a flicker, Link's current crawling over it and crackling with electric charge
  * (`punch-charge.ts`), bigger, brighter and whiter hit by hit (`hit-looks.ts`); each hit of the combo plays its clip
  * (`hit-clips.ts`) so its blow in the clip lands as the rules' does; each blow of the fists lands with its impact, a
  * burst of energy (`punch-impact.ts`), building from the jab to the hook, and the slam's on each machine it comes down
- * on; and Link's rush up to a machine leaves a fading streak of light behind U-7.
+ * on; and the dash and Link's rush up to a machine leave a fading streak of light behind U-7.
  */
 export class SwingEffects {
   private readonly streak = Array.from({ length: RUSH_STREAK_GLOWS }, () => ({ x: 0, y: 0, age: Infinity }));
@@ -154,7 +158,7 @@ export class SwingEffects {
     this.clips.advance(frameSeconds, hero, swingUnderWay(state) !== null);
     this.drawWindUp(frameSeconds);
     this.drawDomeLight(frameSeconds);
-    if (linkRushing(state)) {
+    if (hero.move?.name === DASH_MOVE || linkRushing(state)) {
       const glow = this.streak[this.nextGlow]!;
       glow.x = hero.x;
       glow.y = hero.y;

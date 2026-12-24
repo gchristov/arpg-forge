@@ -217,6 +217,7 @@ export class ActorFigure {
     // Loading makes bone names safe for animation tracks, such as `hand.r` becoming `handr`.
     const hand = model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(held.bone));
     if (!prop || !hand) return null;
+    const kept = this.materials.length;
     prop.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       o.castShadow = true;
@@ -235,7 +236,18 @@ export class ActorFigure {
       prop.position.set(ox / handScale, oy / handScale, oz / handScale);
     }
     hand.add(prop);
-    return { prop, rest: prop.position.clone(), tilesToBone: 1 / handScale };
+    held.dress?.(prop, (material) => this.keep(material));
+    return { prop, rest: prop.position.clone(), tilesToBone: 1 / handScale, materials: this.materials.slice(kept) };
+  }
+
+  /** Takes a prop off its bone, letting go of the materials it brought. */
+  private detach(attached: AttachedProp): void {
+    attached.prop.removeFromParent();
+    for (const material of attached.materials) {
+      this.materials.splice(this.materials.indexOf(material), 1);
+      this.ownLooks.delete(material);
+      material.dispose();
+    }
   }
 
   /**
@@ -246,7 +258,7 @@ export class ActorFigure {
     if (!this.model) return;
     for (const [name, worn] of this.worn) {
       if (names.includes(name)) continue;
-      worn.prop.removeFromParent();
+      this.detach(worn);
       this.worn.delete(name);
     }
     for (const name of names) {
@@ -264,7 +276,7 @@ export class ActorFigure {
   hold(thing: string | null): void {
     if (thing === this.holding || !this.model) return;
     this.holding = thing;
-    this.held?.prop.removeFromParent();
+    if (this.held) this.detach(this.held);
     this.held = null;
     const held = (thing === null ? undefined : this.look.model.holding?.[thing]?.held) ?? this.look.model.held;
     if (held) this.holdProp(this.model, held, this.library);
@@ -429,11 +441,15 @@ export class ActorFigure {
   }
 }
 
-/** A prop on one of the actor's bones: where it rests on the bone, and how many of the bone's own units make a tile. */
+/**
+ * A prop on one of the actor's bones: where it rests on the bone, how many of the bone's own units make a tile, and the
+ * materials it brought, its own copies and those its `dress` kept.
+ */
 interface AttachedProp {
   prop: THREE.Object3D;
   rest: THREE.Vector3;
   tilesToBone: number;
+  materials: FlashableMaterial[];
 }
 
 /** When a hidden actor's outline draws: after everything else that's see-through. */

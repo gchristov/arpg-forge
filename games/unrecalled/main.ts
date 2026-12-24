@@ -4,21 +4,24 @@ import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
 import { PX } from './art/pixel';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
-import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, CRACK_COLOUR, heroGlow, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PUNCH_IMPACT, unrecalledLook } from './art/look';
-import { HIT_CLIPS, HIT_LOOKS, SLAM } from './art/combo-look';
+import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, CRACK_COLOUR, FLOOR_PART, heroGlow, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
+import { BLADE_HIT, HIT_CLIPS, HIT_LOOKS, PLASMA_BLADE, SLAM } from './art/combo-look';
 import { unrecalledSounds } from './audio/sounds';
-import { PART_NAMES } from './content/hero';
+import { PART_GAINS, PART_NAMES } from './content/parts';
 import { unrecalledContent } from './content/world';
 import { LINK_SIGNALS } from './extensions/link';
-import { PART_SIGNALS, partOf } from './extensions/carriers';
-import { SALVAGE_SIGNALS } from './extensions/salvage';
+import { PART_SIGNALS, type PartId } from './extensions/parts';
+import { PartEffects } from './extensions/part-effects';
+import { BladeEffects } from './extensions/blade-effects';
+import { DASH_MOVE, DASH_SIGNAL } from './extensions/dash';
+import { PART_RULES } from './step';
 import { windingFist } from './extensions/punch-wind-up';
 import { LinkEffects } from './extensions/link-effects';
 import { CarrierMarks } from './extensions/carrier-marks';
 import { SwingEffects } from './extensions/swing-effects';
 import { SWING_SIGNALS } from './extensions/basic-attack';
 import { SlamEffects } from './extensions/slam-effects';
-import { COMBO_SIGNALS } from './extensions/combo';
+import { COMBO_SIGNALS, landsAsCut } from './extensions/combo';
 import { Hud } from './ui/hud';
 import { UnrecalledPlay } from './play/unrecalled-play';
 import { FeelKnobs, feelTunables } from './play/tuning';
@@ -54,7 +57,9 @@ controls.onScheme((scheme) => (document.body.dataset.controls = scheme));
 const tools = new URLSearchParams(location.search).has('debug') ? debugTools() : null;
 
 function debugTools(): ToolsPanel {
-  const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE, LINK_LOOK, { hits: HIT_LOOKS, slam: SLAM });
+  const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE, LINK_LOOK, { hits: HIT_LOOKS, slam: SLAM }, {
+    floor: FLOOR_PART, thrusters: THRUSTER_LOOK,
+  });
   const knobs = new FeelKnobs(details);
   let tuning: TuningPanel | null = null;
   const camera = new CameraTools(game.renderer);
@@ -127,20 +132,27 @@ const swingEffects = new SwingEffects(game, CORE_COLOUR, PUNCH_IMPACT, HIT_LOOKS
 const slamEffects = new SlamEffects(game, SLAM, PUNCH_IMPACT, HIT_LOOKS.slam, {
   dome: CORE_COLOUR, bolts: CHARGE_COLOUR, dust: PUNCH_DUST_COLOUR, cracks: CRACK_COLOUR, crackGlow: CORE_COLOUR,
 });
+const bladeEffects = new BladeEffects(game, PLASMA_BLADE, BLADE_HIT, CORE_COLOUR, CHARGE_COLOUR);
+const partEffects = new PartEffects(game, FLOOR_PART, PLASMA_BLADE, PART_NAMES, PART_RULES);
 const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR, CARRIER_LOOK, LINK_LOOK, LINK_CLIPS);
 const carrierMarks = new CarrierMarks(game, CARRIER_LOOK);
+const glowOnFloor = game.renderer.glow.bind(game.renderer);
 
 /** Unrecalled's sounds for the rules' events. */
 function playSounds(events: SimEvent[]): void {
-  // A blow of U-7's fists has its own sound, once however many machines it lands on, in place of their clanks.
-  const punched = events.some((e) => e.type === 'Signal' && e.name === SWING_SIGNALS.landed);
+  // A blow of U-7's fists or blade has its own sound, once however many machines it lands on, in place of their clanks.
+  const landed = (cuts: boolean) =>
+    events.some((e) => e.type === 'Signal' && e.name === SWING_SIGNALS.landed && landsAsCut(e) === cuts);
+  const punched = landed(false);
+  const cut = landed(true);
   const slammed = events.some((e) => e.type === 'Signal' && e.name === COMBO_SIGNALS.slammed);
   if (punched || slammed) sfx.punch();
+  if (cut) sfx.zapSlice();
   if (slammed) sfx.slam();
   for (const e of events) {
     switch (e.type) {
       case 'EnemyDamaged':
-        if (!punched) sfx.clank();
+        if (!punched && !cut) sfx.clank();
         break;
       case 'HeroHurt':
         sfx.hurt();
@@ -163,9 +175,15 @@ function playSounds(events: SimEvent[]): void {
         break;
       case 'Signal':
         if (e.name === LINK_SIGNALS.finished) sfx.slam();
-        if (e.name === LINK_SIGNALS.handIn || e.name === SALVAGE_SIGNALS.started) sfx.crackle();
-        if (e.name === PART_SIGNALS.taken) sfx.cache();
-        if (e.name === SWING_SIGNALS.missed) sfx.whoosh();
+        if (e.name === LINK_SIGNALS.handIn) sfx.crackle();
+        if (e.name === PART_SIGNALS.worn) sfx.cache();
+        if (e.name === DASH_SIGNAL) sfx.zap();
+        if (e.name === SWING_SIGNALS.missed) {
+          if (landsAsCut(e)) sfx.swish();
+          else sfx.whoosh();
+        }
+        if (e.name === COMBO_SIGNALS.bladeOut) sfx.shing();
+        if (e.name === COMBO_SIGNALS.bladeIn) sfx.bladeFold();
         if (windingFist(e, state.hero.id)) {
           stopWindUp = sfx.windUp(e.seconds!);
         }
@@ -189,6 +207,8 @@ function react(events: SimEvent[]): void {
   linkEffects.react(events);
   swingEffects.react(events);
   slamEffects.react(events);
+  bladeEffects.react(events);
+  partEffects.react(events);
   for (const e of events) {
     switch (e.type) {
       case 'EnemyDamaged': {
@@ -198,14 +218,12 @@ function react(events: SimEvent[]): void {
         labels.text(e.x, e.y, 40 * PX * (kind ? view.scaleOf(kind) : 1), String(e.amount), e.crit ? '#ffd070' : '#dfe7ee', e.crit ? 20 : 15);
         break;
       }
-      case 'Signal': {
-        const kind = kindOf(e.enemyId);
-        if (e.name === PART_SIGNALS.taken && kind) {
-          const part = partOf(state, kind);
-          labels.text(e.x, e.y, 60 * PX * view.scaleOf(kind), `+ ${PART_NAMES[part ?? ''] ?? part}`, '#8ae8ff', 16);
+      case 'Signal':
+        if (e.name === PART_SIGNALS.worn) {
+          const part = e.kind as PartId;
+          hud.banner(PART_NAMES[part], PART_GAINS[part]);
         }
         break;
-      }
       case 'HeroHurt':
         labels.text(e.x, e.y, 46 * PX, `-${e.amount}`, '#ff7a5a', 15);
         break;
@@ -238,8 +256,11 @@ game.run({
   draw: (alpha, frameSeconds) => {
     swingEffects.draw(frameSeconds);
     slamEffects.draw(frameSeconds);
+    bladeEffects.draw(frameSeconds);
+    partEffects.draw(frameSeconds);
     linkEffects.draw(frameSeconds);
     carrierMarks.draw(alpha, frameSeconds);
+    thrusters.draw(state.hero.move?.name === DASH_MOVE, frameSeconds, glowOnFloor);
     // U-7's light is its core's, so it goes out with the core when U-7 falls.
     game.renderer.dimViewerLight(heroGlow.draw(state.hero.dead, frameSeconds));
   },

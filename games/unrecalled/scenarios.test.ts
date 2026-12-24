@@ -12,7 +12,8 @@ import { ARENA } from './levels/arena';
 import { SWING_SIGNALS } from './extensions/basic-attack';
 import { arenaSwitch } from './extensions/arena-switches';
 import { isBroken, LINK_SIGNALS } from './extensions/link';
-import { isCarrier } from './extensions/carriers';
+import { isCarrier, partCarried } from './extensions/carriers';
+import { floorParts, PART_SIGNALS, wears } from './extensions/parts';
 import { unrecalledStep } from './step';
 
 const DT = 1 / 60;
@@ -65,6 +66,34 @@ describe('Unrecalled scenarios', () => {
     for (let i = 0; i < 180; i++) events.push(...unrecalledStep(state, { commands: [{ type: 'attackNearest' }], held: null }, DT));
     expect(events.filter((e) => e.type === 'Signal' && e.name === SWING_SIGNALS.swung).length).toBeGreaterThanOrEqual(4);
     expect(machine.hp).toBeLessThan(machine.maxHp);
+  });
+
+  it.each(['thrusters', 'plasmaBlade'] as const)('Links a carrier of the %s, drops them past it, and wears them once U-7 walks over, gaining the dash or the full combo', (carried) => {
+    // The first seed whose loader carries this part.
+    const seed = Array.from({ length: 20 }, (_, k) => k + 1).find((k) => partCarried(standing(arenaWith(['loader'], k))[0]!) === carried)!;
+    const state = untouchable(arenaWith(['loader'], seed));
+    const [loader] = standing(state);
+    play(state, DT, [switched('machinesFight', false)]);
+    loader!.hp = loader!.maxHp * 0.2;
+    const linked = play(state, 3, [{ type: 'attackNearest' }]);
+    expect(linked.some((e) => e.type === 'Signal' && e.name === PART_SIGNALS.dropped)).toBe(true);
+    expect([loader!.dead, wears(state, carried)]).toEqual([true, false]);
+    const [part] = floorParts(state);
+    const picked = play(state, 3, [{ type: 'walk', x: part!.x, y: part!.y }]);
+    expect(picked.filter((e) => e.type === 'Signal' && e.name === PART_SIGNALS.worn).map((e) => e.type === 'Signal' && e.kind)).toEqual([carried]);
+    expect([wears(state, carried), floorParts(state)]).toEqual([true, []]);
+    if (carried === 'thrusters') {
+      expect(play(state, 0.4, [{ type: 'move', name: 'dash' }]).some((e) => e.type === 'Signal' && e.name === 'dashed')).toBe(true);
+    } else {
+      const ls = currentLevel(state);
+      const machine = makeEnemy(state, 'loader', state.hero.x + 1.4, state.hero.y, ls.enemyStrength);
+      machine.hp = machine.maxHp = 1e6;
+      ls.enemies.push(machine);
+      const events: SimEvent[] = [];
+      for (let i = 0; i < 240; i++) events.push(...unrecalledStep(state, { commands: [{ type: 'attackNearest' }], held: null }, DT));
+      const kinds = events.flatMap((e) => (e.type === 'Signal' && e.name === SWING_SIGNALS.swung ? [e.kind] : []));
+      expect(kinds.slice(0, 5)).toEqual(['punch', 'hook', 'slashA', 'sweepB', 'slam']);
+    }
   });
 
   it('opens the arena\'s cache of patch kits for U-7 to pick up', () => {

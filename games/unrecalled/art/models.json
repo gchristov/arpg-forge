@@ -33,6 +33,10 @@
         "RecieveHit",
         "Death",
         "AimOneHanded",
+        "Sword_Regular_A",
+        "Sword_Regular_A_Rec",
+        "Sword_Regular_B",
+        "Sword_Regular_B_Rec",
         "Sword_Regular_C",
         "Melee_Hook",
         "Melee_Hook_Rec"
@@ -1166,6 +1170,16 @@
       "textures": {
         "maxSize": 1024
       }
+    },
+    {
+      "name": "thrusters",
+      "pack": "megakit",
+      "path": "Modular SciFi MegaKit[Standard]/glTF/Props/Prop_Fan_Small.gltf",
+      "animations": [],
+      "copies": [
+        { "turn": [1.5707963, 0, 0], "offset": [-0.9, 0, 0] },
+        { "turn": [1.5707963, 0, 0], "offset": [0.9, 0, 0] }
+      ]
     },
     {
       "name": "hanging-cables",

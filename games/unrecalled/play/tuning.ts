@@ -1,12 +1,15 @@
 import { inGroup, tunable, type Tunable, type TuningAction } from '../../../engine/ui/tuning-panel';
 import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-attack';
-import type { ComboSettings, HitKind } from '../extensions/combo';
+import type { ComboSettings, FistHit, HitKind } from '../extensions/combo';
+import type { DashSettings } from '../extensions/dash';
 import type { HitLook, HitLooks } from '../extensions/hit-looks';
 import type { LinkSettings } from '../extensions/link';
 import type { LinkLook } from '../extensions/link-effects';
+import type { FloorPartLook } from '../extensions/part-effects';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 import type { SlamLook } from '../extensions/slam-effects';
+import type { ThrusterLook } from '../extensions/thruster-fans';
 import type { GameState } from '../rules/state';
 
 /** The machine whose numbers the panel tunes: the loader, big and slow enough to read every hit on. */
@@ -14,17 +17,19 @@ const TUNED_MACHINE = 'loader';
 
 /**
  * The numbers of how fighting feels that `?debug`'s tuning panel changes live, in the state's own rules, so a change
- * takes effect from the next step: U-7's basic attack, its walking, and the loader. U-7's walk speed is its
+ * takes effect from the next step: U-7's basic attack, its walking and dash, and the loader. U-7's walk speed is its
  * own, set from its rules as it starts. Under Charge, how the fist glows and crackles as it winds up (`charge`), from
  * the next swing. Under Impact, how hard a blow lands: its look (`impact`), from the dome of energy where it strikes
  * to the machine's flash, from the next swing, and in its rules U-7's step into the blow and recoil, and the machine's
- * knock-back. Under Combo, the combo's time scale (higher is slower), finisher power and reset time, and
+ * knock-back. Under Combo, the combo's time scale (higher is slower), blade reach, finisher power and reset time, and
  * under Combo hits each hit's wind-up, reach, damage and knock-back and the slam's radius, from the next swing. Under
  * Jab look, Hook look and Slam look, how each hit looks against the base look of a blow (`hits`, `hit-looks.ts`), and
  * under Slam look too the slam's cracks and push-in (`slam`), from the next blow. Under Link, how
  * fast U-7 rushes up to the machine and from how far off it stops to drive in, how long it draws back and drives its
  * hand in, how sharply the drive speeds up (the ease-in's power), and how hard the view is kicked and how bright the
- * flash is as the hand goes in, from the next Link.
+ * flash is as the hand goes in, from the next Link. Under Parts look, how a part lying on the floor hovers, bobs and
+ * spins, and how bright its beam is (`parts.floor`), and how fast the thrusters' fans turn idling and dashing and how
+ * bright their exhaust is (`parts.thrusters`), at once.
  */
 export function feelTunables(
   state: GameState,
@@ -32,10 +37,12 @@ export function feelTunables(
   charge: PunchChargeLook,
   link: LinkLook,
   combo?: { hits: HitLooks; slam: SlamLook },
+  parts?: { floor: FloorPartLook; thrusters: ThrusterLook },
 ): Tunable[] {
   const { hero, rules } = state;
   const attack = rules.hero.melee.attack?.[BASIC_ATTACK] as BasicAttackSettings | undefined;
   const linking = rules.hero.moves?.link as LinkSettings | undefined;
+  const dash = rules.hero.moves?.dash as DashSettings | undefined;
   const machine = rules.enemies[TUNED_MACHINE];
   return [
     ...(attack
@@ -55,6 +62,13 @@ export function feelTunables(
         ])
       : []),
     ...inGroup('Movement', [tunable('walk speed', hero, 'speed', { min: 1, max: 8, step: 0.1 })]),
+    ...(dash
+      ? inGroup('Movement', [
+          tunable('dash distance', dash, 'distance', { min: 0.5, max: 6, step: 0.1 }),
+          tunable('dash speed', dash, 'speed', { min: 4, max: 40, step: 0.5 }),
+          tunable('dash cooldown', dash, 'cooldown', { min: 0, max: 3, step: 0.05 }),
+        ])
+      : []),
     ...(machine
       ? inGroup('Loader', [
           tunable('machine walk speed', machine, 'speed', { min: 0, max: 5, step: 0.1 }),
@@ -107,12 +121,23 @@ export function feelTunables(
           tunable('impact flash', link, 'impactFlash', { min: 0, max: 4, step: 0.05 }),
         ])
       : []),
+    ...(parts
+      ? inGroup('Parts look', [
+          tunable('part hover height', parts.floor.hover, 'height', { min: 0, max: 1.5, step: 0.01 }),
+          tunable('part bob', parts.floor.hover, 'bob', { min: 0, max: 0.4, step: 0.01 }),
+          tunable('part spin (turns/s)', parts.floor, 'spinHz', { min: 0, max: 2, step: 0.01 }),
+          tunable('part beam brightness', parts.floor.beam, 'brightness', { min: 0, max: 3, step: 0.05 }),
+          tunable('fans idle spin (turns/s)', parts.thrusters, 'idleSpin', { min: 0, max: 5, step: 0.05 }),
+          tunable('fans dash spin (turns/s)', parts.thrusters, 'dashSpin', { min: 0, max: 30, step: 0.5 }),
+          tunable('exhaust brightness', parts.thrusters.exhaust, 'brightness', { min: 0, max: 6, step: 0.1 }),
+        ])
+      : []),
   ];
 }
 
 /** What the combo's hits are called on the panel. */
 const HIT_NAMES: Record<Exclude<HitKind, 'punch'>, string> = {
-  hook: 'hook', slam: 'slam',
+  hook: 'hook', slashA: 'slash', sweepB: 'sweep', slam: 'slam',
 };
 
 function comboTunables(combo: ComboSettings): Tunable[] {
@@ -121,6 +146,8 @@ function comboTunables(combo: ComboSettings): Tunable[] {
   return [
     ...inGroup('Combo', [
       tunable('combo time ×', combo, 'timeScale', { min: 0.2, max: 4, step: 0.01 }),
+      tunable('blade reach', combo, 'bladeReach', { min: 0.1, max: 3, step: 0.01 }),
+      tunable('blade power', combo, 'bladePower', { min: 0.5, max: 4, step: 0.05 }),
       tunable('finisher power', combo, 'finisherPower', { min: 0.2, max: 4, step: 0.01 }),
       tunable('reset time', combo, 'resetAfter', { min: 0.1, max: 3, step: 0.05 }),
     ]),
@@ -137,11 +164,11 @@ function comboTunables(combo: ComboSettings): Tunable[] {
 }
 
 /** What each hit is called on the panel's look groups. */
-const HIT_LOOK_NAMES: Record<HitKind, string> = { punch: 'jab', hook: 'hook', slam: 'slam' };
+const HIT_LOOK_NAMES: Record<FistHit, string> = { punch: 'jab', hook: 'hook', slam: 'slam' };
 
 /** Under each hit's own heading, its look against the base look of a blow; and under the slam's, its cracks and push-in. */
 function hitLookTunables(hits: HitLooks, slam: SlamLook): Tunable[] {
-  const kinds = Object.keys(HIT_LOOK_NAMES) as HitKind[];
+  const kinds = Object.keys(HIT_LOOK_NAMES) as FistHit[];
   const times = { min: 0, max: 6, step: 0.05 };
   return kinds.flatMap((kind) => {
     const name = HIT_LOOK_NAMES[kind];
@@ -180,7 +207,7 @@ export type FeelKnob = 'speed' | 'weight' | 'flash' | 'reach' | 'tempo' | 'finis
  * up makes them quicker. The combo's knobs show under their own heading.
  */
 export const FEEL_KNOBS: Record<FeelKnob, { label: string; settings: readonly string[]; shortens?: true; group?: string }> = {
-  speed: { label: 'Speed', settings: ['swing seconds', 'wind-up seconds'], shortens: true },
+  speed: { label: 'Speed', settings: ['swing seconds', 'wind-up seconds', 'dash cooldown'], shortens: true },
   weight: {
     label: 'Weight',
     settings: [

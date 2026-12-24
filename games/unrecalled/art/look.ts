@@ -10,8 +10,11 @@ import { glassShine } from '../extensions/glass-shine';
 import type { CarrierLook } from '../extensions/carrier-marks';
 import type { DriveClips } from '../extensions/link-drive';
 import type { LinkLook } from '../extensions/link-effects';
+import type { FloorPartLook } from '../extensions/part-effects';
+import type { PartId } from '../extensions/parts';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
+import { thrusterFans, type ThrusterLook } from '../extensions/thruster-fans';
 
 /**
  * Unrecalled's look, for now its base: every model drawn as its kit made it, under plain light. The game's own look
@@ -113,6 +116,24 @@ const robot = (
   model: { name, animator: ANIMATOR, animations, matchPace: 'move' },
 });
 
+/** The look the thrusters lie on the floor with, as an actor of their own. */
+const FLOOR_THRUSTERS = 'part.thrusters';
+
+/**
+ * U-7's thrusters, a pair of the kit's small ducted fans (`thrusters` in `models.json`), sunk into its upper back
+ * just under its shoulder blades, so only their faces show, in U-7's dark metal with their ducts glowing faintly in its core
+ * colour: the blades idle round slowly and whirl up as it dashes, the ducts flaring and the exhaust lighting the floor
+ * behind it (`extensions/thruster-fans.ts`); tuned live with `?debug`'s panel.
+ */
+export const THRUSTER_LOOK: ThrusterLook = {
+  tint: 0x5a616a,
+  idleSpin: 0.6, dashSpin: 9, spinEase: 7, exhaustSeconds: 0.3,
+  opening: { material: 'M_Black', colour: CORE_COLOUR, glow: 0.5, dashGlow: 3 },
+  flare: { size: 1.6, brightness: 2.2 },
+  exhaust: { back: 0.35, radius: 0.7, brightness: 2.4 },
+};
+export const thrusters = thrusterFans(THRUSTER_LOOK);
+
 /** U-7's body is drawn in its own material, painted as glass by its model build. */
 const glass = glassShine({ material: 'MI_Superhero_Male', strength: 1.1 });
 
@@ -136,9 +157,23 @@ const ACTORS: Record<string, PlayActorLook> = {
       animator: ANIMATOR,
       // Its basic attack (`extensions/basic-attack.ts`) plays `attack` for each swing.
       animations: { idle: 'Idle', move: 'Run', attack: 'Punch', hit: 'RecieveHit', death: 'Death' },
+      // The parts it wears that show on its body (`extensions/parts.ts`), by their ids; the plasma blade is drawn out of
+      // its arm only while it's out (`extensions/blade-effects.ts`).
+      // The thrusters' faces flush with its back, blowing back and a little down.
+      worn: {
+        thrusters: {
+          name: 'thrusters', bone: 'spine_03', length: 0.19, turn: [-0.45, Math.PI, 0], offset: [0, 0.03, -0.076],
+          dress: thrusters.dressWorn,
+        },
+      },
       matchPace: 'move',
       dress: dressHero,
     },
+  },
+  // The thrusters lying on the floor, as their pair of fans, standing side by side.
+  [FLOOR_THRUSTERS]: {
+    height: 0.28, radius: 0.15,
+    model: { name: 'thrusters', animator: ANIMATOR, animations: {}, dress: thrusters.dressLying },
   },
   crawler: robot('crawler', 0.6, { idle: 'Idle', move: 'Run', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 0.8),
   loader: { ...robot('loader', 1.0, { idle: 'Idle', move: 'Walk', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 1.3) },
@@ -146,6 +181,31 @@ const ACTORS: Record<string, PlayActorLook> = {
     ...robot('sentry', 0.75, { idle: 'Idle', attack: 'Attack', hit: 'Hit' }),
     hover: { height: 0.8, bob: { height: 0.07, rate: 0.35 }, shadow: { size: 1.4, colour: 0x000000, opacity: 0.45 } },
   },
+};
+
+/** The parts U-7 wears that show on its body, by their ids in its look's `worn`. */
+export const WORN_MODELS: Partial<Record<PartId, string>> = { thrusters: 'thrusters' };
+
+/**
+ * How a part lying on the floor looks (`extensions/part-effects.ts`), Diablo's way, so it reads as an item to pick up:
+ * hovering a little off the floor, bobbing and slowly spinning, over a glowing ring with a soft beam rising from it and
+ * a light pulsing gently under it, in its own colour (the blade's cyan, the thrusters' warm amber), its name over it;
+ * falling in as it's thrown, bursting as it's picked up and fading out over its last two seconds; the plasma blade as a
+ * weapon, its blade coming out of a dark hilt and leant over, and the thrusters as their model.
+ */
+export const FLOOR_PART: FloorPartLook = {
+  hover: { height: 0.22, bob: 0.06, bobHz: 0.45 },
+  spinHz: 0.2,
+  fall: { height: 0.6 },
+  fadeSeconds: 2,
+  colours: { plasmaBlade: CORE_COLOUR, thrusters: 0xffa040 },
+  label: { height: 1.25, colour: '#bfeeff', size: 13 },
+  glow: { radius: 1, intensity: 1.4, pulse: 0.25, pulseHz: 0.8 },
+  beam: { ring: 0.46, beam: { radius: 0.3, height: 1.8 }, brightness: 1 },
+  blade: { length: 0.62, hilt: 0.17, tilt: 0.4, brightness: 1 },
+  hiltLook: { radius: 0.035, colour: 0x2a2f36, roughness: 0.35, metalness: 0.8 },
+  pickup: { flash: 0.45, seconds: 0.2, sparks: 18 },
+  models: { thrusters: FLOOR_THRUSTERS },
 };
 
 /** The soft warm tint a machine that carries a part is drawn in, over its own colours. */

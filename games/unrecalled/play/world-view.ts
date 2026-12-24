@@ -1,11 +1,12 @@
 import { lerp } from '../../../engine/core/math';
 import type { GameLook } from './play-look';
 import { actorPose } from './actor-pose';
-import { carrierLookOf } from '../art/look';
+import { carrierLookOf, WORN_MODELS } from '../art/look';
 import { PX } from '../art/pixel';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { currentLevel, type Actor, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { CARRIES } from '../extensions/carriers';
+import { PART_IDS, wears } from '../extensions/parts';
 import { inBounds, tileIndex } from '../../../engine/world/tile-map';
 import type { Project, WorldLabels } from '../../../engine/ui/world-labels';
 import { BranchingLightning } from '../effects/branching-lightning';
@@ -51,6 +52,8 @@ export class WorldView {
   /** Actors rocked by a blow. */
   private readonly tilts = new Tilts();
   private readonly twists = new Twists();
+  /** The models of the parts U-7 wears, by their names in its look, filled afresh each frame. */
+  private readonly wearing: string[] = [];
 
   constructor(
     private readonly state: GameState,
@@ -152,7 +155,7 @@ export class WorldView {
     this.twists.advance(frameSeconds);
     const ls = currentLevel(state);
     this.stepSeconds = stepSeconds;
-    this.drawActor(state.hero, alpha);
+    this.drawActor(state.hero, alpha, 1, state.hero.kind, this.wornModels());
     labels.beginBars();
     for (const e of ls.enemies) {
       this.drawActor(e, alpha, e.dead ? Math.max(0, 1 - Math.max(0, e.deadFor - e.remainsFor)) : 1, lookOf(e));
@@ -206,7 +209,18 @@ export class WorldView {
     this.twists.twist(id, radians, seconds);
   }
 
-  private drawActor(actor: Actor & { dead?: boolean }, alpha: number, fade = 1, kind = actor.kind): void {
+  /** The models of the parts U-7 wears that show on its body. */
+  private wornModels(): readonly string[] {
+    const { wearing } = this;
+    wearing.length = 0;
+    for (const part of PART_IDS) {
+      const model = WORN_MODELS[part];
+      if (model && wears(this.state, part)) wearing.push(model);
+    }
+    return wearing;
+  }
+
+  private drawActor(actor: Actor & { dead?: boolean }, alpha: number, fade = 1, kind = actor.kind, wearing?: readonly string[]): void {
     let x = lerp(actor.prevX, actor.x, alpha);
     let y = lerp(actor.prevY, actor.y, alpha);
     const kick = this.kicks.offset(actor.id);
@@ -224,6 +238,7 @@ export class WorldView {
         ...pose,
         lean: (pose.lean ?? 0) + this.tilts.of(actor.id),
         flash: this.brightFlashes.get(actor.id)?.glow ?? ((this.flashes.get(actor.id) ?? 0) > 0 ? HIT_GLOW : 0), fade,
+        ...(wearing ? { wearing } : {}),
       },
     );
     if (light && fade > 0) this.renderer.glow(x, y, light.radius, light.colour, light.intensity * fade);

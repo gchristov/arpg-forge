@@ -123,6 +123,11 @@ export interface HeldProp {
   turn?: [number, number, number];
   /** How far it sits from the bone, in tiles along the bone's own axes, so the grip lands in the hand. */
   offset?: [number, number, number];
+  /**
+   * Adds the game's own pieces to the prop each time it's put on, as an actor's `dress` does to its model, such as a
+   * glow, or finding one of its parts to move. Materials handed to `keep` flash and fade with the actor.
+   */
+  dress?: (prop: THREE.Object3D, keep: (material: THREE.Material) => void) => void;
 }
 
 /** How a hovering actor floats. */

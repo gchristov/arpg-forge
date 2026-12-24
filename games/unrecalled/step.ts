@@ -6,46 +6,53 @@ import type { GameState, SimEvent, StepInput } from './rules/state';
 import { beginStep, updateWorld, type Step } from './rules/step';
 import { arenaCommand, arenaSwitch, holdMachines } from './extensions/arena-switches';
 import { markCarriers } from './extensions/carriers';
-import { wrecks, type WreckRules } from './extensions/salvage';
 import { basicAttackCommand, updateBasicAttack } from './extensions/basic-attack';
+import { choosePart, PART_SLOTS, updateParts, type PartRules } from './extensions/parts';
 import { unrecalled } from './extensions/unrecalled-state';
 
-/** A wreck carrying a part stays half a minute, at most fifteen at once. */
-export const WRECK_RULES: WreckRules = { seconds: 30, most: 15 };
+/**
+ * A part is picked up within a tile of U-7's edge, about an arm's length, once it has landed (half a second), one left
+ * lying is gone after a minute, and at most eight lie on the floor, as many as its look draws (`part-effects.ts`).
+ */
+export const PART_RULES: PartRules = { slots: PART_SLOTS, reach: 1, settleSeconds: 0.5, seconds: 60, most: 8 };
 
 /**
  * Unrecalled's rules each step: the rules' own, with U-7 swinging its basic attack and the arena's switches and
  * buttons; the machines fighting, or standing where they are while they don't fight back; then which machines carry
- * a part and wrecks of the fallen by `wreckRules`, before the dead whose fade is over are cleared away.
+ * a part, the fallen dropping theirs, and the parts on the floor by `partRules`, before the dead whose fade is over
+ * are cleared away.
  */
-export function unrecalledStepWith(wreckRules: WreckRules): Step {
-  const leaveWrecks = wrecks(wreckRules);
+export function unrecalledStepWith(partRules: PartRules): Step {
   return (state, input, dt) => {
     const events = beginStep(state, dt);
-    updateU7(state, input, dt, events);
+    updateU7(state, partRules, input, dt, events);
     if (arenaSwitch(state, 'machinesFight')) moveEnemies(state, dt, events);
     else holdMachines(state, dt, events);
-    markCarriers(state);
-    leaveWrecks(state);
+    markCarriers(state, events);
+    updateParts(state, partRules, events);
     removeFadedEnemies(state);
     updateWorld(state, dt, events);
     return events;
   };
 }
 
-export const unrecalledStep = unrecalledStepWith(WRECK_RULES);
+export const unrecalledStep = unrecalledStepWith(PART_RULES);
 
 /**
- * The rules' `updateHero`, with the arena's commands and U-7's basic attack taking attack presses and walking's place
- * while it swings, and U-7 facing the way it walks at once.
+ * The rules' `updateHero`, with the arena's commands, the choice of a part offered, and U-7's basic attack taking
+ * attack presses and walking's place while it swings, and U-7 facing the way it walks at once.
  */
-function updateU7(state: GameState, input: StepInput, dt: number, events: SimEvent[]): void {
+function updateU7(state: GameState, partRules: PartRules, input: StepInput, dt: number, events: SimEvent[]): void {
   updateHeroTimers(state, dt, events);
   const steer = input.steer ?? null;
   const { hero } = state;
   rememberSteer(state, steer);
   for (const command of input.commands) {
     if (arenaCommand(state, command, events)) continue;
+    if (command.type === 'choosePart') {
+      choosePart(state, partRules, command.swap, events);
+      continue;
+    }
     if (basicAttackCommand(state, command, events)) continue;
     applyCommand(state, command, events);
   }

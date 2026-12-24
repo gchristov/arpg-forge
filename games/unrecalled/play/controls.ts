@@ -3,6 +3,7 @@ import type { Stage } from '../../../engine/game/game';
 import { LastInput, likelyInputKind, type InputKind } from '../../../engine/input/last-input';
 import { VirtualStick, type StickSettings } from '../../../engine/input/virtual-stick';
 import { basicAttackSettings } from '../extensions/basic-attack';
+import { dashCommand } from '../extensions/dash';
 import type { Command, GameState } from '../rules/state';
 
 /** Phones and tablets play by thumbs, on a stick and buttons; a computer by mouse and keys. */
@@ -13,12 +14,18 @@ export const schemeOf = (kind: InputKind): ControlScheme => (kind === 'touch' ||
 /** What the player can do besides walking, each sent as a command. */
 const ACTIONS = {
   attack: (): Command => ({ type: 'attackNearest' }),
+  dash: dashCommand,
+  swap: (): Command => ({ type: 'choosePart', swap: true }),
+  keep: (): Command => ({ type: 'choosePart', swap: false }),
   patch: (): Command => ({ type: 'heal' }),
 } satisfies Record<string, () => Command>;
 
 /** The keys for actions, as `KeyboardEvent.key` in lower case. */
 export const KEYS: Record<string, keyof typeof ACTIONS> = {
   ' ': 'attack',
+  shift: 'dash',
+  f: 'swap',
+  g: 'keep',
   q: 'patch',
 };
 

@@ -5,6 +5,8 @@ import { unrecalledContent } from '../content/world';
 import { createGameState } from '../rules/setup';
 import { currentLevel, type Command } from '../rules/state';
 import { arenaCommand } from '../extensions/arena-switches';
+import { floorParts, wears } from '../extensions/parts';
+import { wearing } from '../extensions/parts-testing';
 import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-attack';
 import { CameraTools, type CameraControl } from './camera-tools';
 import { ADDS, ToolsPanel } from './tools-panel';
@@ -33,11 +35,12 @@ function panel(showStats: (on: boolean) => void = () => {}, play = false) {
 }
 
 describe('the Tools panel', () => {
-  it('shows its buttons in order under Machines, U-7, Switches and Feel, with Frame stats at its foot', () => {
+  it('shows its buttons in order under Machines, U-7, Parts, Switches and Feel, with Frame stats at its foot', () => {
     const { tools } = panel();
     expect(actionRuns(tools.actions()).map((run) => [run.group, run.actions.map((a) => a.label)])).toEqual([
       ['Machines', ['Add crawler', 'Add loader', 'Add sentry', 'Group: 1', 'Break nearest', 'Clear machines']],
       ['U-7', ['Level up', 'Level down']],
+      ['Parts', ['Drop blade', 'Drop thrusters', 'Unequip all']],
       ['Switches', ['Carriers: 1 in 5', 'Machines fight back', 'U-7 can\'t die', 'Machines can\'t die']],
       ['Feel', ['Snappy', 'Default', 'Heavy', 'Explosive']],
     ]);
@@ -142,6 +145,16 @@ describe('the Tools panel', () => {
     ]);
   });
 
+  it('drops the blade or the thrusters in front of U-7 and takes every part off, by sending the arena\'s commands', () => {
+    const { sent, action } = panel();
+    for (const label of ['Drop blade', 'Drop thrusters', 'Unequip all']) action(label).run();
+    expect(sent).toEqual([
+      { type: 'dropPart', part: 'plasmaBlade' },
+      { type: 'dropPart', part: 'thrusters' },
+      { type: 'takePartsOff' },
+    ]);
+  });
+
   it('chooses a feel preset from its Feel buttons', () => {
     const { action } = panel();
     action('Heavy').run();
@@ -205,6 +218,15 @@ describe('the Tools panel', () => {
     action('Reset all').run();
     expect([radius.get(), slam.radius]).toEqual([start, start]);
     expect(action('Default').pressed!()).toBe(true);
+  });
+
+  it('takes every part off U-7 and clears the floor\'s parts on Reset all', () => {
+    const { action, state } = panel(() => {}, true);
+    action('Drop blade').run();
+    wearing(state, 'thrusters');
+    expect([floorParts(state).length, wears(state, 'thrusters')]).toEqual([1, true]);
+    action('Reset all').run();
+    expect([floorParts(state).length, wears(state, 'thrusters')]).toEqual([0, false]);
   });
 
   it('puts U-7 back at level 1 with no machines on Reset all', () => {
