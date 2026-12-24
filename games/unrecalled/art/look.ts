@@ -150,15 +150,13 @@ export const heroGlow = coreGlow({
  * U-7's plating, as a change of outfit: while it's worn, U-7's chrome (its `Metal` shell and the seams and studs along
  * its edges) turns a dark gunmetal, with a soft sheen and a faint cool rim at its edges, darker and duller than the
  * chrome, easing on in a fifth of a second and back to chrome faster once it breaks or comes off, its glass and
- * insides as they are; faint seams part its upper body into plates, a band about a ninth of U-7's height, its legs
- * left whole, and one down its middle. As it wears, a few thick cracks open from the front of its chest, where it's
+ * insides as they are. As it wears, a few thick cracks open from the front of its chest, where it's
  * hit most, spreading outwards as it wears further, dark with a dim glow of U-7's core in them, and near the end chips
  * of the dark coat flake off, showing the chrome beneath (`extensions/plating-armour.ts`, `extensions/armour-coat.ts`).
  */
 export const PLATING_COAT: ArmourCoatLook = {
   colour: 0x2a2e34, metalness: 0.75, roughness: 0.42,
   rim: { colour: 0x9fb4c8, strength: 0.18, power: 3 },
-  plates: { bands: 9, from: 0.55, width: 0.045, colour: 0x0c0e11 },
   cracks: {
     cellsAcross: 9, share: 0.55, origin: 0.7, reach: 0.6, width: [0.1, 0.2], colour: 0x050608, glow: CORE_COLOUR,
     glowStrength: 0.25, flakeFrom: 0.6, flakeShare: 0.3,
@@ -243,8 +241,7 @@ export const WORN_MODELS: Partial<Record<PartId, string>> = { thrusters: 'thrust
  * steel blue, not so pale that its beam washes the dark plate out), its name over it; falling in as it's thrown,
  * bursting as it's picked up and fading out over its last two seconds; the plasma blade as a weapon, its blade
  * coming out of a dark hilt and leant over, the thrusters as their model, and plating as a breastplate in a darker,
- * duller coat than U-7 wears, with a brighter rim so it reads under the overhead light, standing upright, parted into
- * three plates.
+ * duller coat than U-7 wears, with a brighter rim so it reads under the overhead light, standing upright.
  */
 export const FLOOR_PART: FloorPartLook = {
   hover: { height: 0.22, bob: 0.06, bobHz: 0.45 },
@@ -263,7 +260,6 @@ export const FLOOR_PART: FloorPartLook = {
     height: 0.45, glow: 0.04,
     coat: {
       ...PLATING_COAT, colour: 0x16181c, metalness: 0.3, roughness: 0.85, rim: { ...PLATING_COAT.rim, strength: 0.2, power: 5 },
-      plates: { ...PLATING_COAT.plates, bands: 3, from: 0, width: 0.04 },
     },
   },
 };

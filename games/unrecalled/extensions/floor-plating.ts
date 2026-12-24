@@ -3,7 +3,7 @@ import { CoatedMaterials, coatUniforms, setRestingPoints, type ArmourCoatLook } 
 
 /**
  * How plating lying on the floor looks: a plate of armour standing upright, `height` tiles tall, in the coat U-7 wears
- * (`coat`, with its seams), faceted, with a faint `glow` of its part's colour on it so it reads as an item to pick up.
+ * (`coat`), faceted, with a faint `glow` of its part's colour on it so it reads as an item to pick up.
  */
 export interface FloorPlatingLook {
   height: number;

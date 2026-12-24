@@ -6,7 +6,6 @@ const LOOK: PlatingArmourLook = {
   materials: ['Metal'],
   colour: 0x2c3036, metalness: 0.3, roughness: 0.7,
   rim: { colour: 0xffffff, strength: 0.2, power: 3 },
-  plates: { bands: 4, from: 0.5, width: 0.05, colour: 0 },
   cracks: {
     cellsAcross: 8, share: 0.5, origin: 0.7, reach: 0.6, width: [0.04, 0.1], colour: 0, glow: 0xffffff, glowStrength: 1, flakeFrom: 0.6, flakeShare: 0.3,
   },

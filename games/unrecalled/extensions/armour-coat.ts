@@ -3,10 +3,8 @@ import type { CrackLook } from './plating-wear';
 
 /**
  * How a coat of armour looks over a lit material: a dark metal (`colour`, `metalness`, `roughness`) with a sheen at its
- * edges, where it turns from the eye (`rim`: `colour` at `strength`, narrower the higher its `power`), made of plates
- * `bands` to its height above `from` of it (a share of its height from its foot), with a seam down its middle, the
- * seams between them `width` across (a share of a plate's height) in `colour`; as it wears, cracks across it, the
- * game's own pattern of cells about `cellsAcross` to its height, only `share` of the edges between them ever cracking,
+ * edges, where it turns from the eye (`rim`: `colour` at `strength`, narrower the higher its `power`); as it wears,
+ * cracks across it, the game's own pattern of cells about `cellsAcross` to its height, only `share` of the edges between them ever cracking,
  * opening from the front at `origin` of its height outwards, as far as `reach` of its size by the time it breaks: dark
  * gaps in `colour` edged with the material beneath, lit from inside in `glow` at `glowStrength`; and chips flaking off
  * it, showing the material beneath.
@@ -16,7 +14,6 @@ export interface ArmourCoatLook {
   metalness: number;
   roughness: number;
   rim: { colour: number; strength: number; power: number };
-  plates: { bands: number; from: number; width: number; colour: number };
   cracks: CrackLook & {
     cellsAcross: number; share: number; origin: number; reach: number; colour: number; glow: number; glowStrength: number;
   };
@@ -35,17 +32,16 @@ export interface CoatUniforms {
   coatRim: THREE.IUniform<THREE.Color>;
 }
 
-/** The attribute holding where each point of a coated part lies as it rests, which the coat's seams and cracks follow. */
+/** The attribute holding where each point of a coated part lies as it rests, which the coat's cracks follow. */
 const COAT_AT = 'coatAt';
 
 /**
- * The uniforms of a coat over parts whose resting points lie in `bounds`: its plates and cells sized to their height,
+ * The uniforms of a coat over parts whose resting points lie in `bounds`: its cells sized to their height,
  * its cracks opening from the middle of their front, at `cracks.origin` of their height.
  */
 export function coatUniforms(look: ArmourCoatLook, bounds: THREE.Box3): CoatUniforms {
   const size = bounds.getSize(new THREE.Vector3());
   const height = Math.max(size.y, 1e-6);
-  const bandHeight = height / look.plates.bands;
   const { cracks } = look;
   return {
     coatArmour: { value: 0 },
@@ -54,10 +50,6 @@ export function coatUniforms(look: ArmourCoatLook, bounds: THREE.Box3): CoatUnif
     coatCrackWidth: { value: cracks.width[0] },
     coatGleam: { value: new THREE.Color(0) },
     coatCellSize: { value: height / cracks.cellsAcross },
-    coatBandHeight: { value: bandHeight },
-    coatSeamWidth: { value: look.plates.width * bandHeight },
-    coatSeamsFrom: { value: bounds.min.y + look.plates.from * height },
-    coatMiddle: { value: new THREE.Vector3((bounds.min.x + bounds.max.x) / 2, (bounds.min.y + bounds.max.y) / 2, bounds.max.z) },
     coatCrackOrigin: { value: new THREE.Vector3((bounds.min.x + bounds.max.x) / 2, bounds.min.y + cracks.origin * height, bounds.max.z) },
     coatCrackShare: { value: cracks.share },
     coatCrackReach: { value: cracks.reach },
@@ -67,7 +59,6 @@ export function coatUniforms(look: ArmourCoatLook, bounds: THREE.Box3): CoatUnif
     coatRoughness: { value: look.roughness },
     coatRim: { value: new THREE.Color(look.rim.colour).multiplyScalar(look.rim.strength) },
     coatRimPower: { value: look.rim.power },
-    coatSeamColour: { value: new THREE.Color(look.plates.colour) },
     coatCrackColour: { value: new THREE.Color(cracks.colour) },
     coatGlowColour: { value: new THREE.Color(cracks.glow).multiplyScalar(cracks.glowStrength) },
   };
@@ -144,9 +135,8 @@ function coat(shader: THREE.WebGLProgramParametersWithUniforms, uniforms: CoatUn
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>\n${COAT_GLSL}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
-      vec4 coatHere = coatMarks(vCoatAt);
+      vec3 coatHere = coatMarks(vCoatAt);
       diffuseColor.rgb = mix(diffuseColor.rgb, coatColour, coatHere.x);
-      diffuseColor.rgb = mix(diffuseColor.rgb, coatSeamColour, coatHere.w);
       diffuseColor.rgb = mix(diffuseColor.rgb, coatCrackColour, coatHere.y);`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = mix(roughnessFactor, coatRoughness, coatHere.x);
@@ -166,10 +156,6 @@ uniform float coatWear;
 uniform float coatFlake;
 uniform float coatCrackWidth;
 uniform float coatCellSize;
-uniform float coatBandHeight;
-uniform float coatSeamWidth;
-uniform float coatSeamsFrom;
-uniform vec3 coatMiddle;
 uniform vec3 coatCrackOrigin;
 uniform float coatCrackShare;
 uniform float coatCrackReach;
@@ -177,7 +163,6 @@ uniform float coatReach;
 uniform vec3 coatColour;
 uniform float coatMetalness;
 uniform float coatRoughness;
-uniform vec3 coatSeamColour;
 uniform vec3 coatCrackColour;
 uniform vec3 coatGlowColour;
 uniform vec3 coatGleam;
@@ -193,10 +178,9 @@ float coatHash(vec3 p) {
   return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 }
 
-// How much of the coat covers a point (x), how dark a crack is there (y), how bright the glow in it is (z), and how
-// much a seam between plates shows (w).
-vec4 coatMarks(vec3 at) {
-  if (coatArmour <= 0.0) return vec4(0.0);
+// How much of the coat covers a point (x), how dark a crack is there (y), and how bright the glow in it is (z).
+vec3 coatMarks(vec3 at) {
+  if (coatArmour <= 0.0) return vec3(0.0);
   float share = coatArmour;
   float line = 0.0;
   float glow = 0.0;
@@ -248,9 +232,6 @@ vec4 coatMarks(vec3 at) {
       }
     }
   }
-  float band = abs(fract((at.y - coatMiddle.y) / coatBandHeight + 0.5) - 0.5) * coatBandHeight;
-  if (at.y < coatSeamsFrom) band = coatBandHeight;
-  float seam = share * (1.0 - smoothstep(coatSeamWidth * 0.5, coatSeamWidth, min(band, abs(at.x - coatMiddle.x))));
-  return vec4(share, line, glow, seam);
+  return vec3(share, line, glow);
 }
 `;
