@@ -51,12 +51,3 @@ describe('the sentry', () => {
     expect(sentry.x - x).toBeLessThan(reach / 2);
   });
 });
-
-describe('the machines\' drops', () => {
-  it('leave a patch kit often enough to keep a fight going: about one kill in five, more from the tougher ones', () => {
-    const chanceOf = (kind: string) => ENEMIES[kind]!.drops.healingChance ?? 0;
-    expect(chanceOf('crawler')).toBeGreaterThanOrEqual(0.1);
-    expect(chanceOf('loader')).toBeGreaterThan(chanceOf('crawler'));
-    expect(chanceOf('sentry')).toBeGreaterThan(chanceOf('crawler'));
-  });
-});

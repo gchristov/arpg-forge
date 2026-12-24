@@ -4,7 +4,7 @@ import { makeEnemy } from '../rules/spawning';
 import { currentLevel, type Command, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { arena, DT, ofType, OPEN_ROOM, TEST_HERO, withBehaviours } from '../rules/testing';
 import { unrecalledStep } from '../step';
-import { BASIC, BASIC_ATTACK, swingUnderWay, SWING_SIGNALS, type BasicAttackSettings } from './basic-attack';
+import { BASIC, BASIC_ATTACK, SWING_SIGNALS, type BasicAttackSettings } from './basic-attack';
 import { newUnrecalledData } from './unrecalled-state';
 
 const SETTINGS: BasicAttackSettings = {
@@ -86,18 +86,13 @@ describe('the basic attack', () => {
     expect(names([{ x: apart(0.4), y: 0 }])).toEqual([SWING_SIGNALS.swung, SWING_SIGNALS.landed]);
   });
 
-  it('tells the look as U-7 starts winding up, and for how long', () => {
-    const { state } = ring([{ x: apart(0.5), y: 0 }], { ...SETTINGS, windUp: 0.18 });
-    const [swing] = swings(play(state, DT, [PRESS]));
-    expect([swing?.actorId, swing?.seconds]).toEqual([state.hero.id, 0.18]);
-  });
-
-  it('lands its blow at the end of its wind-up, not before', () => {
+  it('tells the look as U-7 starts winding up, and for how long, and lands its blow at the end of it, not before', () => {
     const windUp = 0.18;
     const { state, dummies: [machine] } = ring([{ x: apart(0.2), y: 0 }], { ...SETTINGS, windUp });
     let landedAt = -1;
     for (let i = 0; i < Math.round(0.4 / DT); i++) {
       const events = unrecalledStep(state, { commands: i === 0 ? [PRESS] : [], held: null, steer: null }, DT);
+      if (i === 0) expect(swings(events).map((s) => [s.actorId, s.seconds])).toEqual([[state.hero.id, windUp]]);
       if (landedAt < 0 && damage(events, machine!).length > 0) landedAt = i * DT;
     }
     expect(landedAt).toBeGreaterThanOrEqual(windUp - 1e-9);

@@ -17,12 +17,9 @@ describe('easeTowards', () => {
     expect(easeTowards(0.2, 0, 0.075, 0.15)).toBe(0);
   });
 
-  it('stays put once there, and a long frame, such as after the tab was in the background, lands on the target', () => {
+  it('stays put once there, and lands on the target in a long frame, such as after the tab was in the background, or when it takes no time', () => {
     expect(easeTowards(1, 1, 1 / 60, 0.15)).toBe(1);
     expect(easeTowards(0, 1, 2, 0.15)).toBe(1);
-  });
-
-  it('jumps straight to the target when it takes no time', () => {
     expect(easeTowards(0.3, 1, 1 / 60, 0)).toBe(1);
   });
 });

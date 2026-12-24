@@ -56,41 +56,25 @@ describe('the fist a blow winds up', () => {
     type: 'Signal', name: SWING_SIGNALS.swung, x: 0, y: 0, actorId: HERO, seconds: 0.2, kind,
   });
 
-  it('is the left for the punch and the right for the hook, each charging for its own hit', () => {
-    const punch = new PunchWindUp(HERO);
-    punch.react([swungAs('punch')]);
-    const hook = new PunchWindUp(HERO);
-    hook.react([swungAs('hook')]);
-    expect([punch.windingUp, punch.fist?.hand, punch.fist?.elbow]).toEqual([true, 'hand_l', 'lowerarm_l']);
-    expect([hook.windingUp, hook.fist?.hand, hook.fist?.elbow]).toEqual([true, 'hand_r', 'lowerarm_r']);
-    expect([punch.fist!.hit, hook.fist!.hit]).toEqual(['punch', 'hook']);
+  it('is the left for the punch, and the right for the hook and the slam, the one its clip brings down, each charging for its own hit', () => {
+    const fists = (['punch', 'hook', 'slam'] as const).map((kind) => {
+      const windUp = new PunchWindUp(HERO);
+      windUp.react([swungAs(kind)]);
+      windUp.advance(0.1);
+      expect(windUp.charge, kind).toBeCloseTo(0.5, 9);
+      return [windUp.windingUp, windUp.fist?.hand, windUp.fist?.elbow, windUp.fist?.hit];
+    });
+    expect(fists).toEqual([
+      [true, 'hand_l', 'lowerarm_l', 'punch'],
+      [true, 'hand_r', 'lowerarm_r', 'hook'],
+      [true, 'hand_r', 'lowerarm_r', 'slam'],
+    ]);
   });
 
-  it('charges the hook over its wind-up as it does the punch', () => {
-    const windUp = new PunchWindUp(HERO);
-    windUp.react([swungAs('hook')]);
-    windUp.advance(0.1);
-    expect(windUp.charge).toBeCloseTo(0.5, 9);
-    windUp.react([landed]);
-    expect(windUp.shown).toBe(0);
-  });
-
-  it('is the punch\'s for a swing of no kind, as with no combo', () => {
+  it('is the punch\'s for a swing of no kind, as with no combo, and none for a swing of the blade, the slam with the blade worn among them', () => {
     expect(fistOf({})).toBe(FISTS.punch);
-  });
-
-  it('charges no fist for a swing of the blade, the slam with the blade worn among them', () => {
     expect(fistOf({ kind: 'slam', blade: true })).toBeNull();
     expect(fistOf({ kind: 'slam' })).toBe(FISTS.slam);
-  });
-
-  it('charges the slam\'s right fist, the one its clip brings down, for the slam', () => {
-    const windUp = new PunchWindUp(HERO);
-    windUp.react([swungAs('slam')]);
-    windUp.advance(0.1);
-    expect([windUp.windingUp, windUp.fist?.hand, windUp.fist?.elbow]).toEqual([true, 'hand_r', 'lowerarm_r']);
-    expect(windUp.fist!.hit).toBe('slam');
-    expect(windUp.charge).toBeCloseTo(0.5, 9);
   });
 
   it('puts the slam\'s glow out as it comes down, on nothing as on machines', () => {

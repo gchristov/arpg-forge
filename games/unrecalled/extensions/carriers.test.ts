@@ -49,12 +49,6 @@ describe('carriers', () => {
     expect(roll(8)).not.toEqual(first);
   });
 
-  it('carry nothing once they\'re not carriers', () => {
-    const state = partsArena([{ kind: 'dummy', x: 7, y: 7 }]);
-    play(state, DT);
-    expect(partCarried(currentLevel(state).enemies[0]!)).toBeNull();
-  });
-
   it('drop their part where they fall when something other than Link kills them', () => {
     const state = partsArena([{ kind: 'brute', x: 8, y: 7 }]);
     play(state, DT);
@@ -69,10 +63,11 @@ describe('carriers', () => {
     expect(partCarried(brute!)).toBeNull();
   });
 
-  it('come of every machine of a kind whose chance is 1, of none whose chance is 0, and of none with no part', () => {
+  it('come of every machine of a kind whose chance is 1, of none whose chance is 0, which carry nothing, and of none with no part', () => {
     const state = partsArena([{ kind: 'brute', x: 7, y: 5.5 }, { kind: 'dummy', x: 7, y: 7 }, { kind: 'shooter', x: 7, y: 9 }]);
     play(state, DT);
     expect(currentLevel(state).enemies.map(isCarrier)).toEqual([true, false, false]);
+    expect(partCarried(currentLevel(state).enemies[1]!)).toBeNull();
   });
 
   it('are rolled once: a machine keeps what it was given', () => {

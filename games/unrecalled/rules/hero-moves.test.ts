@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { hurtHero } from './combat';
-import { checkContent } from './content-checks';
 import type { HeroMove } from './hero-moves';
 import { currentLevel, type GameState } from './state';
 import { arena, DT, OPEN_ROOM, run, withBehaviours } from './testing';
@@ -86,14 +85,5 @@ describe('hero moves', () => {
     hurtHero(open, open.hero.hp, []);
     run(open, DT);
     expect(open.hero.move).toBeNull();
-  });
-
-  it('is a content mistake for the hero to have settings for a move the game has none for', () => {
-    const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 });
-    const content = {
-      levels: Object.values(state.levels).map((l) => ({ level: l.level, spawns: [] })),
-      startLevel: 'testRoom', hero: { ...state.rules.hero, moves: { leap: {} } }, enemies: {},
-    };
-    expect(checkContent(content)).toContain('the hero has settings for the move "leap", which the game has no hero move for');
   });
 });

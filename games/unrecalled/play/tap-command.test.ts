@@ -31,20 +31,15 @@ describe('tapCommand', () => {
     expect(tapTile(state, 5.5, 5.5)).toEqual({ type: 'walk', x: 5.5, y: 5.5 });
   });
 
-  it('opens a chest tapped, but walks onto one already open', () => {
+  it('opens a chest tapped on or beside its tile, but walks onto one already open', () => {
     const state = room();
     const chest = { tx: 15, ty: 3, gold: 10, healingItems: 0, opened: false };
     currentLevel(state).containers.push(chest);
     expect(tapTile(state, 15.5, 3.5)).toEqual({ type: 'open', index: 0 });
-    chest.opened = true;
-    expect(tapTile(state, 15.5, 3.5)).toEqual({ type: 'walk', x: 15.5, y: 3.5 });
-  });
-
-  it('opens a chest tapped beside its tile, not only on it', () => {
-    const state = room();
-    currentLevel(state).containers.push({ tx: 15, ty: 3, gold: 10, healingItems: 0, opened: false });
     expect(tapTile(state, 15.5, 4.2)).toEqual({ type: 'open', index: 0 });
     expect(tapTile(state, 15.5, 5)).toEqual({ type: 'walk', x: 15.5, y: 5 });
+    chest.opened = true;
+    expect(tapTile(state, 15.5, 3.5)).toEqual({ type: 'walk', x: 15.5, y: 3.5 });
   });
 
   it('walks to any other ground tapped', () => {
@@ -55,14 +50,10 @@ describe('tapCommand', () => {
 describe('chestTapCommand', () => {
   const tap = (state: GameState, x: number, y: number) => chestTapCommand(state, view, x * PIXELS, y * PIXELS);
 
-  it('opens chests as a tap does', () => {
+  it('opens chests as a tap does, and neither attacks nor walks', () => {
     const state = room();
     currentLevel(state).containers.push({ tx: 15, ty: 3, gold: 10, healingItems: 0, opened: false });
     expect(tap(state, 15.5, 3.5)).toEqual({ type: 'open', index: 0 });
-  });
-
-  it('neither attacks nor walks', () => {
-    const state = room();
     expect(tap(state, 5.5, 5.5)).toBe(null);
     expect(tap(state, 3.25, 14.5)).toBe(null);
   });

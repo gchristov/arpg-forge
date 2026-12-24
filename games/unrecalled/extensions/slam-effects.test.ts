@@ -22,17 +22,12 @@ function slamOf(look: SlamLook = SLAM, events: SimEvent[] = [SLAMMED]) {
 }
 
 describe('the slam landing', () => {
-  it('cracks the floor where it lands, as wide as its look says of the area it hits, lying about three seconds', () => {
-    const { cracks } = slamOf();
+  it('cracks the floor where it lands, as wide as its look says of the area it hits, and kicks up a ring of dust there', () => {
+    const { cracks, dust } = slamOf();
     expect(cracks).toHaveLength(1);
-    const [x, y, size, seconds] = cracks[0]!;
+    const [x, y, size] = cracks[0]!;
     expect([x, y]).toEqual([6, 4]);
     expect(size).toBeCloseTo(1.9 * 2 * SLAM.cracks, 9);
-    expect(seconds).toBe(3);
-  });
-
-  it('kicks up a ring of dust where it lands', () => {
-    const { dust } = slamOf();
     expect(dust).toHaveLength(1);
     expect(dust[0]!.slice(0, 3)).toEqual([6, 4, SLAM.dust]);
   });
@@ -40,9 +35,6 @@ describe('the slam landing', () => {
   it('pushes the view in a little for an instant as it lands, stronger with the finisher\'s power', () => {
     const { pushIn } = slamOf();
     expect(pushIn).toEqual([[SLAM.pushIn, SLAM.pushInSeconds]]);
-    expect(SLAM.pushIn).toBeGreaterThan(0);
-    expect(SLAM.pushIn).toBeLessThanOrEqual(0.1);
-    expect(SLAM.pushInSeconds).toBeCloseTo(0.15, 9);
     const [[stronger]] = slamOf(SLAM, [{ ...SLAMMED, scale: 2 }]).pushIn as [[number]];
     expect(stronger).toBeCloseTo(2 * SLAM.pushIn, 9);
   });

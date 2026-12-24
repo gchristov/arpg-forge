@@ -24,10 +24,12 @@ function renderer(look: CameraLook = OWN): CameraControl & { changes: Array<Part
 const slider = (tools: CameraTools, label: string) => tools.tunables().find((t) => t.label === label)!;
 
 describe('the camera tools', () => {
-  it('show the camera as the game frames it, under Camera', () => {
-    const tools = new CameraTools(renderer());
+  it('show the camera as the game frames it, under Camera, leaving it alone as they are made', () => {
+    const camera = renderer();
+    const tools = new CameraTools(camera);
     expect(tools.tunables().every((t) => t.group === 'Camera')).toBe(true);
     expect(tools.values()).toEqual({ pitch: 50, fieldOfView: 32, closeness: 2.2, portraitCloseness: 1.65, screenOffset: 24 });
+    expect(camera.changes).toEqual([]);
   });
 
   it('change the camera live', () => {
@@ -57,11 +59,5 @@ describe('the camera tools', () => {
     slider(tools, 'screen offset px').set(100);
     tools.reset().run();
     expect(tools.values()).toEqual({ pitch: 62, fieldOfView: 0, closeness: 3, portraitCloseness: 2.5, screenOffset: 24 });
-  });
-
-  it('leave the camera alone as they are made', () => {
-    const camera = renderer();
-    new CameraTools(camera);
-    expect(camera.changes).toEqual([]);
   });
 });
