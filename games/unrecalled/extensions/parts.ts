@@ -1,0 +1,173 @@
+import { dist } from '../../../engine/core/math';
+import { moveBody } from '../../../engine/world/collision';
+import { currentLevel, type GameState, type SimEvent } from '../rules/state';
+import { unrecalled } from './unrecalled-state';
+
+/** The parts U-7 can wear: thrusters, which give it the dash (`dash.ts`), and the plasma blade, the combo's blade hits (`combo.ts`). */
+export type PartId = 'thrusters' | 'plasmaBlade';
+/** Where on U-7 a part is worn, one part to a slot. */
+export type Slot = 'back' | 'rightArm';
+
+/** Each part's slot: the thrusters on U-7's back and the plasma blade in its right arm. */
+export const PART_SLOTS: Readonly<Record<PartId, Slot>> = { thrusters: 'back', plasmaBlade: 'rightArm' };
+
+export const PART_IDS = Object.keys(PART_SLOTS) as PartId[];
+export const SLOTS: readonly Slot[] = ['back', 'rightArm'];
+
+/** A part lying on the floor of a level, by its own id, since when (game time). */
+export interface FloorPart {
+  id: number;
+  part: PartId;
+  levelId: string;
+  x: number;
+  y: number;
+  droppedAt: number;
+}
+
+/**
+ * What U-7 wears, by slot; the parts lying on the floor; the one on the floor offered for a slot that holds another,
+ * while U-7 stands by it, by its id; and those the player chose to leave lying, not offered again until U-7 has walked
+ * away from them.
+ */
+export interface Parts {
+  worn: Partial<Record<Slot, PartId>>;
+  floor: FloorPart[];
+  nextId: number;
+  offered: number | null;
+  declined: number[];
+}
+
+export const newParts = (): Parts => ({ worn: {}, floor: [], nextId: 1, offered: null, declined: [] });
+
+/**
+ * How parts are worn and lie on the floor: each part goes in its slot (`slots`); one within `reach` tiles of U-7's edge
+ * is picked up, once it has lain `settleSeconds` (landing where it was thrown); and one left lying is gone after
+ * `seconds`.
+ */
+export interface PartRules {
+  slots: Readonly<Record<PartId, Slot>>;
+  reach: number;
+  settleSeconds: number;
+  seconds: number;
+}
+
+/**
+ * The signals sent as U-7 puts a part on (`kind`, the part's id), for the banner and the sound, and as one drops to the
+ * floor, where it lands.
+ */
+export const PART_SIGNALS = { worn: 'partWorn', dropped: 'partDropped' } as const;
+
+/** How far round a part lies, in tiles, kept clear of walls. */
+export const PART_RADIUS = 0.2;
+/** A thrown part is moved this far at a time, so it never passes through a wall. */
+const THROW_STRIDE = 0.25;
+
+const partsOf = (state: GameState): Parts => unrecalled(state).parts;
+
+/** Whether U-7 wears `part` now. */
+export const wears = (state: GameState, part: PartId): boolean => Object.values(partsOf(state).worn).includes(part);
+
+/** What U-7 wears in `slot`, if anything. */
+export const wornIn = (state: GameState, slot: Slot): PartId | undefined => partsOf(state).worn[slot];
+
+/** The parts lying on the floor, of every level. */
+export const floorParts = (state: GameState): readonly FloorPart[] => partsOf(state).floor;
+
+/** The part on the floor offered for a slot that holds another, while U-7 stands by it; null when none is. */
+export function offeredPart(state: GameState): FloorPart | null {
+  const parts = partsOf(state);
+  return parts.floor.find((p) => p.id === parts.offered) ?? null;
+}
+
+/**
+ * Drops `part` on U-7's level, thrown from (`fromX`, `fromY`) to (`toX`, `toY`), landing short of any wall in the way.
+ * It sends `partDropped` where it lands. The part dropped.
+ */
+export function dropPart(
+  state: GameState, part: PartId, fromX: number, fromY: number, toX: number, toY: number, events: SimEvent[],
+): FloorPart {
+  const parts = partsOf(state);
+  const { map } = currentLevel(state).level;
+  const body = { x: fromX, y: fromY, r: PART_RADIUS };
+  const strides = Math.ceil(Math.hypot(toX - fromX, toY - fromY) / THROW_STRIDE);
+  for (let k = 0; k < strides; k++) moveBody(map, body, (toX - fromX) / strides, (toY - fromY) / strides);
+  const dropped: FloorPart = { id: parts.nextId++, part, levelId: state.levelId, x: body.x, y: body.y, droppedAt: state.time };
+  parts.floor.push(dropped);
+  events.push({ type: 'Signal', name: PART_SIGNALS.dropped, x: body.x, y: body.y, kind: part });
+  return dropped;
+}
+
+/**
+ * Each step, once U-7 has moved: parts left lying their `seconds` are gone; U-7 going down loses what it wears; and
+ * U-7 picks up each part within reach whose slot is empty, wearing it at once (`partWorn`). A part for a slot that holds
+ * another is offered, the nearest first, until the player swaps it in or keeps what's worn (`choosePart`), or U-7
+ * walks away; one the same as what's worn stays where it lies.
+ */
+export function updateParts(state: GameState, rules: PartRules, events: SimEvent[]): void {
+  const parts = partsOf(state);
+  const { hero } = state;
+  removeWhere(parts.floor, (p) => state.time - p.droppedAt >= rules.seconds);
+  if (hero.dead) {
+    takeAllOff(state);
+    return;
+  }
+  const near = (p: FloorPart) => p.levelId === state.levelId && dist(hero.x, hero.y, p.x, p.y) - hero.r - PART_RADIUS <= rules.reach;
+  const inReach = (p: FloorPart) => near(p) && state.time - p.droppedAt >= rules.settleSeconds;
+  removeWhere(parts.declined, (id) => !parts.floor.some((p) => p.id === id && near(p)));
+  for (const p of [...parts.floor]) {
+    if (!inReach(p) || parts.worn[rules.slots[p.part]] !== undefined) continue;
+    removeWhere(parts.floor, (q) => q === p);
+    wear(state, rules, p.part, events);
+  }
+  let offered: FloorPart | null = null;
+  for (const p of parts.floor) {
+    if (!inReach(p) || parts.worn[rules.slots[p.part]] === p.part || parts.declined.includes(p.id)) continue;
+    if (!offered || dist(hero.x, hero.y, p.x, p.y) < dist(hero.x, hero.y, offered.x, offered.y)) offered = p;
+  }
+  parts.offered = offered?.id ?? null;
+}
+
+/**
+ * The player's choice for the part offered: swapping it in (`swap`) drops what was worn where it lay, left lying until
+ * U-7 walks away; keeping what's worn leaves it lying, not offered again until then. Nothing without an offer.
+ */
+export function choosePart(state: GameState, rules: PartRules, swap: boolean, events: SimEvent[]): void {
+  const parts = partsOf(state);
+  const offered = offeredPart(state);
+  parts.offered = null;
+  if (!offered) return;
+  if (!swap) {
+    parts.declined.push(offered.id);
+    return;
+  }
+  const was = parts.worn[rules.slots[offered.part]];
+  removeWhere(parts.floor, (p) => p === offered);
+  wear(state, rules, offered.part, events);
+  if (was) parts.declined.push(dropPart(state, was, offered.x, offered.y, offered.x, offered.y, events).id);
+}
+
+/** Takes off everything U-7 wears, leaving it as it started; nothing is dropped. */
+export function takeAllOff(state: GameState): void {
+  const parts = partsOf(state);
+  for (const slot of SLOTS) delete parts.worn[slot];
+  parts.offered = null;
+  parts.declined.length = 0;
+}
+
+/** Clears every part off the floor. */
+export function clearFloorParts(state: GameState): void {
+  const parts = partsOf(state);
+  parts.floor.length = 0;
+  parts.offered = null;
+  parts.declined.length = 0;
+}
+
+function wear(state: GameState, rules: PartRules, part: PartId, events: SimEvent[]): void {
+  partsOf(state).worn[rules.slots[part]] = part;
+  const { hero } = state;
+  events.push({ type: 'Signal', name: PART_SIGNALS.worn, x: hero.x, y: hero.y, actorId: hero.id, kind: part });
+}
+
+function removeWhere<T>(items: T[], gone: (item: T) => boolean): void {
+  for (let k = items.length - 1; k >= 0; k--) if (gone(items[k]!)) items.splice(k, 1);
+}

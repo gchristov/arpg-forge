@@ -1,34 +1,37 @@
 import { unrecalled } from './unrecalled-state';
-import { chance } from '../../../engine/core/rng';
-import { currentLevel, type Enemy, type GameState } from '../rules/state';
+import { chance, pick } from '../../../engine/core/rng';
+import { currentLevel, type Enemy, type GameState, type SimEvent } from '../rules/state';
+import { dropPart, PART_IDS, type PartId } from './parts';
 
-/** What a kind of machine carries: the part, by its id, and the chance one of its kind carries it. */
-export interface WreckSettings {
-  part: string;
+/** How likely a machine of a kind is to carry a part, by its `carrier` settings in its `abilities`. */
+export interface CarrierSettings {
   chance: number;
 }
 
 /**
- * What a machine keeps in its memory about its part: 1 while it carries it, standing or as a wreck, and 0 once it
- * doesn't; not set until it has been rolled for.
+ * What a machine keeps in its memory about its part: 1 while it carries it and 0 once it doesn't, not set until it has
+ * been rolled for; and which part it carries, by its place in `PART_IDS`.
  */
 export const CARRIES = 'carriesPart';
+const CARRIED = 'carriedPart';
 
-/** The signal sent as U-7 takes a part, by Link or from a wreck, for the look and sound. */
-export const PART_SIGNALS = { taken: 'partTaken' } as const;
+const carrierSettingsOf = (state: GameState, kind: string): CarrierSettings | undefined =>
+  state.rules.enemies[kind]?.abilities?.carrier as CarrierSettings | undefined;
 
-const wreckSettingsOf = (state: GameState, kind: string): WreckSettings | undefined =>
-  state.rules.enemies[kind]?.abilities?.wreck as WreckSettings | undefined;
-
-/** The part this kind of machine carries, by its id, if any. */
-export const partOf = (state: GameState, kind: string): string | undefined => wreckSettingsOf(state, kind)?.part;
-
-/** Whether this standing machine carries its part. */
+/** Whether this standing machine carries a part. */
 export const isCarrier = (e: Enemy): boolean => !e.dead && e.memory[CARRIES] === 1;
 
-/** The part is out of the machine, taken or lost. */
-export function losePart(e: Enemy): void {
+/** The part a machine carries, standing or fallen, if any. */
+export const partCarried = (e: Enemy): PartId | null => (e.memory[CARRIES] === 1 ? (PART_IDS[e.memory[CARRIED] ?? -1] ?? null) : null);
+
+/**
+ * The part comes out of the machine and drops on the floor, thrown from it to (`toX`, `toY`), landing short of any wall
+ * (`parts.ts`); nothing if it carries none.
+ */
+export function dropCarriedPart(state: GameState, e: Enemy, toX: number, toY: number, events: SimEvent[]): void {
+  const part = partCarried(e);
   e.memory[CARRIES] = 0;
+  if (part) dropPart(state, part, e.x, e.y, toX, toY, events);
 }
 
 /**
@@ -47,21 +50,28 @@ export function countCarriers(state: GameState, levelId: string, every: number):
 }
 
 /**
- * Decides which machines carry their part as they appear: once a step, after the machines have moved, every standing
- * machine on U-7's level not yet decided for carries its kind's part, by count where the level counts them
- * (`UnrecalledData.countedCarriers`) and otherwise by its kind's chance, with the rules' random numbers. While machines
- * can't die (`GameState.deathless`), or the level counts every machine as a carrier, every one carries its part, and
- * gets it back once it's taken, so Link can be tried on it again and again.
+ * Decides which machines carry a part as they appear: once a step, after the machines have moved, every standing
+ * machine on U-7's level not yet decided for carries one if its kind can, by count where the level counts them
+ * (`UnrecalledData.countedCarriers`) and otherwise by its kind's chance, and which part, any of `PART_IDS` alike, each
+ * with the rules' random numbers. While machines can't die (`GameState.deathless`), or the level counts every machine
+ * as a carrier, every one carries a part, and gets it back once it's taken, so Link can be tried on it again and again.
+ * A machine that falls still carrying its part, killed by something other than Link, drops it where it falls.
  */
-export function markCarriers(state: GameState): void {
+export function markCarriers(state: GameState, events: SimEvent[]): void {
   const counted = unrecalled(state).countedCarriers[state.levelId];
   const every = state.deathless.enemies || counted?.every === 1;
   for (const e of currentLevel(state).enemies) {
-    if (e.dead) continue;
-    const settings = wreckSettingsOf(state, e.kind);
+    if (e.dead) {
+      if (e.memory[CARRIES] === 1) dropCarriedPart(state, e, e.x, e.y, events);
+      continue;
+    }
+    const settings = carrierSettingsOf(state, e.kind);
+    const was = e.memory[CARRIES];
     if (every && settings) e.memory[CARRIES] = 1;
-    if (e.memory[CARRIES] !== undefined) continue;
-    e.memory[CARRIES] = settings !== undefined && (counted ? nextCounted(counted) : chance(state.rng, settings.chance)) ? 1 : 0;
+    else if (was === undefined) {
+      e.memory[CARRIES] = settings !== undefined && (counted ? nextCounted(counted) : chance(state.rng, settings.chance)) ? 1 : 0;
+    }
+    if (e.memory[CARRIES] === 1 && was !== 1) e.memory[CARRIED] = PART_IDS.indexOf(pick(state.rng, PART_IDS));
   }
 }
 

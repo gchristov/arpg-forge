@@ -8,13 +8,15 @@ import { currentLevel, type ArenaSwitch, type Command, type Enemy, type GameStat
 import { countCarriers } from './carriers';
 import { breakMachine } from './link';
 import { shiftHeroLevel } from './hero-level';
+import { clearFloorParts, dropPart, PART_SLOTS, takeAllOff, type PartId } from './parts';
 import { unrecalled } from './unrecalled-state';
 
 /**
  * The practice arena's switches and buttons, for trying fights out from `?debug`'s panel, each a command so it plays
  * out in the rules like any other: whether the machines fight back, how many carry parts, and whether U-7 and the
- * machines can't die; machines added in front of U-7, broken or cleared away; and U-7's level set up or down. A new
- * game has machines fighting back, and anything can die. See EXTENSIONS.md.
+ * machines can't die; machines added in front of U-7, broken or cleared away; U-7's level set up or down; and parts
+ * dropped in front of U-7, taken off it or cleared off the floor. A new game has machines fighting back, and anything
+ * can die. See EXTENSIONS.md.
  */
 
 /**
@@ -22,6 +24,8 @@ import { unrecalled } from './unrecalled-state';
  * far to either side it may go, in tiles, nearest first, if another machine is.
  */
 const ADD_AHEAD = 3;
+/** How far in front of U-7 a part is dropped, in tiles: out of its reach, so it's walked up to and picked up. */
+const DROP_AHEAD = 2;
 const ADD_NEAREST = 1;
 const SIDEWAYS = [0, 1, -1, 2, -2];
 /** How far clear of walls an added machine stands, past its own size, so it doesn't start stuck in one. */
@@ -77,6 +81,21 @@ export function arenaCommand(state: GameState, command: Command, events: SimEven
     }
     case 'clearMachines':
       clearMachines(state);
+      return true;
+    case 'dropPart': {
+      if (!(command.part in PART_SLOTS)) return true;
+      const { hero } = state;
+      const length = Math.hypot(hero.facingX, hero.facingY) || 1;
+      const toX = hero.x + (hero.facingX / length) * DROP_AHEAD;
+      const toY = hero.y + (hero.facingY / length) * DROP_AHEAD;
+      dropPart(state, command.part as PartId, hero.x, hero.y, toX, toY, events);
+      return true;
+    }
+    case 'takePartsOff':
+      takeAllOff(state);
+      return true;
+    case 'clearFloorParts':
+      clearFloorParts(state);
       return true;
     default:
       return false;

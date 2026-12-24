@@ -106,6 +106,31 @@ export function unrecalledSounds(s: Synth) {
       for (const [frequency, seconds, volume] of CLANG) s.tone(frequency, seconds, 'triangle', volume, 0.985, 0.004);
       s.noise(0.1, 0.07, 6500, 2, 0.02);
     },
+    /** U-7's plasma blade snapping out of its forearm: a bright metallic ring rising, over a hiss and an electric buzz. */
+    shing: () => {
+      s.noise(0.06, 0.1, 6500, 2);
+      s.tone(1700, 0.3, 'triangle', 0.045, 1.5, 0.01);
+      s.tone(2550, 0.24, 'sine', 0.03, 1.4, 0.01);
+      s.tone(180, 0.18, 'sawtooth', 0.025, 1.8);
+    },
+    /** The blade folding away: a short buzz powering down. */
+    bladeFold: () => {
+      s.tone(900, 0.16, 'sawtooth', 0.03, 0.3);
+      s.noise(0.08, 0.05, 3200, 2);
+    },
+    /** The blade swung at nothing: a thin, quick swish with a crackle in it. */
+    swish: () => {
+      s.noise(0.1, 0.07, 2600, 1.6);
+      s.noise(0.05, 0.04, 6000, 3, 0.03);
+    },
+    /** The blade cutting a machine: a crisp electric zap and slice, a snap of sparks and a thin ring of steel. */
+    zapSlice: () => {
+      s.noise(0.05, 0.22, 5200, 1.2);
+      s.tone(1400, 0.09, 'sawtooth', 0.04, 0.4);
+      s.tone(320, 0.12, 'square', 0.035, 0.5);
+      s.tone(2300, 0.18, 'triangle', 0.025, 0.97, 0.01);
+      s.noise(0.12, 0.08, 8000, 3, 0.02);
+    },
     /** The wrench, or a bolt, on a machine's casing. */
     clank: () => {
       s.tone(880, 0.08, 'square', 0.035, 0.7);
@@ -115,7 +140,12 @@ export function unrecalledSounds(s: Synth) {
       s.tone(160, 0.2, 'sawtooth', 0.07, 0.6);
       s.noise(0.1, 0.14, 600, 1);
     },
-    /** Sparks, as a hand goes into a machine's core or a wreck. */
+    /** The thrusters firing for a dash. */
+    zap: () => {
+      s.tone(300, 0.18, 'sawtooth', 0.05, 3);
+      s.noise(0.15, 0.1, 5000, 2);
+    },
+    /** Sparks, as a hand goes into a machine's core. */
     crackle: () => {
       s.noise(0.3, 0.2, 3000, 1.2);
       s.tone(110, 0.25, 'square', 0.04, 0.5);

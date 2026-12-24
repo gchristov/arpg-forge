@@ -33,6 +33,10 @@
         "RecieveHit",
         "Death",
         "AimOneHanded",
+        "Sword_Regular_A",
+        "Sword_Regular_A_Rec",
+        "Sword_Regular_B",
+        "Sword_Regular_B_Rec",
         "Sword_Regular_C",
         "Melee_Hook",
         "Melee_Hook_Rec"
@@ -1163,6 +1167,14 @@
       "name": "cache",
       "pack": "essentials",
       "path": "glTF/Prop_Chest.gltf",
+      "textures": {
+        "maxSize": 1024
+      }
+    },
+    {
+      "name": "thrusters",
+      "pack": "megakit",
+      "path": "Modular SciFi MegaKit[Standard]/glTF/Props/Prop_Barrel_Large.gltf",
       "textures": {
         "maxSize": 1024
       }

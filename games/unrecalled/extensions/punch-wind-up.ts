@@ -1,6 +1,6 @@
 import type { SimEvent } from '../rules/state';
 import { SWING_SIGNALS } from './basic-attack';
-import { COMBO_SIGNALS, type HitKind } from './combo';
+import { COMBO_SIGNALS, type FistHit } from './combo';
 import { LINK_SIGNALS } from './link';
 
 /** After a blow that hits nothing, or a swing cut short, the glow dies away over this many seconds. */
@@ -13,21 +13,22 @@ const FADE_SECONDS = 0.08;
 export interface Fist {
   hand: string;
   elbow: string;
-  hit: HitKind;
+  hit: FistHit;
 }
 
 /**
  * The fist each hit charges as it winds up: the punch the left, as its `Punch` clip jabs; the hook the right; and the
- * slam the right, the hand its clip brings down. A swing's signal with no kind is the punch's, as with no combo.
+ * slam the right, the hand its clip brings down. The blade's hits charge no fist. A swing's signal with no kind is the
+ * punch's, as with no combo.
  */
-export const FISTS: Record<HitKind, Fist> = {
+export const FISTS: Record<FistHit, Fist> = {
   punch: { hand: 'hand_l', elbow: 'lowerarm_l', hit: 'punch' },
   hook: { hand: 'hand_r', elbow: 'lowerarm_r', hit: 'hook' },
   slam: { hand: 'hand_r', elbow: 'lowerarm_r', hit: 'slam' },
 };
 
-/** The fist a swing's signal winds up, or null for a kind of hit the combo doesn't have. */
-export const fistOf = (signal: { kind?: string }): Fist | null => FISTS[(signal.kind ?? 'punch') as HitKind] ?? null;
+/** The fist a swing's signal winds up, or null for a hit of the blade. */
+export const fistOf = (signal: { kind?: string }): Fist | null => FISTS[(signal.kind ?? 'punch') as FistHit] ?? null;
 
 /**
  * The fist a signal starts U-7 (`heroId`) winding up, over the signal's `seconds`: a swing of a fist, or Link, which

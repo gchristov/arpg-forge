@@ -2,31 +2,32 @@ import { currentLevel, type Command, type GameState, type SimEvent } from '../ru
 import { arena, DT, OPEN_ROOM, TEST_ENEMIES, TEST_HERO, withBehaviours } from '../rules/testing';
 import { unrecalledStep } from '../step';
 import { BASIC, BASIC_ATTACK, type BasicAttackSettings } from './basic-attack';
+import { CARRIER } from './carrier-ability';
 import type { ComboSettings, HitSettings } from './combo';
+import { DASH, type DashSettings } from './dash';
 import { LINK, type LinkSettings } from './link';
-import { SALVAGE, type SalvageSettings } from './salvage';
-import { newUnrecalledData } from './unrecalled-state';
-import { WRECK } from './wreck-ability';
+import { newUnrecalledData, unrecalled } from './unrecalled-state';
+import { PART_SLOTS, type PartId } from './parts';
 
 const FIST: HitSettings = {
   swingSeconds: 0.3, windUp: 0.1, rooted: 0.1, reach: 0.4, arc: 120, power: 1, knockback: 0, stepIn: 0, recoil: 0,
 };
 const COMBO: ComboSettings = {
-  resetAfter: 0.8, timeScale: 1, finisherPower: 1,
-  hits: { hook: FIST, slam: { ...FIST, radius: 1.5 } },
+  resetAfter: 0.8, timeScale: 1, bladeReach: 1, finisherPower: 1,
+  hits: { hook: FIST, slashA: { ...FIST, blade: true }, sweepB: { ...FIST, blade: true }, slam: { ...FIST, radius: 1.5 } },
 };
 const LINK_SETTINGS: LinkSettings = {
   brokenBelow: 0.25, range: 3, reach: 0.15, rushSpeed: 15, driveFrom: 0.9, rushSeconds: 0.5,
-  windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5, seconds: 0.4, heal: 6,
+  windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5, seconds: 0.4, heal: 6, fling: 0.9,
 };
-const SALVAGE_SETTINGS: SalvageSettings = { range: 3, reach: 0.2, dash: 2.5, approachSeconds: 1, seconds: 0.6 };
+export const DASH_SETTINGS: DashSettings = { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 };
 
 export const PRESS: Command = { type: 'attackNearest' };
 
 /**
- * U-7 bare-handed at (5.5, 5.5) facing east, with the combo, Link and salvage, among machines that keep still: brutes
- * and the lord always carry a claw, dummies never. Its damage is always 10. The room is open, unless `rows`
- * say otherwise.
+ * U-7 bare-handed at (5.5, 5.5) facing east, wearing nothing, with the combo, Link and the dash its thrusters give,
+ * among machines that keep still: brutes and the lord always carry a part, dummies never. Its damage is always 10. The
+ * room is open, unless `rows` say otherwise.
  */
 export function partsArena(enemies: Array<{ kind: string; x: number; y: number }>, rows = OPEN_ROOM): GameState {
   const state = withBehaviours(
@@ -37,18 +38,25 @@ export function partsArena(enemies: Array<{ kind: string; x: number; y: number }
         ...TEST_HERO.melee, critChance: 0,
         attack: { [BASIC_ATTACK]: { ...FIST, aim: { cone: 120, range: 2.5 }, combo: structuredClone(COMBO) } satisfies BasicAttackSettings },
       },
-      moves: { link: { ...LINK_SETTINGS }, salvage: { ...SALVAGE_SETTINGS } },
+      moves: { link: { ...LINK_SETTINGS }, dash: { ...DASH_SETTINGS } },
     }),
-    { weaponAttacks: { [BASIC_ATTACK]: BASIC }, heroMoves: { link: LINK, salvage: SALVAGE }, abilities: { wreck: WRECK } },
+    { weaponAttacks: { [BASIC_ATTACK]: BASIC }, heroMoves: { link: LINK, dash: DASH }, abilities: { carrier: CARRIER } },
   );
-  const claw = (chance: number) => ({ wreck: { part: 'claw', chance } });
+  const carrier = (chance: number) => ({ carrier: { chance } });
   state.rules.enemies = {
     ...TEST_ENEMIES,
-    brute: { ...TEST_ENEMIES.brute!, speed: 0, abilities: claw(1) },
-    dummy: { ...TEST_ENEMIES.dummy!, abilities: claw(0) },
-    lord: { ...TEST_ENEMIES.lord!, speed: 0, abilities: claw(1) },
+    brute: { ...TEST_ENEMIES.brute!, speed: 0, abilities: carrier(1) },
+    dummy: { ...TEST_ENEMIES.dummy!, abilities: carrier(0) },
+    lord: { ...TEST_ENEMIES.lord!, speed: 0, abilities: carrier(1) },
   };
   state.game = newUnrecalledData();
+  return state;
+}
+
+/** Puts `parts` on U-7 at once, as if picked up. */
+export function wearing(state: GameState, ...parts: PartId[]): GameState {
+  const { worn } = unrecalled(state).parts;
+  for (const part of parts) worn[PART_SLOTS[part]] = part;
   return state;
 }
 

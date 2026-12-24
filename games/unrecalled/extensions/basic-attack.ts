@@ -1,13 +1,13 @@
 import { dist } from '../../../engine/core/math';
 import { moveBody } from '../../../engine/world/collision';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
-import { commandReachesHero, startMove } from '../rules/hero-moves';
+import { commandReachesHero } from '../rules/hero-moves';
 import { currentLevel, type Command, type Enemy, type GameState, type Hero, type SimEvent } from '../rules/state';
 import { closeInOn, hasTarget, type WeaponAttack } from '../rules/weapon-attacks';
 import { comboSwung, hitScale, hitSettings, nextHit, updateCombo, type ComboSettings, type HitKind, type HitSettings, type SwingSettings } from './combo';
 import { angleOff, edgeGap, newSwing, strikeDue, swingEnd, SWING_SIGNALS, type Swing } from './combo-blows';
+import { DASH_MOVE, dashReady } from './dash';
 import { linking, linkWith, readyForLink } from './link';
-import { SALVAGE_MOVE, salvageTarget } from './salvage';
 import { steeredWay, unrecalled } from './unrecalled-state';
 
 export { inArc, SWING_SIGNALS, type Swing } from './combo-blows';
@@ -104,25 +104,29 @@ export const BASIC: WeaponAttack<BasicAttackSettings> = {
 
 /**
  * Before a command reaches U-7: whether the basic attack deals with it instead. Attacking with nothing chosen swings
- * where U-7 stands, and leaves a salvage under way to finish, so mashing attack beside a wreck still takes its part.
+ * where U-7 stands; and a dash that's ready cancels a swing under way, then goes ahead, the combo keeping its place.
  */
 export function basicAttackCommand(state: GameState, command: Command, events: SimEvent[]): boolean {
   if (!basicAttackSettings(state)) return false;
+  const attack = basicAttackOf(state);
   // Anything else U-7 is told to do, such as walking or attacking a machine clicked, drops a press kept for later.
   if (command.type !== 'attackNearest') {
-    basicAttackOf(state).buffered = false;
+    attack.buffered = false;
+    if (attack.swing && command.type === 'move' && command.name === DASH_MOVE && dashReady(state)) {
+      attack.swing = null;
+      attack.readyAt = state.time;
+    }
     return false;
   }
-  if (state.hero.move?.name !== SALVAGE_MOVE && commandReachesHero(state, command)) press(state, null, events);
+  if (commandReachesHero(state, command)) press(state, null, events);
   return true;
 }
 
 /**
  * A press of attack, once U-7 can swing: at `at` or else the machine `aimAt` chooses, at once if it's within the next
  * hit's reach, or walking into reach of it first; a broken machine carrying a part in Link's range is Linked with
- * instead, the combo keeping its place. With no machine, it salvages the nearest wreck with a part in
- * reach, or else swings at the air ahead. Until it can, U-7 stands still this step, waiting to swing again, and a press
- * within the settings' `buffer` of when it can is kept for then.
+ * instead, the combo keeping its place. With no machine, it swings at the air ahead. Until it can, U-7 stands still
+ * this step, waiting to swing again, and a press within the settings' `buffer` of when it can is kept for then.
  */
 export function press(state: GameState, at: Enemy | null, events: SimEvent[]): void {
   const settings = basicAttackSettings(state);
@@ -141,8 +145,6 @@ export function press(state: GameState, at: Enemy | null, events: SimEvent[]): v
   attack.buffered = false;
   const target = at ?? aimAt(state, settings);
   if (target && linkWith(state, target, events)) return;
-  const wreck = target ? null : salvageTarget(state);
-  if (wreck) return startMove(state, SALVAGE_MOVE, wreck.id, events);
   if (target && edgeGap(hero, target) > nextHitSettings(state, settings).hit.reach) {
     faceTowards(hero, target);
     hero.targetId = target.id;
@@ -181,14 +183,14 @@ export function updateBasicAttack(state: GameState, dt: number, events: SimEvent
     if (swing.struck && swing.seconds >= swingEnd(swing.hit)) attack.swing = null;
   }
   const attacking = attack.swing !== null || waiting || closingIn || (free && hero.targetId !== null) || linking(state);
-  updateCombo(state, settings?.combo, attack.swing !== null, attacking);
+  updateCombo(state, settings?.combo, attack.swing !== null, attacking, events);
   if (attack.swing !== null || waiting) return 'stand';
   return closingIn ? 'closeIn' : 'free';
 }
 
 /**
  * A press kept from before U-7 could swing, played the moment it can; dropped once U-7 isn't free to swing, such as
- * when it dies, Links or salvages.
+ * when it dies, Links or dashes.
  */
 function pressKept(state: GameState, events: SimEvent[]): void {
   const attack = basicAttackOf(state);
@@ -215,7 +217,7 @@ function startSwing(state: GameState, settings: BasicAttackSettings, target: Ene
   // Never again before this swing's blow has struck, however short the time between swings is set.
   const nextSwing = Math.max(hit.swingSeconds, swingEnd(hit));
   attack.readyAt = state.time + nextSwing;
-  comboSwung(state);
+  comboSwung(state, settings.combo, hit, events);
   events.push({
     type: 'Signal', name: SWING_SIGNALS.swung, x: hero.x, y: hero.y, actorId: hero.id, seconds: hit.windUp,
     rest: nextSwing - hit.windUp, kind,

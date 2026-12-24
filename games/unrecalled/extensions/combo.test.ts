@@ -7,18 +7,24 @@ import { currentLevel, type Command, type Enemy, type GameState, type SimEvent }
 import { arena, DT, ofType, TEST_HERO, withBehaviours } from '../rules/testing';
 import { unrecalledStep } from '../step';
 import { BASIC, BASIC_ATTACK, type BasicAttackSettings } from './basic-attack';
-import { COMBO_HITS, COMBO_SIGNALS, type ComboSettings, type HitKind, type HitSettings } from './combo';
+import { bladeOut, COMBO_HITS, COMBO_SIGNALS, FIST_HITS, type ComboSettings, type HitKind, type HitSettings } from './combo';
 import { SWING_SIGNALS } from './combo-blows';
+import { DASH, dashCommand } from './dash';
+import { DASH_SETTINGS, wearing } from './parts-testing';
+import { takeAllOff } from './parts';
 import { newUnrecalledData, unrecalled } from './unrecalled-state';
 
 const FIST: HitSettings = {
   swingSeconds: 0.3, windUp: 0.1, rooted: 0.1, reach: 0.4, arc: 120, power: 1, knockback: 0, stepIn: 0, recoil: 0,
 };
+const BLADE: HitSettings = { ...FIST, blade: true, reach: 0.8, arc: 160 };
 const PUNCH: BasicAttackSettings = { ...FIST, aim: { cone: 120, range: 2.5 } };
 const combo = (): ComboSettings => ({
-  resetAfter: 0.8, timeScale: 1, finisherPower: 1,
+  resetAfter: 0.8, timeScale: 1, bladeReach: 1, finisherPower: 1,
   hits: {
     hook: { ...FIST, power: 2 },
+    slashA: { ...BLADE },
+    sweepB: { ...BLADE, arc: 200 },
     slam: { ...FIST, reach: 0.8, arc: 360, radius: 1.9, power: 3 },
   },
 });
@@ -39,8 +45,9 @@ function ring(offsets: Vec2[], settings = combo(), rows = Array.from({ length: 2
       ...TEST_HERO,
       damage: [10, 10],
       melee: { ...TEST_HERO.melee, critChance: 0, attack: { [BASIC_ATTACK]: { ...PUNCH, aim: { ...PUNCH.aim }, combo: settings } } },
+      moves: { dash: { ...DASH_SETTINGS } },
     }),
-    { weaponAttacks: { [BASIC_ATTACK]: BASIC } },
+    { weaponAttacks: { [BASIC_ATTACK]: BASIC }, heroMoves: { dash: DASH } },
   );
   state.game = newUnrecalledData();
   const dummies = offsets.map((o) => makeEnemy(state, 'dummy', HERO_X + o.x, HERO_Y + o.y, 1));
@@ -64,14 +71,14 @@ const damage = (events: SimEvent[], e: Enemy) => ofType(events, 'EnemyDamaged').
 /** Presses attack once, then waits long enough for any test hit to end but not for the combo to start again. */
 const pressAndWait = (state: GameState) => play(state, 0.9, [PRESS]);
 
-/** Where the combo is put so the next press plays `kind`. */
-const stepOf = (kind: HitKind) => COMBO_HITS.indexOf(kind);
+/** Where the combo is put so the next press plays `kind`, of the fists' combo or else of `of`. */
+const stepOf = (kind: HitKind, of: readonly HitKind[] = FIST_HITS) => of.indexOf(kind);
 
 describe('the combo', () => {
   it('plays its hits in order, one a press, then starts again', () => {
     const { state } = ring([{ x: apart(0.2), y: 0 }]);
     const played: unknown[] = [];
-    for (let k = 0; k < COMBO_HITS.length + 1; k++) played.push(...hits(pressAndWait(state)));
+    for (let k = 0; k < FIST_HITS.length + 1; k++) played.push(...hits(pressAndWait(state)));
     expect(played).toEqual(['punch', 'hook', 'slam', 'punch']);
   });
 
@@ -234,5 +241,99 @@ describe('the combo', () => {
     expect(damage(hooked, machine!)).toEqual([20]);
     unrecalled(state).combo.step = stepOf('slam');
     expect(damage(play(state, 0.8, [PRESS]), machine!)).toEqual([60]);
+  });
+});
+
+describe('the combo with the plasma blade worn', () => {
+  it('plays five hits, the blade\'s slash and sweep between the hook and the slam, then starts again', () => {
+    const { state } = ring([{ x: apart(0.2), y: 0 }]);
+    wearing(state, 'plasmaBlade');
+    const played: unknown[] = [];
+    for (let k = 0; k < COMBO_HITS.length + 1; k++) played.push(...hits(pressAndWait(state)));
+    expect(played).toEqual(['punch', 'hook', 'slashA', 'sweepB', 'slam', 'punch']);
+  });
+
+  it('goes on to the next hit each time U-7 can swing while attack is held, through all five', () => {
+    const { state } = ring([{ x: apart(0.2), y: 0 }]);
+    wearing(state, 'plasmaBlade');
+    expect(hits(play(state, 1.25, [PRESS], true))).toEqual(['punch', 'hook', 'slashA', 'sweepB', 'slam']);
+  });
+
+  it('brings the blade out as the slash starts, over its wind-up, and folds it away as the bare-handed slam starts', () => {
+    const { state } = ring([{ x: apart(0.2), y: 0 }]);
+    wearing(state, 'plasmaBlade');
+    const fists = [...pressAndWait(state), ...pressAndWait(state)];
+    expect(signals(fists, COMBO_SIGNALS.bladeOut)).toEqual([]);
+    const events: SimEvent[] = [];
+    for (let k = 0; k < 3; k++) events.push(...pressAndWait(state));
+    const outs = signals(events, COMBO_SIGNALS.bladeOut);
+    expect([outs.length, signals(events, COMBO_SIGNALS.bladeIn).length]).toEqual([1, 1]);
+    expect(outs[0]!.actorId).toBe(state.hero.id);
+    expect(outs[0]!.seconds).toBeCloseTo(combo().hits.slashA.windUp, 9);
+    const order = ofType(events, 'Signal').map((s) => (s.name === SWING_SIGNALS.swung ? s.kind : s.name));
+    expect(order.indexOf(COMBO_SIGNALS.bladeOut)).toBe(order.indexOf('slashA') - 1);
+    expect(order.indexOf(COMBO_SIGNALS.bladeIn)).toBe(order.indexOf('slam') - 1);
+    expect(bladeOut(state)).toBe(false);
+  });
+
+  it('folds the blade away after a while without attacking, starting again from the punch', () => {
+    const { state, settings } = ring([{ x: apart(0.2), y: 0 }]);
+    wearing(state, 'plasmaBlade');
+    for (let k = 0; k < 3; k++) play(state, 0.35, [PRESS]);
+    expect(bladeOut(state)).toBe(true);
+    expect(signals(play(state, settings.resetAfter + 0.1), COMBO_SIGNALS.bladeIn)).toHaveLength(1);
+    expect(bladeOut(state)).toBe(false);
+    expect(hits(play(state, DT, [PRESS]))).toEqual(['punch']);
+  });
+
+  it('folds the blade away and goes back to the fists\' combo once the blade is taken off', () => {
+    const { state } = ring([{ x: apart(0.2), y: 0 }]);
+    wearing(state, 'plasmaBlade');
+    for (let k = 0; k < 3; k++) play(state, 0.35, [PRESS]);
+    takeAllOff(state);
+    expect(signals(play(state, DT), COMBO_SIGNALS.bladeIn)).toHaveLength(1);
+    const played: unknown[] = [];
+    for (let k = 0; k < 4; k++) played.push(...hits(pressAndWait(state)));
+    expect(played).toEqual(['punch', 'hook', 'slam', 'punch']);
+  });
+
+  it('slashes wider and further with the blade, catching two machines beside U-7 the punch misses', () => {
+    const side = (70 * Math.PI) / 180;
+    const offsets = [
+      { x: apart(0.2), y: 0 },
+      { x: Math.cos(side) * apart(0.6), y: Math.sin(side) * apart(0.6) },
+      { x: Math.cos(-side) * apart(0.6), y: -Math.sin(side) * apart(0.6) },
+    ];
+    const { state, dummies: [, left, right] } = ring(offsets);
+    wearing(state, 'plasmaBlade');
+    const fists = [...play(state, 0.35, [PRESS]), ...play(state, 0.35, [PRESS])];
+    expect([damage(fists, left!), damage(fists, right!)]).toEqual([[], []]);
+    const slashed = play(state, 0.35, [PRESS]);
+    expect(hits(slashed)).toEqual(['slashA']);
+    expect([damage(slashed, left!), damage(slashed, right!)]).toEqual([[10], [10]]);
+  });
+
+  it('reaches further by its blade reach, which the blade\'s signal carries for the look', () => {
+    const settings = { ...combo(), bladeReach: 1.5 };
+    const { state, dummies: [machine] } = ring([{ x: apart(1.1), y: 0 }], settings);
+    wearing(state, 'plasmaBlade');
+    play(state, DT);
+    unrecalled(state).combo.step = stepOf('slashA', COMBO_HITS);
+    // 1.1 tiles off: out of the blade's own reach of 0.8, within 1.5 times it, so it slashes where it stands.
+    const x = state.hero.x;
+    const slashed = play(state, 0.35, [PRESS]);
+    expect(state.hero.x).toBe(x);
+    expect(damage(slashed, machine!)).toEqual([10]);
+    expect(signals(slashed, COMBO_SIGNALS.bladeOut)[0]!.scale).toBe(1.5);
+  });
+
+  it('keeps its place through a dash that cuts a hit short', () => {
+    const { state, dummies: [machine] } = ring([{ x: apart(0.2), y: 0 }]);
+    wearing(state, 'plasmaBlade', 'thrusters');
+    play(state, 0.35, [PRESS]);
+    play(state, DT, [PRESS]);
+    const dashing = play(state, 0.3, [dashCommand()]);
+    expect(damage(dashing, machine!)).toEqual([]);
+    expect(hits(play(state, DT, [PRESS]))).toEqual(['hook']);
   });
 });

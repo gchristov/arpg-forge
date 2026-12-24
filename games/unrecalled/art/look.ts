@@ -10,6 +10,8 @@ import { glassShine } from '../extensions/glass-shine';
 import type { CarrierLook } from '../extensions/carrier-marks';
 import type { DriveClips } from '../extensions/link-drive';
 import type { LinkLook } from '../extensions/link-effects';
+import type { FloorPartLook } from '../extensions/part-effects';
+import type { PartId } from '../extensions/parts';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 
@@ -113,6 +115,9 @@ const robot = (
   model: { name, animator: ANIMATOR, animations, matchPace: 'move' },
 });
 
+/** The look the thrusters lie on the floor with, as an actor of their own. */
+const FLOOR_THRUSTERS = 'part.thrusters';
+
 /** U-7's body is drawn in its own material, painted as glass by its model build. */
 const glass = glassShine({ material: 'MI_Superhero_Male', strength: 1.1 });
 
@@ -136,16 +141,38 @@ const ACTORS: Record<string, PlayActorLook> = {
       animator: ANIMATOR,
       // Its basic attack (`extensions/basic-attack.ts`) plays `attack` for each swing.
       animations: { idle: 'Idle', move: 'Run', attack: 'Punch', hit: 'RecieveHit', death: 'Death' },
+      // The parts it wears that show on its body (`extensions/parts.ts`), by their ids; the plasma blade is drawn out of
+      // its arm only while it's out (`extensions/blade-effects.ts`).
+      worn: { thrusters: { name: 'thrusters', bone: 'spine_03', length: 0.26, turn: [0, 0, 0], offset: [0, -0.04, -0.12] } },
       matchPace: 'move',
       dress: dressHero,
     },
   },
+  // The thrusters lying on the floor, as their model, standing.
+  [FLOOR_THRUSTERS]: { height: 0.42, radius: 0.15, model: { name: 'thrusters', animator: ANIMATOR, animations: {} } },
   crawler: robot('crawler', 0.6, { idle: 'Idle', move: 'Run', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 0.8),
   loader: { ...robot('loader', 1.0, { idle: 'Idle', move: 'Walk', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 1.3) },
   sentry: {
     ...robot('sentry', 0.75, { idle: 'Idle', attack: 'Attack', hit: 'Hit' }),
     hover: { height: 0.8, bob: { height: 0.07, rate: 0.35 }, shadow: { size: 1.4, colour: 0x000000, opacity: 0.45 } },
   },
+};
+
+/** The parts U-7 wears that show on its body, by their ids in its look's `worn`. */
+export const WORN_MODELS: Partial<Record<PartId, string>> = { thrusters: 'thrusters' };
+
+/**
+ * How a part lying on the floor looks (`extensions/part-effects.ts`): its name over it, Diablo's way, a soft light in
+ * U-7's core colour under it, gently pulsing; falling in as it's thrown and fading out over its last two seconds; the
+ * plasma blade lying flat with its glow as bright as when it's out, and the thrusters as their model, standing.
+ */
+export const FLOOR_PART: FloorPartLook = {
+  label: { height: 0.8, colour: '#bfeeff', size: 13 },
+  glow: { colour: CORE_COLOUR, radius: 1, intensity: 1.6, pulse: 0.25, pulseHz: 0.8 },
+  fall: { height: 0.6 },
+  fadeSeconds: 2,
+  blade: { length: 0.75, height: 0.06, brightness: 1 },
+  models: { thrusters: FLOOR_THRUSTERS },
 };
 
 /** The soft warm tint a machine that carries a part is drawn in, over its own colours. */

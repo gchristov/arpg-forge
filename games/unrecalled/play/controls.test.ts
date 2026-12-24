@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DASH_MOVE } from '../extensions/dash';
 import { unrecalledContent } from '../content/world';
 import { createGameState } from '../rules/setup';
 import { currentLevel } from '../rules/state';
@@ -6,15 +7,17 @@ import { arena, OPEN_ROOM } from '../rules/testing';
 import { attackAgain, groundDirection, keyCommand, keyOf, keysPush, schemeOf } from './controls';
 
 describe('keys', () => {
-  it('attack on space and patch on Q, in either case', () => {
+  it('attack on space, patch on Q, dash on Shift, and swap or keep a part on F and G, in either case', () => {
     expect(keyCommand(' ')).toEqual({ type: 'attackNearest' });
     expect(keyCommand('q')).toEqual({ type: 'heal' });
     expect(keyCommand('Q')).toEqual({ type: 'heal' });
+    expect(keyCommand('Shift')).toEqual({ type: 'move', name: DASH_MOVE });
+    expect(keyCommand('f')).toEqual({ type: 'choosePart', swap: true });
+    expect(keyCommand('G')).toEqual({ type: 'choosePart', swap: false });
     expect(keyCommand('2')).toBe(null);
   });
 
-  it('do nothing for keys of no action, such as Shift, E, X, R or 1', () => {
-    expect(keyCommand('Shift')).toBe(null);
+  it('do nothing for keys of no action, such as E, X, R or 1', () => {
     expect(keyCommand('e')).toBe(null);
     expect(keyCommand('x')).toBe(null);
     expect(keyCommand('r')).toBe(null);

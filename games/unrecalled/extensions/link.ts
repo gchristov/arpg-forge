@@ -4,7 +4,7 @@ import { startMove, type HeroMove } from '../rules/hero-moves';
 import { currentLevel, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { steerTowards } from '../rules/walking';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
-import { isCarrier, losePart, PART_SIGNALS } from './carriers';
+import { dropCarriedPart, isCarrier } from './carriers';
 
 /**
  * Link, the finisher: U-7's left hand punching into the core of a broken machine that carries a part, one at or below
@@ -12,9 +12,9 @@ import { isCarrier, losePart, PART_SIGNALS } from './carriers';
  * first rushes towards it at `rushSpeed` tiles a second, running, until it's within `driveFrom`, for at most
  * `rushSeconds`, or until a wall stops it. Then it stands and draws back for `windUpSeconds`, and drives in over
  * `lungeSeconds` until it's within `reach`, slow at first and faster and faster (`easeIn` to the power `drive`), its
- * hand going in as the drive ends, then holds its hand in the core for `seconds`, tears the part out and the machine
- * dies, giving U-7 back `heal` health. Nothing interrupts it once started and nothing hurts U-7 while it lasts, the rush
- * included; the machine is held where it is.
+ * hand going in as the drive ends, then holds its hand in the core for `seconds`, tears the part out, flinging it to
+ * the floor `fling` tiles past the machine's far side, and the machine dies, giving U-7 back `heal` health. Nothing
+ * interrupts it once started and nothing hurts U-7 while it lasts, the rush included; the machine is held where it is.
  */
 export interface LinkSettings {
   brokenBelow: number;
@@ -28,6 +28,7 @@ export interface LinkSettings {
   drive: number;
   seconds: number;
   heal: number;
+  fling: number;
 }
 
 /** How far along a move `share` of the way through its time is, from 0 to 1, starting slow and speeding up to the end. */
@@ -148,8 +149,8 @@ export const LINK: HeroMove<LinkSettings> = {
     if (memory.inCore! < settings.seconds) return false;
     events.push({ type: 'Signal', name: LINK_SIGNALS.finished, x: target.x, y: target.y, enemyId: target.id });
     if (isCarrier(target)) {
-      losePart(target);
-      events.push({ type: 'Signal', name: PART_SIGNALS.taken, x: target.x, y: target.y, enemyId: target.id });
+      const past = target.r + settings.fling;
+      dropCarriedPart(state, target, target.x + hero.facingX * past, target.y + hero.facingY * past, events);
     }
     damageEnemy(state, target, Math.ceil(target.hp), false, hero.facingX, hero.facingY, 0, events);
     const healed = Math.min(settings.heal, hero.maxHp - hero.hp);

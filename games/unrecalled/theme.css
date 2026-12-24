@@ -32,6 +32,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .xp i{display:block;height:100%;width:0;background:#e8c870;transition:width .3s}
 #bPatch b{display:inline-block;min-width:1.2em;margin-left:4px;color:#7ae08a}
 #bPatch.off{opacity:.45}
+#bDash.off{opacity:.45}
+#bDash{border-color:#8ae8ff}
+#bSwap,#bKeep{font-weight:700}
+#bSwap{border-color:#ffb24a;color:#ffd9a0}
+/* The slots U-7 wears parts in, over its health: dim while empty, lit in its core's blue while a part is worn. */
+.slots{display:flex;gap:6px}
+.slot{width:26px;height:26px;display:grid;place-items:center;border-radius:5px;background:var(--panel);border:1px solid #2a3440;color:#4a5866;opacity:.55}
+.slot svg{width:17px;height:17px}
+.slot.worn{opacity:1;color:var(--signal);border-color:#3a8ab0;box-shadow:0 0 8px rgba(106,216,255,.35)}
 #banner{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);width:calc(100% - 32px);text-align:center;pointer-events:none;opacity:0;transition:opacity .4s}
 #banner.show{opacity:1}
 #banner .t{font:800 clamp(24px,6.5vw,38px)/1.1 var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);text-shadow:0 2px 16px #000}
@@ -51,6 +60,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 @media (prefers-reduced-motion:reduce){#title .go{animation:none}}
 .world-text{font-family:var(--body)}
 .world-text{font-weight:700;text-shadow:0 0 3px #000,0 1px 3px #000}
+/* A part's name over it on the floor, on a dark plate, Diablo's way. */
+.world-tag{font-family:var(--body);font-weight:700;padding:2px 7px;background:rgba(6,10,14,.72);border:1px solid rgba(106,216,255,.35);border-radius:3px;text-shadow:0 1px 2px #000}
 .world-bar{height:4px;background:rgba(0,0,0,.7);border:1px solid rgba(0,0,0,.8);border-radius:2px;overflow:hidden}
 .world-bar i{background:linear-gradient(#ffb070,#a04a1a)}
 
@@ -61,7 +72,8 @@ body[data-controls=pc] .buttons kbd{display:inline-block}
 
 /*
  * Touch: a stick under the left thumb, drawn where it lands (resting faintly above the bars), and the buttons ringed
- * round a big attack button under the right thumb: the patch kits a little way out from attack.
+ * round a big attack button under the right thumb: the dash right above attack, the patch kits further out, and,
+ * while a part is offered, Swap beside attack to its left and Keep above the patch kits, both bigger than the rest.
  * Sizes go by the screen's shorter side, so on a tablet they're bigger and
  * further in from the edges. --stick-r matches the stick's radius in play/controls.ts.
  */
@@ -69,6 +81,7 @@ body[data-controls=touch]{
   --edge:clamp(16px,4vmin,48px);
   --attack:clamp(84px,21vmin,132px);
   --small:clamp(52px,12.5vmin,76px);
+  --choice:clamp(64px,15.5vmin,92px);
   --gap:clamp(8px,2vmin,16px);
   --ring:calc(var(--attack) / 2 + var(--gap) + var(--small) / 2);
   --outer:calc(var(--ring) + var(--small) + var(--gap));
@@ -84,6 +97,10 @@ body[data-controls=touch] .buttons button{
   bottom:calc(var(--cy) + var(--r) * sin(var(--a)) - var(--small) / 2);
 }
 body[data-controls=touch] #bAttack{right:var(--edge);bottom:calc(env(safe-area-inset-bottom,0px) + var(--edge));width:var(--attack);height:var(--attack);font-size:clamp(16px,4.2vmin,22px);border-width:2px;border-color:#6a7a88;background:rgba(20,28,36,.9)}
+body[data-controls=touch] #bDash{--r:var(--ring);--a:90deg}
+body[data-controls=touch] #bSwap,body[data-controls=touch] #bKeep{width:var(--choice);height:var(--choice);font-size:clamp(14px,3.6vmin,18px);right:calc(var(--cx) - var(--r) * cos(var(--a)) - var(--choice) / 2);bottom:calc(var(--cy) + var(--r) * sin(var(--a)) - var(--choice) / 2)}
+body[data-controls=touch] #bSwap{--r:calc(var(--ring) + var(--gap));--a:180deg;background:rgba(40,28,14,.92)}
+body[data-controls=touch] #bKeep{--r:calc(var(--outer) + var(--gap) * 2);--a:120deg}
 body[data-controls=touch] #bPatch{--r:var(--outer);--a:150deg}
 body[data-controls=touch] #bPatch b{margin:0}
 body[data-controls=touch] #stick{

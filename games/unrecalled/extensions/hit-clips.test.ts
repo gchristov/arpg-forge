@@ -98,10 +98,10 @@ describe('the combo\'s clips', () => {
     expect(walking.played).toHaveLength(1);
   });
 
-  it('play no recovery clip after a Link or death, even once U-7 stands again', () => {
+  it('play no recovery clip after a dash, a Link or death, even once U-7 stands again', () => {
     const hit = hitOf('hook');
     const rest = restOf(hit);
-    for (const cut of [{ ...STANDING, move: { name: 'link' } }, { ...STANDING, dead: true }]) {
+    for (const cut of [{ ...STANDING, move: { name: 'dash' } }, { ...STANDING, move: { name: 'link' } }, { ...STANDING, dead: true }]) {
       const { hitClips, played } = clips();
       hitClips.react([swung('hook', hit), landed('hook')]);
       hitClips.advance(0.05, cut, false);

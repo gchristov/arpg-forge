@@ -106,11 +106,11 @@ describe('the combo on the tuning panel', () => {
   const combo = (state: ReturnType<typeof createGameState>) =>
     (state.rules.hero.melee.attack![BASIC_ATTACK] as BasicAttackSettings).combo!;
 
-  it('lists the combo\'s time scale, finisher power and reset time under Combo, changing its rules in place', () => {
+  it('lists the combo\'s time scale, blade reach, finisher power and reset time under Combo, changing its rules in place', () => {
     const state = createGameState(unrecalledContent(), 1);
     const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK });
     const group = groupRuns(tunables).find((run) => run.group === 'Combo')!;
-    expect(group.tunables.map((t) => t.label)).toEqual(['combo time ×', 'finisher power', 'reset time']);
+    expect(group.tunables.map((t) => t.label)).toEqual(['combo time ×', 'blade reach', 'finisher power', 'reset time']);
     const settings = combo(state);
     const before = { ...settings };
     try {

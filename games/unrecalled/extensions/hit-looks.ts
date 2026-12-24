@@ -1,4 +1,4 @@
-import type { HitKind } from './combo';
+import type { FistHit } from './combo';
 import type { PunchImpactLook } from './punch-impact';
 
 /**
@@ -37,7 +37,8 @@ export interface HitLook {
   reactionSeconds: number;
 }
 
-export type HitLooks = Record<HitKind, HitLook>;
+/** The look of each hit of the fists; the blade's cuts are drawn by `blade-effects.ts`. */
+export type HitLooks = Record<FistHit, HitLook>;
 
 /** A blow of a hit landing on a machine: the base look of a blow, by the hit's own look. */
 export function impactLookOf(base: PunchImpactLook, hit: HitLook): PunchImpactLook {
@@ -56,7 +57,7 @@ export function impactLookOf(base: PunchImpactLook, hit: HitLook): PunchImpactLo
 }
 
 /** A hit's look for a swing's signal: its kind's, or the jab's for a signal with none, as with no combo. */
-export const hitLookOf = (looks: HitLooks, kind: string | undefined): HitLook => looks[(kind ?? 'punch') as HitKind] ?? looks.punch;
+export const hitLookOf = (looks: HitLooks, kind: string | undefined): HitLook => looks[(kind ?? 'punch') as FistHit] ?? looks.punch;
 
 /**
  * The fist's glow over a wind-up, from its start to the blow: how big it is across, in tiles, how bright, how far its
