@@ -25,7 +25,7 @@ export const U7_FIGHTING = {
     power: 1.2, knockback: 0, stepIn: 0.04, recoil: 0.025, buffer: 0.25,
   } satisfies BasicAttackSettings,
   combo: {
-    resetAfter: 0.8, timeScale: 1, bladeReach: 0.75, finisherPower: 1,
+    resetAfter: 0.8, timeScale: 1, bladeReach: 0.75, bladePower: 1.5, finisherPower: 1,
     hits: {
       // Heavier than the jab, from the right, shoving the machine a little.
       hook: {
@@ -39,7 +39,7 @@ export const U7_FIGHTING = {
       },
       sweepB: {
         blade: true, swingSeconds: 0.5, windUp: 0.22, rooted: 0.16, reach: 0.8, arc: 200,
-        power: 1.3, knockback: 0, stepIn: 0.1, recoil: 0,
+        power: 1.6, knockback: 0, stepIn: 0.1, recoil: 0,
       },
       // A leap and an overhead slam: a long wind-up, the most damage, every machine round where it lands, reaching
       // round behind U-7 too.

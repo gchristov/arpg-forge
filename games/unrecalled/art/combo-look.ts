@@ -78,8 +78,10 @@ export const PLASMA_BLADE: PlasmaBladeLook = {
 
 /**
  * A blade landing: thin sparks flying off along the cut, short arcs crackling along it, a bright slash across the
- * machine and the machine flashing.
+ * machine, the machine flashing and the view shaken a little; the sweep lands bigger than the slash, building towards
+ * the slam as the punches do.
  */
 export const BLADE_HIT: BladeHitLook = {
-  sparks: 14, spread: 0.3, arcs: 3, slash: { length: 0.9, seconds: 0.09, width: 1.5 }, machineFlash: 1.2,
+  sparks: 14, spread: 0.3, arcs: 3, slash: { length: 0.9, seconds: 0.09, width: 1.5 }, machineFlash: 1.2, shake: 0.12,
+  growth: { slashA: 1, sweepB: 1.4 },
 };

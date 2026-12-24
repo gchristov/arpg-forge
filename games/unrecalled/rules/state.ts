@@ -213,7 +213,7 @@ export type SimEvent =
    */
   | {
     type: 'Signal'; name: string; x: number; y: number; enemyId?: number; dirX?: number; dirY?: number; actorId?: number;
-    seconds?: number; rest?: number; kind?: string; radius?: number; scale?: number;
+    seconds?: number; rest?: number; kind?: string; radius?: number; scale?: number; blade?: boolean;
   }
   | { type: 'EnemyGaveUp'; enemyId: number }
   | { type: 'HeroHurt'; amount: number; x: number; y: number }

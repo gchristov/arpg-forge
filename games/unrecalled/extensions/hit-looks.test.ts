@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { HIT_LOOKS } from '../art/combo-look';
+import { BLADE_HIT, HIT_LOOKS } from '../art/combo-look';
+import { grownCut } from './blade-effects';
 import { PUNCH_IMPACT } from '../art/look';
 import { U7_FIGHTING } from '../content/hero';
 import { COMBO_HITS, FIST_HITS, hitSettings, type FistHit } from './combo';
@@ -15,6 +16,25 @@ describe('the combo building hit by hit', () => {
   it('goes jab, hook, slam with the fists, and jab, hook, slash, sweep, slam with the blade', () => {
     expect([...FIST_HITS]).toEqual(['punch', 'hook', 'slam']);
     expect([...COMBO_HITS]).toEqual(['punch', 'hook', 'slashA', 'sweepB', 'slam']);
+  });
+
+  it('deals more with each hit than the last, with the fists and, harder still, with the blade, the slam the most', () => {
+    const { basicAttack: punch, combo } = U7_FIGHTING;
+    const power = (kind: (typeof COMBO_HITS)[number], blade: boolean) => {
+      const hit = hitSettings(punch, combo, kind);
+      return hit.power * ((hit.blade || (blade && kind === 'slam')) ? combo.bladePower : 1);
+    };
+    const fists = FIST_HITS.map((kind) => power(kind, false));
+    const withBlade = COMBO_HITS.map((kind) => power(kind, true));
+    expect(rising(fists), String(fists)).toBe(true);
+    expect(rising(withBlade), String(withBlade)).toBe(true);
+    expect(withBlade[withBlade.length - 1]).toBeGreaterThan(fists[fists.length - 1]!);
+  });
+
+  it('lands the sweep bigger than the slash, as the punches build', () => {
+    const [slash, sweep] = (['slashA', 'sweepB'] as const).map((kind) => grownCut(BLADE_HIT, kind));
+    for (const key of ['sparks', 'arcs', 'machineFlash', 'shake'] as const) expect(sweep![key], key).toBeGreaterThan(slash![key]);
+    expect(sweep!.slash.length).toBeGreaterThan(slash!.slash.length);
   });
 
   it('lands each hit with a bigger dome, harder kick and shake, and more sparks and arcs than the last', () => {

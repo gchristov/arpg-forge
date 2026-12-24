@@ -4,7 +4,8 @@ import { unrecalled } from './unrecalled-state';
 
 /**
  * The combo's hits, played one per press: the charged left punch, a right hook, then, while U-7 wears the plasma blade
- * (`parts.ts`), the blade's diagonal slash and low sweep, and, its finisher, a leaping bare-handed overhead slam.
+ * (`parts.ts`), the blade's diagonal slash and low sweep, and, its finisher, a leaping overhead slam: a power punch
+ * bare-handed, or brought down with the blade while it's worn.
  */
 export const COMBO_HITS = ['punch', 'hook', 'slashA', 'sweepB', 'slam'] as const;
 
@@ -64,13 +65,15 @@ export interface HitSettings extends SwingSettings {
  * The combo on the one attack button (`COMBO_HITS`), each press the next hit of it, its punch the basic attack's own
  * settings and every other hit's in `hits`. With no attack for `resetAfter` seconds after a swing ends, the combo
  * starts again from its first hit and the blade folds away; it does so too once its finisher is over. For tuning:
- * every hit's times are `timeScale` times their own (higher is slower), blade hits reach `bladeReach` times as far, and
- * the finisher deals `finisherPower` times its damage.
+ * every hit's times are `timeScale` times their own (higher is slower), blade hits reach `bladeReach` times as far and
+ * deal `bladePower` times their damage, the slam with the blade worn among them, and the finisher deals
+ * `finisherPower` times its damage.
  */
 export interface ComboSettings {
   resetAfter: number;
   timeScale: number;
   bladeReach: number;
+  bladePower: number;
   finisherPower: number;
   hits: Record<Exclude<HitKind, 'punch'>, HitSettings>;
 }

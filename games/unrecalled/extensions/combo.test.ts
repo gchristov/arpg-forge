@@ -20,7 +20,7 @@ const FIST: HitSettings = {
 const BLADE: HitSettings = { ...FIST, blade: true, reach: 0.8, arc: 160 };
 const PUNCH: BasicAttackSettings = { ...FIST, aim: { cone: 120, range: 2.5 } };
 const combo = (): ComboSettings => ({
-  resetAfter: 0.8, timeScale: 1, bladeReach: 1, finisherPower: 1,
+  resetAfter: 0.8, timeScale: 1, bladeReach: 1, bladePower: 1, finisherPower: 1,
   hits: {
     hook: { ...FIST, power: 2 },
     slashA: { ...BLADE },
@@ -245,6 +245,15 @@ describe('the combo', () => {
 });
 
 describe('the combo with the plasma blade worn', () => {
+  it('swings the slam bare-handed, a power punch, while the blade isn\'t worn', () => {
+    const { state } = ring([{ x: apart(0.2), y: 0 }]);
+    const events: SimEvent[] = [];
+    for (let k = 0; k < 3; k++) events.push(...pressAndWait(state));
+    const slam = signals(events, SWING_SIGNALS.swung).find((e) => e.kind === 'slam')!;
+    expect(slam.blade).toBeUndefined();
+    expect(signals(events, COMBO_SIGNALS.bladeOut)).toEqual([]);
+  });
+
   it('plays five hits, the blade\'s slash and sweep between the hook and the slam, then starts again', () => {
     const { state } = ring([{ x: apart(0.2), y: 0 }]);
     wearing(state, 'plasmaBlade');
@@ -259,20 +268,23 @@ describe('the combo with the plasma blade worn', () => {
     expect(hits(play(state, 1.25, [PRESS], true))).toEqual(['punch', 'hook', 'slashA', 'sweepB', 'slam']);
   });
 
-  it('brings the blade out as the slash starts, over its wind-up, and folds it away as the bare-handed slam starts', () => {
+  it('brings the blade out as the slash starts, over its wind-up, keeps it out for the slam, and folds it away after', () => {
     const { state } = ring([{ x: apart(0.2), y: 0 }]);
     wearing(state, 'plasmaBlade');
     const fists = [...pressAndWait(state), ...pressAndWait(state)];
     expect(signals(fists, COMBO_SIGNALS.bladeOut)).toEqual([]);
     const events: SimEvent[] = [];
     for (let k = 0; k < 3; k++) events.push(...pressAndWait(state));
+    events.push(...play(state, 1.5));
     const outs = signals(events, COMBO_SIGNALS.bladeOut);
     expect([outs.length, signals(events, COMBO_SIGNALS.bladeIn).length]).toEqual([1, 1]);
     expect(outs[0]!.actorId).toBe(state.hero.id);
     expect(outs[0]!.seconds).toBeCloseTo(combo().hits.slashA.windUp, 9);
     const order = ofType(events, 'Signal').map((s) => (s.name === SWING_SIGNALS.swung ? s.kind : s.name));
     expect(order.indexOf(COMBO_SIGNALS.bladeOut)).toBe(order.indexOf('slashA') - 1);
-    expect(order.indexOf(COMBO_SIGNALS.bladeIn)).toBe(order.indexOf('slam') - 1);
+    // The slam is swung with the blade, and the blade folds only once it's over.
+    expect(signals(events, SWING_SIGNALS.swung).find((e) => e.kind === 'slam')!.blade).toBe(true);
+    expect(order.indexOf(COMBO_SIGNALS.bladeIn)).toBeGreaterThan(order.indexOf(COMBO_SIGNALS.slammed));
     expect(bladeOut(state)).toBe(false);
   });
 
@@ -325,6 +337,23 @@ describe('the combo with the plasma blade worn', () => {
     expect(state.hero.x).toBe(x);
     expect(damage(slashed, machine!)).toEqual([10]);
     expect(signals(slashed, COMBO_SIGNALS.bladeOut)[0]!.scale).toBe(1.5);
+  });
+
+  it('cuts harder than the fists by its blade power, the slam with the blade worn among its hits', () => {
+    const settings = { ...combo(), bladePower: 2 };
+    const { state, dummies: [machine] } = ring([{ x: apart(0.2), y: 0 }], settings);
+    machine!.hp = machine!.maxHp = 1000;
+    wearing(state, 'plasmaBlade');
+    play(state, DT);
+    unrecalled(state).combo.step = stepOf('slashA', COMBO_HITS);
+    expect(damage(play(state, 0.35, [PRESS]), machine!)).toEqual([20]);
+    unrecalled(state).combo.step = stepOf('slam', COMBO_HITS);
+    const bladeSlam = damage(play(state, 1.2, [PRESS]), machine!);
+    const { state: bare, dummies: [other] } = ring([{ x: apart(0.2), y: 0 }], settings);
+    other!.hp = other!.maxHp = 1000;
+    play(bare, DT);
+    unrecalled(bare).combo.step = stepOf('slam');
+    expect(bladeSlam[0]).toBe(2 * damage(play(bare, 1.2, [PRESS]), other!)[0]!);
   });
 
   it('keeps its place through a dash that cuts a hit short', () => {

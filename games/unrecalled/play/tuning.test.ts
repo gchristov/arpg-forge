@@ -110,7 +110,7 @@ describe('the combo on the tuning panel', () => {
     const state = createGameState(unrecalledContent(), 1);
     const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK });
     const group = groupRuns(tunables).find((run) => run.group === 'Combo')!;
-    expect(group.tunables.map((t) => t.label)).toEqual(['combo time ×', 'blade reach', 'finisher power', 'reset time']);
+    expect(group.tunables.map((t) => t.label)).toEqual(['combo time ×', 'blade reach', 'blade power', 'finisher power', 'reset time']);
     const settings = combo(state);
     const before = { ...settings };
     try {

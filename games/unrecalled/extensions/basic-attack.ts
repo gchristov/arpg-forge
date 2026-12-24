@@ -1,3 +1,4 @@
+import { wears } from './parts';
 import { dist } from '../../../engine/core/math';
 import { moveBody } from '../../../engine/world/collision';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
@@ -77,7 +78,12 @@ export const swingUnderWay = (state: GameState): Swing | null => basicAttackOf(s
 /** The settings of the hit the next press plays: the punch, or the combo's next. */
 function nextHitSettings(state: GameState, settings: BasicAttackSettings): { kind: HitKind; hit: HitSettings } {
   const kind = nextHit(state, settings.combo);
-  return { kind, hit: hitSettings(settings, settings.combo, kind) };
+  const hit = hitSettings(settings, settings.combo, kind);
+  // Worn, the blade stays out for the slam and comes down with it; without it the slam is a punch.
+  if (kind === 'slam' && wears(state, 'plasmaBlade')) hit.blade = true;
+  // The blade cuts harder than the fists.
+  if (hit.blade && settings.combo) hit.power *= settings.combo.bladePower;
+  return { kind, hit };
 }
 
 /**
@@ -220,7 +226,7 @@ function startSwing(state: GameState, settings: BasicAttackSettings, target: Ene
   comboSwung(state, settings.combo, hit, events);
   events.push({
     type: 'Signal', name: SWING_SIGNALS.swung, x: hero.x, y: hero.y, actorId: hero.id, seconds: hit.windUp,
-    rest: nextSwing - hit.windUp, kind,
+    rest: nextSwing - hit.windUp, kind, ...(hit.blade ? { blade: true } : {}),
     ...(target ? { enemyId: target.id } : {}),
   });
 }

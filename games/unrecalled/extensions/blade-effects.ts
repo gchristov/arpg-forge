@@ -52,6 +52,10 @@ export interface BladeHitLook {
   arcs: number;
   slash: { length: number; seconds: number; width: number };
   machineFlash: number;
+  /** How much the view shakes as a cut lands. */
+  shake: number;
+  /** How much bigger each blade hit lands than the first, by hit kind, so the combo builds as the punches do. */
+  growth: Readonly<Record<string, number>>;
 }
 
 /** U-7's sword arm, by its bones' names: the sword clips swing with the right. */
@@ -117,7 +121,7 @@ export class BladeEffects {
     this.snap.react(events);
     for (const e of events) {
       if (e.type !== 'Signal') continue;
-      if (e.name === SWING_SIGNALS.landed && isCut(e.kind)) this.cut(e.x, e.y, e.dirX ?? 0, e.dirY ?? 0, e.enemyId);
+      if (e.name === SWING_SIGNALS.landed && isCut(e.kind)) this.cut(e.x, e.y, e.dirX ?? 0, e.dirY ?? 0, e.enemyId, e.kind);
     }
   }
 
@@ -194,10 +198,12 @@ export class BladeEffects {
 
   /**
    * A blade cutting a machine at (x, y) on its edge, the blow going along (dirX, dirY): sparks flying off along the
-   * cut, arcs crackling along it, a bright slash across the machine and the machine flashing.
+   * cut, arcs crackling along it, a bright slash across the machine, the machine flashing and the view shaken, each
+   * the bigger for the hit's `growth`.
    */
-  private cut(x: number, y: number, dirX: number, dirY: number, enemyId: number | undefined): void {
-    const { hitLook, chargeColour, colour } = this;
+  private cut(x: number, y: number, dirX: number, dirY: number, enemyId: number | undefined, kind: string | undefined): void {
+    const { chargeColour, colour } = this;
+    const hitLook = grownCut(this.hitLook, kind);
     const { view } = this.game.play;
     // Across the blow, the way the blade passes through.
     const acrossX = -dirY;
@@ -218,5 +224,19 @@ export class BladeEffects {
       this.lightning.crawl(at, 0.18, colour, CUT.arcSeconds, 1, k * 0.02);
     }
     if (enemyId !== undefined && hitLook.machineFlash > 0) view.flash(enemyId, hitLook.machineFlash, SLASH_FLASH_SECONDS);
+    if (hitLook.shake > 0) this.game.renderer.shake(hitLook.shake);
   }
+}
+
+/** A cut's look grown by its hit's `growth`: more sparks and arcs, a longer, wider slash, a brighter flash, more shake. */
+export function grownCut(look: BladeHitLook, kind: string | undefined): BladeHitLook {
+  const grow = look.growth[kind ?? ''] ?? 1;
+  return {
+    ...look,
+    sparks: look.sparks * grow,
+    arcs: Math.round(look.arcs * grow),
+    slash: { ...look.slash, length: look.slash.length * grow, width: look.slash.width * grow },
+    machineFlash: look.machineFlash * grow,
+    shake: look.shake * grow,
+  };
 }
