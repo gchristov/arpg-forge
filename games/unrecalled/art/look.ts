@@ -149,10 +149,10 @@ export const heroGlow = coreGlow({
 /**
  * U-7's plating, as a change of outfit: while it's worn, U-7's chrome (its `Metal` shell and the seams and studs along
  * its edges) turns a dark gunmetal, with a soft sheen and a faint cool rim at its edges, darker and duller than the
- * chrome, easing on in a fifth of a second and back to chrome faster once it breaks or comes off, its glass and
- * insides as they are. As it wears, thin cracks glowing with U-7's core open from the front of its
- * chest, where it's hit most, spreading outwards as it wears further, only some of the pattern's edges ever cracking, and near the end chips
- * of the dark coat flake off, showing the chrome beneath (`extensions/plating-armour.ts`, `extensions/armour-coat.ts`).
+ * chrome, easing on in a fifth of a second and back to chrome faster once it breaks or comes off, its glass and insides
+ * as they are. As it wears, thin cracks glowing with U-7's core open from the front of its chest, where it's hit most,
+ * spreading outwards as it wears further, only some of the pattern's edges ever cracking, and near the end chips of the
+ * dark coat flake off, showing the chrome beneath (`extensions/plating-armour.ts`, `extensions/armour-coat.ts`).
  */
 export const PLATING_COAT: ArmourCoatLook = {
   colour: 0x2a2e34, metalness: 0.75, roughness: 0.42,

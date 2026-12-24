@@ -4,6 +4,7 @@ import type { GameState, SimEvent } from '../rules/state';
 import { DT, ofType } from '../rules/testing';
 import { PART_RULES } from '../step';
 import { arenaCommand } from './arena-switches';
+import { dashCommand } from './dash';
 import { dropPart, floorParts, PART_RADIUS, wornIn } from './parts';
 import { partsArena, play, signalNames, wearing } from './parts-testing';
 import { platingLeft, PLATING_SIGNALS, wearsPlating } from './plating';
@@ -64,6 +65,24 @@ describe('plating', () => {
     const events = hit(state, 10);
     expect(state.hero.hp).toBe(health - 10);
     expect(signalNames(events)).toEqual([]);
+  });
+
+  it('is left alone, like health, while the dash keeps U-7 from harm', () => {
+    const state = wearing(partsArena([]), 'plating', 'thrusters');
+    play(state, DT, [dashCommand()]);
+    const events = hit(state, 10);
+    expect([platingLeft(state), state.hero.hp]).toEqual([HOLDS, state.hero.maxHp]);
+    expect(events).toEqual([]);
+  });
+
+  it('still holds off health coming back with a hit it takes whole, since U-7 is under attack', () => {
+    const state = plated();
+    const health = (state.hero.hp = state.hero.maxHp - 20);
+    hit(state, 10);
+    play(state, state.rules.hero.healthRegenDelay / 2);
+    expect(state.hero.hp).toBe(health);
+    play(state, state.rules.hero.healthRegenDelay);
+    expect(state.hero.hp).toBeGreaterThan(health);
   });
 
   it('never mends on its own', () => {

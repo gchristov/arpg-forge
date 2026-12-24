@@ -80,6 +80,19 @@ describe('platingArmour', () => {
     expect(compiled(metal).uniforms.coatWear!.value).toBe(worn);
   });
 
+  it('goes cracked as it comes off when broken whole in one blow', () => {
+    const { model: hero, metal } = model();
+    const armour = platingArmour(LOOK);
+    armour.dress(hero);
+    armour.draw(true, 1, 1);
+    armour.broke();
+    armour.draw(false, 0, 0.05);
+    const { uniforms } = compiled(metal);
+    expect(uniforms.coatArmour!.value).toBeGreaterThan(0);
+    expect(uniforms.coatWear!.value).toBe(1);
+    expect(uniforms.coatFlake!.value).toBe(LOOK.cracks.flakeShare);
+  });
+
   it('takes a change to its look\'s metalness, roughness and rim from the next frame, so they can be tuned live', () => {
     const { model: hero, metal } = model();
     const look = structuredClone(LOOK);
