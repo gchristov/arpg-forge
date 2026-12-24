@@ -30,12 +30,8 @@ for (const [library, path] of Object.entries(LIBRARIES)) {
 
 /** The game's name for each animation, and the library and name it has there. */
 const ANIMATIONS = {
-  Idle: 'first/Idle_Loop', Run: 'first/Sprint_Loop', Punch: 'first/Punch_Jab', Shoot_OneHanded: 'first/Spell_Simple_Shoot',
-  RecieveHit: 'first/Hit_Chest', Death: 'first/Death01', PistolIdle: 'first/Pistol_Idle_Loop', PunchCross: 'first/Punch_Cross',
-  IdleLoop: 'first/Idle_Loop', AimOneHanded: 'first/Spell_Simple_Idle_Loop',
-  Sword_Regular_A: 'second/Sword_Regular_A', Sword_Regular_A_Rec: 'second/Sword_Regular_A_Rec',
-  Sword_Regular_B: 'second/Sword_Regular_B', Sword_Regular_B_Rec: 'second/Sword_Regular_B_Rec',
-  Sword_Regular_C: 'second/Sword_Regular_C',
+  Idle: 'first/Idle_Loop', Run: 'first/Sprint_Loop', Punch: 'first/Punch_Jab', RecieveHit: 'first/Hit_Chest',
+  Death: 'first/Death01', AimOneHanded: 'first/Spell_Simple_Idle_Loop', Sword_Regular_C: 'second/Sword_Regular_C',
   Melee_Hook: 'second/Melee_Hook', Melee_Hook_Rec: 'second/Melee_Hook_Rec',
 };
 for (const [name, from] of Object.entries(ANIMATIONS)) {

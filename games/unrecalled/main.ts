@@ -5,7 +5,7 @@ import { Game } from '../../engine/game/game';
 import { PX } from './art/pixel';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
 import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, heroGlow, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PUNCH_IMPACT, unrecalledLook } from './art/look';
-import { BLADE_HIT, HIT_CLIPS, HOOK_IMPACT, PLASMA_BLADE, SLAM, SLAM_IMPACT } from './art/combo-look';
+import { HIT_CLIPS, HOOK_IMPACT, SLAM, SLAM_IMPACT } from './art/combo-look';
 import { unrecalledSounds } from './audio/sounds';
 import { PART_NAMES } from './content/hero';
 import { unrecalledContent } from './content/world';
@@ -15,15 +15,15 @@ import { SALVAGE_SIGNALS } from './extensions/salvage';
 import { windingFist } from './extensions/punch-wind-up';
 import { LinkEffects } from './extensions/link-effects';
 import { CarrierMarks } from './extensions/carrier-marks';
-import { DASH_SIGNAL } from './extensions/dash';
 import { SwingEffects } from './extensions/swing-effects';
 import { SWING_SIGNALS } from './extensions/basic-attack';
-import { BladeEffects } from './extensions/blade-effects';
-import { COMBO_SIGNALS, isCut } from './extensions/combo';
+import { SlamEffects } from './extensions/slam-effects';
+import { COMBO_SIGNALS } from './extensions/combo';
 import { Hud } from './ui/hud';
 import { UnrecalledPlay } from './play/unrecalled-play';
 import { FeelKnobs, feelTunables } from './play/tuning';
 import { ToolsPanel } from './play/tools-panel';
+import { CameraTools } from './play/camera-tools';
 import { TuningPanel } from '../../engine/ui/tuning-panel';
 
 const game = new Game<UnrecalledPlay>({
@@ -48,21 +48,23 @@ const hud = new Hud(
 // The HUD, the stick and the buttons follow the kind of input used last (`theme.css`).
 controls.onScheme((scheme) => (document.body.dataset.controls = scheme));
 
-// With `?debug`, a Tools panel sets the arena up and tunes how fighting feels while it's played, a few big knobs and
-// presets with the details folded away; its switches are kept on the device so a reload plays the arena as it was left.
+// With `?debug`, a Tools panel sets the arena up and tunes how fighting feels and the camera while it's played, a few
+// big knobs and presets with the details folded away; nothing on it is kept, so every load starts from the game's
+// defaults.
 const tools = new URLSearchParams(location.search).has('debug') ? debugTools() : null;
 
 function debugTools(): ToolsPanel {
   const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE, LINK_LOOK);
   const knobs = new FeelKnobs(details);
   let tuning: TuningPanel | null = null;
+  const camera = new CameraTools(game.renderer);
   const panel = new ToolsPanel(
-    state, platform, (command) => game.send(command), knobs, (on) => game.showDebugOverlay(on), () => tuning?.close(),
+    state, (command) => game.send(command), knobs, camera, (on) => game.showDebugOverlay(on), () => tuning?.close(),
   );
   const holder = document.createElement('div');
   holder.className = 'tuning-panels';
   document.body.append(holder);
-  tuning = new TuningPanel(holder, 'Tools', knobs.tunables(), {
+  tuning = new TuningPanel(holder, 'Tools', panel.tunables(), {
     className: 'tuning',
     actions: panel.actions(),
     details: { label: 'Details', tunables: details },
@@ -122,25 +124,21 @@ const swingEffects = new SwingEffects(game, CORE_COLOUR, { punch: PUNCH_IMPACT, 
     sfx.fizzle();
   },
 }, PUNCH_DUST_COLOUR);
-const bladeEffects = new BladeEffects(game, PLASMA_BLADE, BLADE_HIT, SLAM, CORE_COLOUR, CHARGE_COLOUR, PUNCH_DUST_COLOUR);
+const slamEffects = new SlamEffects(game, SLAM, CORE_COLOUR, CHARGE_COLOUR, PUNCH_DUST_COLOUR);
 const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR, CARRIER_LOOK, LINK_LOOK, LINK_CLIPS);
 const carrierMarks = new CarrierMarks(game, CARRIER_LOOK);
 
 /** Unrecalled's sounds for the rules' events. */
 function playSounds(events: SimEvent[]): void {
-  // A blow of U-7's fists or blade has its own sound, once however many machines it lands on, in place of their clanks.
-  const landed = (cuts: boolean) =>
-    events.some((e) => e.type === 'Signal' && e.name === SWING_SIGNALS.landed && isCut(e.kind) === cuts);
-  const punched = landed(false);
-  const cut = landed(true);
+  // A blow of U-7's fists has its own sound, once however many machines it lands on, in place of their clanks.
+  const punched = events.some((e) => e.type === 'Signal' && e.name === SWING_SIGNALS.landed);
   const slammed = events.some((e) => e.type === 'Signal' && e.name === COMBO_SIGNALS.slammed);
   if (punched || slammed) sfx.punch();
-  if (cut) sfx.zapSlice();
   if (slammed) sfx.slam();
   for (const e of events) {
     switch (e.type) {
       case 'EnemyDamaged':
-        if (!punched && !cut) sfx.clank();
+        if (!punched) sfx.clank();
         break;
       case 'HeroHurt':
         sfx.hurt();
@@ -165,16 +163,10 @@ function playSounds(events: SimEvent[]): void {
         if (e.name === LINK_SIGNALS.finished) sfx.slam();
         if (e.name === LINK_SIGNALS.handIn || e.name === SALVAGE_SIGNALS.started) sfx.crackle();
         if (e.name === PART_SIGNALS.taken) sfx.cache();
-        if (e.name === DASH_SIGNAL) sfx.zap();
-        if (e.name === SWING_SIGNALS.missed) {
-          if (isCut(e.kind)) sfx.swish();
-          else sfx.whoosh();
-        }
+        if (e.name === SWING_SIGNALS.missed) sfx.whoosh();
         if (windingFist(e, state.hero.id)) {
           stopWindUp = sfx.windUp(e.seconds!);
         }
-        if (e.name === COMBO_SIGNALS.bladeOut) sfx.shing();
-        if (e.name === COMBO_SIGNALS.bladeIn) sfx.bladeFold();
         break;
       case 'EnemyAlerted':
         sfx.beep();
@@ -194,7 +186,7 @@ function react(events: SimEvent[]): void {
   playSounds(events);
   linkEffects.react(events);
   swingEffects.react(events);
-  bladeEffects.react(events);
+  slamEffects.react(events);
   for (const e of events) {
     switch (e.type) {
       case 'EnemyDamaged': {
@@ -243,7 +235,7 @@ game.run({
   update: (s) => hud.update(s),
   draw: (alpha, frameSeconds) => {
     swingEffects.draw(frameSeconds);
-    bladeEffects.draw(frameSeconds);
+    slamEffects.draw(frameSeconds);
     linkEffects.draw(frameSeconds);
     carrierMarks.draw(alpha, frameSeconds);
     // U-7's light is its core's, so it goes out with the core when U-7 falls.

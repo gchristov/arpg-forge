@@ -201,7 +201,7 @@ export type SimEvent =
    * it went (`dirX`, `dirY`, a unit vector) if it has one, such as a blow, the actor it's about (`actorId`) and how
    * long it lasts (`seconds`), such as a wind-up, and how long after that (`rest`), such as a swing after its blow,
    * which kind of it it is (`kind`), such as a hit of a combo, and how big it is against its usual (`scale`), such as
-   * a blade's reach.
+   * a finisher's power.
    */
   | {
     type: 'Signal'; name: string; x: number; y: number; enemyId?: number; dirX?: number; dirY?: number; actorId?: number;

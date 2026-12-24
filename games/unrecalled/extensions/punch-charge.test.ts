@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRng, next } from '../../../engine/core/rng';
 import type { SimEvent } from '../rules/state';
 import { SWING_SIGNALS } from './basic-attack';
+import { COMBO_SIGNALS } from './combo';
 import type { Point } from './forked-lightning';
 import { chargeArcLength, chargeArcs, chargeFlicker, flickerBounds, PunchCharge, type PunchChargeLook } from './punch-charge';
 import type { Fist } from './punch-wind-up';
@@ -142,15 +143,18 @@ describe('the fists that charge', () => {
     expect(drawn.bolts).toHaveLength(1);
   });
 
-  it('charges no fist for a blade\'s hit: no crackle, no bolt and no fizzle', () => {
-    for (const kind of ['slashA', 'sweepB', 'slamC']) {
-      const { charge, drawn } = charging();
-      charge.react([{ ...swung, kind }], AT_FIST);
-      for (let f = 1; f <= 12; f++) charge.crackle(1 / 60, f / 12, FIST, ELBOW);
-      charge.react([{ ...landed, kind }], AT_FIST);
-      charge.react([{ ...missed, kind }], AT_FIST);
-      expect([kind, drawn.arcs, drawn.sparks, drawn.bolts.length, drawn.fizzles]).toEqual([kind, 0, 0, 0, 0]);
-    }
+  it('charges the slam, and drives it into the ground where it comes down, not into each machine it lands on', () => {
+    const { charge, drawn } = charging();
+    charge.react([{ ...swung, kind: 'slam' }], AT_FIST);
+    for (let f = 1; f <= 12; f++) charge.crackle(1 / 60, f / 12, FIST, ELBOW);
+    expect(drawn.arcs).toBeGreaterThan(0);
+    const slammed: SimEvent = { type: 'Signal', name: COMBO_SIGNALS.slammed, x: 3, y: 4, dirX: 1, dirY: 0, radius: 1.9, kind: 'slam' };
+    charge.react([slammed, { ...landed, kind: 'slam' }, { ...landed, kind: 'slam', enemyId: 8 }], AT_FIST);
+    expect(drawn.bolts).toHaveLength(1);
+    const [bolt] = drawn.bolts;
+    expect([bolt!.from, bolt!.to.x, bolt!.to.y]).toEqual([FIST, 3, 4]);
+    expect(bolt!.to.h).toBeLessThan(0.1);
+    expect(drawn.fizzles).toBe(0);
   });
 });
 
@@ -185,5 +189,12 @@ describe('the fist a charge leaves from', () => {
     expect(from.bolts).toEqual([at.hand_l, at.hand_l]);
     charge.react([{ ...landed, kind: 'hook' }], locate);
     expect(from.bolts).toEqual([at.hand_l, at.hand_l, at.hand_r]);
+  });
+
+  it('discharges the slam from the right fist, the one its clip brings down', () => {
+    const { charge, from, locate, at } = byHand();
+    charge.react([{ ...swung, kind: 'slam' }], locate);
+    charge.react([{ type: 'Signal', name: COMBO_SIGNALS.slammed, x: 3, y: 0, kind: 'slam' }], locate);
+    expect(from.bolts).toEqual([at.hand_r]);
   });
 });

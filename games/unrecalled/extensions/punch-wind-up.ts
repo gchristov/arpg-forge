@@ -1,6 +1,6 @@
 import type { SimEvent } from '../rules/state';
 import { SWING_SIGNALS } from './basic-attack';
-import type { HitKind } from './combo';
+import { COMBO_SIGNALS, type HitKind } from './combo';
 import { LINK_SIGNALS } from './link';
 
 /** After a blow that hits nothing, or a swing cut short, the glow dies away over this many seconds. */
@@ -16,15 +16,17 @@ export interface Fist {
 }
 
 /**
- * The hits thrown with a fist, which charge it as they wind up: the punch with the left, as its `Punch` clip jabs, and
- * the hook with the right, its glow a little smaller. A swing's signal with no kind is the punch's, as with no combo.
+ * The fist each hit charges as it winds up: the punch the left, as its `Punch` clip jabs; the hook the right, its glow
+ * a little smaller; and the slam the right, the hand its clip brings down, its glow a little bigger, as the finisher.
+ * A swing's signal with no kind is the punch's, as with no combo.
  */
-export const FISTS: Partial<Record<HitKind, Fist>> = {
+export const FISTS: Record<HitKind, Fist> = {
   punch: { hand: 'hand_l', elbow: 'lowerarm_l', glow: 1 },
   hook: { hand: 'hand_r', elbow: 'lowerarm_r', glow: 0.8 },
+  slam: { hand: 'hand_r', elbow: 'lowerarm_r', glow: 1.2 },
 };
 
-/** The fist a swing's signal winds up, or null for a hit of the blade. */
+/** The fist a swing's signal winds up, or null for a kind of hit the combo doesn't have. */
 export const fistOf = (signal: { kind?: string }): Fist | null => FISTS[(signal.kind ?? 'punch') as HitKind] ?? null;
 
 /**
@@ -34,11 +36,15 @@ export const fistOf = (signal: { kind?: string }): Fist | null => FISTS[(signal.
 export function windingFist(e: Extract<SimEvent, { type: 'Signal' }>, heroId: number): Fist | null {
   if (e.actorId !== heroId || (e.seconds ?? 0) <= 0) return null;
   if (e.name === SWING_SIGNALS.swung) return fistOf(e);
-  return e.name === LINK_SIGNALS.started ? FISTS.punch! : null;
+  return e.name === LINK_SIGNALS.started ? FISTS.punch : null;
 }
 
-/** Whether a signal says a charged fist struck: a blow landing on a machine, or Link's hand going into a core. */
-export const fistStruck = (name: string): boolean => name === SWING_SIGNALS.landed || name === LINK_SIGNALS.handIn;
+/**
+ * Whether a signal says a charged fist struck: a blow landing on a machine, the slam coming down, or Link's hand going
+ * into a core.
+ */
+export const fistStruck = (name: string): boolean =>
+  name === SWING_SIGNALS.landed || name === COMBO_SIGNALS.slammed || name === LINK_SIGNALS.handIn;
 
 /**
  * How far U-7's fist has charged as it winds up a blow of the fist (`FISTS`), or Link's drive, for the look only: from
@@ -73,7 +79,7 @@ export class PunchWindUp {
     }
   }
 
-  /** The swing ended before its blow, such as by a dash: the glow dies away. */
+  /** The swing ended before its blow: the glow dies away. */
   cancel(): void {
     if (!this.charging) return;
     this.charging = false;

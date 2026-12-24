@@ -61,7 +61,8 @@ describe('Unrecalled scenarios', () => {
     machine.hp = machine.maxHp = 1e6;
     ls.enemies.push(machine);
     const events: SimEvent[] = [];
-    for (let i = 0; i < 120; i++) events.push(...unrecalledStep(state, { commands: [{ type: 'attackNearest' }], held: null }, DT));
+    // Three seconds: the whole combo, the slam's long swing included, and the start of the next.
+    for (let i = 0; i < 180; i++) events.push(...unrecalledStep(state, { commands: [{ type: 'attackNearest' }], held: null }, DT));
     expect(events.filter((e) => e.type === 'Signal' && e.name === SWING_SIGNALS.swung).length).toBeGreaterThanOrEqual(4);
     expect(machine.hp).toBeLessThan(machine.maxHp);
   });

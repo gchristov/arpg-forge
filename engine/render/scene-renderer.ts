@@ -7,7 +7,8 @@ import { cornerArms } from './corner-arms';
 import { Effects } from './effects';
 import { errorMarker, errorMarkers, type MarkerSize } from './error-marker';
 import { kitBuilding, type StoreyGlass } from './kit-building';
-import { elevationOf, framing, screenZoom } from './camera-angle';
+import { elevationOf } from './camera-angle';
+import { fitLens, lensFor, TILE_PIXELS, viewDirectionOf, type Lens } from './camera-lens';
 import { CameraRig } from './camera-rig';
 import { flickerOf } from './glow-flicker';
 import { LightMap } from './light-map';
@@ -18,9 +19,6 @@ import { playDistances, shadeArea, shadeAt } from './shade-map';
 import { Spatter } from './spatter';
 import { isWallTile, kitPartitions, kitWalls, wallFaces, type KitCorner, type KitOpening } from './wall-panels';
 
-/** On-screen width of one tile at zoom 1. */
-const TILE_PIXELS = 64;
-const ORTHOGRAPHIC_DISTANCE = 60;
 /** How far the moon stands from where the camera looks, so the shadow box (`near` to `far`) takes in what's in view. */
 const MOON_DISTANCE = Math.hypot(8, 18, 4);
 /** The turn about the vertical that points a kit corner's two arms, +x and +z, along the given map directions. */
@@ -44,14 +42,13 @@ const NOTHING_WORN: readonly string[] = [];
 export class SceneRenderer {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly camera: THREE.OrthographicCamera | THREE.PerspectiveCamera;
-  /** How far above the ground the camera looks down, in radians. */
-  readonly elevation: number;
+  private camera: Lens;
+  /** The camera look it frames with, its own copy, changed by `setCamera`. */
   private readonly cameraLook: CameraLook;
   /** From where the camera looks towards where it stands. */
-  private readonly viewDirection: THREE.Vector3;
+  private readonly viewDirection = new THREE.Vector3();
   /** How far the camera stands back from where it looks. */
-  private cameraDistance = ORTHOGRAPHIC_DISTANCE;
+  private cameraDistance = 0;
   private readonly ambient = new THREE.AmbientLight();
   private readonly fill = new THREE.HemisphereLight();
   private readonly moon = new THREE.DirectionalLight();
@@ -101,17 +98,11 @@ export class SceneRenderer {
     private readonly models: ModelLibrary,
     cameraLook: CameraLook,
   ) {
-    const fieldOfView = cameraLook.fieldOfView ?? 0;
-    this.camera = fieldOfView > 0 ? new THREE.PerspectiveCamera(fieldOfView) : new THREE.OrthographicCamera();
-    this.elevation = elevationOf(cameraLook);
-    this.cameraLook = cameraLook;
+    this.cameraLook = { ...cameraLook };
+    this.camera = lensFor(this.cameraLook);
+    viewDirectionOf(this.cameraLook, this.viewDirection);
     this.lightMap = new LightMap(look.glows.height);
-    this.viewDirection = new THREE.Vector3(
-      Math.cos(this.elevation) / Math.SQRT2,
-      Math.sin(this.elevation),
-      Math.cos(this.elevation) / Math.SQRT2,
-    );
-    this.rig = new CameraRig(cameraLook, this.viewDirection);
+    this.rig = new CameraRig(this.cameraLook, this.viewDirection);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -147,10 +138,26 @@ export class SceneRenderer {
     return (this.pixelsPerUnit * Math.SQRT2) / TILE_PIXELS;
   }
 
-  /** How close the camera is: 1 as in play, less for a wider shot, such as a moment the game shows from afar. */
-  setCloseness(closeness: number): void {
-    this.camera.zoom = closeness;
-    this.camera.updateProjectionMatrix();
+  /** How far above the ground the camera looks down, in radians. */
+  get elevation(): number {
+    return elevationOf(this.cameraLook);
+  }
+
+  /** The camera look it frames with now. */
+  get cameraSettings(): Readonly<CameraLook> {
+    return this.cameraLook;
+  }
+
+  /**
+   * Changes how the camera looks at the world while playing, such as from a game's tuning panel, and frames it afresh
+   * at once: each setting given takes the place of the one it had, `portrait` as a whole. A field of view going from 0
+   * to above it, or back, switches between drawing without perspective and with it.
+   */
+  setCamera(changes: Partial<CameraLook>): void {
+    Object.assign(this.cameraLook, changes);
+    this.camera = lensFor(this.cameraLook, this.camera);
+    viewDirectionOf(this.cameraLook, this.viewDirection);
+    this.fitCamera();
   }
 
   resize(width: number, height: number, pixelRatio: number): void {
@@ -158,21 +165,13 @@ export class SceneRenderer {
     this.height = height;
     this.renderer.setPixelRatio(Math.min(2, pixelRatio));
     this.renderer.setSize(width, height, false);
-    const { fieldOfView } = framing(this.cameraLook, width, height);
-    const zoom = screenZoom(this.cameraLook, width, height);
-    this.pixelsPerUnit = (TILE_PIXELS * zoom) / Math.SQRT2;
-    const halfW = width / 2 / this.pixelsPerUnit;
-    const halfH = height / 2 / this.pixelsPerUnit;
-    if (this.camera instanceof THREE.PerspectiveCamera) {
-      // A game with perspective keeps it, upright or not.
-      if (fieldOfView > 0) this.camera.fov = fieldOfView;
-      // Far enough back that the ground where it looks is framed as without perspective.
-      this.cameraDistance = halfH / Math.tan((this.camera.fov * Math.PI) / 360);
-      Object.assign(this.camera, { aspect: width / height, near: Math.max(0.5, this.cameraDistance - 40), far: this.cameraDistance + 80 });
-    } else {
-      Object.assign(this.camera, { left: -halfW, right: halfW, top: halfH, bottom: -halfH, near: 0.1, far: 200 });
-    }
-    this.camera.updateProjectionMatrix();
+    this.fitCamera();
+  }
+
+  private fitCamera(): void {
+    const { distance, pixelsPerUnit } = fitLens(this.camera, this.cameraLook, this.width, this.height);
+    this.cameraDistance = distance;
+    this.pixelsPerUnit = pixelsPerUnit;
   }
 
   showLevel(level: Level): void {

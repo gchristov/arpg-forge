@@ -73,7 +73,7 @@ export class WorldView {
     const { guide, items, warningCircle, smoke } = look.play;
     this.guideColours = guide ? { arrow: cssColour(guide.arrow.colour), name: cssColour(guide.name) } : null;
     this.items = new GroundItems(renderer, items);
-    this.arrow = guide ? new GoalArrow(renderer, guide.arrow, renderer.elevation) : null;
+    this.arrow = guide ? new GoalArrow(renderer, guide.arrow, () => renderer.elevation) : null;
     this.warnings = new GroundCircles(renderer, warningCircle);
     this.smoke = new SmokePuffs(renderer, smoke);
     renderer.animate({

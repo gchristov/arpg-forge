@@ -32,8 +32,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .xp i{display:block;height:100%;width:0;background:#e8c870;transition:width .3s}
 #bPatch b{display:inline-block;min-width:1.2em;margin-left:4px;color:#7ae08a}
 #bPatch.off{opacity:.45}
-#bDash.off{opacity:.45}
-#bDash{border-color:#8ae8ff}
 #banner{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);width:calc(100% - 32px);text-align:center;pointer-events:none;opacity:0;transition:opacity .4s}
 #banner.show{opacity:1}
 #banner .t{font:800 clamp(24px,6.5vw,38px)/1.1 var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);text-shadow:0 2px 16px #000}
@@ -63,7 +61,7 @@ body[data-controls=pc] .buttons kbd{display:inline-block}
 
 /*
  * Touch: a stick under the left thumb, drawn where it lands (resting faintly above the bars), and the buttons ringed
- * round a big attack button under the right thumb: the dash right beside attack, and the patch kits further out.
+ * round a big attack button under the right thumb: the patch kits a little way out from attack.
  * Sizes go by the screen's shorter side, so on a tablet they're bigger and
  * further in from the edges. --stick-r matches the stick's radius in play/controls.ts.
  */
@@ -86,7 +84,6 @@ body[data-controls=touch] .buttons button{
   bottom:calc(var(--cy) + var(--r) * sin(var(--a)) - var(--small) / 2);
 }
 body[data-controls=touch] #bAttack{right:var(--edge);bottom:calc(env(safe-area-inset-bottom,0px) + var(--edge));width:var(--attack);height:var(--attack);font-size:clamp(16px,4.2vmin,22px);border-width:2px;border-color:#6a7a88;background:rgba(20,28,36,.9)}
-body[data-controls=touch] #bDash{--r:var(--ring);--a:90deg}
 body[data-controls=touch] #bPatch{--r:var(--outer);--a:150deg}
 body[data-controls=touch] #bPatch b{margin:0}
 body[data-controls=touch] #stick{

@@ -105,11 +105,11 @@ describe('the combo on the tuning panel', () => {
   const combo = (state: ReturnType<typeof createGameState>) =>
     (state.rules.hero.melee.attack![BASIC_ATTACK] as BasicAttackSettings).combo!;
 
-  it('lists the combo\'s time scale, blade reach, finisher power and reset time under Combo, changing its rules in place', () => {
+  it('lists the combo\'s time scale, finisher power and reset time under Combo, changing its rules in place', () => {
     const state = createGameState(unrecalledContent(), 1);
     const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK });
     const group = groupRuns(tunables).find((run) => run.group === 'Combo')!;
-    expect(group.tunables.map((t) => t.label)).toEqual(['combo time ×', 'blade reach', 'finisher power', 'reset time']);
+    expect(group.tunables.map((t) => t.label)).toEqual(['combo time ×', 'finisher power', 'reset time']);
     const settings = combo(state);
     const before = { ...settings };
     try {
@@ -194,7 +194,7 @@ describe('the feel knobs', () => {
     const sliders = arenaKnobs().knobs.tunables();
     expect(sliders.map((t) => [t.group, t.label])).toEqual([
       [undefined, 'Speed'], [undefined, 'Weight'], [undefined, 'Flash'], [undefined, 'Reach'],
-      ['Combo', 'Tempo'], ['Combo', 'Blade reach'], ['Combo', 'Finisher power'], ['Combo', 'Reset time'],
+      ['Combo', 'Tempo'], ['Combo', 'Finisher power'], ['Combo', 'Reset time'],
     ]);
     expect(new Set(sliders.map((t) => shownValue(t)))).toEqual(new Set(['×1.0']));
     expect([sliders[0]!.min, sliders[0]!.max]).toEqual([0.25, 2.5]);

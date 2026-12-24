@@ -270,7 +270,7 @@ describe('U-7\'s hits on a carrier', () => {
         if (e.kind === 'dummy') continue;
         expect([kind, e.dead, e.hp, isBroken(state, e), hit.amount]).toEqual([kind, false, JUST_BROKEN, true, 1]);
       }
-      if (kind === 'slamC') expect(struck.map((h) => h.enemyId)).toContain(machines[2].id);
+      if (kind === 'slam') expect(struck.map((h) => h.enemyId)).toContain(machines[2].id);
     }
   });
 

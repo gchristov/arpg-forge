@@ -47,7 +47,7 @@ export function actWithWeapon(state: GameState, target: Enemy | null, dt: number
   return true;
 }
 
-/** Closes in on the target for this step at `speedTimes` the hero's speed, such as a dash. */
+/** Closes in on the target for this step at `speedTimes` the hero's speed, such as a rush. */
 export function closeInOn(turn: WeaponAttackTurnOn<unknown>, speedTimes = 1): void {
   const { state } = turn;
   closeIn(state, turn.target, state.hero.speed * speedTimes, turn.dt);

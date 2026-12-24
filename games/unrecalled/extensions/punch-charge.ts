@@ -1,5 +1,6 @@
 import type { SimEvent } from '../rules/state';
 import { SWING_SIGNALS } from './basic-attack';
+import { COMBO_SIGNALS } from './combo';
 import { fistStruck, windingFist, type Fist } from './punch-wind-up';
 import type { Point } from './forked-lightning';
 
@@ -12,7 +13,8 @@ import type { Point } from './forked-lightning';
  * - `arcLength`: how far an arc at full charge jumps, in tiles.
  * - `flicker`: how unsteady the fist's glow is, from 0 (a smooth glow) to 1.
  * - `windUpSparks`: how many sparks spit off the fist over a whole wind-up, most of them towards the blow.
- * - `discharge`: how bright the bolt is that the charge goes into the machine with as the blow lands.
+ * - `discharge`: how bright the bolt is that the charge goes into the machine with as the blow lands, or into the
+ *   ground as the slam comes down.
  */
 export interface PunchChargeLook {
   fistGlow: number;
@@ -40,8 +42,11 @@ const ARM_FROM = 0.35;
 const FLICKER_HOLD = 0.03;
 /** Most of the time the glow dips by up to `dip` of itself; now and then (`surgeChance`) it surges by up to `surge`. */
 const FLICKER = { dip: 0.7, surge: 0.4, surgeChance: 0.2 };
-/** The discharge bolt goes this far into the machine past the point struck, at the fist's height, for this long. */
-const DISCHARGE = { depth: 0.3, height: 0.65, seconds: 0.14 };
+/**
+ * The discharge bolt goes this far into the machine past the point struck, at the fist's height, for this long; the
+ * slam's goes into the floor where it comes down, to this height.
+ */
+const DISCHARGE = { depth: 0.3, height: 0.65, seconds: 0.14, floor: 0.02 };
 /** A charge that fizzles out spits this share of a wind-up's sparks, at least `least`, and this many short arcs. */
 const FIZZLE = { sparks: 0.6, least: 3, arcs: 4, length: 0.6, seconds: 0.1 };
 
@@ -90,7 +95,7 @@ export function flickerBounds(flicker: number): [number, number] {
  * and which signals start and land it): short arcs jumping
  * along the forearm and fist and out into the air round it, laid afresh every few frames and more and longer as it
  * charges; sparks spitting off it, most towards the blow; and an unsteady flicker for its glow. As the blow lands the
- * charge goes into each machine struck as a bolt; a blow that hits nothing, or a swing cut short, lets it fizzle out
+ * charge goes into each machine struck as a bolt, or the slam's into the ground in the middle of its dome; a blow that hits nothing, or a swing cut short, lets it fizzle out
  * with a spit of sparks and a crackle. `random` gives numbers from 0 to 1, the look's own, never the rules'.
  */
 export class PunchCharge {
@@ -117,13 +122,16 @@ export class PunchCharge {
    * the same frame.
    */
   react(events: readonly SimEvent[], locate: (fist: Fist) => Point | null): void {
-    // The fist whose blow landed in these signals, which discharges into every machine it lands on.
+    // The fist whose blow landed in these signals, which discharges into every machine it lands on, unless it slammed,
+    // its charge gone into the ground.
     let discharging: Fist | null = null;
+    let grounded = false;
     for (const e of events) {
       if (e.type !== 'Signal') continue;
       const fist = windingFist(e, this.heroId);
       if (fist || (e.name === SWING_SIGNALS.swung && e.actorId === this.heroId)) {
         discharging = null;
+        grounded = false;
         if (!fist) continue;
         this.charged = fist;
         this.sparksOwed = 0;
@@ -133,12 +141,15 @@ export class PunchCharge {
         discharging = this.charged ?? discharging;
         this.charged = null;
         const at = discharging && locate(discharging);
-        if (at) this.discharge(at, e.x, e.y, e.dirX ?? 0, e.dirY ?? 0);
+        if (e.name === COMBO_SIGNALS.slammed) {
+          grounded = true;
+          if (at) this.groundDischarge(at, e.x, e.y);
+        } else if (at && !grounded) this.discharge(at, e.x, e.y, e.dirX ?? 0, e.dirY ?? 0);
       } else if (e.name === SWING_SIGNALS.missed && this.charged) this.cancel(locate(this.charged));
     }
   }
 
-  /** The swing ended before its blow, such as by a dash: the charge fizzles out. */
+  /** The swing ended before its blow: the charge fizzles out. */
   cancel(fist: Point | null): void {
     if (!this.charged) return;
     this.charged = null;
@@ -195,6 +206,15 @@ export class PunchCharge {
     this.to.x = x + dirX * DISCHARGE.depth;
     this.to.y = y + dirY * DISCHARGE.depth;
     this.to.h = DISCHARGE.height;
+    this.drawing.bolt(fist, this.to, this.look.discharge, DISCHARGE.seconds);
+  }
+
+  /** The slam's charge going into the floor at (x, y), the middle of its dome. */
+  private groundDischarge(fist: Point, x: number, y: number): void {
+    if (this.look.discharge <= 0) return;
+    this.to.x = x;
+    this.to.y = y;
+    this.to.h = DISCHARGE.floor;
     this.drawing.bolt(fist, this.to, this.look.discharge, DISCHARGE.seconds);
   }
 

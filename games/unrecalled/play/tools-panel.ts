@@ -1,7 +1,7 @@
-import type { Platform } from '../../../engine/platform/platform';
-import type { TuningAction } from '../../../engine/ui/tuning-panel';
+import type { Tunable, TuningAction } from '../../../engine/ui/tuning-panel';
 import { arenaSwitch } from '../extensions/arena-switches';
 import type { ArenaSwitch, Command, GameState } from '../rules/state';
+import type { CameraTools } from './camera-tools';
 import type { FeelKnobs } from './tuning';
 
 /** What each of the arena's switches is called on the panel. */
@@ -31,53 +31,52 @@ export const CARRIER_RATES: ReadonlyArray<{ every: number; label: string }> = [
 ];
 const FIRST_CARRIER_RATE = 1;
 
-/** Where each setting is kept on the device. */
-const savedAs = (name: ArenaSwitch): string => `arena.${name}`;
-const GROUP_SAVED_AS = 'arena.group';
-const CARRIERS_SAVED_AS = 'arena.carriers';
-const STATS_SAVED_AS = 'debug.stats';
-
 /**
  * `?debug`'s Tools panel for setting the arena up to try a fight out, its buttons sending the arena's own commands
  * (`extensions/arena-switches.ts`): under Machines, adding a group of a kind in front of U-7, closing the panel so the
  * fight is in view, the group's size, breaking the nearest and clearing them away; under U-7, its level up and down;
- * under Switches, how many added machines carry parts and the arena's switches; under Feel, the feel presets; and at
- * its foot, Frame stats, which shows or hides `?debug`'s overlay of frame timings.
- * The switches, the carriers, the group's size and Frame stats are kept on the device, each change as it's made, and
- * the switches and the carriers are sent again as play starts, so the arena starts as it was left. U-7's level isn't kept.
+ * under Switches, how many added machines carry parts and the arena's switches; under Feel, the feel presets, then
+ * the feel knobs and the camera's sliders (`CameraTools`); and at its foot, Frame stats, which shows or hides
+ * `?debug`'s overlay of frame timings, Reset camera, and Reset all, which puts everything back as the page started:
+ * the switches, carriers, group size and frame stats, every feel knob and Details slider with the Default preset, the
+ * camera, U-7 at level 1 and no machines.
+ * Nothing is kept on the device: every load starts from the game's defaults, the switches and the carriers as the arena
+ * starts, a group of 1 and frame stats hidden.
  */
 export class ToolsPanel {
-  /**
-   * What each switch was last asked to be, shown as pressed or not, as kept on the device or else as the game starts:
-   * the command takes effect on the next step.
-   */
+  /** What each switch was last asked to be, shown as pressed or not: the command takes effect on the next step. */
   private readonly on: Record<ArenaSwitch, boolean>;
   private group: number;
   /** Which of `CARRIER_RATES` it's set to. */
   private carriers: number;
   private stats: boolean;
+  /** The switches as the game starts, and every feel knob and detail setting as the panel was made, for Reset all. */
+  private readonly ownSwitches: Record<ArenaSwitch, boolean>;
+  private readonly ownKnobs: number[];
+  private readonly ownDetails: number[];
 
   constructor(
-    state: GameState,
-    private readonly platform: Platform,
+    private readonly state: GameState,
     private readonly send: (command: Command) => void,
     private readonly knobs: FeelKnobs,
+    private readonly camera: CameraTools,
     private readonly showStats: (on: boolean) => void = () => {},
     private readonly close: () => void = () => {},
   ) {
-    this.on = Object.fromEntries(SWITCHES.map((name) => {
-      const kept = platform.load(savedAs(name));
-      return [name, kept === null ? arenaSwitch(state, name) : kept === 'on'];
-    })) as Record<ArenaSwitch, boolean>;
-    const keptGroup = Number(platform.load(GROUP_SAVED_AS));
-    this.group = GROUP_SIZES.includes(keptGroup) ? keptGroup : GROUP_SIZES[0]!;
-    const keptCarriers = CARRIER_RATES.findIndex((rate) => rate.label === platform.load(CARRIERS_SAVED_AS));
-    this.carriers = keptCarriers === -1 ? FIRST_CARRIER_RATE : keptCarriers;
-    this.stats = platform.load(STATS_SAVED_AS) === 'on';
+    this.ownSwitches = Object.fromEntries(SWITCHES.map((name) => [name, arenaSwitch(state, name)])) as Record<ArenaSwitch, boolean>;
+    this.ownKnobs = knobs.tunables().map((t) => t.get());
+    this.ownDetails = knobs.details.map((t) => t.get());
+    this.on = { ...this.ownSwitches };
+    this.group = GROUP_SIZES[0]!;
+    this.carriers = FIRST_CARRIER_RATE;
+    this.stats = false;
     showStats(this.stats);
   }
 
-  /** Sends every switch and the carriers as last asked to be, for play starting: commands sent before then aren't played. */
+  /**
+   * Sends every switch and the carriers as last asked to be, for play starting: the panel can be used on the title
+   * screen, and commands sent before play starts aren't played.
+   */
   start(): void {
     for (const name of SWITCHES) this.send({ type: 'arenaSwitch', name, on: this.on[name] });
     this.sendCarriers();
@@ -120,25 +119,55 @@ export class ToolsPanel {
     ];
   }
 
-  /** The buttons at the panel's foot, beside Copy. */
-  footer(): TuningAction[] {
-    return [{ label: 'Frame stats', run: () => this.flipStats(), pressed: () => this.stats }];
+  /** The panel's sliders below its buttons: the feel knobs, then the camera's. */
+  tunables(): Tunable[] {
+    return [...this.knobs.tunables(), ...this.camera.tunables()];
   }
 
-  /** The arena's switches, carriers and group size, and the feel knobs and every setting, as JSON. */
+  /** The buttons at the panel's foot, beside Copy. */
+  footer(): TuningAction[] {
+    return [
+      { label: 'Frame stats', run: () => this.flipStats(), pressed: () => this.stats },
+      this.camera.reset(),
+      { label: 'Reset all', run: () => this.resetAll() },
+    ];
+  }
+
+  /** The arena's switches, carriers and group size, the feel knobs and every setting, and the camera, as JSON. */
   json(): string {
     const arena = { ...this.on, carriers: CARRIER_RATES[this.carriers]!.label, group: this.group };
-    return JSON.stringify({ arena, feel: JSON.parse(this.knobs.json()) }, null, 2);
+    return JSON.stringify({ arena, feel: JSON.parse(this.knobs.json()), camera: this.camera.values() }, null, 2);
+  }
+
+  /**
+   * Puts everything back as the page started: the switches, carriers, group size and frame stats, every feel knob and
+   * detail setting with the Default preset, the camera, U-7's level and the machines.
+   */
+  private resetAll(): void {
+    for (const name of SWITCHES) {
+      this.on[name] = this.ownSwitches[name];
+      this.send({ type: 'arenaSwitch', name, on: this.on[name] });
+    }
+    this.group = GROUP_SIZES[0]!;
+    this.carriers = FIRST_CARRIER_RATE;
+    this.sendCarriers();
+    if (this.stats) this.flipStats();
+    // The knobs first, as each moves its detail settings, then every detail setting, those no knob moves among them.
+    this.knobs.tunables().forEach((t, i) => t.set(this.ownKnobs[i]!));
+    this.knobs.details.forEach((t, i) => t.set(this.ownDetails[i]!));
+    this.knobs.preset = 'Default';
+    this.camera.reset().run();
+    const level = this.state.hero.level;
+    if (level > 1) this.send({ type: 'shiftHeroLevel', by: 1 - level });
+    this.send({ type: 'clearMachines' });
   }
 
   private nextGroup(): void {
     this.group = GROUP_SIZES[(GROUP_SIZES.indexOf(this.group) + 1) % GROUP_SIZES.length]!;
-    this.platform.save(GROUP_SAVED_AS, String(this.group));
   }
 
   private nextCarriers(): void {
     this.carriers = (this.carriers + 1) % CARRIER_RATES.length;
-    this.platform.save(CARRIERS_SAVED_AS, CARRIER_RATES[this.carriers]!.label);
     this.sendCarriers();
   }
 
@@ -148,13 +177,11 @@ export class ToolsPanel {
 
   private flipStats(): void {
     this.stats = !this.stats;
-    this.platform.save(STATS_SAVED_AS, this.stats ? 'on' : 'off');
     this.showStats(this.stats);
   }
 
   private flip(name: ArenaSwitch): void {
     this.on[name] = !this.on[name];
-    this.platform.save(savedAs(name), this.on[name] ? 'on' : 'off');
     this.send({ type: 'arenaSwitch', name, on: this.on[name] });
   }
 }
