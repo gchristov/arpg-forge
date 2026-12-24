@@ -10,7 +10,6 @@ import type { PlasmaBladeLook } from './blade-effects';
 import { floorPartPose, type FloorPartMotion, type FloorPartPose } from './floor-part-pose';
 import { FloorPlatings, type FloorPlatingLook } from './floor-plating';
 import { floorParts, PART_SIGNALS, type FloorPart, type PartId, type PartRules } from './parts';
-import { restingShell } from './plating-shell';
 import { PLATING_SIGNALS } from './plating';
 
 /**
@@ -27,7 +26,7 @@ import { PLATING_SIGNALS } from './plating';
  * - `pickup`: as it's picked up, or used up making worn plating whole, a flash `flash` round for `seconds` where it
  *   was, and `sparks` thrown off.
  * - `models`: the actor look each part drawn as a model floats as, such as the thrusters.
- * - `plating`: plating drawn as the shell U-7 wears, the part in `material` of the model `model` as it rests on it.
+ * - `plating`: plating drawn as a plate of armour (`floor-plating.ts`).
  */
 export interface FloorPartLook extends FloorPartMotion {
   colours: Record<PartId, number>;
@@ -38,7 +37,7 @@ export interface FloorPartLook extends FloorPartMotion {
   hiltLook: HiltLook;
   pickup: { flash: number; seconds: number; sparks: number };
   models: Partial<Record<PartId, string>>;
-  plating: FloorPlatingLook & { model: string; material: string };
+  plating: FloorPlatingLook;
 }
 
 /** A part landing flashes this big, for this long. */
@@ -48,8 +47,8 @@ const LANDING_FLASH = { radius: 0.5, seconds: 0.2 };
  * Draws the parts lying on the floor (`parts.ts`) as items to pick up, Diablo's way: each part itself, hovering, bobbing
  * and slowly spinning over a glowing ring with a beam of light rising from it in its colour, its name over it and a soft
  * light under it; the plasma blade as a weapon, its glowing blade coming out of a hilt, the thrusters as their model,
- * and plating as the shell U-7 wears, once the models are in. Each falls in as it's thrown, flashes as it lands, bursts
- * as it's picked up, and fades out at the end of its time on the floor.
+ * and plating as a plate of armour. Each falls in as it's thrown, flashes as it lands, bursts as it's picked up, and
+ * fades out at the end of its time on the floor.
  */
 export class PartEffects {
   private readonly beams: LootBeam[];
@@ -75,12 +74,7 @@ export class PartEffects {
     this.hilts = Array.from({ length: rules.most }, () => new EmitterHilt(renderer, look.hiltLook));
     this.blades = Array.from({ length: rules.most }, () => new PlasmaBlade(renderer));
     this.sparks = new Sparks(renderer);
-    this.platings = new FloorPlatings(renderer, rules.most);
-    void game.loadedModels().then((models) => {
-      const model = models.instantiate(look.plating.model);
-      const shape = model && restingShell(model, look.plating.material);
-      if (shape) this.platings.setShape(shape);
-    });
+    this.platings = new FloorPlatings(renderer, rules.most, look.plating);
     renderer.animate({
       update: () => {},
       setAllVisible: (visible) => {

@@ -1092,16 +1092,6 @@
           "roughness": 0.1
         }
       },
-      "raisedCopy": {
-        "material": "MI_Superhero_Male",
-        "into": "Plating",
-        "lift": 0.01,
-        "bones": [
-          "spine_01",
-          "spine_02",
-          "spine_03"
-        ]
-      },
       "textures": {
         "maxSize": 1024
       }

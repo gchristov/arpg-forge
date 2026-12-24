@@ -76,19 +76,3 @@ describe('the core glow\'s spill on a skinned part', () => {
     expect(sprite.getWorldPosition(new THREE.Vector3()).x).toBeCloseTo(0.5, 5);
   });
 });
-
-describe('the core glow\'s spill under armour', () => {
-  it('spills no light while something solid is worn over the glow, and spills again once it\'s off', () => {
-    const material = new THREE.MeshStandardMaterial();
-    material.name = 'Core';
-    const model = new THREE.Group();
-    model.add(new THREE.Mesh(new THREE.BoxGeometry(), material));
-    const glow = coreGlow({ materials: ['Core'], colour: 0xffffff, strength: 1, spill: { material: 'Core', size: 0.4, strength: 1 } });
-    glow.dress(model, () => {});
-    const sprites = () => model.children[0]!.children.filter((c) => (c as THREE.Sprite).isSprite);
-    glow.draw(false, 0, true);
-    expect(sprites().map((s) => s.visible)).toEqual([false]);
-    glow.draw(false, 0, false);
-    expect(sprites().map((s) => s.visible)).toEqual([true]);
-  });
-});

@@ -14,8 +14,6 @@ import { easedSpin, exhaustAfter, type ThrusterMotion } from './thruster-spin';
  * - `flare`: a soft glow over each worn fan's opening while the exhaust burns, `size` fan widths across at `brightness`.
  * - `exhaust`: the light it throws on the floor through the light map, `back` tiles out of each worn fan the way it
  *   blows, `radius` round at `brightness`.
- * - `overPlating`: how far, in tiles, the worn pair stands further out of U-7's back while it wears plating, so its
- *   faces show over the shell.
  *
  * The blades turn and the exhaust burns by its `ThrusterMotion` (`thruster-spin.ts`).
  */
@@ -24,7 +22,6 @@ export interface ThrusterLook extends ThrusterMotion {
   opening: { material: string; colour: number; glow: number; dashGlow: number };
   flare: { size: number; brightness: number };
   exhaust: { back: number; radius: number; brightness: number };
-  overPlating: number;
 }
 
 /** The kit's fan is this wide in its own units, and its duct opens this far up its axis, the way it blows. */
@@ -34,15 +31,10 @@ const FAN_FACE = 0.39;
 const PROPELLER = 'Propeller';
 const AXIS = new THREE.Vector3(0, 1, 0);
 
-/**
- * A pair of fans dressed: worn by U-7 or lying on the floor, each fan's blades and the flare over its duct; worn, where
- * it sits on its bone, and the way out of U-7's back from there, in the bone's units for a tile.
- */
+/** A pair of fans dressed: worn by U-7 or lying on the floor, each fan's blades and the flare over its duct. */
 interface Pair {
   model: THREE.Object3D;
   worn: boolean;
-  rest: THREE.Vector3;
-  out: THREE.Vector3;
   fans: Array<{ blades: THREE.Object3D; duct: THREE.Object3D; flare: THREE.Sprite }>;
   opening: THREE.MeshBasicMaterial;
   flare: THREE.SpriteMaterial;
@@ -53,9 +45,8 @@ type Glow = (x: number, y: number, radius: number, colour: number, intensity: nu
 /**
  * U-7's thrusters: `dressWorn` and `dressLying` add to a pair of fans, as it's put on U-7 or lies on the floor, its
  * tint and its glowing openings, and find its blades; `draw` each frame turns the blades of the pair worn slowly while
- * U-7 isn't dashing and fast while it is, easing between the two, and those on the floor slowly, while the exhaust
- * burns flares the worn pair's openings and throws its light on the floor behind them, and stands the worn pair out
- * over U-7's plating while it wears some.
+ * U-7 isn't dashing and fast while it is, easing between the two, and those on the floor slowly, and while the
+ * exhaust burns flares the worn pair's openings and throws its light on the floor behind them.
  */
 export function thrusterFans(look: ThrusterLook) {
   const pairs: Pair[] = [];
@@ -82,10 +73,7 @@ export function thrusterFans(look: ThrusterLook) {
     for (const mesh of partsIn(model, look.opening.material)) addTwin(mesh, opening).renderOrder = AFTER_GLASS;
     const flare = softGlow(look.opening.colour);
     keep(flare);
-    const boneScale = model.parent?.getWorldScale(new THREE.Vector3()).x || 1;
-    const pair: Pair = {
-      model, worn, rest: model.position.clone(), out: model.position.clone().normalize().divideScalar(boneScale), fans: [], opening, flare,
-    };
+    const pair: Pair = { model, worn, fans: [], opening, flare };
     model.traverse((o) => {
       if (!o.name.startsWith(PROPELLER) || !o.parent) return;
       const sprite = new THREE.Sprite(flare);
@@ -98,7 +86,7 @@ export function thrusterFans(look: ThrusterLook) {
     pairs.push(pair);
   };
 
-  const draw = (dashing: boolean, frameSeconds: number, glow: Glow, plated = false): void => {
+  const draw = (dashing: boolean, frameSeconds: number, glow: Glow): void => {
     spin = easedSpin(spin, dashing, frameSeconds, look);
     exhaust = exhaustAfter(exhaust, dashing, frameSeconds, look);
     turn = (turn + spin * frameSeconds) % 1;
@@ -111,7 +99,6 @@ export function thrusterFans(look: ThrusterLook) {
         pairs.splice(k, 1);
         continue;
       }
-      if (pair.worn) pair.model.position.copy(pair.rest).addScaledVector(pair.out, plated ? look.overPlating : 0);
       const burning = pair.worn ? exhaust : 0;
       pair.opening.color.set(opening.colour).multiplyScalar(opening.glow + opening.dashGlow * burning);
       pair.flare.color.set(opening.colour).multiplyScalar(flare.brightness * burning);

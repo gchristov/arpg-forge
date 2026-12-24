@@ -13,7 +13,8 @@ import type { LinkLook } from '../extensions/link-effects';
 import type { FloorPartLook } from '../extensions/part-effects';
 import type { PartId } from '../extensions/parts';
 import type { PlatingEffectsLook } from '../extensions/plating-effects';
-import { platingShell } from '../extensions/plating-shell';
+import { platingArmour } from '../extensions/plating-armour';
+import type { ArmourCoatLook } from '../extensions/armour-coat';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 import { thrusterFans, type ThrusterLook } from '../extensions/thruster-fans';
@@ -133,7 +134,6 @@ export const THRUSTER_LOOK: ThrusterLook = {
   opening: { material: 'M_Black', colour: CORE_COLOUR, glow: 0.5, dashGlow: 3 },
   flare: { size: 1.6, brightness: 2.2 },
   exhaust: { back: 0.35, radius: 0.7, brightness: 2.4 },
-  overPlating: 0.035,
 };
 export const thrusters = thrusterFans(THRUSTER_LOOK);
 
@@ -147,28 +147,39 @@ export const heroGlow = coreGlow({
 });
 
 /**
- * U-7's plating, a thin shell of dark plated metal hugging its glass chest and torso, built from the copy of them the
- * model build raises off its body (`Plating` in `models.json`), there only while it wears plating, in four plates a
- * side, darker than U-7's steel; cracks open across it from the front as it wears, lit from inside by U-7's core, and
- * near the end pieces flake off (`extensions/plating-shell.ts`).
+ * U-7's plating, as a change of outfit: while it's worn, U-7's chrome (its `Metal` shell and the seams and studs along
+ * its edges) turns a matte dark gunmetal, easing on in a fifth of a second and back to chrome as fast once it breaks
+ * or comes off, its glass and insides as they are; faint seams part it into plates, a band about a ninth of U-7's
+ * height and one down its middle. As it wears, cracks open across it from the middle of the chest outwards, lit from
+ * inside by U-7's core, and near the end chips of the dark coat flake off, showing the chrome beneath
+ * (`extensions/plating-armour.ts`, `extensions/armour-coat.ts`).
  */
-export const PLATING_COLOUR = 0x464c54;
-export const platingArmour = platingShell({
-  material: 'Plating', colour: PLATING_COLOUR, metalness: 1, roughness: 0.34,
-  plates: { bands: 4, width: 0.06, colour: 0x101215 },
+export const PLATING_COAT: ArmourCoatLook = {
+  colour: 0x2c3036, metalness: 0.5, roughness: 0.6,
+  plates: { bands: 9, width: 0.035, colour: 0x15181c },
   cracks: {
-    cellsAcross: 7, width: [0.035, 0.09], colour: 0x050608, glow: CORE_COLOUR, glowStrength: 1.2, flakeFrom: 0.7, flakeShare: 0.22,
+    cellsAcross: 22, width: [0.04, 0.1], colour: 0x050608, glow: CORE_COLOUR, glowStrength: 1, flakeFrom: 0.6, flakeShare: 0.3,
   },
-  gleam: { colour: 0xc8d4e0, strength: 0.6, seconds: 0.5 },
+};
+export const heroArmour = platingArmour({
+  ...PLATING_COAT,
+  materials: ['Metal', 'Seam', 'Stud'],
+  seconds: 0.2,
+  gleam: { colour: 0xc8d4e0, strength: 0.35, seconds: 0.5 },
 });
 
-/** How plating takes hits and breaks on U-7's chest (`extensions/plating-effects.ts`), in hot metal's colours. */
+/**
+ * How plating takes hits and breaks on U-7 (`extensions/plating-effects.ts`), in hot metal's colours: its pieces fly
+ * off its chest and hips, dark and matte as the coat.
+ */
 export const PLATING_EFFECTS: PlatingEffectsLook = {
-  bone: 'spine_03',
+  bones: ['spine_03', 'pelvis'],
   hit: { sparks: 10, colour: 0xffc070, shake: 0.08 },
   flakes: { below: 0.3, shards: 3 },
-  shatter: { shards: 26, sparks: 30, flash: 0.5, flashSeconds: 0.25, light: 2.2, lightRadius: 1.6, shake: 0.3 },
-  shard: { size: 0.06, speed: 2.2, rise: 2.6, colour: PLATING_COLOUR, metalness: 1, roughness: 0.34 },
+  shatter: { shards: 32, sparks: 34, flash: 0.1, flashSeconds: 0.25, light: 1.2, lightRadius: 1.6, shake: 0.3 },
+  shard: {
+    size: 0.05, speed: 2.4, rise: 2.6, colour: PLATING_COAT.colour, metalness: PLATING_COAT.metalness, roughness: PLATING_COAT.roughness,
+  },
 };
 
 /**
@@ -178,7 +189,7 @@ export const PLATING_EFFECTS: PlatingEffectsLook = {
 const dressHero = (model: THREE.Object3D, keep: (material: THREE.Material) => void): void => {
   glass(model, keep);
   heroGlow.dress(model, keep);
-  platingArmour.dress(model, keep);
+  heroArmour.dress(model);
 };
 
 const ACTORS: Record<string, PlayActorLook> = {
@@ -224,7 +235,7 @@ export const WORN_MODELS: Partial<Record<PartId, string>> = { thrusters: 'thrust
  * a light pulsing gently under it, in its own colour (the blade's cyan, the thrusters' warm amber, plating's pale
  * steel), its name over it; falling in as it's thrown, bursting as it's picked up and fading out over its last two
  * seconds; the plasma blade as a weapon, its blade coming out of a dark hilt and leant over, the thrusters as their
- * model, and plating as the shell U-7 wears, standing upright.
+ * model, and plating as a breastplate in the coat U-7 wears, standing upright, parted into three plates.
  */
 export const FLOOR_PART: FloorPartLook = {
   hover: { height: 0.22, bob: 0.06, bobHz: 0.45 },
@@ -239,7 +250,7 @@ export const FLOOR_PART: FloorPartLook = {
   hiltLook: { radius: 0.035, colour: 0x2a2f36, roughness: 0.35, metalness: 0.8 },
   pickup: { flash: 0.45, seconds: 0.2, sparks: 18 },
   models: { thrusters: FLOOR_THRUSTERS },
-  plating: { model: 'hero', material: 'Plating', height: 0.26, colour: PLATING_COLOUR, metalness: 1, roughness: 0.34, glow: 0.12 },
+  plating: { height: 0.34, glow: 0.12, coat: { ...PLATING_COAT, plates: { ...PLATING_COAT.plates, bands: 3, width: 0.04 } } },
 };
 
 /** The soft warm tint a machine that carries a part is drawn in, over its own colours. */
