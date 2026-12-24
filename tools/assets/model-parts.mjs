@@ -111,8 +111,6 @@ export function splitPart(doc, { material: name, into, bones, front = 0, back = 
       const part = primitive.clone().setMaterial(target);
       part.setIndices(doc.createAccessor().setType('SCALAR').setArray(new Indices(split)).setBuffer(indices.getBuffer()));
       mesh.addPrimitive(part);
-      // A part split off whole leaves nothing behind, and an empty part can't be written.
-      if (kept.length === 0) primitive.dispose();
       moved += split.length / 3;
     }
   }

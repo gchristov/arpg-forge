@@ -42,13 +42,10 @@
         "Melee_Hook_Rec"
       ],
       "keepMaterials": [
-        "MI_Superhero_Male",
-        "Shoes",
-        "Seam",
-        "Stud"
+        "MI_Superhero_Male"
       ],
       "slim": {
-        "amount": 0.15,
+        "amount": 0.1,
         "bones": [
           "spine_02",
           "spine_03",
@@ -146,24 +143,66 @@
             "thigh_l",
             "thigh_r"
           ]
+        },
+        {
+          "material": "MI_Superhero_Male",
+          "into": "Metal",
+          "bones": [
+            "foot_l",
+            "foot_r",
+            "ball_l",
+            "ball_r"
+          ]
+        },
+        {
+          "material": "MI_Superhero_Male",
+          "into": "Metal",
+          "bones": [
+            "calf_l",
+            "calf_r"
+          ],
+          "below": 0.15
+        },
+        {
+          "material": "Metal",
+          "into": "Sole",
+          "bones": [
+            "foot_l",
+            "foot_r",
+            "ball_l",
+            "ball_r"
+          ],
+          "below": 0.2
         }
       ],
-      "seams": {
-        "between": [
-          "Metal",
-          "MI_Superhero_Male"
-        ],
-        "material": "Seam",
-        "colour": "#5a616a",
-        "width": 0.012,
-        "raise": 0.0015,
-        "studs": {
-          "every": 0.03,
-          "size": 0.006,
-          "material": "Stud",
-          "colour": "#d4d8de"
+      "seams": [
+        {
+          "between": [
+            "Metal",
+            "MI_Superhero_Male"
+          ],
+          "material": "Seam",
+          "colour": "#5a616a",
+          "width": 0.012,
+          "raise": 0.0015,
+          "studs": {
+            "every": 0.03,
+            "size": 0.006,
+            "material": "Stud",
+            "colour": "#d4d8de"
+          }
+        },
+        {
+          "between": [
+            "Metal",
+            "Sole"
+          ],
+          "material": "Seam",
+          "colour": "#5a616a",
+          "width": 0.004,
+          "raise": 0.001
         }
-      },
+      ],
       "frame": {
         "material": "Frame",
         "colour": "#5a616a",
@@ -984,7 +1023,7 @@
           "metalness": 1,
           "roughness": 0.22
         },
-        "Shoes": {
+        "Sole": {
           "colour": "#737a82",
           "plain": true,
           "metalness": 1,
