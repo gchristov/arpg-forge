@@ -14,9 +14,10 @@ import type { LinkSettings } from '../extensions/link';
  *   U-7 stands only for the swing, then walks freely. A press up to `buffer` seconds before it can swing again is kept
  *   for then.
  * - `combo` (`extensions/combo.ts`): the basic attack is the first hit of a combo on the same button, each press the
- *   next hit: a right hook, then, while U-7 wears the plasma blade, its slash and sweep, then a bare-handed slam, its
- *   finisher. Every hit's numbers are as the punch's, with `radius` for the slam. Each fist's hit lands harder than the
- *   last: the jab doesn't move a machine, the hook shoves it and the slam throws it back.
+ *   next hit: a right hook, then, while U-7 wears the plasma blade, its slash and sweep, then the slam, its finisher,
+ *   bare-handed, or brought down with the blade while it's worn, dealing `bladePower` times its damage. Every hit's
+ *   numbers are as the punch's, with `radius` for the slam. Each fist's hit lands harder than the last: the jab doesn't
+ *   move a machine, the hook shoves it and the slam throws it back.
  * - `dash` (`extensions/dash.ts`): while U-7 wears its thrusters; it cancels a swing.
  */
 export const U7_FIGHTING = {
@@ -75,12 +76,12 @@ export const HERO: HeroRules = {
   attackAssistRange: 7,
   deathGoldLoss: 0.5,
   // Link, the finisher: a machine carrying a part, at a quarter of its health or less, is finished from a few tiles off
-  // by the attack button: from further off U-7 first rushes up to it as fast as it dashes, then draws back, drives in
+  // by the attack button: from further off U-7 first rushes up to it at `rushSpeed`, then draws back, drives in
   // faster and faster until its hand goes into the machine's core, and holds it there while the core drains, about
   // 0.8 s in all after the rush. The part is flung past the machine, out of U-7's reach, to be walked over and taken.
   moves: {
     link: {
-      brokenBelow: 0.25, range: 3, reach: 0.15, rushSpeed: U7_FIGHTING.dash.speed, driveFrom: 0.9, rushSeconds: 0.5,
+      brokenBelow: 0.25, range: 3, reach: 0.15, rushSpeed: 15, driveFrom: 0.9, rushSeconds: 0.5,
       windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5, seconds: 0.4, heal: 6, fling: 0.9,
     } satisfies LinkSettings,
     dash: U7_FIGHTING.dash,

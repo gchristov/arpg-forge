@@ -715,6 +715,35 @@ describe('ActorFigure worn props', () => {
     f.setLookOf(0, 0.5);
     expect(pieces[1]!.opacity).toBeCloseTo(0.2);
   });
+
+  it('lets go of the materials a worn model brought as it comes off, disposing them', () => {
+    const pieces: THREE.MeshBasicMaterial[] = [];
+    const f = wearer({
+      dress: (prop, keep) => {
+        const piece = new THREE.MeshBasicMaterial();
+        pieces.push(piece);
+        keep(piece);
+        prop.add(new THREE.Mesh(new THREE.BoxGeometry(), piece));
+      },
+    });
+    const kept = f as unknown as { materials: THREE.Material[]; ownLooks: Map<THREE.Material, unknown> };
+    const bare = [kept.materials.length, kept.ownLooks.size];
+    f.wear(['thrusters', 'blade']);
+    const worn = [kept.materials.length, kept.ownLooks.size];
+    expect(worn[0]).toBeGreaterThan(bare[0]!);
+    const disposed: THREE.Material[] = [];
+    for (const m of kept.materials.slice(bare[0])) m.addEventListener('dispose', () => disposed.push(m));
+    f.wear([]);
+    expect(disposed).toHaveLength(worn[0]! - bare[0]!);
+    for (let k = 0; k < 20; k++) {
+      f.wear(['thrusters', 'blade']);
+      f.wear([]);
+    }
+    expect([kept.materials.length, kept.ownLooks.size]).toEqual(bare);
+    f.wear(['thrusters', 'blade']);
+    expect([kept.materials.length, kept.ownLooks.size]).toEqual(worn);
+    expect(pieces).toHaveLength(22);
+  });
 });
 
 describe('ActorFigure parts with looks of their own', () => {

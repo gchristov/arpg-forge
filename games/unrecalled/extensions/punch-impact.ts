@@ -1,6 +1,6 @@
 import type { SimEvent } from '../rules/state';
 import { SWING_SIGNALS } from './basic-attack';
-import { isCut } from './combo';
+import { landsAsCut } from './combo';
 import { hitLookOf, impactLookOf, type HitLook, type HitLooks } from './hit-looks';
 
 /**
@@ -96,8 +96,8 @@ export interface Struck {
  * dome; sparks flying off onwards; arcs crawling over the machine; dust kicked up round its feet; the view kicked along
  * the blow and shaken; and the machine rocked by the hit's reaction, flashing white. The rules' knock-back slides it
  * back. A hit that lands over an area (`areaHits`, the slam) has its dome, dust, kick and shake drawn once where it
- * lands, by its own effects, so here only each machine's bolts, sparks, arcs, flash and reaction. A cut of the blade
- * lands as its own (`blade-effects.ts`).
+ * lands, by its own effects, so here only each machine's bolts, sparks, arcs, flash and reaction. A blow of the blade,
+ * the slam brought down with it among them, lands as a cut of its own (`blade-effects.ts`).
  */
 export class PunchImpact {
   /** The largest kick of the blows being drawn, kept between them rather than made anew each frame. */
@@ -119,7 +119,7 @@ export class PunchImpact {
     kick.tiles = 0;
     let shake = 0;
     for (const e of events) {
-      if (e.type !== 'Signal' || e.name !== SWING_SIGNALS.landed || isCut(e.kind)) continue;
+      if (e.type !== 'Signal' || e.name !== SWING_SIGNALS.landed || landsAsCut(e)) continue;
       const hit = hitLookOf(this.hits, e.kind);
       const look = impactLookOf(this.base, hit);
       if (this.areaHits.includes(e.kind ?? 'punch')) Object.assign(look, { domeSize: 0, dust: 0, screenKick: 0, screenShake: 0 });

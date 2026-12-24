@@ -9,7 +9,7 @@ import type { UnrecalledPlay } from '../play/unrecalled-play';
 import type { SimEvent } from '../rules/state';
 import { swingUnderWay, type Swing } from './basic-attack';
 import { BladeSnap } from './blade-snap';
-import { isCut } from './combo';
+import { landsAsCut } from './combo';
 import { SWING_SIGNALS } from './combo-blows';
 import { ForkedLightning } from './forked-lightning';
 
@@ -121,7 +121,7 @@ export class BladeEffects {
     this.snap.react(events);
     for (const e of events) {
       if (e.type !== 'Signal') continue;
-      if (e.name === SWING_SIGNALS.landed && isCut(e.kind)) this.cut(e.x, e.y, e.dirX ?? 0, e.dirY ?? 0, e.enemyId, e.kind);
+      if (e.name === SWING_SIGNALS.landed && landsAsCut(e)) this.cut(e.x, e.y, e.dirX ?? 0, e.dirY ?? 0, e.enemyId, e.kind);
     }
   }
 

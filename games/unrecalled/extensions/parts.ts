@@ -41,14 +41,15 @@ export const newParts = (): Parts => ({ worn: {}, floor: [], nextId: 1, offered:
 
 /**
  * How parts are worn and lie on the floor: each part goes in its slot (`slots`); one within `reach` tiles of U-7's edge
- * is picked up, once it has lain `settleSeconds` (landing where it was thrown); and one left lying is gone after
- * `seconds`.
+ * is picked up, once it has lain `settleSeconds` (landing where it was thrown); one left lying is gone after `seconds`;
+ * and at most `most` lie on the floor at once, the oldest gone as another drops past them.
  */
 export interface PartRules {
   slots: Readonly<Record<PartId, Slot>>;
   reach: number;
   settleSeconds: number;
   seconds: number;
+  most: number;
 }
 
 /**
@@ -98,7 +99,9 @@ export function dropPart(
 }
 
 /**
- * Each step, once U-7 has moved: parts left lying their `seconds` are gone; U-7 going down loses what it wears; and
+ * Each step, once U-7 has moved: parts left lying their `seconds` are gone, and the oldest past the `most` that may lie
+ * on the floor, which every part dropped since the last step counts towards, even one dropped and picked up on the same
+ * step; U-7 going down loses what it wears; and
  * U-7 picks up each part within reach whose slot is empty, wearing it at once (`partWorn`). A part for a slot that holds
  * another is offered, the nearest first, until the player swaps it in or keeps what's worn (`choosePart`), or U-7
  * walks away; one the same as what's worn stays where it lies.
@@ -107,6 +110,8 @@ export function updateParts(state: GameState, rules: PartRules, events: SimEvent
   const parts = partsOf(state);
   const { hero } = state;
   removeWhere(parts.floor, (p) => state.time - p.droppedAt >= rules.seconds);
+  // The floor lists parts in the order they dropped, so the oldest come first.
+  if (parts.floor.length > rules.most) parts.floor.splice(0, parts.floor.length - rules.most);
   if (hero.dead) {
     takeAllOff(state);
     return;

@@ -13,7 +13,8 @@ const DEGREES = Math.PI / 180;
  * the look and sound, each with the hit's `kind`. A swing's signal carries U-7's id (`actorId`), how long its
  * wind-up lasts (`seconds`), until the blow, and how long from the blow until U-7 can swing again (`rest`). A landed
  * blow's signal is at the point it struck, on the machine's edge facing where the blow came from, with the way the
- * blow went (`dirX`, `dirY`, a unit vector) and the machine's id.
+ * blow went (`dirX`, `dirY`, a unit vector) and the machine's id. The swing's and a landed blow's signals say `blade`
+ * for a blow of the blade, the slam too when it's brought down with the blade.
  */
 export const SWING_SIGNALS = { swung: 'swung', landed: 'swingLanded', missed: 'swingMissed' } as const;
 
@@ -117,7 +118,7 @@ function landOn(state: GameState, swing: Swing, e: Enemy, fromX: number, fromY: 
   const dirY = d > 0 ? (e.y - fromY) / d : swing.aimY;
   events.push({
     type: 'Signal', name: SWING_SIGNALS.landed, x: e.x - dirX * e.r, y: e.y - dirY * e.r, enemyId: e.id, dirX, dirY,
-    kind: swing.kind,
+    kind: swing.kind, ...(hit.blade ? { blade: true } : {}),
   });
   damageEnemy(state, e, amount, crit, dirX, dirY, hit.knockback, events);
 }

@@ -35,8 +35,6 @@ export interface FloorPartLook extends FloorPartMotion {
   models: Partial<Record<PartId, string>>;
 }
 
-/** At most this many parts are drawn on the floor at once. */
-const MOST_PARTS = 8;
 /** A part landing flashes this big, for this long. */
 const LANDING_FLASH = { radius: 0.5, seconds: 0.2 };
 
@@ -66,9 +64,9 @@ export class PartEffects {
     private readonly rules: PartRules,
   ) {
     const { renderer } = game;
-    this.beams = Array.from({ length: MOST_PARTS }, () => new LootBeam(renderer));
-    this.hilts = Array.from({ length: MOST_PARTS }, () => new EmitterHilt(renderer, look.hiltLook));
-    this.blades = Array.from({ length: MOST_PARTS }, () => new PlasmaBlade(renderer));
+    this.beams = Array.from({ length: rules.most }, () => new LootBeam(renderer));
+    this.hilts = Array.from({ length: rules.most }, () => new EmitterHilt(renderer, look.hiltLook));
+    this.blades = Array.from({ length: rules.most }, () => new PlasmaBlade(renderer));
     this.sparks = new Sparks(renderer);
     renderer.animate({
       update: () => {},
@@ -104,7 +102,7 @@ export class PartEffects {
     let blades = 0;
     labels.beginTags();
     for (const part of floorParts(state)) {
-      if (part.levelId !== state.levelId || drawn >= MOST_PARTS) continue;
+      if (part.levelId !== state.levelId || drawn >= this.rules.most) continue;
       floorPartPose(part, state.time, this.time, look, this.rules, pose);
       const colour = look.colours[part.part];
       this.beams[drawn++]!.show(part.x, part.y, look.beam, colour, look.beam.brightness * pose.shown);
@@ -121,8 +119,8 @@ export class PartEffects {
       }
     }
     labels.endTags();
-    for (let k = drawn; k < MOST_PARTS; k++) this.beams[k]!.setVisible(false);
-    for (let k = blades; k < MOST_PARTS; k++) {
+    for (let k = drawn; k < this.rules.most; k++) this.beams[k]!.setVisible(false);
+    for (let k = blades; k < this.rules.most; k++) {
       this.hilts[k]!.setVisible(false);
       this.blades[k]!.hide();
     }

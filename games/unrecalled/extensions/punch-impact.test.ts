@@ -180,6 +180,13 @@ describe('each hit of the combo landing', () => {
     expect(slam.flashes[0]![1]).toBeGreaterThan(landed('hook').flashes[0]![1]!);
   });
 
+  it('leaves the blade\'s blows to the blade, the slam brought down with it among them', () => {
+    for (const blow of [as('slashA'), as('sweepB'), { ...as('slam'), blade: true }]) {
+      const drawn = impactOf(LOOK, [blow], [MACHINE], HIT_LOOKS);
+      expect(Object.values(drawn).every((calls) => calls.length === 0)).toBe(true);
+    }
+  });
+
   it('makes the jab a small flinch, tilting the machine away for a moment', () => {
     const { jolts, turns } = landed('punch');
     expect(turns).toEqual([]);

@@ -24,6 +24,9 @@ export function isCut(kind: string | undefined): boolean {
   return (BLADE_HITS as readonly string[]).includes(kind ?? '');
 }
 
+/** Whether a swing's signal is of a blow of the blade: a blade hit, or the slam brought down with the blade (`blade`). */
+export const landsAsCut = (signal: { kind?: string; blade?: boolean }): boolean => signal.blade === true || isCut(signal.kind);
+
 /**
  * One swing's numbers, in seconds, and tiles from U-7's edge to a machine's edge:
  *
@@ -141,7 +144,7 @@ export function hitScale(settings: ComboSettings | undefined, kind: HitKind): nu
  * As a swing starts: the combo starts again if it's used up; the blade comes out for a blade hit, if it isn't out
  * already, over its wind-up, whose length the signal carries (`seconds`) so the look has it fully out by the blow, with
  * the blade's reach (`scale`) so the look keeps its length until it's folded away; and it folds away for a hit of the
- * fists, such as the slam.
+ * fists. While the blade is worn the slam is swung with it (`blade`), so it stays out for the slam.
  */
 export function comboSwung(state: GameState, settings: ComboSettings | undefined, hit: HitSettings, events: SimEvent[]): void {
   const combo = comboOf(state);

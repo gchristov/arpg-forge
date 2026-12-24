@@ -21,7 +21,7 @@ import { CarrierMarks } from './extensions/carrier-marks';
 import { SwingEffects } from './extensions/swing-effects';
 import { SWING_SIGNALS } from './extensions/basic-attack';
 import { SlamEffects } from './extensions/slam-effects';
-import { COMBO_SIGNALS, isCut } from './extensions/combo';
+import { COMBO_SIGNALS, landsAsCut } from './extensions/combo';
 import { Hud } from './ui/hud';
 import { UnrecalledPlay } from './play/unrecalled-play';
 import { FeelKnobs, feelTunables } from './play/tuning';
@@ -142,7 +142,7 @@ const glowOnFloor = game.renderer.glow.bind(game.renderer);
 function playSounds(events: SimEvent[]): void {
   // A blow of U-7's fists or blade has its own sound, once however many machines it lands on, in place of their clanks.
   const landed = (cuts: boolean) =>
-    events.some((e) => e.type === 'Signal' && e.name === SWING_SIGNALS.landed && isCut(e.kind) === cuts);
+    events.some((e) => e.type === 'Signal' && e.name === SWING_SIGNALS.landed && landsAsCut(e) === cuts);
   const punched = landed(false);
   const cut = landed(true);
   const slammed = events.some((e) => e.type === 'Signal' && e.name === COMBO_SIGNALS.slammed);
@@ -179,7 +179,7 @@ function playSounds(events: SimEvent[]): void {
         if (e.name === PART_SIGNALS.worn) sfx.cache();
         if (e.name === DASH_SIGNAL) sfx.zap();
         if (e.name === SWING_SIGNALS.missed) {
-          if (isCut(e.kind)) sfx.swish();
+          if (landsAsCut(e)) sfx.swish();
           else sfx.whoosh();
         }
         if (e.name === COMBO_SIGNALS.bladeOut) sfx.shing();

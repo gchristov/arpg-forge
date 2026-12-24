@@ -7,7 +7,9 @@ import { currentLevel, type Command, type Enemy, type GameState, type SimEvent }
 import { arena, DT, ofType, TEST_HERO, withBehaviours } from '../rules/testing';
 import { unrecalledStep } from '../step';
 import { BASIC, BASIC_ATTACK, type BasicAttackSettings } from './basic-attack';
-import { bladeOut, COMBO_HITS, COMBO_SIGNALS, FIST_HITS, type ComboSettings, type HitKind, type HitSettings } from './combo';
+import {
+  bladeOut, COMBO_HITS, COMBO_SIGNALS, FIST_HITS, landsAsCut, type ComboSettings, type HitKind, type HitSettings,
+} from './combo';
 import { SWING_SIGNALS } from './combo-blows';
 import { DASH, dashCommand } from './dash';
 import { DASH_SETTINGS, wearing } from './parts-testing';
@@ -252,6 +254,22 @@ describe('the combo with the plasma blade worn', () => {
     const slam = signals(events, SWING_SIGNALS.swung).find((e) => e.kind === 'slam')!;
     expect(slam.blade).toBeUndefined();
     expect(signals(events, COMBO_SIGNALS.bladeOut)).toEqual([]);
+    const landed = signals(events, SWING_SIGNALS.landed).filter((e) => e.kind === 'slam');
+    expect(landed).toHaveLength(1);
+    expect([landed[0]!.blade, landsAsCut(landed[0]!)]).toEqual([undefined, false]);
+  });
+
+  it('lands the slam as a cut on each machine it hits while the blade is worn, as the blade\'s own hits do', () => {
+    const { state } = ring([{ x: apart(0.2), y: 0 }, { x: apart(0.2), y: 0.8 }]);
+    wearing(state, 'plasmaBlade');
+    const events: SimEvent[] = [];
+    for (let k = 0; k < COMBO_HITS.length; k++) events.push(...pressAndWait(state));
+    const landed = signals(events, SWING_SIGNALS.landed);
+    const slam = landed.filter((e) => e.kind === 'slam');
+    expect(slam).toHaveLength(2);
+    for (const blow of slam) expect([blow.blade, landsAsCut(blow)]).toEqual([true, true]);
+    expect(landed.filter((e) => e.kind === 'punch' || e.kind === 'hook').every((e) => !landsAsCut(e))).toBe(true);
+    expect(landed.filter((e) => e.kind === 'slashA' || e.kind === 'sweepB').every((e) => landsAsCut(e))).toBe(true);
   });
 
   it('plays five hits, the blade\'s slash and sweep between the hook and the slam, then starts again', () => {

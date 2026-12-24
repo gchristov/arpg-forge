@@ -158,6 +158,16 @@ describe('the parts U-7 wears', () => {
   });
 });
 
+describe('the floor\'s limit', () => {
+  it('keeps at most `most` parts lying, the oldest gone as another drops past them', () => {
+    const state = partsArena([]);
+    const x = state.hero.x + 3;
+    const dropped = Array.from({ length: PART_RULES.most + 1 }, () => dropPart(state, 'thrusters', x, state.hero.y, x, state.hero.y, []));
+    play(state, DT);
+    expect(floorParts(state).map((p) => p.id)).toEqual(dropped.slice(1).map((p) => p.id));
+  });
+});
+
 describe('the arena\'s part commands', () => {
   it('drop a part out of reach in front of U-7, take every part off and clear the floor', () => {
     const state = wearing(partsArena([]), 'thrusters');
@@ -177,6 +187,7 @@ describe('the arena\'s part commands', () => {
   it('drop nothing for a part that doesn\'t exist', () => {
     const state = partsArena([]);
     arenaCommand(state, { type: 'dropPart', part: 'jetpack' }, []);
+    arenaCommand(state, { type: 'dropPart', part: 'toString' }, []);
     expect(floorParts(state)).toEqual([]);
   });
 });

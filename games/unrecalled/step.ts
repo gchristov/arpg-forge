@@ -11,10 +11,10 @@ import { choosePart, PART_SLOTS, updateParts, type PartRules } from './extension
 import { unrecalled } from './extensions/unrecalled-state';
 
 /**
- * A part is picked up within a tile of U-7's edge, about an arm's length, once it has landed (half a second), and one
- * left lying is gone after a minute.
+ * A part is picked up within a tile of U-7's edge, about an arm's length, once it has landed (half a second), one left
+ * lying is gone after a minute, and at most eight lie on the floor, as many as its look draws (`part-effects.ts`).
  */
-export const PART_RULES: PartRules = { slots: PART_SLOTS, reach: 1, settleSeconds: 0.5, seconds: 60 };
+export const PART_RULES: PartRules = { slots: PART_SLOTS, reach: 1, settleSeconds: 0.5, seconds: 60, most: 8 };
 
 /**
  * Unrecalled's rules each step: the rules' own, with U-7 swinging its basic attack and the arena's switches and

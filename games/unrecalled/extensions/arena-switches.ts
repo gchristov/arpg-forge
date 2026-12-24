@@ -83,7 +83,7 @@ export function arenaCommand(state: GameState, command: Command, events: SimEven
       clearMachines(state);
       return true;
     case 'dropPart': {
-      if (!(command.part in PART_SLOTS)) return true;
+      if (!Object.hasOwn(PART_SLOTS, command.part)) return true;
       const { hero } = state;
       const length = Math.hypot(hero.facingX, hero.facingY) || 1;
       const toX = hero.x + (hero.facingX / length) * DROP_AHEAD;
