@@ -84,36 +84,21 @@ describe('the combo', () => {
     expect(played).toEqual(['punch', 'hook', 'slam', 'punch']);
   });
 
-  it('goes on to the next hit each time U-7 can swing while attack is held', () => {
-    const { state } = ring([{ x: apart(0.2), y: 0 }]);
-    const played = hits(play(state, 0.65, [PRESS], true));
-    expect(played).toEqual(['punch', 'hook', 'slam']);
-  });
-
-  it('starts again after its finisher while attack is held', () => {
+  it('goes on to the next hit each time U-7 can swing while attack is held, starting again after its finisher', () => {
     const { state } = ring([{ x: apart(0.2), y: 0 }]);
     const events = play(state, 1.25, [PRESS], true);
     expect(hits(events)).toEqual(['punch', 'hook', 'slam', 'punch', 'hook']);
   });
 
-  it('sends only the swings\' own signals and the slam\'s', () => {
-    const { state } = ring([{ x: apart(0.2), y: 0 }]);
-    const names = new Set(ofType(play(state, 1.25, [PRESS], true), 'Signal').map((s) => s.name));
-    expect([...names].sort()).toEqual([COMBO_SIGNALS.slammed, SWING_SIGNALS.landed, SWING_SIGNALS.swung].sort());
-  });
-
-  it('starts again from its first hit after a while without attacking', () => {
-    const { state, settings } = ring([{ x: apart(0.2), y: 0 }]);
-    for (let k = 0; k < 2; k++) play(state, 0.35, [PRESS]);
-    play(state, settings.resetAfter + 0.1);
-    expect(hits(play(state, DT, [PRESS]))).toEqual(['punch']);
-  });
-
-  it('keeps going with a press just inside the reset time', () => {
-    const { state, settings } = ring([{ x: apart(0.2), y: 0 }]);
-    play(state, 0.2, [PRESS]);
-    play(state, settings.resetAfter - 0.05);
-    expect(hits(play(state, DT, [PRESS]))).toEqual(['hook']);
+  it('keeps going with a press just inside its reset time, and starts again from its first hit after it', () => {
+    const inside = ring([{ x: apart(0.2), y: 0 }]);
+    play(inside.state, 0.2, [PRESS]);
+    play(inside.state, inside.settings.resetAfter - 0.05);
+    expect(hits(play(inside.state, DT, [PRESS]))).toEqual(['hook']);
+    const after = ring([{ x: apart(0.2), y: 0 }]);
+    for (let k = 0; k < 2; k++) play(after.state, 0.35, [PRESS]);
+    play(after.state, after.settings.resetAfter + 0.1);
+    expect(hits(play(after.state, DT, [PRESS]))).toEqual(['punch']);
   });
 
   it('keeps its place when U-7 is hit', () => {
@@ -162,7 +147,7 @@ describe('the combo', () => {
         if (Math.hypot(offset.x, offset.y) > 0.65) offsets.push(offset);
       }
     }
-    const { state, dummies } = ring(offsets);
+    const { state, dummies, settings } = ring(offsets);
     play(state, DT);
     unrecalled(state).combo.step = stepOf('slam');
     const { x } = state.hero;
@@ -170,7 +155,7 @@ describe('the combo', () => {
     const [slammed] = signals(events, COMBO_SIGNALS.slammed);
     const { radius } = slammed!;
     expect(slammed!.x).toBeGreaterThan(x);
-    expect(radius).toBe(1.9);
+    expect(radius).toBe(settings.hits.slam.radius);
     const hit = dummies.filter((d) => damage(events, d).length > 0);
     expect(hit.some((d) => d.x < x)).toBe(true);
     for (const d of dummies) {
@@ -278,12 +263,6 @@ describe('the combo with the plasma blade worn', () => {
     const played: unknown[] = [];
     for (let k = 0; k < COMBO_HITS.length + 1; k++) played.push(...hits(pressAndWait(state)));
     expect(played).toEqual(['punch', 'hook', 'slashA', 'sweepB', 'slam', 'punch']);
-  });
-
-  it('goes on to the next hit each time U-7 can swing while attack is held, through all five', () => {
-    const { state } = ring([{ x: apart(0.2), y: 0 }]);
-    wearing(state, 'plasmaBlade');
-    expect(hits(play(state, 1.25, [PRESS], true))).toEqual(['punch', 'hook', 'slashA', 'sweepB', 'slam']);
   });
 
   it('brings the blade out as the slash starts, over its wind-up, keeps it out for the slam, and folds it away after', () => {

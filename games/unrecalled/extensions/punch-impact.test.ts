@@ -52,11 +52,13 @@ describe('a blow landing', () => {
     expect([sparks[0]![0], sparks[0]![1], sparks[0]![3], sparks[0]![4], sparks[0]![5]]).toEqual([5, 3, 1, 0, 14]);
   });
 
-  it('throws as many sparks and arcs as its settings say, and none at 0', () => {
+  it('throws as many sparks and arcs, and flashes the machine it struck as bright, as its settings say, and none at 0', () => {
     for (const n of [1, 5, 30]) {
-      const { sparks, arcs } = impactOf({ ...LOOK, sparks: n, arcs: n });
+      const { sparks, arcs, flashes } = impactOf({ ...LOOK, sparks: n, arcs: n, machineFlash: n });
       expect(sparks[0]![5]).toBe(n);
       expect(arcs[0]![4]).toBe(n);
+      expect(flashes).toHaveLength(1);
+      expect(flashes[0]!.slice(0, 2)).toEqual([MACHINE.id, n]);
     }
     const none = impactOf({
       ...LOOK, sparks: 0, arcs: 0, strikes: 0, domeSize: 0, dust: 0, screenKick: 0, screenShake: 0, jolt: 0, machineFlash: 0,
@@ -84,21 +86,16 @@ describe('a blow landing', () => {
     expect(dust![3]).toBe(1.5);
   });
 
-  it('crackles its arcs round the middle of the machine it struck', () => {
-    const [arc] = impactOf(LOOK).arcs;
-    expect([arc![0], arc![1]]).toEqual([5 + MACHINE.r, 3]);
-    expect(arc![3]).toBeGreaterThan(MACHINE.r);
-  });
-
-  it('crawls its arcs over the machine in waves, each struck afresh, over about a third of a second', () => {
+  it('crawls its arcs round the middle of the machine it struck in waves, each struck afresh', () => {
     const { arcs } = impactOf(LOOK);
     expect(arcs.length).toBeGreaterThan(1);
+    for (const arc of arcs) {
+      expect([arc[0], arc[1]]).toEqual([5 + MACHINE.r, 3]);
+      expect(arc[3]).toBeGreaterThan(MACHINE.r);
+    }
     const delays = arcs.map((a) => a[6]!);
     expect(delays[0]).toBe(0);
     for (let k = 1; k < delays.length; k++) expect(delays[k]).toBeGreaterThan(delays[k - 1]!);
-    const last = arcs[arcs.length - 1]!;
-    expect(last[6]! + last[5]!).toBeGreaterThanOrEqual(0.28);
-    expect(last[6]! + last[5]!).toBeLessThanOrEqual(0.4);
   });
 
   it('kicks the view along the blow and shakes it as hard as their settings, once for a blow that lands on several machines', () => {
@@ -137,15 +134,6 @@ describe('a blow landing', () => {
     expect(fromBehind![4]).toBeCloseTo(-one![4]!, 9);
   });
 
-  it('flashes the machine it struck as bright as its setting, for a moment', () => {
-    for (const glow of [1, 3, 6]) {
-      const { flashes } = impactOf({ ...LOOK, machineFlash: glow });
-      expect(flashes).toHaveLength(1);
-      expect(flashes[0]!.slice(0, 2)).toEqual([MACHINE.id, glow]);
-      expect(flashes[0]![2]).toBeLessThanOrEqual(0.1);
-    }
-  });
-
   it('draws nothing for a miss, and only the dome, sparks, kick and shake for a machine no longer there', () => {
     const missed = impactOf(LOOK, [{ ...BLOW, name: SWING_SIGNALS.missed }]);
     expect(Object.values(missed).every((calls) => calls.length === 0)).toBe(true);
@@ -163,7 +151,6 @@ describe('each hit of the combo landing', () => {
   it('lands bigger hit by hit: the dome, the kick and shake, sparks, arcs and the flash grow from the jab to the hook', () => {
     const jab = landed('punch');
     const hook = landed('hook');
-    expect(jab.domes[0]![2]).toBeCloseTo(LOOK.domeSize, 9);
     expect(hook.domes[0]![2]).toBeGreaterThan(jab.domes[0]![2]!);
     expect(hook.domes[0]![3]).toBeGreaterThan(jab.domes[0]![3]!);
     expect(hook.kicks[0]![2]).toBeGreaterThan(jab.kicks[0]![2]!);

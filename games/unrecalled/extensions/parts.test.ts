@@ -40,20 +40,16 @@ function standBy(state: GameState, gap: number): void {
 const worn = (events: SimEvent[]) => ofType(events, 'Signal').filter((s) => s.name === PART_SIGNALS.worn).map((s) => s.kind);
 
 describe('parts on the floor', () => {
-  it('are picked up by walking within reach, into an empty slot, sending what was worn for the banner', () => {
+  it('are picked up by walking within reach, into an empty slot, sending what was worn for the banner from where it lay, for the burst there', () => {
     const state = lying('thrusters', 2);
+    const [part] = floorParts(state);
     expect(worn(play(state, 0.5))).toEqual([]);
     expect(floorParts(state)).toHaveLength(1);
     const events = play(state, 1, [{ type: 'walk', x: state.hero.x + 1.5, y: state.hero.y }]);
     expect(worn(events)).toEqual(['thrusters']);
-    expect([wears(state, 'thrusters'), wornIn(state, 'back'), floorParts(state)]).toEqual([true, 'thrusters', []]);
-  });
-
-  it('are worn with the signal sent from where the part lay, for the burst there', () => {
-    const state = lying('thrusters', 0.2);
-    const [part] = floorParts(state);
-    const [signal] = ofType(play(state, DT), 'Signal').filter((s) => s.name === PART_SIGNALS.worn);
+    const [signal] = ofType(events, 'Signal').filter((s) => s.name === PART_SIGNALS.worn);
     expect([signal?.x, signal?.y]).toEqual([part!.x, part!.y]);
+    expect([wears(state, 'thrusters'), wornIn(state, 'back'), floorParts(state)]).toEqual([true, 'thrusters', []]);
   });
 
   it('are picked up within a tile, edge to edge, and not from further', () => {

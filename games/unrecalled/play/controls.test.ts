@@ -7,7 +7,7 @@ import { arena, OPEN_ROOM } from '../rules/testing';
 import { attackAgain, groundDirection, keyCommand, keyOf, keysPush, schemeOf } from './controls';
 
 describe('keys', () => {
-  it('attack on space, patch on Q, dash on Shift, and swap or keep a part on F and G, in either case', () => {
+  it('attack on space, patch on Q, dash on Shift, and swap or keep a part on F and G, in either case, and do nothing for other keys', () => {
     expect(keyCommand(' ')).toEqual({ type: 'attackNearest' });
     expect(keyCommand('q')).toEqual({ type: 'heal' });
     expect(keyCommand('Q')).toEqual({ type: 'heal' });
@@ -15,9 +15,6 @@ describe('keys', () => {
     expect(keyCommand('f')).toEqual({ type: 'choosePart', swap: true });
     expect(keyCommand('G')).toEqual({ type: 'choosePart', swap: false });
     expect(keyCommand('2')).toBe(null);
-  });
-
-  it('do nothing for keys of no action, such as E, X, R or 1', () => {
     expect(keyCommand('e')).toBe(null);
     expect(keyCommand('x')).toBe(null);
     expect(keyCommand('r')).toBe(null);
@@ -75,7 +72,7 @@ describe('the movement keys', () => {
 });
 
 describe('holding the attack button', () => {
-  it('with fists, presses every step U-7 is free, so the next swing follows as soon as it can', () => {
+  it('with fists, presses every step U-7 is free, so the next swing follows as soon as it can, but not during a Link', () => {
     const state = createGameState(unrecalledContent(), 1, 'arena');
     state.hero.targetId = 1;
     state.hero.attackCooldown = 0.2;
@@ -84,7 +81,7 @@ describe('holding the attack button', () => {
     expect(attackAgain(state)).toBe(false);
   });
 
-  it('attacks again once U-7 is free and has nothing to fight, and not while it fights or falls', () => {
+  it('without the fists\' attack, attacks again once U-7 is free and has nothing to fight, and not while it fights or falls', () => {
     const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'dummy', x: 6.3, y: 5.5 }]);
     expect(attackAgain(state)).toBe(true);
     state.hero.targetId = currentLevel(state).enemies[0]!.id;

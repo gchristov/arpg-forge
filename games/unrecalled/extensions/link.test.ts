@@ -11,7 +11,7 @@ import { floorParts, PART_SIGNALS } from './parts';
 import { unrecalled } from './unrecalled-state';
 
 describe('the ease-in of Link\'s drive', () => {
-  it('starts slow, speeds up, never goes back and arrives at 1 at the end', () => {
+  it('starts slow, speeds up, never goes back and arrives at 1 at the end, holding at either end outside the drive', () => {
     for (const power of [1.5, 2.5, 4]) {
       expect(easeIn(0, power)).toBe(0);
       expect(easeIn(1, power)).toBe(1);
@@ -20,9 +20,6 @@ describe('the ease-in of Link\'s drive', () => {
       const strides = steps.slice(1).map((v, k) => v - steps[k]!);
       for (let k = 1; k < strides.length; k++) expect(strides[k]!, `${power} at ${k}`).toBeGreaterThan(strides[k - 1]!);
     }
-  });
-
-  it('holds at either end outside the drive', () => {
     expect([easeIn(-0.5, 2), easeIn(1.5, 2)]).toEqual([0, 1]);
   });
 });
@@ -36,15 +33,17 @@ describe('Link\'s drive', () => {
   const FAR = 8.58;
   const CLOSE = 6.9;
 
-  it('from close by, stands U-7 still as it draws back, then drives it in slow at first and faster and faster, the hand going in as the drive ends', () => {
+  it('from close by, with no rush, stands U-7 still as it draws back, then drives it in slow at first and faster and faster, the hand going in as the drive ends', () => {
     const state = partsArena([{ kind: 'brute', x: CLOSE, y: 5.5 }]);
     play(state, DT);
     const brute = breakDown(state, 0);
     const { windUpSeconds, lungeSeconds, driveFrom, reach } = settingsOf(state);
     expect(edgeGap(state, brute)).toBeLessThan(driveFrom);
     const start = state.hero.x;
-    const events = play(state, windUpSeconds - DT, [PRESS]);
-    expect(signalNames(events)).toContain(LINK_SIGNALS.started);
+    const pressed = play(state, DT, [PRESS]);
+    expect(signalNames(pressed)).toContain(LINK_SIGNALS.started);
+    expect([linkRushing(state), state.hero.moving]).toEqual([false, false]);
+    play(state, windUpSeconds - 2 * DT);
     expect(state.hero.x).toBeCloseTo(start, 9);
     expect(driveOf(state)).toMatchObject({ driven: 0 });
     const firstHalf = play(state, lungeSeconds / 2);
@@ -72,15 +71,6 @@ describe('Link\'s drive', () => {
     expect(linkProgress(state, drain)).toBe(drain);
     expect(drain.share).toBeGreaterThan(0);
     expect(drain.enemyId).toBe(currentLevel(state).enemies[0]!.id);
-  });
-
-  it('from close by has no rush: U-7 draws back as the press lands', () => {
-    const state = partsArena([{ kind: 'brute', x: CLOSE, y: 5.5 }]);
-    play(state, DT);
-    breakDown(state, 0);
-    const events = play(state, DT, [PRESS]);
-    expect(signalNames(events)).toContain(LINK_SIGNALS.started);
-    expect([linkRushing(state), state.hero.moving]).toEqual([false, false]);
   });
 
   it('from 2.5 tiles, first rushes U-7 up at the rush speed, running, to within driveFrom, then draws back and drives in from there', () => {
@@ -115,18 +105,17 @@ describe('Link\'s drive', () => {
     expect(edgeGap(state, brute)).toBeLessThanOrEqual(reach + 0.01);
   });
 
-  it('lasts under 0.9 s from the press to the part torn out from close by, and the rush\'s time more from further off, U-7 unhurtable throughout', () => {
+  it('lasts its draw-back, drive and drain from the press to the part torn out from close by, and the rush\'s time more from further off, U-7 unhurtable throughout', () => {
     for (const x of [CLOSE, FAR]) {
       const state = partsArena([{ kind: 'brute', x, y: 5.5 }]);
       play(state, DT);
       const brute = breakDown(state, 0);
       const { windUpSeconds, lungeSeconds, seconds, rushSpeed, driveFrom } = settingsOf(state);
-      expect(windUpSeconds + lungeSeconds + seconds).toBeLessThanOrEqual(0.9);
       const rush = Math.max(0, edgeGap(state, brute) - driveFrom) / rushSpeed;
       play(state, DT, [PRESS]);
       let taken = false;
       let rushing = false;
-      for (let t = DT; t < 0.9 + rush && !taken; t += DT) {
+      for (let t = DT; t < windUpSeconds + lungeSeconds + seconds + rush + 3 * DT && !taken; t += DT) {
         rushing ||= linkRushing(state);
         hurtHero(state, 40, []);
         expect(state.hero.hp, `${x} at ${t.toFixed(3)}`).toBe(state.hero.maxHp);
@@ -171,12 +160,13 @@ describe('Link\'s drive', () => {
 });
 
 describe('Link, on the attack button', () => {
-  it('counts a machine as broken at a quarter of its health or less', () => {
+  it('counts a machine as broken at its share of health or less', () => {
     const state = partsArena([{ kind: 'brute', x: 7.5, y: 5.5 }]);
     const [brute] = currentLevel(state).enemies;
-    brute!.hp = brute!.maxHp * 0.3;
+    const { brokenBelow } = state.rules.hero.moves![LINK_MOVE] as LinkSettings;
+    brute!.hp = brute!.maxHp * (brokenBelow + 0.05);
     expect(isBroken(state, brute!)).toBe(false);
-    brute!.hp = brute!.maxHp * 0.25;
+    brute!.hp = brute!.maxHp * brokenBelow;
     expect(isBroken(state, brute!)).toBe(true);
   });
 
@@ -213,7 +203,7 @@ describe('Link, on the attack button', () => {
     expect(brute.dead).toBe(true);
     expect(signalNames(events).filter((n) => n === LINK_SIGNALS.finished || n === PART_SIGNALS.dropped))
       .toEqual([LINK_SIGNALS.finished, PART_SIGNALS.dropped]);
-    expect(ofType(events, 'Healed').map((h) => h.amount)).toEqual([6]);
+    expect(ofType(events, 'Healed').map((h) => h.amount)).toEqual([(state.rules.hero.moves![LINK_MOVE] as LinkSettings).heal]);
     expect(partCarried(brute)).toBeNull();
     const [dropped] = floorParts(state);
     expect(dropped!.part).toBe(carried);

@@ -11,11 +11,8 @@ const over = (start: number, seconds: number, frame: number, step: (value: numbe
 };
 
 describe('thruster spin', () => {
-  it('stays at the idle spin while U-7 is not dashing', () => {
+  it('stays at the idle spin while U-7 is not dashing, eases up towards the dash spin while dashing, never past it, and back down after', () => {
     expect(easedSpin(MOTION.idleSpin, false, 1 / 60, MOTION)).toBeCloseTo(MOTION.idleSpin);
-  });
-
-  it('eases up towards the dash spin while dashing, never past it, and back down after', () => {
     const quarter = easedSpin(MOTION.idleSpin, true, 0.05, MOTION);
     expect(quarter).toBeGreaterThan(MOTION.idleSpin);
     expect(quarter).toBeLessThan(MOTION.dashSpin);
@@ -33,11 +30,8 @@ describe('thruster spin', () => {
 });
 
 describe('thruster exhaust', () => {
-  it('burns only from a dash: none without one', () => {
+  it('burns only from a dash, at full while dashing, then dies away over its seconds', () => {
     expect(over(0, 2, 1 / 60, (e, dt) => exhaustAfter(e, false, dt, MOTION))).toBe(0);
-  });
-
-  it('burns at full while dashing, then dies away over its seconds', () => {
     expect(exhaustAfter(0, true, 1 / 60, MOTION)).toBe(1);
     const half = exhaustAfter(1, false, MOTION.exhaustSeconds / 2, MOTION);
     expect(half).toBeCloseTo(0.5);

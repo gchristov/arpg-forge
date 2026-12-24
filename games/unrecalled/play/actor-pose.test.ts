@@ -9,15 +9,9 @@ const hero: PlayActorLook = {
 };
 
 describe('actorPose', () => {
-  it('dies over moving, holding the last frame and cutting a one-off short', () => {
+  it('dies over moving, holding the last frame, moves over idling, keeping flinches off, each cutting a one-off short, and idles otherwise', () => {
     expect(actorPose(hero, true, true, 2)).toEqual({ base: 'death', holdLast: true, interrupt: true, speed: 2 });
-  });
-
-  it('moves over idling, cutting a one-off short and keeping flinches off while it does', () => {
     expect(actorPose(hero, true, false, 2)).toEqual({ base: 'move', interrupt: true, busy: true, speed: 2 });
-  });
-
-  it('idles otherwise', () => {
     expect(actorPose(hero, false, false, 0)).toEqual({ base: 'idle', speed: 0 });
   });
 

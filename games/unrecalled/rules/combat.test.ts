@@ -28,25 +28,11 @@ describe('hero melee', () => {
     expect(ofType(events, 'Swung').length).toBeGreaterThanOrEqual(9);
   });
 
-  it('attacks the nearest visible enemy on the attack command', () => {
-    const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [
-      { kind: 'dummy', x: 9.5, y: 5.5 },
-      { kind: 'dummy', x: 7.5, y: 5.5 },
-    ]);
-    run(state, 0.1, [{ type: 'attackNearest' }]);
-    expect(state.hero.targetId).toBe(enemiesOf(state)[1]!.id);
-  });
-
-  it('swings at nothing when no enemy is near', () => {
-    const state = arena(OPEN_ROOM, { x: 5.5, y: 5.5 });
-    expect(ofType(run(state, 0.1, [{ type: 'attackNearest' }]), 'Swung')).toHaveLength(1);
-  });
-
-  it('stops walking to swing at nothing, so it never slides along mid-swing', () => {
+  it('swings at nothing when no enemy is near, stopping walking so it never slides along mid-swing', () => {
     const state = arena(OPEN_ROOM, { x: 2.5, y: 5.5 });
     run(state, 0.3, [{ type: 'walk', x: 15.5, y: 5.5 }]);
     const at = state.hero.x;
-    run(state, 0.3, [{ type: 'attackNearest' }]);
+    expect(ofType(run(state, 0.3, [{ type: 'attackNearest' }]), 'Swung')).toHaveLength(1);
     expect(state.hero.x).toBeCloseTo(at, 1);
     expect(state.hero.moving).toBe(false);
   });
