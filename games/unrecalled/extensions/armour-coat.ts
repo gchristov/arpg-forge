@@ -6,7 +6,7 @@ import type { CrackLook } from './plating-wear';
  * edges, where it turns from the eye (`rim`: `colour` at `strength`, narrower the higher its `power`); as it wears,
  * cracks across it, the game's own pattern of cells about `cellsAcross` to its height, only `share` of the edges between them ever cracking,
  * opening from the front at `origin` of its height outwards, as far as `reach` of its size by the time it breaks: dark
- * gaps in `colour` edged with the material beneath, lit from inside in `glow` at `glowStrength`; and chips flaking off
+ * lines in `colour`, lit from inside in `glow` at `glowStrength`; and chips flaking off
  * it, showing the material beneath.
  */
 export interface ArmourCoatLook {
@@ -222,13 +222,9 @@ vec3 coatMarks(vec3 at) {
       float opensAt = 0.02 + coatHash(nearestCell + secondCell) * 0.3 + spread / coatCrackReach;
       bool cracks = coatHash(nearestCell + secondCell + 5.3) < coatCrackShare;
       if (cracks && opensAt <= coatWear) {
-        // A dark gap, its broken edges showing a thin line of the material beneath, a dim glow deep in it.
-        line = share * (1.0 - smoothstep(coatCrackWidth * 0.5, coatCrackWidth * 0.7, edge));
-        float lip = smoothstep(coatCrackWidth * 0.5, coatCrackWidth * 0.7, edge)
-          * (1.0 - smoothstep(coatCrackWidth * 0.8, coatCrackWidth, edge));
-        float core = 1.0 - smoothstep(0.0, coatCrackWidth * 0.3, edge);
-        glow = share * core * (0.25 + 0.75 * coatWear);
-        share *= 1.0 - lip;
+        // A thin dark line lit from inside.
+        line = share * (1.0 - smoothstep(coatCrackWidth * 0.5, coatCrackWidth, edge));
+        glow = share * (1.0 - smoothstep(0.0, coatCrackWidth * 0.3, edge)) * (0.25 + 0.75 * coatWear);
       }
     }
   }
