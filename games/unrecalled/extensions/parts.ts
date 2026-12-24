@@ -114,9 +114,10 @@ export function updateParts(state: GameState, rules: PartRules, events: SimEvent
   const near = (p: FloorPart) => p.levelId === state.levelId && dist(hero.x, hero.y, p.x, p.y) - hero.r - PART_RADIUS <= rules.reach;
   const inReach = (p: FloorPart) => near(p) && state.time - p.droppedAt >= rules.settleSeconds;
   removeWhere(parts.declined, (id) => !parts.floor.some((p) => p.id === id && near(p)));
-  for (const p of [...parts.floor]) {
+  for (let k = 0; k < parts.floor.length; k++) {
+    const p = parts.floor[k]!;
     if (!inReach(p) || parts.worn[rules.slots[p.part]] !== undefined) continue;
-    removeWhere(parts.floor, (q) => q === p);
+    parts.floor.splice(k--, 1);
     wear(state, rules, p.part, events);
   }
   let offered: FloorPart | null = null;
