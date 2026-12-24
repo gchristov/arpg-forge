@@ -235,6 +235,7 @@ export class ActorFigure {
       prop.position.set(ox / handScale, oy / handScale, oz / handScale);
     }
     hand.add(prop);
+    held.dress?.(prop, (material) => this.keep(material));
     return { prop, rest: prop.position.clone(), tilesToBone: 1 / handScale };
   }
 

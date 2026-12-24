@@ -14,6 +14,7 @@ import type { FloorPartLook } from '../extensions/part-effects';
 import type { PartId } from '../extensions/parts';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
+import { thrusterFans, type ThrusterLook } from '../extensions/thruster-fans';
 
 /**
  * Unrecalled's look, for now its base: every model drawn as its kit made it, under plain light. The game's own look
@@ -118,6 +119,21 @@ const robot = (
 /** The look the thrusters lie on the floor with, as an actor of their own. */
 const FLOOR_THRUSTERS = 'part.thrusters';
 
+/**
+ * U-7's thrusters, a pair of the kit's small ducted fans (`thrusters` in `models.json`), sunk into its upper back
+ * just under its shoulder blades, so only their faces show, in U-7's dark metal with their ducts glowing faintly in its core
+ * colour: the blades idle round slowly and whirl up as it dashes, the ducts flaring and the exhaust lighting the floor
+ * behind it (`extensions/thruster-fans.ts`); tuned live with `?debug`'s panel.
+ */
+export const THRUSTER_LOOK: ThrusterLook = {
+  tint: 0x5a616a,
+  idleSpin: 0.6, dashSpin: 9, spinEase: 7, exhaustSeconds: 0.3,
+  opening: { material: 'M_Black', colour: CORE_COLOUR, glow: 0.5, dashGlow: 3 },
+  flare: { size: 1.6, brightness: 2.2 },
+  exhaust: { back: 0.35, radius: 0.7, brightness: 2.4 },
+};
+export const thrusters = thrusterFans(THRUSTER_LOOK);
+
 /** U-7's body is drawn in its own material, painted as glass by its model build. */
 const glass = glassShine({ material: 'MI_Superhero_Male', strength: 1.1 });
 
@@ -143,13 +159,22 @@ const ACTORS: Record<string, PlayActorLook> = {
       animations: { idle: 'Idle', move: 'Run', attack: 'Punch', hit: 'RecieveHit', death: 'Death' },
       // The parts it wears that show on its body (`extensions/parts.ts`), by their ids; the plasma blade is drawn out of
       // its arm only while it's out (`extensions/blade-effects.ts`).
-      worn: { thrusters: { name: 'thrusters', bone: 'spine_03', length: 0.26, turn: [0, 0, 0], offset: [0, -0.04, -0.12] } },
+      // The thrusters' faces flush with its back, blowing back and a little down.
+      worn: {
+        thrusters: {
+          name: 'thrusters', bone: 'spine_03', length: 0.19, turn: [-0.45, Math.PI, 0], offset: [0, 0.03, -0.076],
+          dress: thrusters.dressWorn,
+        },
+      },
       matchPace: 'move',
       dress: dressHero,
     },
   },
-  // The thrusters lying on the floor, as their model, standing.
-  [FLOOR_THRUSTERS]: { height: 0.42, radius: 0.15, model: { name: 'thrusters', animator: ANIMATOR, animations: {} } },
+  // The thrusters lying on the floor, as their pair of fans, standing side by side.
+  [FLOOR_THRUSTERS]: {
+    height: 0.28, radius: 0.15,
+    model: { name: 'thrusters', animator: ANIMATOR, animations: {}, dress: thrusters.dressLying },
+  },
   crawler: robot('crawler', 0.6, { idle: 'Idle', move: 'Run', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 0.8),
   loader: { ...robot('loader', 1.0, { idle: 'Idle', move: 'Walk', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 1.3) },
   sentry: {

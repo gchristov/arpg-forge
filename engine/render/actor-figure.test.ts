@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ActorFigure, type ActorPose } from './actor-figure';
 import { ERROR_COLOUR } from './error-marker';
-import type { ActorAnimator, ActorLook } from './look';
+import type { ActorAnimator, ActorLook, HeldProp } from './look';
 import type { ModelLibrary, ModelTemplate } from './models';
 
 const ANIMATOR: ActorAnimator = { rest: 'idle', blend: 0.15, oneOffBlend: 0.08, leanRate: 10, paceRange: [0.4, 5], shakeRate: 60 };
@@ -656,8 +656,8 @@ describe('ActorFigure channelling', () => {
 });
 
 describe('ActorFigure worn props', () => {
-  /** An actor with a hand and a back bone, and two models it can wear. */
-  function wearer(): ActorFigure {
+  /** An actor with a hand and a back bone, and two models it can wear, the thrusters as `thrusters` changes them. */
+  function wearer(thrusters: Partial<HeldProp> = {}): ActorFigure {
     const scene = new THREE.Group();
     for (const name of ['hand', 'back']) {
       const bone = new THREE.Object3D();
@@ -681,7 +681,7 @@ describe('ActorFigure worn props', () => {
       height: 1, radius: 0.3,
       model: {
         name: 'actor', animator: ANIMATOR, animations: { idle: 'Idle' },
-        worn: { blade: { name: 'blade', bone: 'hand' }, thrusters: { name: 'thrusters', bone: 'back' } },
+        worn: { blade: { name: 'blade', bone: 'hand' }, thrusters: { name: 'thrusters', bone: 'back', ...thrusters } },
       },
     }, library);
   }
@@ -695,6 +695,25 @@ describe('ActorFigure worn props', () => {
     expect([on(f, 'hand'), on(f, 'back')]).toEqual([[], ['thrusters']]);
     f.wear(['thrusters']);
     expect(on(f, 'back')).toEqual(['thrusters']);
+  });
+
+  it("dresses a worn model each time it's put on, its own pieces flashing and fading with the actor", () => {
+    const pieces: THREE.MeshBasicMaterial[] = [];
+    const f = wearer({
+      dress: (prop, keep) => {
+        const piece = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.4 });
+        pieces.push(piece);
+        keep(piece);
+        prop.add(new THREE.Mesh(new THREE.BoxGeometry(), piece));
+      },
+    });
+    f.wear(['thrusters']);
+    f.wear([]);
+    f.wear(['thrusters']);
+    expect(pieces).toHaveLength(2);
+    expect(f.root.getObjectByName('back')!.children[0]!.children).toHaveLength(2);
+    f.setLookOf(0, 0.5);
+    expect(pieces[1]!.opacity).toBeCloseTo(0.2);
   });
 });
 

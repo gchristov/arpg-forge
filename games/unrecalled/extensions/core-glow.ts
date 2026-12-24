@@ -5,7 +5,7 @@ import { addTwin, partsIn } from './part-twins';
  * Drawn after see-through parts such as glass, which are drawn in the usual order, 0, so a glow added on top of them
  * isn't dimmed by the glass over it.
  */
-const AFTER_GLASS = 1;
+export const AFTER_GLASS = 1;
 const HALO_SIZE = 64;
 /** How long the glow takes to go out when its wearer dies, or to come back when they get up, in seconds. */
 export const FADE_SECONDS = 0.8;
