@@ -4,10 +4,10 @@ import type { CrackLook } from './plating-wear';
 /**
  * How a coat of armour looks over a lit material: a dark metal (`colour`, `metalness`, `roughness`) with a sheen at its
  * edges, where it turns from the eye (`rim`: `colour` at `strength`, narrower the higher its `power`); as it wears,
- * cracks across it, the game's own pattern of cells about `cellsAcross` to its height, only `share` of the edges between them ever cracking,
- * opening from the front at `origin` of its height outwards, as far as `reach` of its size by the time it breaks: dark
- * lines in `colour`, lit from inside in `glow` at `glowStrength`; and chips flaking off
- * it, showing the material beneath.
+ * cracks across it, the game's own pattern of cells about `cellsAcross` to its height, only `share` of the edges
+ * between them ever cracking, opening from the front at `origin` of its height outwards, as far as `reach` of its size
+ * by the time it breaks: dark lines in `colour`, lit from inside in `glow` at `glowStrength`; and chips flaking off it,
+ * showing the material beneath.
  */
 export interface ArmourCoatLook {
   colour: number;

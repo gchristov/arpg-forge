@@ -28,7 +28,9 @@ export class FloorPlatings {
     const uniforms = coatUniforms(look.coat, new THREE.Box3().setFromBufferAttribute(shape.getAttribute('position') as THREE.BufferAttribute));
     uniforms.coatArmour.value = 1;
     for (let k = 0; k < count; k++) {
-      const material = new THREE.MeshStandardMaterial({ flatShading: true });
+      // Always drawn as see-through, so fading it out doesn't change its shader mid-play; it still writes depth, so a
+      // whole piece hides what's behind it.
+      const material = new THREE.MeshStandardMaterial({ flatShading: true, transparent: true });
       const piece = new THREE.Mesh(shape, material);
       setRestingPoints(piece, () => Float32Array.from(shape.getAttribute('position').array));
       this.coated.add(material, uniforms);
@@ -53,7 +55,6 @@ export class FloorPlatings {
     const { material } = piece;
     material.emissive.set(colour);
     material.emissiveIntensity = look.glow;
-    material.transparent = shown < 1;
     material.opacity = shown;
   }
 
