@@ -111,16 +111,21 @@ const float PI = 3.14159265;
 const float CRACKS = 9.0;
 
 // How near p is to a crack running out from the middle: 1 on it, 0 away from it. Each of the cracks runs out at its own
-// angle, wandering as it goes, to its own length, thinning towards its end.
+// angle, wandering as it goes, to its own length, thinning towards its end. The angle is measured in cracks, from
+// -CRACKS / 2 to CRACKS / 2, so the sectors either side of where it wraps are told apart by their index round the
+// circle, and an offset across the wrap is measured the short way round, or the crack there would break off.
 float radial(vec2 p) {
   float r = length(p);
   float a = atan(p.y, p.x) / (2.0 * PI) * CRACKS;
   float near = 0.0;
   for (int k = -1; k <= 1; k++) {
     float i = floor(a) + float(k);
-    float angle = i + 0.5 + (hash(vec2(i, seed)) - 0.5) * 0.7 + (fbm(vec2(r * 5.0, i * 3.1 + seed)) - 0.5) * 0.9;
-    float reach = 0.45 + 0.5 * hash(vec2(seed, i));
-    float off = abs(a - angle) / CRACKS * 2.0 * PI * r;
+    float id = mod(i, CRACKS);
+    float angle = i + 0.5 + (hash(vec2(id, seed)) - 0.5) * 0.7 + (fbm(vec2(r * 5.0, id * 3.1 + seed)) - 0.5) * 0.9;
+    float reach = 0.45 + 0.5 * hash(vec2(seed, id));
+    float d = a - angle;
+    d -= CRACKS * floor(d / CRACKS + 0.5);
+    float off = abs(d) / CRACKS * 2.0 * PI * r;
     float width = mix(0.035, 0.004, r / reach);
     near = max(near, (1.0 - smoothstep(width * 0.5, width, off)) * step(r, reach));
   }
