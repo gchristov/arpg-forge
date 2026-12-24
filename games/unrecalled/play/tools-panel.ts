@@ -36,11 +36,11 @@ const FIRST_CARRIER_RATE = 1;
  * (`extensions/arena-switches.ts`): under Machines, adding a group of a kind in front of U-7, closing the panel so the
  * fight is in view, the group's size, breaking the nearest and clearing them away; under U-7, its level up and down;
  * under Parts, the plasma blade, the thrusters or plating dropped on the floor in front of U-7, the plating it wears
- * broken, and every part it wears taken off; under Switches, how many added machines carry parts and the arena's switches; under Feel, the feel presets,
- * then the feel knobs and the camera's sliders (`CameraTools`); and at its foot, Frame stats, which shows or hides
- * `?debug`'s overlay of frame timings, Reset camera, and Reset all, which puts everything back as the page started:
- * the switches, carriers, group size and frame stats, every feel knob and Details slider with the Default preset, the
- * camera, U-7 at level 1 wearing nothing, no machines and no parts on the floor.
+ * broken, and every part it wears taken off; under Switches, how many added machines carry parts and the arena's
+ * switches; under Feel, the feel presets, then the feel knobs and the camera's sliders (`CameraTools`); and at its
+ * foot, Frame stats, which shows or hides `?debug`'s overlay of frame timings, Reset camera, and Reset all, which puts
+ * everything back as the page started: the switches, carriers, group size and frame stats, every feel knob and Details
+ * slider with the Default preset, the camera, U-7 at level 1 wearing nothing, no machines and no parts on the floor.
  * Nothing is kept on the device: every load starts from the game's defaults, the switches and the carriers as the arena
  * starts, a group of 1 and frame stats hidden.
  */

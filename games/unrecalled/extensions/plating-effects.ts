@@ -78,6 +78,7 @@ export class PlatingEffects {
         }
         case PLATING_SIGNALS.broken: {
           const { shatter, bones } = look;
+          this.armour.broke();
           for (const bone of bones) {
             this.find(bone, e.x, e.y);
             this.burstShards(Math.ceil(shatter.shards / bones.length), 1);

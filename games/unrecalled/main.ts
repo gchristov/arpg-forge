@@ -7,7 +7,7 @@ import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
 import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, CRACK_COLOUR, FLOOR_PART, heroGlow, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
 import { BLADE_HIT, HIT_CLIPS, HIT_LOOKS, PLASMA_BLADE, SLAM } from './art/combo-look';
 import { unrecalledSounds } from './audio/sounds';
-import { PART_GAINS, PART_NAMES } from './content/parts';
+import { PART_GAINS, PART_NAMES, PLATING_RESTORED } from './content/parts';
 import { unrecalledContent } from './content/world';
 import { LINK_SIGNALS } from './extensions/link';
 import { PART_SIGNALS, type PartId } from './extensions/parts';
@@ -230,7 +230,7 @@ function react(events: SimEvent[]): void {
           const part = e.kind as PartId;
           hud.banner(PART_NAMES[part], PART_GAINS[part]);
         }
-        if (e.name === PLATING_SIGNALS.restored) hud.banner('Plating restored');
+        if (e.name === PLATING_SIGNALS.restored) hud.banner(PLATING_RESTORED);
         break;
       case 'HeroHurt':
         labels.text(e.x, e.y, 46 * PX, `-${e.amount}`, '#ff7a5a', 15);

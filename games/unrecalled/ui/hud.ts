@@ -46,7 +46,7 @@ export class Hud {
       $('platingBar').hidden = v <= 0;
       $('platingFill').style.transform = `scaleX(${v / this.platingHolds})`;
     });
-    shown.set('xp',Math.round((hero.xp / hero.xpNext) * 100), (v) => ($('xpFill').style.width = `${v}%`));
+    shown.set('xp', Math.round((hero.xp / hero.xpNext) * 100), (v) => ($('xpFill').style.width = `${v}%`));
     shown.set('scrap', hero.gold, (v) => ($('scrap').textContent = `${v} scrap`));
     shown.set('level', hero.level, (v) => ($('lvl').textContent = `Level ${v}`));
     shown.set('patches', hero.healingItems, (v) => {
