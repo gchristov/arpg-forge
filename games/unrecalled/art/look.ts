@@ -12,6 +12,8 @@ import type { DriveClips } from '../extensions/link-drive';
 import type { LinkLook } from '../extensions/link-effects';
 import type { FloorPartLook } from '../extensions/part-effects';
 import type { PartId } from '../extensions/parts';
+import type { PlatingEffectsLook } from '../extensions/plating-effects';
+import { platingShell } from '../extensions/plating-shell';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 import { thrusterFans, type ThrusterLook } from '../extensions/thruster-fans';
@@ -131,6 +133,7 @@ export const THRUSTER_LOOK: ThrusterLook = {
   opening: { material: 'M_Black', colour: CORE_COLOUR, glow: 0.5, dashGlow: 3 },
   flare: { size: 1.6, brightness: 2.2 },
   exhaust: { back: 0.35, radius: 0.7, brightness: 2.4 },
+  overPlating: 0.035,
 };
 export const thrusters = thrusterFans(THRUSTER_LOOK);
 
@@ -143,10 +146,39 @@ export const heroGlow = coreGlow({
   spill: { material: 'CoreRod', size: 0.42, strength: 1.6 },
 });
 
-/** What the game adds to U-7's model: a bright rim at the edges of its glass, and its core and brain glowing through it. */
+/**
+ * U-7's plating, a thin shell of dark plated metal hugging its glass chest and torso, built from the copy of them the
+ * model build raises off its body (`Plating` in `models.json`), there only while it wears plating, in four plates a
+ * side, darker than U-7's steel; cracks open across it from the front as it wears, lit from inside by U-7's core, and
+ * near the end pieces flake off (`extensions/plating-shell.ts`).
+ */
+export const PLATING_COLOUR = 0x464c54;
+export const platingArmour = platingShell({
+  material: 'Plating', colour: PLATING_COLOUR, metalness: 1, roughness: 0.34,
+  plates: { bands: 4, width: 0.06, colour: 0x101215 },
+  cracks: {
+    cellsAcross: 7, width: [0.035, 0.09], colour: 0x050608, glow: CORE_COLOUR, glowStrength: 1.2, flakeFrom: 0.7, flakeShare: 0.22,
+  },
+  gleam: { colour: 0xc8d4e0, strength: 0.6, seconds: 0.5 },
+});
+
+/** How plating takes hits and breaks on U-7's chest (`extensions/plating-effects.ts`), in hot metal's colours. */
+export const PLATING_EFFECTS: PlatingEffectsLook = {
+  bone: 'spine_03',
+  hit: { sparks: 10, colour: 0xffc070, shake: 0.08 },
+  flakes: { below: 0.3, shards: 3 },
+  shatter: { shards: 26, sparks: 30, flash: 0.5, flashSeconds: 0.25, light: 2.2, lightRadius: 1.6, shake: 0.3 },
+  shard: { size: 0.06, speed: 2.2, rise: 2.6, colour: PLATING_COLOUR, metalness: 1, roughness: 0.34 },
+};
+
+/**
+ * What the game adds to U-7's model: a bright rim at the edges of its glass, its core and brain glowing through it, and
+ * its plating.
+ */
 const dressHero = (model: THREE.Object3D, keep: (material: THREE.Material) => void): void => {
   glass(model, keep);
   heroGlow.dress(model, keep);
+  platingArmour.dress(model, keep);
 };
 
 const ACTORS: Record<string, PlayActorLook> = {
@@ -189,16 +221,17 @@ export const WORN_MODELS: Partial<Record<PartId, string>> = { thrusters: 'thrust
 /**
  * How a part lying on the floor looks (`extensions/part-effects.ts`), Diablo's way, so it reads as an item to pick up:
  * hovering a little off the floor, bobbing and slowly spinning, over a glowing ring with a soft beam rising from it and
- * a light pulsing gently under it, in its own colour (the blade's cyan, the thrusters' warm amber), its name over it;
- * falling in as it's thrown, bursting as it's picked up and fading out over its last two seconds; the plasma blade as a
- * weapon, its blade coming out of a dark hilt and leant over, and the thrusters as their model.
+ * a light pulsing gently under it, in its own colour (the blade's cyan, the thrusters' warm amber, plating's pale
+ * steel), its name over it; falling in as it's thrown, bursting as it's picked up and fading out over its last two
+ * seconds; the plasma blade as a weapon, its blade coming out of a dark hilt and leant over, the thrusters as their
+ * model, and plating as the shell U-7 wears, standing upright.
  */
 export const FLOOR_PART: FloorPartLook = {
   hover: { height: 0.22, bob: 0.06, bobHz: 0.45 },
   spinHz: 0.2,
   fall: { height: 0.6 },
   fadeSeconds: 2,
-  colours: { plasmaBlade: CORE_COLOUR, thrusters: 0xffa040 },
+  colours: { plasmaBlade: CORE_COLOUR, thrusters: 0xffa040, plating: 0xb8c8d8 },
   label: { height: 1.25, colour: '#bfeeff', size: 13 },
   glow: { radius: 1, intensity: 1.4, pulse: 0.25, pulseHz: 0.8 },
   beam: { ring: 0.46, beam: { radius: 0.3, height: 1.8 }, brightness: 1 },
@@ -206,6 +239,7 @@ export const FLOOR_PART: FloorPartLook = {
   hiltLook: { radius: 0.035, colour: 0x2a2f36, roughness: 0.35, metalness: 0.8 },
   pickup: { flash: 0.45, seconds: 0.2, sparks: 18 },
   models: { thrusters: FLOOR_THRUSTERS },
+  plating: { model: 'hero', material: 'Plating', height: 0.26, colour: PLATING_COLOUR, metalness: 1, roughness: 0.34, glow: 0.12 },
 };
 
 /** The soft warm tint a machine that carries a part is drawn in, over its own colours. */

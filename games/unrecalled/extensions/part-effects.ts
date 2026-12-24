@@ -8,7 +8,10 @@ import type { UnrecalledPlay } from '../play/unrecalled-play';
 import type { SimEvent } from '../rules/state';
 import type { PlasmaBladeLook } from './blade-effects';
 import { floorPartPose, type FloorPartMotion, type FloorPartPose } from './floor-part-pose';
+import { FloorPlatings, type FloorPlatingLook } from './floor-plating';
 import { floorParts, PART_SIGNALS, type FloorPart, type PartId, type PartRules } from './parts';
+import { restingShell } from './plating-shell';
+import { PLATING_SIGNALS } from './plating';
 
 /**
  * How a part lying on the floor looks, for the look only, in tiles and seconds, read each frame so it can be tuned
@@ -21,8 +24,10 @@ import { floorParts, PART_SIGNALS, type FloorPart, type PartId, type PartRules }
  * - `beam`: the ring under it and the beam of light rising from it (`effects/loot-beam.ts`), at `brightness`.
  * - `blade`: the plasma blade drawn as a weapon: a hilt `hilt` long (`hiltLook`) with the blade `length` long coming out
  *   of it, leant `tilt` radians off upright, at `brightness` of its own when out.
- * - `pickup`: as it's picked up, a flash `flash` round for `seconds` where it was, and `sparks` thrown off.
+ * - `pickup`: as it's picked up, or used up making worn plating whole, a flash `flash` round for `seconds` where it
+ *   was, and `sparks` thrown off.
  * - `models`: the actor look each part drawn as a model floats as, such as the thrusters.
+ * - `plating`: plating drawn as the shell U-7 wears, the part in `material` of the model `model` as it rests on it.
  */
 export interface FloorPartLook extends FloorPartMotion {
   colours: Record<PartId, number>;
@@ -33,6 +38,7 @@ export interface FloorPartLook extends FloorPartMotion {
   hiltLook: HiltLook;
   pickup: { flash: number; seconds: number; sparks: number };
   models: Partial<Record<PartId, string>>;
+  plating: FloorPlatingLook & { model: string; material: string };
 }
 
 /** A part landing flashes this big, for this long. */
@@ -41,14 +47,15 @@ const LANDING_FLASH = { radius: 0.5, seconds: 0.2 };
 /**
  * Draws the parts lying on the floor (`parts.ts`) as items to pick up, Diablo's way: each part itself, hovering, bobbing
  * and slowly spinning over a glowing ring with a beam of light rising from it in its colour, its name over it and a soft
- * light under it; the plasma blade as a weapon, its glowing blade coming out of a hilt, and the thrusters as their
- * model. Each falls in as it's thrown, flashes as it lands, bursts as it's picked up, and fades out at the end of its
- * time on the floor.
+ * light under it; the plasma blade as a weapon, its glowing blade coming out of a hilt, the thrusters as their model,
+ * and plating as the shell U-7 wears, once the models are in. Each falls in as it's thrown, flashes as it lands, bursts
+ * as it's picked up, and fades out at the end of its time on the floor.
  */
 export class PartEffects {
   private readonly beams: LootBeam[];
   private readonly hilts: EmitterHilt[];
   private readonly blades: PlasmaBlade[];
+  private readonly platings: FloorPlatings;
   private readonly sparks: Sparks;
   private readonly pose: FloorPartPose = { height: 0, turn: 0, shown: 0 };
   private readonly base: ArmPoint = { x: 0, y: 0, h: 0 };
@@ -68,11 +75,18 @@ export class PartEffects {
     this.hilts = Array.from({ length: rules.most }, () => new EmitterHilt(renderer, look.hiltLook));
     this.blades = Array.from({ length: rules.most }, () => new PlasmaBlade(renderer));
     this.sparks = new Sparks(renderer);
+    this.platings = new FloorPlatings(renderer, rules.most);
+    void game.loadedModels().then((models) => {
+      const model = models.instantiate(look.plating.model);
+      const shape = model && restingShell(model, look.plating.material);
+      if (shape) this.platings.setShape(shape);
+    });
     renderer.animate({
       update: () => {},
       setAllVisible: (visible) => {
         for (const beam of this.beams) beam.setVisible(visible);
         for (const hilt of this.hilts) hilt.setVisible(visible);
+        this.platings.setAllVisible(visible);
         if (!visible) for (const blade of this.blades) blade.hide();
       },
     });
@@ -86,7 +100,7 @@ export class PartEffects {
       const colour = look.colours[e.kind as PartId];
       if (colour === undefined) continue;
       if (e.name === PART_SIGNALS.dropped) effects.flash(e.x, e.y, LANDING_FLASH.radius, colour, LANDING_FLASH.seconds);
-      if (e.name === PART_SIGNALS.worn) {
+      if (e.name === PART_SIGNALS.worn || e.name === PLATING_SIGNALS.restored) {
         effects.flash(e.x, e.y, look.pickup.flash, colour, look.pickup.seconds);
         this.sparks.burst(e.x, e.y, look.hover.height + 0.2, 1, 0, look.pickup.sparks, colour, Math.PI);
       }
@@ -100,6 +114,7 @@ export class PartEffects {
     const { look, pose } = this;
     let drawn = 0;
     let blades = 0;
+    let platings = 0;
     labels.beginTags();
     for (const part of floorParts(state)) {
       if (part.levelId !== state.levelId || drawn >= this.rules.most) continue;
@@ -112,6 +127,9 @@ export class PartEffects {
           base: 'idle', flash: 0, fade: pose.shown, lift: pose.height,
         });
       } else if (part.part === 'plasmaBlade') this.drawBlade(blades++, part, colour);
+      else if (part.part === 'plating') {
+        this.platings.show(platings++, part.x, part.y, pose.height, pose.turn, pose.shown, colour, look.plating);
+      }
       const pulse = 1 + look.glow.pulse * Math.sin(this.time * Math.PI * 2 * look.glow.pulseHz + part.id);
       renderer.glow(part.x, part.y, look.glow.radius, colour, look.glow.intensity * pulse * pose.shown);
       if (pose.shown > 0) {
@@ -120,6 +138,7 @@ export class PartEffects {
     }
     labels.endTags();
     for (let k = drawn; k < this.rules.most; k++) this.beams[k]!.setVisible(false);
+    this.platings.hideFrom(platings);
     for (let k = blades; k < this.rules.most; k++) {
       this.hilts[k]!.setVisible(false);
       this.blades[k]!.hide();

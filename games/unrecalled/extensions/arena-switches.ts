@@ -9,14 +9,15 @@ import { countCarriers } from './carriers';
 import { breakMachine } from './link';
 import { shiftHeroLevel } from './hero-level';
 import { clearFloorParts, dropPart, PART_SLOTS, takeAllOff, type PartId } from './parts';
+import { breakPlating } from './plating';
 import { unrecalled } from './unrecalled-state';
 
 /**
  * The practice arena's switches and buttons, for trying fights out from `?debug`'s panel, each a command so it plays
  * out in the rules like any other: whether the machines fight back, how many carry parts, and whether U-7 and the
- * machines can't die; machines added in front of U-7, broken or cleared away; U-7's level set up or down; and parts
- * dropped in front of U-7, taken off it or cleared off the floor. A new game has machines fighting back, and anything
- * can die. See EXTENSIONS.md.
+ * machines can't die; machines added in front of U-7, broken or cleared away; U-7's level set up or down; parts
+ * dropped in front of U-7, taken off it or cleared off the floor; and its plating broken. A new game has machines
+ * fighting back, and anything can die. See EXTENSIONS.md.
  */
 
 /**
@@ -93,6 +94,9 @@ export function arenaCommand(state: GameState, command: Command, events: SimEven
     }
     case 'takePartsOff':
       takeAllOff(state);
+      return true;
+    case 'breakPlating':
+      breakPlating(state, events);
       return true;
     case 'clearFloorParts':
       clearFloorParts(state);

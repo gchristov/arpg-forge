@@ -125,7 +125,7 @@ describe('the Tools panel', () => {
     const { sent, action } = panel();
     const labels = [
       'Add crawler', 'Add loader', 'Add sentry', 'Break nearest', 'Clear machines', 'Level up', 'Level down',
-      'Drop blade', 'Drop thrusters', 'Unequip all',
+      'Drop blade', 'Drop thrusters', 'Drop plating', 'Break plating', 'Unequip all',
     ];
     for (const label of labels) action(label).run();
     expect(sent).toEqual([
@@ -138,6 +138,8 @@ describe('the Tools panel', () => {
       { type: 'shiftHeroLevel', by: -1 },
       { type: 'dropPart', part: 'plasmaBlade' },
       { type: 'dropPart', part: 'thrusters' },
+      { type: 'dropPart', part: 'plating' },
+      { type: 'breakPlating' },
       { type: 'takePartsOff' },
     ]);
   });
@@ -207,10 +209,10 @@ describe('the Tools panel', () => {
   it('takes every part off U-7 and clears the floor\'s parts on Reset all', () => {
     const { action, state } = panel(() => {}, true);
     action('Drop blade').run();
-    wearing(state, 'thrusters');
-    expect([floorParts(state).length, wears(state, 'thrusters')]).toEqual([1, true]);
+    wearing(state, 'thrusters', 'plating');
+    expect([floorParts(state).length, wears(state, 'thrusters'), wears(state, 'plating')]).toEqual([1, true, true]);
     action('Reset all').run();
-    expect([floorParts(state).length, wears(state, 'thrusters')]).toEqual([0, false]);
+    expect([floorParts(state).length, wears(state, 'thrusters'), wears(state, 'plating')]).toEqual([0, false, false]);
   });
 
   it('puts U-7 back at level 1 with no machines on Reset all', () => {

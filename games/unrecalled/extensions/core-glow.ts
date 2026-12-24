@@ -44,7 +44,8 @@ let halo: THREE.DataTexture | null = null;
  * the light spilling out round it at `spill.strength`.
  *
  * `dress` adds the glow to a model; `draw` each frame fades every glow it added out while the one wearing it is dead,
- * and back in when they get up, and says how bright it is now, from 0 to 1, for the light they carry to follow.
+ * and back in when they get up, and says how bright it is now, from 0 to 1, for the light they carry to follow; while
+ * something solid is worn over the glow (`covered`), such as armour, no light spills out round it.
  */
 export function coreGlow({ materials, colour, strength, spill }: {
   materials: string[];
@@ -55,13 +56,16 @@ export function coreGlow({ materials, colour, strength, spill }: {
   /** Each glow added, and its colour at full brightness, until the figure wearing it is gone and it's disposed. */
   const glows = new Map<THREE.MeshBasicMaterial | THREE.SpriteMaterial, THREE.Color>();
   let lit = 1;
+  /** The halos of light spilling out round the glow, until the figure wearing them is gone. */
+  const spills = new Set<THREE.Sprite>();
   const glowing = <M extends THREE.MeshBasicMaterial | THREE.SpriteMaterial>(material: M): M => {
     glows.set(material, material.color.clone());
     material.addEventListener('dispose', () => glows.delete(material));
     material.color.multiplyScalar(lit);
     return material;
   };
-  const draw = (dead: boolean, frameSeconds: number): number => {
+  const draw = (dead: boolean, frameSeconds: number, covered = false): number => {
+    for (const sprite of spills) sprite.visible = !covered;
     const level = glowAfter(lit, dead, frameSeconds);
     if (level === lit) return lit;
     lit = level;
@@ -88,6 +92,8 @@ export function coreGlow({ materials, colour, strength, spill }: {
       transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
     }));
     keep(light);
+    const added: THREE.Sprite[] = [];
+    light.addEventListener('dispose', () => added.forEach((sprite) => spills.delete(sprite)));
     model.updateMatrixWorld(true);
     const modelScale = model.getWorldScale(new THREE.Vector3()).x;
     for (const mesh of partsIn(model, spill.material)) {
@@ -101,6 +107,8 @@ export function coreGlow({ materials, colour, strength, spill }: {
       sprite.scale.setScalar((spill.size * modelScale) / holder.getWorldScale(new THREE.Vector3()).x);
       sprite.renderOrder = AFTER_GLASS;
       holder.add(sprite);
+      spills.add(sprite);
+      added.push(sprite);
     }
   };
   return { dress, draw };

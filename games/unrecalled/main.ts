@@ -4,7 +4,7 @@ import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
 import { PX } from './art/pixel';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
-import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, CRACK_COLOUR, FLOOR_PART, heroGlow, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
+import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, CRACK_COLOUR, FLOOR_PART, heroGlow, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PLATING_EFFECTS, platingArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
 import { BLADE_HIT, HIT_CLIPS, HIT_LOOKS, PLASMA_BLADE, SLAM } from './art/combo-look';
 import { unrecalledSounds } from './audio/sounds';
 import { PART_GAINS, PART_NAMES } from './content/parts';
@@ -12,6 +12,8 @@ import { unrecalledContent } from './content/world';
 import { LINK_SIGNALS } from './extensions/link';
 import { PART_SIGNALS, type PartId } from './extensions/parts';
 import { PartEffects } from './extensions/part-effects';
+import { PlatingEffects } from './extensions/plating-effects';
+import { PLATING_SIGNALS, wearsPlating } from './extensions/plating';
 import { BladeEffects } from './extensions/blade-effects';
 import { DASH_MOVE, DASH_SIGNAL } from './extensions/dash';
 import { PART_RULES } from './step';
@@ -46,6 +48,7 @@ const hud = new Hud(
     controls.attackHeld = held;
     if (held) game.send({ type: 'attackNearest' });
   },
+  PART_RULES.plating,
 );
 
 // The HUD, the stick and the buttons follow the kind of input used last (`theme.css`).
@@ -134,6 +137,7 @@ const slamEffects = new SlamEffects(game, SLAM, PUNCH_IMPACT, HIT_LOOKS.slam, {
 });
 const bladeEffects = new BladeEffects(game, PLASMA_BLADE, BLADE_HIT, CORE_COLOUR, CHARGE_COLOUR);
 const partEffects = new PartEffects(game, FLOOR_PART, PLASMA_BLADE, PART_NAMES, PART_RULES);
+const platingEffects = new PlatingEffects(game, PLATING_EFFECTS, platingArmour, PART_RULES.plating);
 const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR, CARRIER_LOOK, LINK_LOOK, LINK_CLIPS);
 const carrierMarks = new CarrierMarks(game, CARRIER_LOOK);
 const glowOnFloor = game.renderer.glow.bind(game.renderer);
@@ -176,7 +180,9 @@ function playSounds(events: SimEvent[]): void {
       case 'Signal':
         if (e.name === LINK_SIGNALS.finished) sfx.slam();
         if (e.name === LINK_SIGNALS.handIn) sfx.crackle();
-        if (e.name === PART_SIGNALS.worn) sfx.cache();
+        if (e.name === PART_SIGNALS.worn || e.name === PLATING_SIGNALS.restored) sfx.cache();
+        if (e.name === PLATING_SIGNALS.hit) sfx.clank();
+        if (e.name === PLATING_SIGNALS.broken) sfx.crackle();
         if (e.name === DASH_SIGNAL) sfx.zap();
         if (e.name === SWING_SIGNALS.missed) {
           if (landsAsCut(e)) sfx.swish();
@@ -209,6 +215,7 @@ function react(events: SimEvent[]): void {
   slamEffects.react(events);
   bladeEffects.react(events);
   partEffects.react(events);
+  platingEffects.react(events);
   for (const e of events) {
     switch (e.type) {
       case 'EnemyDamaged': {
@@ -223,6 +230,7 @@ function react(events: SimEvent[]): void {
           const part = e.kind as PartId;
           hud.banner(PART_NAMES[part], PART_GAINS[part]);
         }
+        if (e.name === PLATING_SIGNALS.restored) hud.banner('Plating restored');
         break;
       case 'HeroHurt':
         labels.text(e.x, e.y, 46 * PX, `-${e.amount}`, '#ff7a5a', 15);
@@ -258,11 +266,12 @@ game.run({
     slamEffects.draw(frameSeconds);
     bladeEffects.draw(frameSeconds);
     partEffects.draw(frameSeconds);
+    platingEffects.draw(frameSeconds);
     linkEffects.draw(frameSeconds);
     carrierMarks.draw(alpha, frameSeconds);
-    thrusters.draw(state.hero.move?.name === DASH_MOVE, frameSeconds, glowOnFloor);
+    thrusters.draw(state.hero.move?.name === DASH_MOVE, frameSeconds, glowOnFloor, wearsPlating(state));
     // U-7's light is its core's, so it goes out with the core when U-7 falls.
-    game.renderer.dimViewerLight(heroGlow.draw(state.hero.dead, frameSeconds));
+    game.renderer.dimViewerLight(heroGlow.draw(state.hero.dead, frameSeconds, wearsPlating(state)));
   },
   onStart() {
     synth.unlock();

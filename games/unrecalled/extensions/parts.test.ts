@@ -10,7 +10,7 @@ import {
 import { partsArena, wearing } from './parts-testing';
 
 /** Both parts in U-7's back, so one can be offered for the other. */
-const ONE_SLOT: PartRules = { ...PART_RULES, slots: { thrusters: 'back', plasmaBlade: 'back' } };
+const ONE_SLOT: PartRules = { ...PART_RULES, slots: { ...PART_RULES.slots, thrusters: 'back', plasmaBlade: 'back' } };
 
 /** Plays Unrecalled's step by `rules` for a while, sending `commands` on the first step. */
 function play(state: GameState, seconds: number, commands: Command[] = [], rules = PART_RULES): SimEvent[] {

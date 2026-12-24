@@ -1,6 +1,7 @@
 // Changes a model's parts by the material they're drawn in: repainting them, and splitting part of one off into
 // another, such as a faceplate off a body.
 import { KHRMaterialsEmissiveStrength } from '@gltf-transform/extensions';
+import { compactPrimitive } from '@gltf-transform/functions';
 import { cutAlong } from './triangle-cut.mjs';
 
 /** A colour written as #rrggbb, in the linear values glTF stores. */
@@ -72,20 +73,13 @@ export function splitPart(doc, { material: name, into, bones, front = 0, back = 
     const mesh = node.getMesh();
     const skin = node.getSkin();
     if (!mesh || !skin) continue;
-    const named = new Set(skin.listJoints().flatMap((joint, i) => (bones.includes(joint.getName()) ? [i] : [])));
-    if (named.size !== bones.length) throw new Error(`a skin lacks one of the bones ${bones.join(', ')}`);
+    const named = jointsNamed(skin, bones);
     for (const primitive of mesh.listPrimitives()) {
       if (primitive.getMaterial() !== source) continue;
       const indices = primitive.getIndices();
       if (!indices) throw new Error(`${name} has no indices to split`);
       const position = primitive.getAttribute('POSITION');
-      const joints = primitive.getAttribute('JOINTS_0');
-      const weights = primitive.getAttribute('WEIGHTS_0');
-      const boneWeight = (v) => {
-        const j = joints.getElement(v, []);
-        const w = weights.getElement(v, []);
-        return j.reduce((sum, joint, k) => sum + (named.has(joint) ? w[k] : 0), 0);
-      };
+      const boneWeight = weightOf(primitive, named);
       const ours = [];
       for (let v = 0; v < position.getCount(); v++) if (boneWeight(v) > 0.5) ours.push(position.getElement(v, []));
       const limits = [];
@@ -117,28 +111,63 @@ export function splitPart(doc, { material: name, into, bones, front = 0, back = 
   if (moved === 0) throw new Error(`no triangles of ${name} on ${bones.join(', ')} to split into ${into}`);
 }
 
+/** The places in `skin`'s joints of the bones named, all of which it must have. */
+function jointsNamed(skin, bones) {
+  const named = new Set(skin.listJoints().flatMap((joint, i) => (bones.includes(joint.getName()) ? [i] : [])));
+  if (named.size !== bones.length) throw new Error(`a skin lacks one of the bones ${bones.join(', ')}`);
+  return named;
+}
+
+/** How much the joints in `named` move each vertex of `primitive`, from 0 to 1. */
+function weightOf(primitive, named) {
+  const joints = primitive.getAttribute('JOINTS_0');
+  const weights = primitive.getAttribute('WEIGHTS_0');
+  return (v) => {
+    const j = joints.getElement(v, []);
+    const w = weights.getElement(v, []);
+    return j.reduce((sum, joint, k) => sum + (named.has(joint) ? w[k] : 0), 0);
+  };
+}
+
 /**
  * Adds a copy of every part drawn in `material`, in a new material called `into`, `lift` out from the part's
- * surface: something to draw a mesh of lines over the part from, which the part itself doesn't hide. The copy is
- * weighted to the same bones, so it bends with the part.
+ * surface: something to draw over the part from, such as a mesh of lines or a shell of armour, which the part itself
+ * doesn't hide. With `bones`, only what those bones mostly move is copied, its edge cut smoothly along the weights as
+ * a split's is, such as a shell over the chest alone. The copy is weighted to the same bones, so it bends with the part.
  */
-export function addRaisedCopy(doc, { material: name, into, lift }) {
-  const source = doc.getRoot().listMaterials().find((m) => m.getName() === name);
+export function addRaisedCopy(doc, { material: name, into, lift, bones }) {
+  const root = doc.getRoot();
+  const source = root.listMaterials().find((m) => m.getName() === name);
   if (!source) throw new Error(`no material ${name} to copy`);
   // Marked as a copy, so it isn't merged back into its part when identical materials are merged.
   const material = source.clone().setName(into).setExtras({ ...source.getExtras(), raisedCopyOf: name });
   let copied = 0;
-  for (const mesh of doc.getRoot().listMeshes()) {
+  for (const node of root.listNodes()) {
+    const mesh = node.getMesh();
+    if (!mesh || (bones && !node.getSkin())) continue;
+    const named = bones ? jointsNamed(node.getSkin(), bones) : null;
     for (const primitive of mesh.listPrimitives()) {
       if (primitive.getMaterial() !== source) continue;
-      const position = primitive.getAttribute('POSITION');
-      const raised = raise(position, primitive.getIndices().getArray(), lift);
-      mesh.addPrimitive(primitive.clone().setMaterial(material)
-        .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(raised).setBuffer(position.getBuffer())));
+      const copy = primitive.clone().setMaterial(material);
+      // Attributes of its own, so cutting its edge and raising it leave the part itself as it was.
+      for (const semantic of named ? copy.listSemantics() : ['POSITION']) copy.setAttribute(semantic, copy.getAttribute(semantic).clone());
+      let indices = primitive.getIndices().getArray();
+      if (named) {
+        const boneWeight = weightOf(copy, named);
+        const { inside } = cutAlong(copy, (v) => (boneWeight(v) - 0.5) * WEIGHT_SPAN);
+        if (inside.length === 0) continue;
+        indices = new Uint32Array(inside);
+        copy.setIndices(doc.createAccessor().setType('SCALAR').setArray(indices).setBuffer(primitive.getIndices().getBuffer()));
+      }
+      const position = copy.getAttribute('POSITION');
+      position.setArray(raise(position, indices, lift));
+      mesh.addPrimitive(copy);
+      // Only the vertices it uses, rather than all of the part's.
+      if (named) compactPrimitive(copy);
       copied++;
     }
   }
-  if (copied === 0) throw new Error(`no part in ${name} to copy`);
+  if (copied === 0) throw new Error(`no part in ${name}${bones ? ` on ${bones.join(', ')}` : ''} to copy`);
 }
 
 /**
