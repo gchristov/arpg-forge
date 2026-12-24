@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { hurtHero } from '../rules/combat';
 import { startMove } from '../rules/hero-moves';
-import type { Command, GameState, SimEvent } from '../rules/state';
+import { currentLevel, type Command, type GameState, type SimEvent } from '../rules/state';
+import type { Vec2 } from '../../../engine/core/math';
 import { DT, ofType, TEST_HERO } from '../rules/testing';
 import { unrecalledStep } from '../step';
 import { BASIC_ATTACK, SWING_SIGNALS, type BasicAttackSettings } from './basic-attack';
@@ -23,15 +24,27 @@ function setUp(buffer = BUFFER, carrier = false): GameState {
   return state;
 }
 
-/** Plays Unrecalled's own step for `seconds`, sending the commands `at` gives for each step's index. */
-function play(state: GameState, seconds: number, at: (step: number) => Command[] = () => []): Array<{ time: number; events: SimEvent[] }> {
+/**
+ * Plays Unrecalled's own step for `seconds`, sending the commands `at` gives for each step's index, steering the way
+ * `steerAt` gives.
+ */
+function play(
+  state: GameState,
+  seconds: number,
+  at: (step: number) => Command[] = () => [],
+  steerAt: (step: number) => Vec2 | null = () => null,
+): Array<{ time: number; events: SimEvent[] }> {
   const steps = [];
   for (let i = 0; i < Math.round(seconds / DT); i++) {
-    const events = unrecalledStep(state, { commands: at(i), held: null, steer: null }, DT);
+    const events = unrecalledStep(state, { commands: at(i), held: null, steer: steerAt(i) }, DT);
     steps.push({ time: state.time, events });
   }
   return steps;
 }
+
+/** The machine each swing started at was aimed at, if any. */
+const swingTargets = (steps: Array<{ time: number; events: SimEvent[] }>): Array<number | undefined> =>
+  steps.flatMap((s) => ofType(s.events, 'Signal').filter((e) => e.name === SWING_SIGNALS.swung).map((e) => e.enemyId));
 
 /** The game times each swing started at. */
 const swingTimes = (steps: Array<{ time: number; events: SimEvent[] }>): number[] =>
@@ -100,5 +113,29 @@ describe('a press of attack during a swing', () => {
     const walking = setUp();
     const steps = play(walking, 1, (step) => (step === 11 ? [{ type: 'walk', x: 3, y: 5.5 }] : pressAt(10)(step)));
     expect(swingTimes(steps)).toHaveLength(1);
+  });
+
+  it('is dropped when the stick walks U-7 away between swings, and U-7 keeps walking', () => {
+    const state = setUp();
+    const west = { x: -1, y: 0 };
+    const steerWest = (step: number) => (step > 10 ? west : null);
+    const before = play(state, 16 * DT, pressAt(10), steerWest);
+    // Free of its swing, walking, and not yet able to swing again.
+    expect(unrecalled(state).basicAttack.swing).toBeNull();
+    expect(state.time).toBeLessThan(readyAtOf(state));
+    expect(unrecalled(state).basicAttack.buffered).toBe(false);
+    const after = play(state, 1, () => [], () => west);
+    expect(swingTimes([...before, ...after])).toHaveLength(1);
+    expect(state.hero.x).toBeLessThan(5);
+    expect(state.hero.moving).toBe(true);
+  });
+
+  it('gives way to a click on another machine, which the next swing goes to', () => {
+    // A ahead within reach, which the kept press would aim at; B further off, still ahead, clicked while it's kept.
+    const state = partsArena([{ kind: 'dummy', x: NEAR_X, y: 5.5 }, { kind: 'dummy', x: 7.5, y: 6.6 }]);
+    (state.rules.hero.melee.attack![BASIC_ATTACK] as BasicAttackSettings).buffer = BUFFER;
+    const [a, b] = currentLevel(state).enemies;
+    const steps = play(state, 1.5, (step) => (step === 11 ? [{ type: 'attack', enemyId: b!.id }] : pressAt(10)(step)));
+    expect(swingTargets(steps).slice(0, 2)).toEqual([a!.id, b!.id]);
   });
 });

@@ -108,9 +108,9 @@ export const BASIC: WeaponAttack<BasicAttackSettings> = {
  */
 export function basicAttackCommand(state: GameState, command: Command, events: SimEvent[]): boolean {
   if (!basicAttackSettings(state)) return false;
-  // Anything else U-7 is told to do, such as walking, drops a press kept for later.
+  // Anything else U-7 is told to do, such as walking or attacking a machine clicked, drops a press kept for later.
   if (command.type !== 'attackNearest') {
-    if (command.type !== 'attack') basicAttackOf(state).buffered = false;
+    basicAttackOf(state).buffered = false;
     return false;
   }
   if (state.hero.move?.name !== SALVAGE_MOVE && commandReachesHero(state, command)) press(state, null, events);
@@ -153,14 +153,18 @@ export function press(state: GameState, at: Enemy | null, events: SimEvent[]): v
 }
 
 /**
- * Each step, before U-7 walks: a press kept for when U-7 can swing again, played as soon as it can; the swing under
- * way, if any, its blow striking as its wind-up ends and the swing ending `rooted` after it; and the combo kept going
- * while U-7 attacks, Link included. What U-7 does about walking this step.
+ * Each step, before U-7 walks: a press kept for when U-7 can swing again, played as soon as it can, or dropped when
+ * the player `walking` it (steering, or holding the ground) walks it away between swings, before it can swing and
+ * with no press this step;
+ * the swing under way, if any, its blow striking as its wind-up ends and the swing ending `rooted` after it; and the
+ * combo kept going while U-7 attacks, Link included. What U-7 does about walking this step.
  */
-export function updateBasicAttack(state: GameState, dt: number, events: SimEvent[]): SwingFooting {
+export function updateBasicAttack(state: GameState, dt: number, events: SimEvent[], walking = false): SwingFooting {
   const attack = basicAttackOf(state);
   const settings = basicAttackSettings(state);
   const { hero } = state;
+  // Only while U-7 is free to walk and can't swing yet, so steering that aims a press the moment it plays keeps it.
+  if (walking && attack.swing === null && !attack.waiting && state.time < attack.readyAt) attack.buffered = false;
   pressKept(state, events);
   const free = settings !== null && !hero.dead && hero.move === null;
   const waiting = attack.waiting && free;
