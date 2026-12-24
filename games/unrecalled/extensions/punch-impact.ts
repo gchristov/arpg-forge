@@ -98,6 +98,9 @@ export interface Struck {
  * lands, by its own effects, so here only each machine's bolts, sparks, arcs, flash and reaction.
  */
 export class PunchImpact {
+  /** The largest kick of the blows being drawn, kept between them rather than made anew each frame. */
+  private readonly kick = { dirX: 0, dirY: 0, tiles: 0 };
+
   constructor(
     private readonly base: PunchImpactLook,
     private readonly hits: HitLooks,
@@ -105,8 +108,14 @@ export class PunchImpact {
     private readonly areaHits: readonly string[] = ['slam'],
   ) {}
 
+  /**
+   * Draws each blow landing in `events`; the view is kicked and shaken once for them all, by the largest kick (along
+   * its own blow) and the largest shake among them, such as for a blow that lands on several machines at once.
+   */
   react(events: readonly SimEvent[], machines: readonly Struck[]): void {
-    let kicked = false;
+    const kick = this.kick;
+    kick.tiles = 0;
+    let shake = 0;
     for (const e of events) {
       if (e.type !== 'Signal' || e.name !== SWING_SIGNALS.landed) continue;
       const hit = hitLookOf(this.hits, e.kind);
@@ -115,12 +124,11 @@ export class PunchImpact {
       const dirX = e.dirX ?? 0;
       const dirY = e.dirY ?? 0;
       this.landed(look, hit, e.x, e.y, dirX, dirY, machines.find((m) => m.id === e.enemyId));
-      // One kick and shake for a blow that lands on several machines at once.
-      if (kicked) continue;
-      kicked = true;
-      if (look.screenKick > 0) this.drawing.kickView(dirX, dirY, look.screenKick, KICK_SECONDS);
-      if (look.screenShake > 0) this.drawing.shakeView(look.screenShake);
+      if (look.screenKick > kick.tiles) Object.assign(kick, { dirX, dirY, tiles: look.screenKick });
+      shake = Math.max(shake, look.screenShake);
     }
+    if (kick.tiles > 0) this.drawing.kickView(kick.dirX, kick.dirY, kick.tiles, KICK_SECONDS);
+    if (shake > 0) this.drawing.shakeView(shake);
   }
 
   private landed(look: PunchImpactLook, hit: HitLook, x: number, y: number, dirX: number, dirY: number, machine: Struck | undefined): void {

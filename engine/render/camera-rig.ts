@@ -19,6 +19,8 @@ export class CameraRig {
   private readonly kickBy = { x: 0, y: 0, left: 0, seconds: 0 };
   /** A push-in under way: how much nearer what's shown is drawn, and its seconds left of `seconds`. */
   private readonly punch = { amount: 0, left: 0, seconds: 0 };
+  /** The lens's own zoom the push-in scales, and the zoom the rig last gave the lens, to tell when it's set anew. */
+  private readonly lensZoom = { base: 1, given: NaN };
 
   constructor(
     private readonly look: CameraLook,
@@ -88,11 +90,19 @@ export class CameraRig {
     this.shakeAmount = Math.max(0, this.shakeAmount - frameSeconds * this.look.shake.decay);
   }
 
-  /** Zooms the lens in by the push-in, easing back as it runs out, and back to 1 once it's over. */
+  /**
+   * Zooms the lens in by the push-in, easing back as it runs out, and back to the lens's own zoom once it's over. The
+   * rig owns only the push-in's factor: whatever zoom the lens is given between frames, other than the rig's own, is
+   * taken as its own zoom, which the push-in multiplies.
+   */
   private zoomPunch(camera: Lens, frameSeconds: number): void {
     const punch = this.punch;
-    const zoom = punch.left > 0 ? 1 + punch.amount * (punch.left / punch.seconds) ** 2 : 1;
+    const lens = this.lensZoom;
+    if (camera.zoom !== lens.given) lens.base = camera.zoom;
+    const factor = punch.left > 0 ? 1 + punch.amount * (punch.left / punch.seconds) ** 2 : 1;
     if (punch.left > 0) punch.left -= frameSeconds;
+    const zoom = lens.base * factor;
+    lens.given = zoom;
     if (camera.zoom === zoom) return;
     camera.zoom = zoom;
     camera.updateProjectionMatrix();

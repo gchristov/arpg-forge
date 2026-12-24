@@ -113,6 +113,17 @@ describe('a blow landing', () => {
     }
   });
 
+  it('kicks and shakes the view by the largest of the blows landing at once, even after one with none', () => {
+    const other: Struck = { ...MACHINE, id: 8 };
+    const hits: HitLooks = { ...PLAIN_HITS, hook: { ...PLAIN, kick: 0, shake: 0 }, punch: { ...PLAIN, kick: 2, shake: 3 } };
+    const still: SimEvent = { ...BLOW, kind: 'hook' };
+    const kicking: SimEvent = { ...BLOW, kind: 'punch', enemyId: other.id, dirX: 0, dirY: 1 };
+    const { kicks, shakes } = impactOf(LOOK, [still, kicking], [MACHINE, other], hits);
+    expect(kicks).toHaveLength(1);
+    expect(kicks[0]!.slice(0, 3)).toEqual([0, 1, LOOK.screenKick * 2]);
+    expect(shakes).toEqual([[LOOK.screenShake * 3]]);
+  });
+
   it('jolts the machine along the blow and tilts it away, both in step with its setting', () => {
     const [one] = impactOf({ ...LOOK, jolt: 1 }).jolts;
     const [two] = impactOf({ ...LOOK, jolt: 2 }).jolts;

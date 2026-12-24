@@ -136,4 +136,26 @@ describe('CameraRig', () => {
     for (let frame = 0; frame < 13; frame++) rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
     expect(camera.zoom).toBe(1);
   });
+
+  it("keeps the lens's own zoom, scaling it by a push-in and going back to it after", () => {
+    const { rig, camera } = setUp();
+    camera.zoom = 1.5;
+    camera.updateProjectionMatrix();
+    rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
+    expect(camera.zoom).toBe(1.5);
+    rig.punchIn(0.1, 0.2);
+    rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
+    expect(camera.zoom).toBeCloseTo(1.65, 9);
+    for (let frame = 0; frame < 13; frame++) rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
+    expect(camera.zoom).toBe(1.5);
+    // Set anew between frames, even during a push-in, the lens's zoom is its own from then on.
+    rig.punchIn(0.1, 0.2);
+    rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
+    camera.zoom = 0.8;
+    rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
+    expect(camera.zoom).toBeGreaterThan(0.8);
+    expect(camera.zoom).toBeLessThan(0.88);
+    for (let frame = 0; frame < 13; frame++) rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
+    expect(camera.zoom).toBe(0.8);
+  });
 });

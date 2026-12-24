@@ -133,7 +133,7 @@ export class SceneRenderer {
     this.spatter = new Spatter(this.scene, look.effects.spatter, lit);
   }
 
-  /** How much the view is zoomed, 1 when a tile is 64 pixels wide. */
+  /** How much the view is zoomed, 1 when a tile is 64 pixels wide, leaving out a push-in (`punchIn`), which is brief. */
   get zoom(): number {
     return (this.pixelsPerUnit * Math.SQRT2) / TILE_PIXELS;
   }
