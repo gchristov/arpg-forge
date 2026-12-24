@@ -6,10 +6,10 @@
 <link rel="icon" href="data:,">
 <title>Unrecalled</title>
 <meta name="theme-color" content="#06080b">
-  <script type="module" crossorigin src="../../assets/shown-values-CjzDwmxw.js"></script>
-  <script type="module" crossorigin src="../../assets/main-_im56els.js"></script>
+  <script type="module" crossorigin src="../../assets/shown-values-B57PDsQc.js"></script>
+  <script type="module" crossorigin src="../../assets/main-BmVsaR8q.js"></script>
   <link rel="stylesheet" crossorigin href="../../assets/shown-values-CY2vUQ8h.css">
-  <link rel="stylesheet" crossorigin href="../../assets/main-DytSJ8Bu.css">
+  <link rel="stylesheet" crossorigin href="../../assets/main-ULLCfw-1.css">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -26,11 +26,22 @@
 <div id="stick" aria-hidden="true"><i></i></div>
 <div id="hud">
   <div class="bars">
+    <div class="slots">
+      <span id="slotBack" class="slot" role="img" aria-label="Back: thrusters">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="5" height="12" rx="2"/><rect x="14" y="3" width="5" height="12" rx="2"/><path d="M6 15l1.5 6 1.5-6M15 15l1.5 6 1.5-6"/></svg>
+      </span>
+      <span id="slotArm" class="slot" role="img" aria-label="Right arm: plasma blade">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4 9 15M17 3.5l3.5 3.5"/><path d="M8 13l3 3M4 20l4-4"/></svg>
+      </span>
+    </div>
     <div class="bar hp"><i id="hpFill"></i><span id="hpTxt"></span></div>
     <div class="xp"><i id="xpFill"></i></div>
   </div>
   <div class="buttons">
     <button id="bAttack" aria-label="Attack the nearest machine, the one ahead first">Attack<kbd>Space</kbd></button>
+    <button id="bDash" hidden aria-label="Dash on the thrusters, the way you're moving">Dash<kbd>Shift</kbd></button>
+    <button id="bSwap" hidden aria-label="Swap the part on the floor for the one you wear">Swap<kbd>F</kbd></button>
+    <button id="bKeep" hidden aria-label="Keep the part you wear and leave this one">Keep<kbd>G</kbd></button>
     <button id="bPatch" aria-label="Use a patch kit">Patch <b id="patchN"></b><kbd>Q</kbd></button>
   </div>
 </div>
