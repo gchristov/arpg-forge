@@ -176,7 +176,7 @@ export const FLOOR_PART: FloorPartLook = {
   colours: { plasmaBlade: CORE_COLOUR, thrusters: 0xffa040 },
   label: { height: 1.25, colour: '#bfeeff', size: 13 },
   glow: { radius: 1, intensity: 1.4, pulse: 0.25, pulseHz: 0.8 },
-  beam: { ring: 0.46, beam: { radius: 0.22, height: 1.8 }, brightness: 0.75 },
+  beam: { ring: 0.46, beam: { radius: 0.3, height: 1.8 }, brightness: 1 },
   blade: { length: 0.62, hilt: 0.17, tilt: 0.4, brightness: 1 },
   hiltLook: { radius: 0.035, colour: 0x2a2f36, roughness: 0.35, metalness: 0.8 },
   pickup: { flash: 0.45, seconds: 0.2, sparks: 18 },

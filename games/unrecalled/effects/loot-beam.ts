@@ -2,13 +2,15 @@ import * as THREE from 'three';
 
 /** Steps round the ring and the beam. */
 const SEGMENTS = 32;
-/** The ring is brightest at this share of its radius, fading to nothing inside it and at its edge. */
+/** The ring is brightest at this share of its radius, fading to a faint glow inside it and to nothing at its edge. */
 const RING_MIDDLE = 0.82;
 const RING_INNER = 0.6;
+/** Inside the ring the floor glows this faintly, so it reads as a pool of light rather than a hole. */
+const RING_FILL = 0.18;
 
 /**
  * How an item on the floor is marked, in tiles: a glowing `ring` round under it, and a soft beam of light `beam.radius`
- * round rising `beam.height` from it, fading out as it rises, brightest down its middle.
+ * either side of its middle rising `beam.height` from it, fading out as it rises, brightest down its middle.
  */
 export interface LootBeamShape {
   ring: number;
@@ -61,38 +63,51 @@ export class LootBeam {
 }
 
 /**
- * A unit ring flat on the floor and a unit open cylinder standing on it, each vertex carrying how bright it is
- * (`shine`) and which of the two it belongs to (`isBeam`), so the shader can size them apart.
+ * A unit ring flat on the floor and a unit beam standing on it, each vertex carrying how bright it is (`shine`) and how
+ * far across the beam it is (`across`, -1 to 1; 0 off the beam, for the ring), so the shader can size the two apart
+ * and turn the beam to face the camera.
  */
 function beamGeometry(): THREE.BufferGeometry {
   const positions: number[] = [];
   const shine: number[] = [];
-  const isBeam: number[] = [];
+  const across: number[] = [];
   const indices: number[] = [];
-  const band = (radii: readonly number[], shines: readonly number[], heights: readonly number[], beam: number): void => {
-    const start = positions.length / 3;
-    for (let r = 0; r < radii.length; r++) {
-      for (let k = 0; k <= SEGMENTS; k++) {
-        const a = (k / SEGMENTS) * Math.PI * 2;
-        positions.push(Math.cos(a) * radii[r]!, heights[r]!, Math.sin(a) * radii[r]!);
-        shine.push(shines[r]!);
-        isBeam.push(beam);
-      }
-    }
-    const row = SEGMENTS + 1;
-    for (let r = 0; r < radii.length - 1; r++) {
-      for (let k = 0; k < SEGMENTS; k++) {
+  const quads = (start: number, rows: number, row: number): void => {
+    for (let r = 0; r < rows - 1; r++) {
+      for (let k = 0; k < row - 1; k++) {
         const a = start + r * row + k;
         indices.push(a, a + row, a + 1, a + 1, a + row, a + row + 1);
       }
     }
   };
-  band([RING_INNER, RING_MIDDLE, 1], [0, 0.85, 0], [0, 0, 0], 0);
-  band([1, 1, 1, 1], [1, 0.75, 0.3, 0], [0, 0.2, 0.55, 1], 1);
+  const ringRadii = [0, RING_INNER, RING_MIDDLE, 1];
+  const ringShines = [RING_FILL, RING_FILL, 0.85, 0];
+  let start = 0;
+  for (let r = 0; r < ringRadii.length; r++) {
+    for (let k = 0; k <= SEGMENTS; k++) {
+      const a = (k / SEGMENTS) * Math.PI * 2;
+      positions.push(Math.cos(a) * ringRadii[r]!, 0, Math.sin(a) * ringRadii[r]!);
+      shine.push(ringShines[r]!);
+      across.push(0);
+    }
+  }
+  quads(start, ringRadii.length, SEGMENTS + 1);
+  start = positions.length / 3;
+  // Faded in off the floor too, so the beam's foot doesn't draw a hard line across the ring.
+  const heights = [0, 0.1, 0.25, 0.6, 1];
+  const beamShines = [0, 1, 0.75, 0.3, 0];
+  for (let r = 0; r < heights.length; r++) {
+    for (const side of [-1, 0, 1]) {
+      positions.push(0, heights[r]!, 0);
+      shine.push(beamShines[r]!);
+      across.push(side === 0 ? 1e-3 : side);
+    }
+  }
+  quads(start, heights.length, 3);
   const made = new THREE.BufferGeometry();
   made.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   made.setAttribute('shine', new THREE.Float32BufferAttribute(shine, 1));
-  made.setAttribute('isBeam', new THREE.Float32BufferAttribute(isBeam, 1));
+  made.setAttribute('across', new THREE.Float32BufferAttribute(across, 1));
   made.setIndex(indices);
   return made;
 }
@@ -101,26 +116,32 @@ const VERTEX = /* glsl */ `
   uniform float ring;
   uniform vec2 beam;
   attribute float shine;
-  attribute float isBeam;
+  attribute float across;
   varying float vShine;
-  varying float vEdge;
+  varying float vAcross;
   void main() {
-    vec3 p = isBeam > 0.5 ? vec3(position.x * beam.x, position.y * beam.y, position.z * beam.x) : position * ring;
-    vec4 world = modelMatrix * vec4(p, 1.0);
-    vec3 toCamera = normalize(cameraPosition - world.xyz);
-    // The beam is brightest down its middle as seen, where it's looked at face on, fading towards its sides.
-    vec3 outward = normalize(vec3(position.x, 0.0, position.z));
-    vEdge = isBeam > 0.5 ? pow(abs(dot(outward, normalize(vec3(toCamera.x, 0.0, toCamera.z)))), 2.0) : 1.0;
+    vec3 centre = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    vec3 world;
+    if (across == 0.0) {
+      world = (modelMatrix * vec4(position * ring, 1.0)).xyz;
+    } else {
+      // The beam stands upright, turned round to face the camera, so it reads as a soft shaft of light from any side.
+      vec3 toCamera = cameraPosition - centre;
+      vec3 side = normalize(vec3(toCamera.z, 0.0, -toCamera.x));
+      world = centre + side * across * beam.x + vec3(0.0, position.y * beam.y, 0.0);
+    }
     vShine = shine;
-    gl_Position = projectionMatrix * viewMatrix * world;
+    vAcross = across;
+    gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
   }
 `;
 
 const FRAGMENT = /* glsl */ `
   uniform vec3 colour;
   varying float vShine;
-  varying float vEdge;
+  varying float vAcross;
   void main() {
-    gl_FragColor = vec4(colour * vShine * vEdge, 1.0);
+    float middle = 1.0 - abs(vAcross);
+    gl_FragColor = vec4(colour * vShine * middle * middle, 1.0);
   }
 `;
