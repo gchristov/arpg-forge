@@ -1,9 +1,9 @@
-// U-7: the plain male base body in the outfits pack's shoes (shoes.mjs), given the animations the game plays on it,
+// U-7: the plain male base body in the game's own boots (boots.mjs), given the animations the game plays on it,
 // renamed to what the game calls them.
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { mergeDocuments, prune, unpartition } from '@gltf-transform/functions';
-import { wearShoes } from './shoes.mjs';
+import { wearBoots } from './boots.mjs';
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const C = 'tools/assets/cache';
@@ -59,7 +59,7 @@ for (const [name, from] of Object.entries(ANIMATIONS)) {
 }
 for (const { animation } of sources.values()) animation.dispose();
 
-await wearShoes(io, doc, own);
+wearBoots(doc, own);
 for (const node of root.listNodes()) if (!own.has(node)) node.dispose();
 for (const scene of root.listScenes().slice(1)) scene.dispose();
 for (const skin of root.listSkins().slice(1)) skin.dispose();
