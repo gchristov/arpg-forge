@@ -369,6 +369,11 @@ export class SceneRenderer {
     this.rig.kick(dx, dy, tiles, seconds);
   }
 
+  /** Draws the view `amount` bigger at once, easing back over `seconds` (`CameraRig.punchIn`). */
+  punchIn(amount: number, seconds: number): void {
+    this.rig.punchIn(amount, seconds);
+  }
+
   /**
    * What's under a screen position: a structure (by its index in the level), with the point on the ground it hides
    * there, or else a point on the ground.

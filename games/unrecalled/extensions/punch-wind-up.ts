@@ -7,23 +7,23 @@ import { LINK_SIGNALS } from './link';
 const FADE_SECONDS = 0.08;
 
 /**
- * A fist a blow winds up in: its hand's and forearm's bones by name, and how big its glow is against the punch's.
+ * A fist a blow winds up in: its hand's and forearm's bones by name, and the hit it charges for, whose look
+ * (`hit-looks.ts`) says how big, bright and hot its glow grows.
  */
 export interface Fist {
   hand: string;
   elbow: string;
-  glow: number;
+  hit: HitKind;
 }
 
 /**
- * The fist each hit charges as it winds up: the punch the left, as its `Punch` clip jabs; the hook the right, its glow
- * a little smaller; and the slam the right, the hand its clip brings down, its glow a little bigger, as the finisher.
- * A swing's signal with no kind is the punch's, as with no combo.
+ * The fist each hit charges as it winds up: the punch the left, as its `Punch` clip jabs; the hook the right; and the
+ * slam the right, the hand its clip brings down. A swing's signal with no kind is the punch's, as with no combo.
  */
 export const FISTS: Record<HitKind, Fist> = {
-  punch: { hand: 'hand_l', elbow: 'lowerarm_l', glow: 1 },
-  hook: { hand: 'hand_r', elbow: 'lowerarm_r', glow: 0.8 },
-  slam: { hand: 'hand_r', elbow: 'lowerarm_r', glow: 1.2 },
+  punch: { hand: 'hand_l', elbow: 'lowerarm_l', hit: 'punch' },
+  hook: { hand: 'hand_r', elbow: 'lowerarm_r', hit: 'hook' },
+  slam: { hand: 'hand_r', elbow: 'lowerarm_r', hit: 'slam' },
 };
 
 /** The fist a swing's signal winds up, or null for a kind of hit the combo doesn't have. */

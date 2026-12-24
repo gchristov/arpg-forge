@@ -104,4 +104,36 @@ describe('CameraRig', () => {
     for (let frame = 0; frame < 2; frame++) rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
     expect(camera.position.distanceTo(rest)).toBeCloseTo(0, 9);
   });
+
+  it('pushes in on what is shown as much as asked, at once, and eases back out to where it was', () => {
+    const { rig, camera } = setUp();
+    rig.follow(5, 3, 0, true);
+    rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
+    const off = new THREE.Vector3(7, 0, 3);
+    // How far a point shows from the middle of the screen, which a push-in draws it away from.
+    const apart = () => {
+      const at = onScreen(camera, off);
+      return Math.hypot(at.x - WIDTH / 2, at.y - HEIGHT / 2);
+    };
+    const before = apart();
+    rig.punchIn(0.05, 0.15);
+    rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
+    expect(apart()).toBeCloseTo(before * 1.05, 6);
+    rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
+    expect(apart()).toBeGreaterThan(before);
+    expect(apart()).toBeLessThan(before * 1.05);
+    for (let frame = 0; frame < 9; frame++) rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
+    expect(camera.zoom).toBe(1);
+    expect(apart()).toBeCloseTo(before, 9);
+  });
+
+  it('pushes in a lens with perspective as one without', () => {
+    const rig = new CameraRig(LOOK, new THREE.Vector3(0, 1, 1).normalize());
+    const camera = new THREE.PerspectiveCamera(30, 1, 1, 200);
+    rig.punchIn(0.1, 0.2);
+    rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
+    expect(camera.zoom).toBeCloseTo(1.1, 9);
+    for (let frame = 0; frame < 13; frame++) rig.place(camera, 60, PIXELS_PER_UNIT, 1 / 60);
+    expect(camera.zoom).toBe(1);
+  });
 });

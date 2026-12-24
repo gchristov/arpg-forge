@@ -1,8 +1,8 @@
 import type { HitKind } from '../extensions/combo';
 import type { HitClip } from '../extensions/hit-clips';
-import type { PunchImpactLook } from '../extensions/punch-impact';
+import type { HitLooks } from '../extensions/hit-looks';
 import type { SlamLook } from '../extensions/slam-effects';
-import { PUNCH_CLIP_IMPACT, PUNCH_IMPACT } from './look';
+import { PUNCH_CLIP_IMPACT } from './look';
 
 /**
  * U-7's clip for each hit of its combo, and how far into it the blow lands, as a share of it. Each moment was measured
@@ -20,25 +20,39 @@ export const HIT_CLIPS: Record<HitKind, HitClip> = {
   slam: { clip: 'Sword_Regular_C', impact: 0.68 / 2 },
 };
 
-/** The hook lands like the punch, a little smaller, rocking the machine a little harder. */
-export const HOOK_IMPACT: PunchImpactLook = {
-  ...PUNCH_IMPACT, domeSize: 0.9, domeBrightness: 1.2, strikes: 2, sparks: 18, arcs: 3, dust: 0.7, jolt: 0.6,
-};
-
 /**
- * Each machine the slam lands on: the punch's bolts, sparks and arcs, thicker, and the machine rocked hard. Its dome,
- * dust and shake are one for the whole slam, where it lands (`SLAM`).
+ * How each hit of the combo looks, building hit by hit, each a multiple of the base look of a blow (`PUNCH_IMPACT`,
+ * `PUNCH_CHARGE`), which is the jab's:
+ *
+ * - the jab: quick and light, a small dome, the fist charging in the core's blue, and the machine flinching;
+ * - the hook: a bigger, brighter dome, more kick and shake, the fist charging bigger and brighter, and the machine
+ *   twisted away from the side the hook swept in from;
+ * - the slam: its dome over all it hits, the most shake, the fist white-hot, and each machine staggering back.
  */
-export const SLAM_IMPACT: PunchImpactLook = {
-  domeSize: 0, domeBrightness: 0, strikes: 5, sparks: 30, arcs: 8, dust: 0, screenKick: 0, screenShake: 0,
-  jolt: 1.4, machineFlash: 4,
+export const HIT_LOOKS: HitLooks = {
+  punch: {
+    domeSize: 1, domeBrightness: 1, kick: 1, shake: 1, sparks: 1, arcs: 1, flash: 1,
+    chargeGlow: 1, chargeBrightness: 1, whiteness: 0.3,
+    reaction: 'flinch', reactionStrength: 1, reactionSeconds: 0.1,
+  },
+  hook: {
+    domeSize: 1.45, domeBrightness: 1.15, kick: 1.5, shake: 1.8, sparks: 1.4, arcs: 1.25, flash: 1.15,
+    chargeGlow: 1.25, chargeBrightness: 1.3, whiteness: 0.65,
+    reaction: 'turn', reactionStrength: 1.6, reactionSeconds: 0.28,
+  },
+  slam: {
+    domeSize: 1, domeBrightness: 1.2, kick: 3, shake: 5, sparks: 1.6, arcs: 2, flash: 1.35,
+    chargeGlow: 1.6, chargeBrightness: 1.7, whiteness: 1,
+    reaction: 'stagger', reactionStrength: 3.2, reactionSeconds: 0.32,
+  },
 };
 
 /**
- * The slam landing: a dome of energy in U-7's core colour, as big as the slam's reach so it covers every machine it hits,
- * a wide ring of dust and a strong shake.
+ * The slam landing, past what its hit look gives it: a dome of energy in U-7's core colour, as big as the slam's reach
+ * so it covers every machine it hits, a wide ring of dust, the floor cracked under it, and the view pushed in for an
+ * instant.
  */
 export const SLAM: SlamLook = {
-  domeBrightness: 1.5, seconds: 0.4, light: 1.7, dust: 4.2, dustThickness: 1.6, dustSeconds: 0.8,
-  screenKick: 0.16, screenShake: 0.45, bolts: 6,
+  seconds: 0.4, light: 1.7, dust: 4.2, dustThickness: 1.6, dustSeconds: 0.8, bolts: 6,
+  cracks: 0.75, crackSeconds: 3, pushIn: 0.06, pushInSeconds: 0.15,
 };

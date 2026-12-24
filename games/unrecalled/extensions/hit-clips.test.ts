@@ -39,6 +39,18 @@ describe('the combo\'s clips', () => {
     }
   });
 
+  it('play the jab\'s clip faster for its snappier wind-up, its fist out furthest as the blow lands', () => {
+    const jab = hitOf('punch');
+    expect(jab.windUp).toBeCloseTo(0.18, 9);
+    const { hitClips, played } = clips();
+    hitClips.react([swung('punch', jab)]);
+    const [clip, seconds] = played[0]!;
+    expect(clip).toBe('Punch');
+    // Its own pace is 0.9 s, the fist out furthest 0.24 s in: played quicker, so that's 0.18 s in.
+    expect(seconds!).toBeLessThan(0.9);
+    expect(seconds! * HIT_CLIPS.punch.impact).toBeCloseTo(0.18, 9);
+  });
+
   it('play the rest of the clip over what is left of the swing, once however many machines it lands on', () => {
     const hit = hitOf('hook');
     const { hitClips, retimed } = clips();

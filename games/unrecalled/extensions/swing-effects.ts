@@ -11,6 +11,7 @@ import { swingUnderWay } from './basic-attack';
 import type { HitKind } from './combo';
 import { ForkedLightning } from './forked-lightning';
 import { HitClips, type HitClip } from './hit-clips';
+import { fistGlowAt, hitLookOf, type FistGlowAt, type HitLooks } from './hit-looks';
 import { linking, linkRushing } from './link';
 import { HAND_CURRENT } from './link-effects';
 import { PunchCharge, type ChargeDrawing, type PunchChargeLook } from './punch-charge';
@@ -21,13 +22,6 @@ import { PunchWindUp } from './punch-wind-up';
 const RUSH_STREAK = { radius: 0.55, intensity: 1.6, seconds: 0.22 };
 /** At most this many of the streak's glows at once, enough for a rush at a low frame rate. */
 const RUSH_STREAK_GLOWS = 24;
-/**
- * The fist's glow over a wind-up, from its start to the blow: how big it is across, in tiles, how bright, how far its
- * light reaches and how strong that is, each at a fist glow of 1 and for the punch's fist, the size and reach scaled by
- * each fist's own `glow` (`FISTS` in `punch-wind-up.ts`); and from what share of the way it turns white-hot.
- * At full charge it matches Link's hand marking a machine.
- */
-const FIST_GLOW = { size: [0.2, 0.7], brightness: [0.5, 1.2], reach: [0.5, 1.8], light: [0.4, 3], whiteFrom: 0.45 } as const;
 /** The fist's glow is tinted this share of the way from U-7's core colour to the charge's blue-white. */
 const CHARGE_TINT = 0.3;
 /** The discharge bolt is this thick at a brightness of 1. */
@@ -43,13 +37,6 @@ const DOME_LIGHT = { reach: 1.8, intensity: 1.6 };
 /** How far round the machine's middle a strike lands, in tiles. */
 const STRIKE_SCATTER = 0.25;
 
-/** How hard the fists' blows land: the punch's, the hook's, and each machine the slam comes down on. */
-export interface ImpactLooks {
-  punch: PunchImpactLook;
-  hook: PunchImpactLook;
-  slam: PunchImpactLook;
-}
-
 /** How U-7's fist crackles with charge: its look, its colour and what to do as a charge fizzles out, such as a sound. */
 export interface ChargeStyle {
   look: PunchChargeLook;
@@ -61,15 +48,16 @@ export interface ChargeStyle {
  * Draws U-7's basic attack (`basic-attack.ts`) and Link's rush (`link.ts`): each punch charges U-7's left fist, and each
  * hook and slam its right (`FISTS` in `punch-wind-up.ts`), the way Link's hand glows, brighter and hotter
  * (`punch-wind-up.ts`) with a flicker, Link's current crawling over it and crackling with electric charge
- * (`punch-charge.ts`); each hit of the combo plays its clip (`hit-clips.ts`) so its blow in the clip lands as the
- * rules' does; each blow of the fists lands with its impact, a small burst of energy (`punch-impact.ts`), smaller for
- * the hook, and the slam's on each machine it comes down on; and Link's rush up to a machine leaves a fading streak of
- * light behind U-7.
+ * (`punch-charge.ts`), bigger, brighter and whiter hit by hit (`hit-looks.ts`); each hit of the combo plays its clip
+ * (`hit-clips.ts`) so its blow in the clip lands as the rules' does; each blow of the fists lands with its impact, a
+ * burst of energy (`punch-impact.ts`), building from the jab to the hook, and the slam's on each machine it comes down
+ * on; and Link's rush up to a machine leaves a fading streak of light behind U-7.
  */
 export class SwingEffects {
   private readonly streak = Array.from({ length: RUSH_STREAK_GLOWS }, () => ({ x: 0, y: 0, age: Infinity }));
   private nextGlow = 0;
-  private readonly impacts: PunchImpact[];
+  private readonly impact: PunchImpact;
+  private readonly glow: FistGlowAt = { size: 0, brightness: 0, reach: 0, light: 0, white: 0 };
   private readonly clips: HitClips;
   private readonly windUp: PunchWindUp;
   private readonly fistGlow: FistGlow;
@@ -85,7 +73,8 @@ export class SwingEffects {
   constructor(
     private readonly game: Game<UnrecalledPlay>,
     private readonly colour: number,
-    looks: ImpactLooks,
+    base: PunchImpactLook,
+    private readonly hits: HitLooks,
     clips: Record<HitKind, HitClip>,
     private readonly style: ChargeStyle,
     dustColour: number,
@@ -128,13 +117,10 @@ export class SwingEffects {
         view.kick(id, dirX, dirY, tiles);
         view.tilt(id, radians, seconds);
       },
+      turn: (id, radians, seconds) => view.turn(id, radians, seconds),
       flash: (id, glow, seconds) => view.flash(id, glow, seconds),
     };
-    this.impacts = [
-      new PunchImpact(looks.punch, drawing, ['punch']),
-      new PunchImpact(looks.hook, drawing, ['hook']),
-      new PunchImpact(looks.slam, drawing, ['slam']),
-    ];
+    this.impact = new PunchImpact(base, hits, drawing);
     const hero = String(game.state.hero.id);
     this.clips = new HitClips(game.state.hero.id, clips, {
       play: (clip, seconds) => renderer.playActor(hero, 'attack', seconds, { clip }),
@@ -159,7 +145,7 @@ export class SwingEffects {
     const hero = String(state.hero.id);
     this.charge.react(events, (fist) => (renderer.actorBone(hero, fist.hand, this.fist) ? this.fist : null));
     this.windUp.react(events);
-    for (const impact of this.impacts) impact.react(events, currentLevel(state).enemies);
+    this.impact.react(events, currentLevel(state).enemies);
   }
 
   draw(frameSeconds: number): void {
@@ -218,14 +204,8 @@ export class SwingEffects {
       fistGlow.hide();
       return;
     }
-    const at = (range: readonly [number, number]) => range[0] + (range[1] - range[0]) * k;
-    const hot = Math.max(0, (k - FIST_GLOW.whiteFrom) / (1 - FIST_GLOW.whiteFrom));
-    // A surge of the flicker flashes it whiter.
-    const white = Math.min(1, hot * hot + Math.max(0, flicker - 1));
-    fistGlow.show(
-      fist, elbow, at(FIST_GLOW.size) * bones.glow, at(FIST_GLOW.brightness) * shown, this.glowColour, white,
-      at(FIST_GLOW.reach) * bones.glow, at(FIST_GLOW.light) * shown,
-    );
+    const glow = fistGlowAt(hitLookOf(this.hits, bones.hit), k, shown, flicker, this.glow);
+    fistGlow.show(fist, elbow, glow.size, glow.brightness, this.glowColour, glow.white, glow.reach, glow.light);
   }
 
   /** Link's little current crawling over the fist while it charges, in U-7's core colour. */

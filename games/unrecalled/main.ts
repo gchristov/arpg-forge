@@ -4,8 +4,8 @@ import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
 import { PX } from './art/pixel';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
-import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, heroGlow, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PUNCH_IMPACT, unrecalledLook } from './art/look';
-import { HIT_CLIPS, HOOK_IMPACT, SLAM, SLAM_IMPACT } from './art/combo-look';
+import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, CRACK_COLOUR, heroGlow, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PUNCH_IMPACT, unrecalledLook } from './art/look';
+import { HIT_CLIPS, HIT_LOOKS, SLAM } from './art/combo-look';
 import { unrecalledSounds } from './audio/sounds';
 import { PART_NAMES } from './content/hero';
 import { unrecalledContent } from './content/world';
@@ -54,7 +54,7 @@ controls.onScheme((scheme) => (document.body.dataset.controls = scheme));
 const tools = new URLSearchParams(location.search).has('debug') ? debugTools() : null;
 
 function debugTools(): ToolsPanel {
-  const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE, LINK_LOOK);
+  const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE, LINK_LOOK, { hits: HIT_LOOKS, slam: SLAM });
   const knobs = new FeelKnobs(details);
   let tuning: TuningPanel | null = null;
   const camera = new CameraTools(game.renderer);
@@ -116,7 +116,7 @@ const REFUSALS: Record<RefusalReason, string> = {
 };
 
 const kindOf = (enemyId: number | undefined): string | undefined => currentLevel(state).enemies.find((e) => e.id === enemyId)?.kind;
-const swingEffects = new SwingEffects(game, CORE_COLOUR, { punch: PUNCH_IMPACT, hook: HOOK_IMPACT, slam: SLAM_IMPACT }, HIT_CLIPS, {
+const swingEffects = new SwingEffects(game, CORE_COLOUR, PUNCH_IMPACT, HIT_LOOKS, HIT_CLIPS, {
   look: PUNCH_CHARGE,
   colour: CHARGE_COLOUR,
   fizzled: () => {
@@ -124,7 +124,9 @@ const swingEffects = new SwingEffects(game, CORE_COLOUR, { punch: PUNCH_IMPACT, 
     sfx.fizzle();
   },
 }, PUNCH_DUST_COLOUR);
-const slamEffects = new SlamEffects(game, SLAM, CORE_COLOUR, CHARGE_COLOUR, PUNCH_DUST_COLOUR);
+const slamEffects = new SlamEffects(game, SLAM, PUNCH_IMPACT, HIT_LOOKS.slam, {
+  dome: CORE_COLOUR, bolts: CHARGE_COLOUR, dust: PUNCH_DUST_COLOUR, cracks: CRACK_COLOUR, crackGlow: CORE_COLOUR,
+});
 const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR, CARRIER_LOOK, LINK_LOOK, LINK_CLIPS);
 const carrierMarks = new CarrierMarks(game, CARRIER_LOOK);
 

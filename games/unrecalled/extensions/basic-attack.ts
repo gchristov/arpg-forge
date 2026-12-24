@@ -21,10 +21,14 @@ export { inArc, SWING_SIGNALS, type Swing } from './combo-blows';
  *   Link within `range` is chosen first the same way, ahead of any other.
  * - `combo`: the hits each press plays the next of, starting with this punch (`combo.ts`); with none, every
  *   press punches.
+ * - `buffer`: a press of attack up to this many seconds before U-7 can swing again is kept, and plays the moment it
+ *   can, so a press made towards the end of a swing isn't lost; one earlier is dropped, and with none, every press
+ *   before U-7 can swing is.
  */
 export interface BasicAttackSettings extends SwingSettings {
   aim: { cone: number; range: number };
   combo?: ComboSettings;
+  buffer?: number;
 }
 
 /** The basic attack's name, as the bare-handed attack in U-7's rules calls it. */
@@ -32,17 +36,18 @@ export const BASIC_ATTACK = 'basicAttack';
 
 /**
  * Where the basic attack is: the swing under way, the game time U-7 can next swing, whether a press came this step
- * before it could, which stands U-7 still waiting for it, and whether a press this step sent U-7 walking into reach of
- * a machine, which steering doesn't cancel that step.
+ * before it could, which stands U-7 still waiting for it, whether a press is kept for when it can (`buffered`), and
+ * whether a press this step sent U-7 walking into reach of a machine, which steering doesn't cancel that step.
  */
 export interface BasicAttack {
   swing: Swing | null;
   readyAt: number;
   waiting: boolean;
+  buffered: boolean;
   closingIn: boolean;
 }
 
-export const newBasicAttack = (): BasicAttack => ({ swing: null, readyAt: 0, waiting: false, closingIn: false });
+export const newBasicAttack = (): BasicAttack => ({ swing: null, readyAt: 0, waiting: false, buffered: false, closingIn: false });
 
 /**
  * What U-7 does about walking this step, for its step: stand still for a swing or a press waiting for one, walk into
@@ -102,7 +107,12 @@ export const BASIC: WeaponAttack<BasicAttackSettings> = {
  * where U-7 stands, and leaves a salvage under way to finish, so mashing attack beside a wreck still takes its part.
  */
 export function basicAttackCommand(state: GameState, command: Command, events: SimEvent[]): boolean {
-  if (!basicAttackSettings(state) || command.type !== 'attackNearest') return false;
+  if (!basicAttackSettings(state)) return false;
+  // Anything else U-7 is told to do, such as walking, drops a press kept for later.
+  if (command.type !== 'attackNearest') {
+    if (command.type !== 'attack') basicAttackOf(state).buffered = false;
+    return false;
+  }
   if (state.hero.move?.name !== SALVAGE_MOVE && commandReachesHero(state, command)) press(state, null, events);
   return true;
 }
@@ -111,7 +121,8 @@ export function basicAttackCommand(state: GameState, command: Command, events: S
  * A press of attack, once U-7 can swing: at `at` or else the machine `aimAt` chooses, at once if it's within the next
  * hit's reach, or walking into reach of it first; a broken machine carrying a part in Link's range is Linked with
  * instead, the combo keeping its place. With no machine, it salvages the nearest wreck with a part in
- * reach, or else swings at the air ahead. Until it can, U-7 stands still this step, waiting to swing again.
+ * reach, or else swings at the air ahead. Until it can, U-7 stands still this step, waiting to swing again, and a press
+ * within the settings' `buffer` of when it can is kept for then.
  */
 export function press(state: GameState, at: Enemy | null, events: SimEvent[]): void {
   const settings = basicAttackSettings(state);
@@ -124,8 +135,10 @@ export function press(state: GameState, at: Enemy | null, events: SimEvent[]): v
   const attack = basicAttackOf(state);
   if (state.time < attack.readyAt) {
     attack.waiting = true;
+    if (attack.readyAt - state.time <= (settings.buffer ?? 0)) attack.buffered = true;
     return;
   }
+  attack.buffered = false;
   const target = at ?? aimAt(state, settings);
   if (target && linkWith(state, target, events)) return;
   const wreck = target ? null : salvageTarget(state);
@@ -140,14 +153,15 @@ export function press(state: GameState, at: Enemy | null, events: SimEvent[]): v
 }
 
 /**
- * Each step, before U-7 walks: the swing under way, if any, its blow striking as its wind-up ends and the swing
- * ending `rooted` after it; and the combo kept going while U-7 attacks, Link included. What U-7 does about walking
- * this step.
+ * Each step, before U-7 walks: a press kept for when U-7 can swing again, played as soon as it can; the swing under
+ * way, if any, its blow striking as its wind-up ends and the swing ending `rooted` after it; and the combo kept going
+ * while U-7 attacks, Link included. What U-7 does about walking this step.
  */
 export function updateBasicAttack(state: GameState, dt: number, events: SimEvent[]): SwingFooting {
   const attack = basicAttackOf(state);
   const settings = basicAttackSettings(state);
   const { hero } = state;
+  pressKept(state, events);
   const free = settings !== null && !hero.dead && hero.move === null;
   const waiting = attack.waiting && free;
   const closingIn = attack.closingIn && free;
@@ -166,6 +180,18 @@ export function updateBasicAttack(state: GameState, dt: number, events: SimEvent
   updateCombo(state, settings?.combo, attack.swing !== null, attacking);
   if (attack.swing !== null || waiting) return 'stand';
   return closingIn ? 'closeIn' : 'free';
+}
+
+/**
+ * A press kept from before U-7 could swing, played the moment it can; dropped once U-7 isn't free to swing, such as
+ * when it dies, Links or salvages.
+ */
+function pressKept(state: GameState, events: SimEvent[]): void {
+  const attack = basicAttackOf(state);
+  if (!attack.buffered) return;
+  const { hero } = state;
+  if (basicAttackSettings(state) === null || hero.dead || hero.move !== null) attack.buffered = false;
+  else if (state.time >= attack.readyAt) press(state, null, events);
 }
 
 /** Starts a swing of the next hit at `target`, or the air ahead with none: its wind-up, then its blow. */

@@ -32,11 +32,16 @@ export const CARRIER_LOOK: CarrierLook = {
   pulseHz: 2.6, brokenSize: 1.6, brokenStrength: 2, brokenLight: 1.8,
   heights: { crawler: 0.42, loader: 0.55, sentry: 0.95 },
 };
-/** How hard U-7's fists land, in U-7's core colour; tuned live with `?debug`'s panel. */
+/**
+ * How hard U-7's fists land, in U-7's core colour: the jab's, which every hit of the combo builds on by its own look
+ * (`HIT_LOOKS` in `combo-look.ts`); tuned live with `?debug`'s panel.
+ */
 export const PUNCH_IMPACT: PunchImpactLook = {
-  domeSize: 1.3, domeBrightness: 1.6, strikes: 4, sparks: 28, arcs: 5, dust: 1, screenKick: 0.055, screenShake: 0.09,
+  domeSize: 1.1, domeBrightness: 1.6, strikes: 4, sparks: 20, arcs: 4, dust: 1, screenKick: 0.055, screenShake: 0.09,
   jolt: 0.45, machineFlash: 3,
 };
+/** The floor's cracks where the slam comes down: dark, glowing hot in U-7's core colour as they open. */
+export const CRACK_COLOUR = 0x0b0c0e;
 /** How U-7's fist crackles with charge as it winds up a blow; tuned live with `?debug`'s panel. */
 export const PUNCH_CHARGE: PunchChargeLook = { fistGlow: 1, arcs: 6, arcLength: 0.35, flicker: 0.6, windUpSparks: 8, discharge: 1 };
 /** The dust a blow kicks up off the floor round a machine's feet. */
