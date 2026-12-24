@@ -169,7 +169,8 @@ export class FeelKnobs {
   private readonly moves: Record<FeelKnob, Array<{ setting: Tunable; start: number }>>;
   preset: string | null = 'Default';
 
-  constructor(private readonly details: readonly Tunable[]) {
+  /** `details` are every detail setting, the knobs' and those no knob moves. */
+  constructor(readonly details: readonly Tunable[]) {
     const byLabel = new Map(details.map((t) => [t.label, t]));
     this.moves = mapKnobs((knob) =>
       FEEL_KNOBS[knob].settings.flatMap((label) => {

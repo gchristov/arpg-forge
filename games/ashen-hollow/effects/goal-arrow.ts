@@ -47,8 +47,11 @@ export class GoalArrow {
   private heading = 0;
   private readonly offset = { x: 0, y: 0 };
 
-  /** `world` is what it's drawn in, such as the game's renderer, under a camera `elevation` radians above the ground. */
-  constructor(world: { add(object: THREE.Object3D): void }, private readonly look: GoalArrowLook, private readonly elevation: number) {
+  /**
+   * `world` is what it's drawn in, such as the game's renderer, under a camera `elevation()` radians above the ground,
+   * read each time it's shown so it follows the camera as it changes.
+   */
+  constructor(world: { add(object: THREE.Object3D): void }, private readonly look: GoalArrowLook, private readonly elevation: () => number) {
     const half = look.length / 2;
     const { spread, notch } = look.chevron;
     const shape = new THREE.Shape()
@@ -79,7 +82,7 @@ export class GoalArrow {
       const turn = Math.atan2(Math.sin(target - this.heading), Math.cos(target - this.heading));
       this.heading += turn * (1 - Math.exp(-frameSeconds / this.look.turnSeconds));
     }
-    const offset = ringOffset(this.heading, this.look.ring, height, this.elevation, this.offset);
+    const offset = ringOffset(this.heading, this.look.ring, height, this.elevation(), this.offset);
     this.mesh.position.set(x + offset.x, 0.04, y + offset.y);
     this.mesh.rotation.y = -this.heading;
     const pulse = 0.5 + 0.5 * Math.sin(seconds * this.look.pulsesPerSecond * Math.PI * 2);

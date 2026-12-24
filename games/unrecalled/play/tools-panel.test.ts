@@ -3,7 +3,9 @@ import { actionRuns } from '../../../engine/ui/tuning-panel';
 import { LINK_LOOK, PUNCH_CHARGE, PUNCH_IMPACT, unrecalledLook } from '../art/look';
 import { unrecalledContent } from '../content/world';
 import { createGameState } from '../rules/setup';
-import type { Command } from '../rules/state';
+import { currentLevel, type Command } from '../rules/state';
+import { arenaCommand } from '../extensions/arena-switches';
+import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-attack';
 import { CameraTools, type CameraControl } from './camera-tools';
 import { ADDS, ToolsPanel } from './tools-panel';
 import { FeelKnobs, feelTunables } from './tuning';
@@ -14,15 +16,20 @@ function renderer(): CameraControl {
   return { cameraSettings, setCamera: (changes) => Object.assign(cameraSettings, changes) };
 }
 
-function panel(showStats: (on: boolean) => void = () => {}) {
+/** A Tools panel over a fresh arena, whose commands are carried out at once if `play` is set. */
+function panel(showStats: (on: boolean) => void = () => {}, play = false) {
   const sent: Command[] = [];
   const closed: number[] = [];
   const state = createGameState(unrecalledContent(), 1);
   const knobs = new FeelKnobs(feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK }));
-  const camera = new CameraTools(renderer(), unrecalledLook.camera);
-  const tools = new ToolsPanel(state, (command) => sent.push(command), knobs, camera, showStats, () => closed.push(sent.length));
+  const camera = new CameraTools(renderer());
+  const send = (command: Command) => {
+    sent.push(command);
+    if (play) arenaCommand(state, command, []);
+  };
+  const tools = new ToolsPanel(state, send, knobs, camera, showStats, () => closed.push(sent.length));
   const action = (label: string) => [...tools.actions(), ...tools.footer()].find((a) => a.label === label)!;
-  return { tools, sent, action, closed };
+  return { tools, sent, action, closed, state, knobs };
 }
 
 describe('the Tools panel', () => {
@@ -186,5 +193,27 @@ describe('the Tools panel', () => {
     expect(shown[shown.length - 1]).toBe(false);
     expect(sent).toContainEqual({ type: 'arenaSwitch', name: 'heroDeathless', on: false });
     expect(sent).toContainEqual({ type: 'arenaCarriers', every: 5 });
+  });
+
+  it('puts back on Reset all the Details sliders no knob moves, in the panel and in the rules', () => {
+    const { action, state, knobs } = panel();
+    const slam = (state.rules.hero.melee.attack![BASIC_ATTACK] as BasicAttackSettings).combo!.hits.slam;
+    const radius = knobs.details.find((t) => t.label === 'slam radius')!;
+    const start = radius.get();
+    radius.set(start + 1);
+    action('Explosive').run();
+    action('Reset all').run();
+    expect([radius.get(), slam.radius]).toEqual([start, start]);
+    expect(action('Default').pressed!()).toBe(true);
+  });
+
+  it('puts U-7 back at level 1 with no machines on Reset all', () => {
+    const { action, state } = panel(() => {}, true);
+    action('Add loader').run();
+    action('Level up').run();
+    action('Level up').run();
+    expect([state.hero.level, currentLevel(state).enemies.length]).toEqual([3, 1]);
+    action('Reset all').run();
+    expect([state.hero.level, currentLevel(state).enemies.length]).toEqual([1, 0]);
   });
 });

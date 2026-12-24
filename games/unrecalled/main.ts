@@ -57,7 +57,7 @@ function debugTools(): ToolsPanel {
   const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE, LINK_LOOK);
   const knobs = new FeelKnobs(details);
   let tuning: TuningPanel | null = null;
-  const camera = new CameraTools(game.renderer, unrecalledLook.camera);
+  const camera = new CameraTools(game.renderer);
   const panel = new ToolsPanel(
     state, (command) => game.send(command), knobs, camera, (on) => game.showDebugOverlay(on), () => tuning?.close(),
   );

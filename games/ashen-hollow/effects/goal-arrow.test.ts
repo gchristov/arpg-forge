@@ -51,7 +51,7 @@ describe('GoalArrow', () => {
 
   it("lies on its ring round the viewer, pointing the way, in the look's colour over everything", () => {
     const scene = new THREE.Scene();
-    new GoalArrow(scene, LOOK, elevation).show(4, 5, 1.2, 1, 0, 0, 1 / 60);
+    new GoalArrow(scene, LOOK, () => elevation).show(4, 5, 1.2, 1, 0, 0, 1 / 60);
     const arrow = arrowIn(scene);
     const offset = ringOffset(0, RING, 1.2, elevation, { x: 0, y: 0 });
     expect(arrow.visible).toBe(true);
@@ -63,7 +63,7 @@ describe('GoalArrow', () => {
 
   it("breathes between the look's opacities", () => {
     const scene = new THREE.Scene();
-    const goal = new GoalArrow(scene, LOOK, elevation);
+    const goal = new GoalArrow(scene, LOOK, () => elevation);
     goal.show(0, 0, 1.2, 1, 0, 0, 1 / 60);
     expect(arrowIn(scene).material.opacity).toBeCloseTo(0.65);
     goal.show(0, 0, 1.2, 1, 0, 1 / (4 * 0.7), 1 / 60);
@@ -72,11 +72,21 @@ describe('GoalArrow', () => {
 
   it('swings round to a new heading over time rather than at once, and hides when there is no way to point', () => {
     const scene = new THREE.Scene();
-    const goal = new GoalArrow(scene, LOOK, elevation);
+    const goal = new GoalArrow(scene, LOOK, () => elevation);
     goal.show(0, 0, 1.2, 1, 0, 0, 1 / 60);
     goal.show(0, 0, 1.2, 0, 1, 0, 0.3);
     expect(-arrowIn(scene).rotation.y).toBeCloseTo((Math.PI / 2) * (1 - Math.exp(-1)));
     goal.show(0, 0, 1.2, 0, 0, 0, 1 / 60);
     expect(arrowIn(scene).visible).toBe(false);
+  });
+
+  it('follows the camera as its elevation changes', () => {
+    const scene = new THREE.Scene();
+    let now = elevation;
+    const goal = new GoalArrow(scene, LOOK, () => now);
+    now = Math.PI / 3;
+    goal.show(0, 0, 1.2, 1, 0, 0, 1 / 60);
+    const offset = ringOffset(0, RING, 1.2, now, { x: 0, y: 0 });
+    expect([arrowIn(scene).position.x, arrowIn(scene).position.z]).toEqual([offset.x, offset.y]);
   });
 });

@@ -25,14 +25,17 @@ export const CAMERA_SLIDERS: Record<CameraSetting, { label: string; min: number;
 const SETTINGS = Object.keys(CAMERA_SLIDERS) as CameraSetting[];
 
 /**
- * The Tools panel's Camera sliders, changing the camera live through `control`, and its Reset camera button, back to
- * `own`, the game's own camera look. Nothing is kept on the device: every load starts from the game's own camera.
+ * The Tools panel's Camera sliders, each changing only its own setting live through `control`, and its Reset camera
+ * button, back to the camera as it was when they were made: the game's own, with any `?pitch`, `?fov` or `?closeness`
+ * the page was opened with. Nothing is kept on the device: every load starts from the page's own camera.
  */
 export class CameraTools {
-  constructor(
-    private readonly control: CameraControl,
-    private readonly own: CameraLook,
-  ) {}
+  private readonly own: Partial<CameraLook>;
+
+  constructor(private readonly control: CameraControl) {
+    const { pitch, fieldOfView, closeness, portrait, screenOffset } = control.cameraSettings;
+    this.own = { pitch, fieldOfView, closeness, portrait: portrait && { ...portrait }, screenOffset };
+  }
 
   /** The sliders, under Camera. */
   tunables(): Tunable[] {
@@ -40,7 +43,7 @@ export class CameraTools {
       ...CAMERA_SLIDERS[setting],
       group: 'Camera',
       get: () => this.values()[setting],
-      set: (value: number) => this.apply({ ...this.values(), [setting]: value }),
+      set: (value: number) => this.apply(setting, value),
       ...(setting === 'fieldOfView' ? { format: (value: number) => (value > 0 ? String(value) : 'flat') } : {}),
     }));
   }
@@ -48,10 +51,7 @@ export class CameraTools {
   reset(): TuningAction {
     return {
       label: 'Reset camera',
-      run: () => {
-        const { pitch, fieldOfView, closeness, portrait, screenOffset } = this.own;
-        this.control.setCamera({ pitch, fieldOfView, closeness, portrait, screenOffset });
-      },
+      run: () => this.control.setCamera({ ...this.own, portrait: this.own.portrait && { ...this.own.portrait } }),
     };
   }
 
@@ -68,9 +68,11 @@ export class CameraTools {
     };
   }
 
-  private apply(values: Partial<Record<CameraSetting, number>>): void {
-    const { portraitCloseness, ...rest } = values;
-    const portrait = portraitCloseness === undefined ? {} : { portrait: { ...this.control.cameraSettings.portrait, closeness: portraitCloseness } };
-    this.control.setCamera({ ...rest, ...portrait });
+  private apply(setting: CameraSetting, value: number): void {
+    if (setting === 'portraitCloseness') {
+      this.control.setCamera({ portrait: { ...this.control.cameraSettings.portrait, closeness: value } });
+    } else {
+      this.control.setCamera({ [setting]: value });
+    }
   }
 }

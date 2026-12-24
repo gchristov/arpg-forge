@@ -37,7 +37,9 @@ const FIRST_CARRIER_RATE = 1;
  * fight is in view, the group's size, breaking the nearest and clearing them away; under U-7, its level up and down;
  * under Switches, how many added machines carry parts and the arena's switches; under Feel, the feel presets, then
  * the feel knobs and the camera's sliders (`CameraTools`); and at its foot, Frame stats, which shows or hides
- * `?debug`'s overlay of frame timings, and Reset camera.
+ * `?debug`'s overlay of frame timings, Reset camera, and Reset all, which puts everything back as the page started:
+ * the switches, carriers, group size and frame stats, every feel knob and Details slider with the Default preset, the
+ * camera, U-7 at level 1 and no machines.
  * Nothing is kept on the device: every load starts from the game's defaults, the switches and the carriers as the arena
  * starts, a group of 1 and frame stats hidden.
  */
@@ -48,12 +50,13 @@ export class ToolsPanel {
   /** Which of `CARRIER_RATES` it's set to. */
   private carriers: number;
   private stats: boolean;
-  /** The switches as the game starts, and every feel setting as the panel was made, for Reset all. */
+  /** The switches as the game starts, and every feel knob and detail setting as the panel was made, for Reset all. */
   private readonly ownSwitches: Record<ArenaSwitch, boolean>;
-  private readonly ownFeel: number[];
+  private readonly ownKnobs: number[];
+  private readonly ownDetails: number[];
 
   constructor(
-    state: GameState,
+    private readonly state: GameState,
     private readonly send: (command: Command) => void,
     private readonly knobs: FeelKnobs,
     private readonly camera: CameraTools,
@@ -61,7 +64,8 @@ export class ToolsPanel {
     private readonly close: () => void = () => {},
   ) {
     this.ownSwitches = Object.fromEntries(SWITCHES.map((name) => [name, arenaSwitch(state, name)])) as Record<ArenaSwitch, boolean>;
-    this.ownFeel = knobs.tunables().map((t) => t.get());
+    this.ownKnobs = knobs.tunables().map((t) => t.get());
+    this.ownDetails = knobs.details.map((t) => t.get());
     this.on = { ...this.ownSwitches };
     this.group = GROUP_SIZES[0]!;
     this.carriers = FIRST_CARRIER_RATE;
@@ -136,8 +140,8 @@ export class ToolsPanel {
   }
 
   /**
-   * Puts everything back as the game starts: the switches, carriers, group size and frame stats, every feel setting and
-   * the camera.
+   * Puts everything back as the page started: the switches, carriers, group size and frame stats, every feel knob and
+   * detail setting with the Default preset, the camera, U-7's level and the machines.
    */
   private resetAll(): void {
     for (const name of SWITCHES) {
@@ -148,9 +152,14 @@ export class ToolsPanel {
     this.carriers = FIRST_CARRIER_RATE;
     this.sendCarriers();
     if (this.stats) this.flipStats();
-    this.knobs.tunables().forEach((t, i) => t.set(this.ownFeel[i]!));
-    this.knobs.choose('Default');
+    // The knobs first, as each moves its detail settings, then every detail setting, those no knob moves among them.
+    this.knobs.tunables().forEach((t, i) => t.set(this.ownKnobs[i]!));
+    this.knobs.details.forEach((t, i) => t.set(this.ownDetails[i]!));
+    this.knobs.preset = 'Default';
     this.camera.reset().run();
+    const level = this.state.hero.level;
+    if (level > 1) this.send({ type: 'shiftHeroLevel', by: 1 - level });
+    this.send({ type: 'clearMachines' });
   }
 
   private nextGroup(): void {
