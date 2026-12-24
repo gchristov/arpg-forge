@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Game } from '../../../engine/game/game';
 import { Shards } from '../effects/shards';
-import { Sparks } from '../effects/sparks';
+import { Sparks, type SparksLook } from '../effects/sparks';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
 import type { SimEvent } from '../rules/state';
 import { platingLeft, PLATING_SIGNALS, wearsPlating } from './plating';
@@ -13,6 +13,7 @@ import type { platingArmour } from './plating-armour';
  *
  * - `hit`: a hit on the plating throws `sparks` of hot metal in `colour` off U-7's chest, and shakes the screen by
  *   `shake`, less than a hit to health, with no red flash.
+ * - `sparks`: how its sparks look against the usual, their size and how white they start.
  * - `flakes`: once less than `below` of it is left, each hit also knocks `shards` small pieces off the chest.
  * - `shatter`: breaking, it bursts into `shards` pieces and `sparks`, shared between the bones, U-7 flashing with
  *   `flash` light added to its colours for `flashSeconds` and a light `light` strong, `lightRadius` round, round it
@@ -22,6 +23,7 @@ import type { platingArmour } from './plating-armour';
 export interface PlatingEffectsLook {
   bones: string[];
   hit: { sparks: number; colour: number; shake: number };
+  sparks: SparksLook;
   flakes: { below: number; shards: number };
   shatter: { shards: number; sparks: number; flash: number; flashSeconds: number; light: number; lightRadius: number; shake: number };
   shard: { size: number; speed: number; rise: number; colour: number; metalness: number; roughness: number };
@@ -49,7 +51,7 @@ export class PlatingEffects {
     private readonly holds: number,
   ) {
     const { renderer } = game;
-    this.sparks = new Sparks(renderer);
+    this.sparks = new Sparks(renderer, look.sparks);
     const { shard } = look;
     // Drawn without writing depth, so a shard flying past U-7 isn't taken for a wall hiding it, which shows its outline.
     const metal = new THREE.MeshStandardMaterial({

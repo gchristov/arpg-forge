@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { shownValue, type Tunable } from '../../../engine/ui/tuning-panel';
 import { HIT_LOOKS, SLAM } from '../art/combo-look';
-import { FLOOR_PART, LINK_LOOK, PUNCH_CHARGE, PUNCH_IMPACT, THRUSTER_LOOK } from '../art/look';
+import { FLOOR_PART, LINK_LOOK, PLATING_ARMOUR, PUNCH_CHARGE, PUNCH_IMPACT, THRUSTER_LOOK } from '../art/look';
 import { unrecalledContent } from '../content/world';
 import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-attack';
 import { LINK_MOVE, type LinkSettings } from '../extensions/link';
@@ -16,7 +16,7 @@ describe('the tuning panel', () => {
     const state = createGameState(unrecalledContent(), 1);
     const tunables = feelTunables(
       state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK }, { hits: structuredClone(HIT_LOOKS), slam: { ...SLAM } },
-      { floor: structuredClone(FLOOR_PART), thrusters: { ...THRUSTER_LOOK } },
+      { floor: structuredClone(FLOOR_PART), thrusters: { ...THRUSTER_LOOK }, coat: structuredClone(PLATING_ARMOUR) },
     );
     for (const t of tunables) {
       expect(t.min, t.label).toBeLessThanOrEqual(t.get());

@@ -4,7 +4,7 @@ import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
 import { PX } from './art/pixel';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
-import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, CRACK_COLOUR, FLOOR_PART, heroGlow, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
+import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, CRACK_COLOUR, FLOOR_PART, heroGlow, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
 import { BLADE_HIT, HIT_CLIPS, HIT_LOOKS, PLASMA_BLADE, SLAM } from './art/combo-look';
 import { unrecalledSounds } from './audio/sounds';
 import { PART_GAINS, PART_NAMES } from './content/parts';
@@ -61,7 +61,7 @@ const tools = new URLSearchParams(location.search).has('debug') ? debugTools() :
 
 function debugTools(): ToolsPanel {
   const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE, LINK_LOOK, { hits: HIT_LOOKS, slam: SLAM }, {
-    floor: FLOOR_PART, thrusters: THRUSTER_LOOK,
+    floor: FLOOR_PART, thrusters: THRUSTER_LOOK, coat: PLATING_ARMOUR,
   });
   const knobs = new FeelKnobs(details);
   let tuning: TuningPanel | null = null;
