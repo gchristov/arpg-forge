@@ -1,5 +1,6 @@
 import type { SimEvent } from '../rules/state';
 import { SWING_SIGNALS } from './basic-attack';
+import { hitLookOf, impactLookOf, type HitLook, type HitLooks } from './hit-looks';
 
 /**
  * How hard a blow of U-7's fists lands, for the look only; each at 0 is off:
@@ -47,6 +48,8 @@ const DUST = { spread: 2.6, seconds: 0.55 };
 export const KICK_SECONDS = 0.14;
 /** A jolt of 1 pushes a machine this far and tilts it this far, for this long before it rights itself; Link's too. */
 export const JOLT = { tiles: 0.12, radians: 0.35, seconds: 0.1 } as const;
+/** A turn of 1 twists a machine this far round, in radians. */
+export const TURN_RADIANS = 0.6;
 /** A struck machine's flash lasts a frame or two. */
 const FLASH_SECONDS = 0.05;
 
@@ -68,6 +71,11 @@ export interface ImpactDrawing {
   shakeView(amount: number): void;
   /** Pushes the machine `id` `tiles` along (`dirX`, `dirY`), springing back, and tilts it `radians` forward. */
   jolt(id: number, dirX: number, dirY: number, tiles: number, radians: number, seconds: number): void;
+  /**
+   * Twists the machine `id` `radians` round, easing back over `seconds`: above 0 the way that turns its front to its
+   * left, below 0 to its right.
+   */
+  turn(id: number, radians: number, seconds: number): void;
   /** Adds `glow` light to the machine `id`'s colours for `seconds`. */
   flash(id: number, glow: number, seconds: number): void;
 }
@@ -82,36 +90,49 @@ export interface Struck {
 
 /**
  * Each blow of U-7's basic attack landing with a burst of energy (`basic-attack.ts`'s `swingLanded` signal, at the point
- * struck and with the way the blow went): a dome of energy where it struck; its branching bolts striking from the dome's
- * middle onto the machine, inside the dome; sparks flying off onwards; arcs crawling over the machine; dust kicked up round its
- * feet; the view kicked along the blow and shaken; and the machine rocked away from it, flashing white. The rules'
- * knock-back slides it back.
+ * struck and with the way the blow went), each hit of the combo by its own look over the base one (`hit-looks.ts`): a
+ * dome of energy where it struck; its branching bolts striking from the dome's middle onto the machine, inside the
+ * dome; sparks flying off onwards; arcs crawling over the machine; dust kicked up round its feet; the view kicked along
+ * the blow and shaken; and the machine rocked by the hit's reaction, flashing white. The rules' knock-back slides it
+ * back. A hit that lands over an area (`areaHits`, the slam) has its dome, dust, kick and shake drawn once where it
+ * lands, by its own effects, so here only each machine's bolts, sparks, arcs, flash and reaction.
  */
 export class PunchImpact {
-  /** Lands the blows of the hits `kinds` names, by default the punch's. */
+  /** The largest kick of the blows being drawn, kept between them rather than made anew each frame. */
+  private readonly kick = { dirX: 0, dirY: 0, tiles: 0 };
+
   constructor(
-    private readonly look: PunchImpactLook,
+    private readonly base: PunchImpactLook,
+    private readonly hits: HitLooks,
     private readonly drawing: ImpactDrawing,
-    private readonly kinds: readonly string[] = ['punch'],
+    private readonly areaHits: readonly string[] = ['slam'],
   ) {}
 
+  /**
+   * Draws each blow landing in `events`; the view is kicked and shaken once for them all, by the largest kick (along
+   * its own blow) and the largest shake among them, such as for a blow that lands on several machines at once.
+   */
   react(events: readonly SimEvent[], machines: readonly Struck[]): void {
-    let kicked = false;
+    const kick = this.kick;
+    kick.tiles = 0;
+    let shake = 0;
     for (const e of events) {
-      if (e.type !== 'Signal' || e.name !== SWING_SIGNALS.landed || !this.kinds.includes(e.kind ?? 'punch')) continue;
+      if (e.type !== 'Signal' || e.name !== SWING_SIGNALS.landed) continue;
+      const hit = hitLookOf(this.hits, e.kind);
+      const look = impactLookOf(this.base, hit);
+      if (this.areaHits.includes(e.kind ?? 'punch')) Object.assign(look, { domeSize: 0, dust: 0, screenKick: 0, screenShake: 0 });
       const dirX = e.dirX ?? 0;
       const dirY = e.dirY ?? 0;
-      this.landed(e.x, e.y, dirX, dirY, machines.find((m) => m.id === e.enemyId));
-      // One kick and shake for a blow that lands on several machines at once.
-      if (kicked) continue;
-      kicked = true;
-      if (this.look.screenKick > 0) this.drawing.kickView(dirX, dirY, this.look.screenKick, KICK_SECONDS);
-      if (this.look.screenShake > 0) this.drawing.shakeView(this.look.screenShake);
+      this.landed(look, hit, e.x, e.y, dirX, dirY, machines.find((m) => m.id === e.enemyId));
+      if (look.screenKick > kick.tiles) Object.assign(kick, { dirX, dirY, tiles: look.screenKick });
+      shake = Math.max(shake, look.screenShake);
     }
+    if (kick.tiles > 0) this.drawing.kickView(kick.dirX, kick.dirY, kick.tiles, KICK_SECONDS);
+    if (shake > 0) this.drawing.shakeView(shake);
   }
 
-  private landed(x: number, y: number, dirX: number, dirY: number, machine: Struck | undefined): void {
-    const { look, drawing } = this;
+  private landed(look: PunchImpactLook, hit: HitLook, x: number, y: number, dirX: number, dirY: number, machine: Struck | undefined): void {
+    const { drawing } = this;
     // The dome bursts from the machine's middle, where the blow drives in, rather than at its edge by U-7.
     const middleX = machine ? x + dirX * machine.r : x;
     const middleY = machine ? y + dirY * machine.r : y;
@@ -129,9 +150,30 @@ export class PunchImpact {
       drawing.arcs(middleX, middleY, ARCS.height, machine.r * ARCS.reach, arcs, wave * ARC_OVERLAP, w * wave);
     }
     if (look.dust > 0) drawing.dust(middleX, middleY, machine.r * 2 * DUST.spread, look.dust, DUST.seconds);
-    if (look.jolt <= 0) return;
-    // Away from the blow: back if it faces U-7, forward if hit from behind, hardly at all from the side.
+    if (look.jolt > 0) this.rock(machine, hit, look.jolt, dirX, dirY);
+  }
+
+  /** The machine rocked by the hit's reaction, `strength` strong, from a blow along (`dirX`, `dirY`). */
+  private rock(machine: Struck, hit: HitLook, strength: number, dirX: number, dirY: number): void {
+    const { drawing } = this;
     const facing = machine.facingX * dirX + machine.facingY * dirY;
-    drawing.jolt(machine.id, dirX, dirY, JOLT.tiles * look.jolt, JOLT.radians * look.jolt * facing, JOLT.seconds);
+    const tiles = JOLT.tiles * strength;
+    const seconds = hit.reactionSeconds;
+    switch (hit.reaction) {
+      case 'flinch':
+        // Away from the blow: back if it faces U-7, forward if hit from behind, hardly at all from the side.
+        drawing.jolt(machine.id, dirX, dirY, tiles, JOLT.radians * strength * facing, seconds);
+        break;
+      case 'turn':
+        drawing.jolt(machine.id, dirX, dirY, tiles, 0, seconds);
+        // A right hook sweeps across from U-7's right to its left, twisting the machine the same way round whichever
+        // way it faces: its side towards U-7 carried to U-7's left, a turn below 0.
+        drawing.turn(machine.id, -TURN_RADIANS * strength, seconds);
+        break;
+      case 'stagger':
+        // Always all the way: back, or forward if hit from behind.
+        drawing.jolt(machine.id, dirX, dirY, tiles, JOLT.radians * strength * (facing > 0 ? 1 : -1), seconds);
+        break;
+    }
   }
 }

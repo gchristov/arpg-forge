@@ -11,29 +11,31 @@ import type { SalvageSettings } from '../extensions/salvage';
  * - `basicAttack` (`extensions/basic-attack.ts`): Diablo III's way, a swing the moment attack is pressed and another
  *   every `swingSeconds` while it's held, each winding up its fist, then hitting every machine in a wide arc ahead
  *   with a knock. A press walks U-7 up close to the machine it aims at first.
- *   U-7 stands only for the swing, then walks freely.
+ *   U-7 stands only for the swing, then walks freely. A press up to `buffer` seconds before it can swing again is kept
+ *   for then.
  * - `combo` (`extensions/combo.ts`): the basic attack is the first hit of a combo on the same button, each press the
  *   next hit: a right hook, then a bare-handed slam, its finisher. Every hit's numbers are as the punch's, with
- *   `radius` for the slam.
+ *   `radius` for the slam. Each lands harder than the last: the jab doesn't move a machine, the hook shoves it and the
+ *   slam throws it back.
  */
 export const U7_FIGHTING = {
   basicAttack: {
-    swingSeconds: 0.45, windUp: 0.24, rooted: 0.12, reach: 0.35, arc: 120, aim: { cone: 120, range: 2.5 },
-    power: 1.2, knockback: 0, stepIn: 0.04, recoil: 0.025,
+    swingSeconds: 0.45, windUp: 0.18, rooted: 0.12, reach: 0.35, arc: 120, aim: { cone: 120, range: 2.5 },
+    power: 1.2, knockback: 0, stepIn: 0.04, recoil: 0.025, buffer: 0.25,
   } satisfies BasicAttackSettings,
   combo: {
     resetAfter: 0.8, timeScale: 1, finisherPower: 1,
     hits: {
-      // A bit heavier than the punch, from the right.
+      // Heavier than the jab, from the right, shoving the machine a little.
       hook: {
         swingSeconds: 0.5, windUp: 0.26, rooted: 0.14, reach: 0.4, arc: 120,
-        power: 1.5, knockback: 0, stepIn: 0.06, recoil: 0.03,
+        power: 1.5, knockback: 0.3, stepIn: 0.06, recoil: 0.03,
       },
       // A leap and an overhead slam: a long wind-up, the most damage, every machine round where it lands, reaching
       // round behind U-7 too.
       slam: {
         swingSeconds: 1.1, windUp: 0.55, rooted: 0.4, reach: 0.6, arc: 360, radius: 1.9,
-        power: 3, knockback: 0.6, stepIn: 0.4, recoil: 0.05,
+        power: 3, knockback: 0.7, stepIn: 0.4, recoil: 0.05,
       },
     },
   } satisfies ComboSettings as ComboSettings,

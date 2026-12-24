@@ -14,6 +14,7 @@ import { GroundItems } from '../effects/ground-items';
 import { Lightning } from '../effects/lightning';
 import { Recoils } from './recoils';
 import { Tilts } from './tilts';
+import { Twists } from './twists';
 
 const HIT_FLASH_SECONDS = 0.12;
 const HERO_FLASH_SECONDS = 0.15;
@@ -49,6 +50,7 @@ export class WorldView {
   private readonly kicks = new Recoils(KICK_SECONDS);
   /** Actors rocked by a blow. */
   private readonly tilts = new Tilts();
+  private readonly twists = new Twists();
 
   constructor(
     private readonly state: GameState,
@@ -147,6 +149,7 @@ export class WorldView {
     }
     this.kicks.advance(frameSeconds);
     this.tilts.advance(frameSeconds);
+    this.twists.advance(frameSeconds);
     const ls = currentLevel(state);
     this.stepSeconds = stepSeconds;
     this.drawActor(state.hero, alpha);
@@ -195,6 +198,14 @@ export class WorldView {
     this.tilts.tilt(id, radians, seconds);
   }
 
+  /**
+   * Twists the actor `id` `radians` round, easing back over `seconds`, such as a machine turned by a hook: above 0 the
+   * way that turns its front to its left.
+   */
+  turn(id: number, radians: number, seconds: number): void {
+    this.twists.twist(id, radians, seconds);
+  }
+
   private drawActor(actor: Actor & { dead?: boolean }, alpha: number, fade = 1, kind = actor.kind): void {
     let x = lerp(actor.prevX, actor.x, alpha);
     let y = lerp(actor.prevY, actor.y, alpha);
@@ -206,8 +217,9 @@ export class WorldView {
     const look = this.look.actor(kind);
     const { light } = look;
     const pose = actorPose(look, actor.moving, Boolean(actor.dead), speed);
+    const facing = this.twists.turned(actor.id, actor.facingX, actor.facingY);
     this.renderer.setActor(
-      String(actor.id), kind, x, y, actor.facingX, actor.facingY,
+      String(actor.id), kind, x, y, facing.x, facing.y,
       {
         ...pose,
         lean: (pose.lean ?? 0) + this.tilts.of(actor.id),

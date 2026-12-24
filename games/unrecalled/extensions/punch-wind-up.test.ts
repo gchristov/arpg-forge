@@ -56,14 +56,14 @@ describe('the fist a blow winds up', () => {
     type: 'Signal', name: SWING_SIGNALS.swung, x: 0, y: 0, actorId: HERO, seconds: 0.2, kind,
   });
 
-  it('is the left for the punch and the right for the hook, the hook\'s glow a little smaller', () => {
+  it('is the left for the punch and the right for the hook, each charging for its own hit', () => {
     const punch = new PunchWindUp(HERO);
     punch.react([swungAs('punch')]);
     const hook = new PunchWindUp(HERO);
     hook.react([swungAs('hook')]);
     expect([punch.windingUp, punch.fist?.hand, punch.fist?.elbow]).toEqual([true, 'hand_l', 'lowerarm_l']);
     expect([hook.windingUp, hook.fist?.hand, hook.fist?.elbow]).toEqual([true, 'hand_r', 'lowerarm_r']);
-    expect(hook.fist!.glow).toBeLessThan(punch.fist!.glow);
+    expect([punch.fist!.hit, hook.fist!.hit]).toEqual(['punch', 'hook']);
   });
 
   it('charges the hook over its wind-up as it does the punch', () => {
@@ -79,12 +79,12 @@ describe('the fist a blow winds up', () => {
     expect(fistOf({})).toBe(FISTS.punch);
   });
 
-  it('charges the slam\'s right fist, the one its clip brings down, a little bigger than the punch\'s', () => {
+  it('charges the slam\'s right fist, the one its clip brings down, for the slam', () => {
     const windUp = new PunchWindUp(HERO);
     windUp.react([swungAs('slam')]);
     windUp.advance(0.1);
     expect([windUp.windingUp, windUp.fist?.hand, windUp.fist?.elbow]).toEqual([true, 'hand_r', 'lowerarm_r']);
-    expect(windUp.fist!.glow).toBeGreaterThan(FISTS.punch.glow);
+    expect(windUp.fist!.hit).toBe('slam');
     expect(windUp.charge).toBeCloseTo(0.5, 9);
   });
 

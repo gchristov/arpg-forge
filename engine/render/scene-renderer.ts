@@ -133,7 +133,7 @@ export class SceneRenderer {
     this.spatter = new Spatter(this.scene, look.effects.spatter, lit);
   }
 
-  /** How much the view is zoomed, 1 when a tile is 64 pixels wide. */
+  /** How much the view is zoomed, 1 when a tile is 64 pixels wide, leaving out a push-in (`punchIn`), which is brief. */
   get zoom(): number {
     return (this.pixelsPerUnit * Math.SQRT2) / TILE_PIXELS;
   }
@@ -367,6 +367,11 @@ export class SceneRenderer {
   /** Pushes the view `tiles` along (`dx`, `dy`) on the ground at once, easing back over `seconds` (`CameraRig.kick`). */
   kick(dx: number, dy: number, tiles: number, seconds: number): void {
     this.rig.kick(dx, dy, tiles, seconds);
+  }
+
+  /** Draws the view `amount` bigger at once, easing back over `seconds` (`CameraRig.punchIn`). */
+  punchIn(amount: number, seconds: number): void {
+    this.rig.punchIn(amount, seconds);
   }
 
   /**

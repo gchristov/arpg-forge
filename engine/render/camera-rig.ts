@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Lens } from './camera-lens';
 import type { CameraLook } from './look';
 import { ShakeClock } from './shake-clock';
 
@@ -16,6 +17,10 @@ export class CameraRig {
   private readonly up = new THREE.Vector3();
   /** A kick under way: how far along the ground what's shown is pushed, and its seconds left of `seconds`. */
   private readonly kickBy = { x: 0, y: 0, left: 0, seconds: 0 };
+  /** A push-in under way: how much nearer what's shown is drawn, and its seconds left of `seconds`. */
+  private readonly punch = { amount: 0, left: 0, seconds: 0 };
+  /** The lens's own zoom the push-in scales, and the zoom the rig last gave the lens, to tell when it's set anew. */
+  private readonly lensZoom = { base: 1, given: NaN };
 
   constructor(
     private readonly look: CameraLook,
@@ -48,14 +53,27 @@ export class CameraRig {
     this.kickBy.left = this.kickBy.seconds = seconds;
   }
 
-  /** Stands `camera` `distance` back from the target, with `pixelsPerUnit` screen pixels to a world unit, and shakes it. */
-  place(camera: THREE.Camera, distance: number, pixelsPerUnit: number, frameSeconds: number): void {
+  /**
+   * Draws what's shown `amount` bigger (0.05 is 5%) at once, easing back over `seconds`, as the kick does, such as with
+   * something heavy landing; a new push-in takes over from one under way.
+   */
+  punchIn(amount: number, seconds: number): void {
+    this.punch.amount = amount;
+    this.punch.left = this.punch.seconds = seconds;
+  }
+
+  /**
+   * Stands `camera` `distance` back from the target, with `pixelsPerUnit` screen pixels to a world unit, pushes it in
+   * and shakes it.
+   */
+  place(camera: Lens, distance: number, pixelsPerUnit: number, frameSeconds: number): void {
     camera.position.copy(this.target).addScaledVector(this.viewDirection, distance);
     camera.lookAt(this.target);
     camera.updateMatrixWorld();
     this.up.setFromMatrixColumn(camera.matrixWorld, 1);
     camera.position.addScaledVector(this.up, this.look.screenOffset / pixelsPerUnit);
     this.placeKick(camera, frameSeconds);
+    this.zoomPunch(camera, frameSeconds);
     camera.updateMatrixWorld();
     if (this.shakeAmount <= 0) {
       this.shakeClock.reset();
@@ -70,6 +88,24 @@ export class CameraRig {
     camera.position.y += this.shakeOffset.y * reach;
     camera.updateMatrixWorld();
     this.shakeAmount = Math.max(0, this.shakeAmount - frameSeconds * this.look.shake.decay);
+  }
+
+  /**
+   * Zooms the lens in by the push-in, easing back as it runs out, and back to the lens's own zoom once it's over. The
+   * rig owns only the push-in's factor: whatever zoom the lens is given between frames, other than the rig's own, is
+   * taken as its own zoom, which the push-in multiplies.
+   */
+  private zoomPunch(camera: Lens, frameSeconds: number): void {
+    const punch = this.punch;
+    const lens = this.lensZoom;
+    if (camera.zoom !== lens.given) lens.base = camera.zoom;
+    const factor = punch.left > 0 ? 1 + punch.amount * (punch.left / punch.seconds) ** 2 : 1;
+    if (punch.left > 0) punch.left -= frameSeconds;
+    const zoom = lens.base * factor;
+    lens.given = zoom;
+    if (camera.zoom === zoom) return;
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
   }
 
   /** Moves the camera against the kick, so what's shown moves with it, easing back as it runs out. */

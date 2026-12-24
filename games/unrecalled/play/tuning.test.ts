@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { groupRuns, shownValue, type Tunable } from '../../../engine/ui/tuning-panel';
+import { HIT_LOOKS, SLAM } from '../art/combo-look';
 import { LINK_LOOK, PUNCH_CHARGE, PUNCH_IMPACT } from '../art/look';
 import { unrecalledContent } from '../content/world';
 import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-attack';
@@ -118,6 +119,53 @@ describe('the combo on the tuning panel', () => {
     } finally {
       Object.assign(settings, before);
     }
+  });
+
+  it('lists each hit\'s knock-back under Combo hits, which the Weight knob moves too, and the press buffer under Attack', () => {
+    const state = createGameState(unrecalledContent(), 1);
+    const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK });
+    const hits = groupRuns(tunables).find((run) => run.group === 'Combo hits')!.tunables.map((t) => t.label);
+    expect(hits).toEqual(expect.arrayContaining(['hook knock-back', 'slam knock-back']));
+    expect(FEEL_KNOBS.weight.settings).toEqual(expect.arrayContaining(['hook knock-back', 'slam knock-back']));
+    const attack = groupRuns(tunables).find((run) => run.group === 'Attack')!.tunables;
+    const buffer = attack.find((t) => t.label === 'press buffer')!;
+    const settings = state.rules.hero.melee.attack![BASIC_ATTACK] as BasicAttackSettings;
+    const before = settings.buffer;
+    try {
+      expect(buffer.get()).toBe(0.25);
+      buffer.set(0.1);
+      expect(settings.buffer).toBe(0.1);
+    } finally {
+      settings.buffer = before;
+    }
+  });
+
+  it('lists each hit\'s look under its own heading, and the slam\'s cracks and push-in under its, changing them in place', () => {
+    const state = createGameState(unrecalledContent(), 1);
+    const hits = structuredClone(HIT_LOOKS);
+    const slam = { ...SLAM };
+    const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK }, { hits, slam });
+    const groups = groupRuns(tunables);
+    const labels = (group: string) => groups.find((run) => run.group === group)!.tunables.map((t) => t.label);
+    const look = (name: string, reaction: string) => [
+      `${name} dome size ×`, `${name} dome brightness ×`, `${name} kick ×`, `${name} shake ×`, `${name} sparks ×`,
+      `${name} arcs ×`, `${name} flash ×`, `${name} charge glow ×`, `${name} charge brightness ×`, `${name} whiteness`,
+      `${name} ${reaction} strength ×`, `${name} ${reaction} seconds`,
+    ];
+    expect(labels('Jab look')).toEqual(look('jab', 'flinch'));
+    expect(labels('Hook look')).toEqual(look('hook', 'turn'));
+    expect(labels('Slam look')).toEqual([...look('slam', 'stagger'), 'cracks size ×', 'cracks seconds', 'push-in', 'push-in seconds']);
+    for (const t of tunables) {
+      expect(t.min, t.label).toBeLessThanOrEqual(t.get());
+      expect(t.max, t.label).toBeGreaterThanOrEqual(t.get());
+    }
+    const set = (label: string, value: number) => tunables.find((t) => t.label === label)!.set(value);
+    set('hook dome size ×', 2);
+    set('slam whiteness', 0.5);
+    set('hook turn strength ×', 3);
+    set('push-in', 0.1);
+    set('cracks seconds', 5);
+    expect([hits.hook.domeSize, hits.slam.whiteness, hits.hook.reactionStrength, slam.pushIn, slam.crackSeconds]).toEqual([2, 0.5, 3, 0.1, 5]);
   });
 
   it('makes the combo quicker with the Tempo knob up, its time scale going down', () => {

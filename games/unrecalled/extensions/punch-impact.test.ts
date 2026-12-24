@@ -1,21 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import type { SimEvent } from '../rules/state';
+import { HIT_LOOKS } from '../art/combo-look';
 import { SWING_SIGNALS } from './basic-attack';
-import { PunchImpact, type ImpactDrawing, type PunchImpactLook, type Struck } from './punch-impact';
+import type { HitLook, HitLooks } from './hit-looks';
+import { JOLT, PunchImpact, type ImpactDrawing, type PunchImpactLook, type Struck } from './punch-impact';
 
 const LOOK: PunchImpactLook = {
   domeSize: 1.3, domeBrightness: 1.5, strikes: 4, sparks: 14, arcs: 3, dust: 1, screenKick: 0.1, screenShake: 0.3, jolt: 1,
   machineFlash: 3,
 };
+/** A hit that looks just as the base look of a blow says, flinching the machine. */
+const PLAIN: HitLook = {
+  domeSize: 1, domeBrightness: 1, kick: 1, shake: 1, sparks: 1, arcs: 1, flash: 1, chargeGlow: 1, chargeBrightness: 1,
+  whiteness: 1, reaction: 'flinch', reactionStrength: 1, reactionSeconds: JOLT.seconds,
+};
+const PLAIN_HITS: HitLooks = { punch: PLAIN, hook: PLAIN, slam: PLAIN };
 /** A machine east of U-7, facing back at it. */
 const MACHINE: Struck = { id: 7, facingX: -1, facingY: 0, r: 0.4 };
 const BLOW: SimEvent = { type: 'Signal', name: SWING_SIGNALS.landed, x: 5, y: 3, enemyId: MACHINE.id, dirX: 1, dirY: 0 };
 
 /** What a blow's impact drew, by each call's arguments. */
-function impactOf(look: PunchImpactLook, events: SimEvent[] = [BLOW], machines: Struck[] = [MACHINE]) {
+function impactOf(look: PunchImpactLook, events: SimEvent[] = [BLOW], machines: Struck[] = [MACHINE], hits = PLAIN_HITS) {
   const drawn = {
     domes: [] as number[][], strikes: [] as number[][], sparks: [] as number[][], arcs: [] as number[][],
     dust: [] as number[][], kicks: [] as number[][], shakes: [] as number[][], jolts: [] as number[][], flashes: [] as number[][],
+    turns: [] as number[][],
   };
   const drawing: ImpactDrawing = {
     dome: (...a) => drawn.domes.push(a),
@@ -27,8 +36,9 @@ function impactOf(look: PunchImpactLook, events: SimEvent[] = [BLOW], machines: 
     shakeView: (...a) => drawn.shakes.push(a),
     jolt: (...a) => drawn.jolts.push(a),
     flash: (...a) => drawn.flashes.push(a),
+    turn: (...a) => drawn.turns.push(a),
   };
-  new PunchImpact(look, drawing).react(events, machines);
+  new PunchImpact(look, hits, drawing).react(events, machines);
   return drawn;
 }
 
@@ -103,6 +113,17 @@ describe('a blow landing', () => {
     }
   });
 
+  it('kicks and shakes the view by the largest of the blows landing at once, even after one with none', () => {
+    const other: Struck = { ...MACHINE, id: 8 };
+    const hits: HitLooks = { ...PLAIN_HITS, hook: { ...PLAIN, kick: 0, shake: 0 }, punch: { ...PLAIN, kick: 2, shake: 3 } };
+    const still: SimEvent = { ...BLOW, kind: 'hook' };
+    const kicking: SimEvent = { ...BLOW, kind: 'punch', enemyId: other.id, dirX: 0, dirY: 1 };
+    const { kicks, shakes } = impactOf(LOOK, [still, kicking], [MACHINE, other], hits);
+    expect(kicks).toHaveLength(1);
+    expect(kicks[0]!.slice(0, 3)).toEqual([0, 1, LOOK.screenKick * 2]);
+    expect(shakes).toEqual([[LOOK.screenShake * 3]]);
+  });
+
   it('jolts the machine along the blow and tilts it away, both in step with its setting', () => {
     const [one] = impactOf({ ...LOOK, jolt: 1 }).jolts;
     const [two] = impactOf({ ...LOOK, jolt: 2 }).jolts;
@@ -130,7 +151,72 @@ describe('a blow landing', () => {
     expect(Object.values(missed).every((calls) => calls.length === 0)).toBe(true);
     const gone = impactOf(LOOK, [BLOW], []);
     expect(Object.fromEntries(Object.entries(gone).map(([name, calls]) => [name, calls.length]))).toEqual({
-      domes: 1, strikes: 0, sparks: 1, arcs: 0, dust: 0, kicks: 1, shakes: 1, jolts: 0, flashes: 0,
+      domes: 1, strikes: 0, sparks: 1, arcs: 0, dust: 0, kicks: 1, shakes: 1, jolts: 0, flashes: 0, turns: 0,
     });
+  });
+});
+
+describe('each hit of the combo landing', () => {
+  const as = (kind: string): SimEvent => ({ ...BLOW, kind });
+  const landed = (kind: string, machine = MACHINE) => impactOf(LOOK, [as(kind)], [machine], HIT_LOOKS);
+
+  it('lands bigger hit by hit: the dome, the kick and shake, sparks, arcs and the flash grow from the jab to the hook', () => {
+    const jab = landed('punch');
+    const hook = landed('hook');
+    expect(jab.domes[0]![2]).toBeCloseTo(LOOK.domeSize, 9);
+    expect(hook.domes[0]![2]).toBeGreaterThan(jab.domes[0]![2]!);
+    expect(hook.domes[0]![3]).toBeGreaterThan(jab.domes[0]![3]!);
+    expect(hook.kicks[0]![2]).toBeGreaterThan(jab.kicks[0]![2]!);
+    expect(hook.shakes[0]![0]).toBeGreaterThan(jab.shakes[0]![0]!);
+    expect(hook.sparks[0]![5]).toBeGreaterThan(jab.sparks[0]![5]!);
+    expect(hook.strikes.length).toBeGreaterThan(jab.strikes.length);
+    expect(hook.flashes[0]![1]).toBeGreaterThan(jab.flashes[0]![1]!);
+  });
+
+  it('leaves the slam\'s dome, dust, kick and shake to the slam, once where it lands, and rocks each machine hardest', () => {
+    const slam = landed('slam');
+    expect([slam.domes, slam.dust, slam.kicks, slam.shakes]).toEqual([[], [], [], []]);
+    expect(slam.strikes.length).toBeGreaterThan(landed('hook').strikes.length);
+    expect(slam.flashes[0]![1]).toBeGreaterThan(landed('hook').flashes[0]![1]!);
+  });
+
+  it('makes the jab a small flinch, tilting the machine away for a moment', () => {
+    const { jolts, turns } = landed('punch');
+    expect(turns).toEqual([]);
+    const [id, , , tiles, radians, seconds] = jolts[0]!;
+    expect(id).toBe(MACHINE.id);
+    expect(tiles).toBeCloseTo(JOLT.tiles * LOOK.jolt * HIT_LOOKS.punch.reactionStrength, 9);
+    // Facing U-7, it rocks back.
+    expect(radians).toBeLessThan(0);
+    expect(seconds).toBe(HIT_LOOKS.punch.reactionSeconds);
+  });
+
+  it('turns the machine on the hook, the same way round from in front or behind, harder than the jab pushes it', () => {
+    const front = landed('hook');
+    const behind = landed('hook', { ...MACHINE, facingX: 1 });
+    expect(HIT_LOOKS.hook.reaction).toBe('turn');
+    expect(front.turns).toHaveLength(1);
+    const [id, radians, seconds] = front.turns[0]!;
+    expect(id).toBe(MACHINE.id);
+    // Swept from U-7's right to its left: carried round the way that turns its front to its right.
+    expect(radians).toBeLessThan(0);
+    expect(behind.turns[0]![1]).toBe(radians);
+    expect(seconds).toBe(HIT_LOOKS.hook.reactionSeconds);
+    expect(front.jolts[0]![3]).toBeGreaterThan(landed('punch').jolts[0]![3]!);
+    expect(front.jolts[0]![4]).toBe(0);
+  });
+
+  it('staggers each machine the slam lands on: the biggest push and tilt, back or forward all the way, held longest', () => {
+    const jab = landed('punch').jolts[0]!;
+    const hook = landed('hook').jolts[0]!;
+    const slam = landed('slam').jolts[0]!;
+    expect(HIT_LOOKS.slam.reaction).toBe('stagger');
+    expect(slam[3]).toBeGreaterThan(hook[3]!);
+    expect(Math.abs(slam[4]!)).toBeGreaterThan(Math.abs(jab[4]!));
+    expect(slam[5]).toBeGreaterThan(jab[5]!);
+    // From the side, the jab hardly tilts it; the slam still does, all the way.
+    const side = { ...MACHINE, facingX: 0, facingY: 1 };
+    expect(Math.abs(landed('punch', side).jolts[0]![4]!)).toBeCloseTo(0, 9);
+    expect(Math.abs(landed('slam', side).jolts[0]![4]!)).toBeCloseTo(Math.abs(slam[4]!), 9);
   });
 });
