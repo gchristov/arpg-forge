@@ -1,14 +1,55 @@
 // U-7's shoes: the outfits pack's peasant boots, on the same rig as the body, without the gaiter laced round their
-// shaft, so the glass calves and what runs inside them still show.
-import { mergeDocuments } from '@gltf-transform/functions';
+// shaft, so the glass calves and what runs inside them still show. They're fitted to U-7 as solid chrome pieces: moved
+// onto its feet, their collars closed round its ankles, their leather's creases smoothed away and drawn in a material
+// of their own with no leather maps.
+import { compactPrimitive, mergeDocuments } from '@gltf-transform/functions';
+import { cutAlong } from '../../../../tools/assets/triangle-cut.mjs';
 
 const BOOTS = 'tools/assets/cache/outfits/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Feet.gltf';
 /** In metres: the shoe, the boots' piece lying wholly below this, is kept; the gaiter reaches well over it. */
 const SHOE_TOP = 0.2;
-/** In metres: the bare feet are taken off up to here, under the lowest of the shoe's rim, so the glass's edge is hidden. */
-const FEET_TOP = 0.13;
+/** In metres down from its rim, how much of the shoe is drawn in to close its collar round the ankle. */
+const COLLAR = 0.045;
+/** In metres: how far out from the ankle's glass the closed collar stands, so the glass doesn't poke through it. */
+const COLLAR_GAP = 0.004;
+/**
+ * In metres: the height the shoe's rim is raised to, just under the middle of the seam where U-7's chrome calf meets
+ * its glass (cut at 0.213 m by the calf's `split` in models.json), so the seam's band sits on the rim as a cuff.
+ */
+const RIM = 0.208;
+/**
+ * In metres: the bare feet and ankles are cut off up to here, just under the shoe's rim, so the glass's edge is hidden
+ * and none of the leg inside the shoe pokes through it as the foot turns.
+ */
+const FEET_TOP = RIM - 0.01;
+/** Passes of smoothing over the shoe's shape, each taking its creases down without shrinking it. */
+const SMOOTHING = 3;
+/** The shoes' own material: chrome painted on by the model build, with none of the leather's maps. */
+const SHOES = 'Shoes';
 
 const height = (position, v) => position.getElement(v, [])[1];
+
+/** Where the column-major `matrix` takes the point `p`. */
+const transform = (m, [x, y, z]) => [0, 1, 2].map((k) => m[k] * x + m[4 + k] * y + m[8 + k] * z + m[12 + k]);
+
+/** The product `a` × `b` of two column-major matrices: `b`, then `a`. */
+const multiply = (a, b) => Array.from({ length: 16 }, (_, i) => {
+  const [column, row] = [Math.floor(i / 4), i % 4];
+  return [0, 1, 2, 3].reduce((sum, k) => sum + a[k * 4 + row] * b[column * 4 + k], 0);
+});
+
+/** The inverse of a column-major matrix that turns, stretches and moves, as a bone's bind matrix does. */
+function invert(m) {
+  const [a, b, c, d, e, f, g, h, i] = [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]];
+  const det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+  const r = [
+    [e * i - f * h, c * h - b * i, b * f - c * e],
+    [f * g - d * i, a * i - c * g, c * d - a * f],
+    [d * h - e * g, b * g - a * h, a * e - b * d],
+  ].map((row) => row.map((value) => value / det));
+  const t = [0, 1, 2].map((k) => -(r[k][0] * m[12] + r[k][1] * m[13] + r[k][2] * m[14]));
+  return [r[0][0], r[1][0], r[2][0], 0, r[0][1], r[1][1], r[2][1], 0, r[0][2], r[1][2], r[2][2], 0, ...t, 1];
+}
 
 /** Keeps the triangles of `primitive` that `keep` takes, given the corners and number of each. */
 function keepTriangles(primitive, keep) {
@@ -19,6 +60,223 @@ function keepTriangles(primitive, keep) {
     if (keep(corners, t / 3)) kept.push(...corners);
   }
   primitive.getIndices().setArray(new indices.constructor(kept));
+}
+
+/**
+ * The places of `primitive`'s vertices that its triangles use: each place once, however many vertices sit on it (a
+ * seam in the texture splits one), with the vertices on it and the places it's joined to by an edge, and whether it
+ * lies on the open edge of the surface.
+ */
+function placesOf(primitive) {
+  const position = primitive.getAttribute('POSITION');
+  const indices = primitive.getIndices().getArray();
+  const byKey = new Map();
+  const placeOf = new Map();
+  for (const v of new Set(indices)) {
+    const key = position.getElement(v, []).map((x) => x.toFixed(4)).join();
+    if (!byKey.has(key)) byKey.set(key, { vertices: [], neighbours: new Set(), edge: false });
+    byKey.get(key).vertices.push(v);
+    placeOf.set(v, byKey.get(key));
+  }
+  const edgeUses = new Map();
+  for (let t = 0; t < indices.length; t += 3) {
+    for (let k = 0; k < 3; k++) {
+      const [a, b] = [placeOf.get(indices[t + k]), placeOf.get(indices[t + ((k + 1) % 3)])];
+      a.neighbours.add(b);
+      b.neighbours.add(a);
+      const pair = edgeUses.get(a) ?? new Map();
+      edgeUses.set(a, pair.set(b, (pair.get(b) ?? 0) + 1));
+    }
+  }
+  for (const [a, pairs] of edgeUses) {
+    for (const [b, uses] of pairs) if (uses + (edgeUses.get(b)?.get(a) ?? 0) === 1) a.edge = b.edge = true;
+  }
+  return [...byKey.values()];
+}
+
+/**
+ * Moves the shoe from the pose the boots were made on onto the body's own: each vertex goes where its bones would take
+ * it from the boots' bind pose to the body's, blended by its weights. The boots are made for a narrower body, so
+ * otherwise they'd stand inside its feet rather than round them.
+ */
+function fitToBody(primitive, moves) {
+  const position = primitive.getAttribute('POSITION');
+  const joints = primitive.getAttribute('JOINTS_0');
+  const weights = primitive.getAttribute('WEIGHTS_0');
+  for (const v of new Set(primitive.getIndices().getArray())) {
+    const p = position.getElement(v, []);
+    const w = weights.getElement(v, []);
+    const moved = [0, 0, 0];
+    joints.getElement(v, []).forEach((joint, k) => {
+      if (w[k] <= 0) return;
+      transform(moves[joint], p).forEach((value, i) => { moved[i] += value * w[k]; });
+    });
+    position.setElement(v, moved);
+  }
+}
+
+/**
+ * The ankle's glass on the side `side` (1 left, -1 right), over the collar below `top`: its points
+ * (`near`), and the middle and half size, across and front to back, of its outline with the collar's gap round it.
+ */
+function ankleOutline(glass, side, top) {
+  const near = glass.filter(({ at: [x, y] }) => Math.sign(x) === side && y > top - COLLAR && y < top + 0.01);
+  const [xs, zs] = [near.map(({ at }) => at[0]), near.map(({ at }) => at[2])];
+  const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  const middle = [(minX + maxX) / 2, (minZ + maxZ) / 2];
+  const half = [(maxX - minX) / 2, (maxZ - minZ) / 2];
+  // Grown until the ellipse holds all the glass, which is squarer than an ellipse fitted inside its bounds.
+  const grow = Math.max(...near.map(({ at: [x, , z] }) => Math.hypot((x - middle[0]) / half[0], (z - middle[1]) / half[1])));
+  return { near, middle, half: half.map((h) => h * grow + COLLAR_GAP) };
+}
+
+/** Blends the skin weights of vertex `v` of `primitive` that share of the way to `to`'s, keeping its four strongest bones. */
+function blendWeights(primitive, v, to, share) {
+  const [joints, weights] = [primitive.getAttribute('JOINTS_0'), primitive.getAttribute('WEIGHTS_0')];
+  const mixed = new Map();
+  const add = (js, ws, by) => js.forEach((joint, k) => mixed.set(joint, (mixed.get(joint) ?? 0) + ws[k] * by));
+  add(joints.getElement(v, []), weights.getElement(v, []), 1 - share);
+  add(to.joints, to.weights, share);
+  const strongest = [...mixed].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  while (strongest.length < 4) strongest.push([0, 0]);
+  const total = strongest.reduce((sum, [, w]) => sum + w, 0);
+  joints.setElement(v, strongest.map(([joint]) => joint));
+  weights.setElement(v, strongest.map(([, w]) => w / total));
+}
+
+/**
+ * Closes each shoe's collar round its ankle: over the top `COLLAR` of the shoe, its sides are drawn smoothly onto the
+ * outline of the ankle's glass, all the way at the rim, so the opening hugs the leg with no gap to see into, and
+ * stretched up so the rim's top reaches `RIM`. Its skin weights are drawn over to the glass's too, so the collar bends
+ * with the leg rather than the foot, and the leg doesn't poke through it as the foot turns.
+ */
+function closeCollar(primitive, glass) {
+  const position = primitive.getAttribute('POSITION');
+  const used = [...new Set(primitive.getIndices().getArray())];
+  for (const side of [1, -1]) {
+    const ours = used.filter((v) => Math.sign(position.getElement(v, [])[0]) === side);
+    const top = Math.max(...ours.map((v) => height(position, v)));
+    const { near, middle: [mx, mz], half: [hx, hz] } = ankleOutline(glass, side, top);
+    for (const v of ours) {
+      const [x, y, z] = position.getElement(v, []);
+      const s = Math.min(1, Math.max(0, (y - (top - COLLAR)) / COLLAR));
+      const pull = s * s * (3 - 2 * s);
+      const reach = Math.hypot((x - mx) / hx, (z - mz) / hz);
+      if (pull === 0 || reach === 0) continue;
+      const scale = (reach + (1 - reach) * pull) / reach;
+      position.setElement(v, [mx + (x - mx) * scale, y + (RIM - top) * pull, mz + (z - mz) * scale]);
+      const away = ({ at }) => Math.hypot(at[0] - x, at[1] - y, at[2] - z);
+      blendWeights(primitive, v, near.reduce((best, g) => (away(g) < away(best) ? g : best)), pull);
+    }
+  }
+}
+
+/** Levels the shoe's rim, its only open edge, at `RIM` all round, so the seam above it meets it evenly. */
+function levelRim(primitive, places) {
+  const position = primitive.getAttribute('POSITION');
+  for (const place of places.filter((p) => p.edge)) {
+    for (const v of place.vertices) {
+      const [x, , z] = position.getElement(v, []);
+      position.setElement(v, [x, RIM, z]);
+    }
+  }
+}
+
+/**
+ * Smooths the shoe's shape (Taubin's smoothing: a step towards the middle of each point's neighbours and a slightly
+ * larger one back, so creases go but the shape doesn't shrink), leaving its open edges where they are.
+ */
+function smoothShape(primitive, places) {
+  const position = primitive.getAttribute('POSITION');
+  const at = new Map(places.map((place) => [place, position.getElement(place.vertices[0], [])]));
+  for (let pass = 0; pass < SMOOTHING * 2; pass++) {
+    const step = pass % 2 === 0 ? 0.5 : -0.53;
+    const next = new Map();
+    for (const place of places) {
+      const p = at.get(place);
+      if (place.edge || place.neighbours.size === 0) {
+        next.set(place, p);
+        continue;
+      }
+      const mean = [0, 0, 0];
+      for (const n of place.neighbours) at.get(n).forEach((value, k) => { mean[k] += value / place.neighbours.size; });
+      next.set(place, p.map((value, k) => value + (mean[k] - value) * step));
+    }
+    for (const [place, p] of next) at.set(place, p);
+  }
+  for (const place of places) for (const v of place.vertices) position.setElement(v, at.get(place));
+}
+
+/** Gives the shoe smooth normals: at each place, the mean of its triangles' faces, weighted by their size. */
+function smoothNormals(primitive, places) {
+  const position = primitive.getAttribute('POSITION');
+  const normal = primitive.getAttribute('NORMAL');
+  const indices = primitive.getIndices().getArray();
+  const placeOf = new Map(places.flatMap((place) => place.vertices.map((v) => [v, place])));
+  const sums = new Map(places.map((place) => [place, [0, 0, 0]]));
+  for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => position.getElement(indices[t + k], []));
+    const [u, w] = [[0, 1, 2].map((k) => b[k] - a[k]), [0, 1, 2].map((k) => c[k] - a[k])];
+    const face = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    for (let k = 0; k < 3; k++) sums.get(placeOf.get(indices[t + k])).forEach((_, i, sum) => { sum[i] += face[i]; });
+  }
+  for (const [place, sum] of sums) {
+    const length = Math.hypot(...sum) || 1;
+    for (const v of place.vertices) normal.setElement(v, sum.map((value) => value / length));
+  }
+}
+
+/**
+ * Puts the shoes on the body in `doc`, whose nodes are `own`: cuts the bare feet and ankles off, so nothing pokes
+ * through, fits the shoes to the body and its ankles, and binds them to its skeleton, adding their node to `own`.
+ */
+export async function wearShoes(io, doc, own) {
+  const root = doc.getRoot();
+  const skin = root.listSkins()[0];
+  const jointIndex = new Map(skin.listJoints().map((joint, i) => [joint.getName(), i]));
+  const bodyBinds = skin.listJoints().map((_, i) => invert(skin.getInverseBindMatrices().getElement(i, [])));
+  const glass = [];
+  for (const primitive of [...own].flatMap((node) => node.getMesh()?.listPrimitives() ?? [])) {
+    const [position, joints, weights] = ['POSITION', 'JOINTS_0', 'WEIGHTS_0'].map((s) => primitive.getAttribute(s));
+    for (const v of new Set(primitive.getIndices().getArray())) {
+      glass.push({ at: position.getElement(v, []), joints: joints.getElement(v, []), weights: weights.getElement(v, []) });
+    }
+    const { inside: kept } = cutAlong(primitive, (v) => height(position, v) - FEET_TOP);
+    primitive.getIndices().setArray(new Uint32Array(kept));
+    // Without the feet's vertices, so the shares of the body the model build splits by are of the body as it's drawn.
+    compactPrimitive(primitive);
+  }
+  const before = new Set(root.listNodes());
+  mergeDocuments(doc, await io.read(BOOTS));
+  for (const node of root.listNodes().filter((n) => !before.has(n))) {
+    const mesh = node.getMesh();
+    if (!mesh || !node.getSkin()) continue;
+    const bootsSkin = node.getSkin();
+    const remap = bootsSkin.listJoints().map((joint) => {
+      if (!jointIndex.has(joint.getName())) throw new Error(`the boots' bone ${joint.getName()} isn't U-7's`);
+      return jointIndex.get(joint.getName());
+    });
+    const moves = remap.map((joint, i) => multiply(bodyBinds[joint], bootsSkin.getInverseBindMatrices().getElement(i, [])));
+    // The pack's shape key for a bigger fit, never used, would keep the shoes from merging with the body's parts.
+    mesh.setWeights([]).setExtras({});
+    for (const primitive of mesh.listPrimitives()) {
+      for (const target of primitive.listTargets()) primitive.removeTarget(target);
+      const topOf = pieceTops(primitive);
+      keepTriangles(primitive, (_, triangle) => topOf(triangle) < SHOE_TOP);
+      fitToBody(primitive, moves);
+      const joints = primitive.getAttribute('JOINTS_0');
+      joints.setArray(joints.getArray().map((joint) => remap[joint]));
+      closeCollar(primitive, glass);
+      const places = placesOf(primitive);
+      levelRim(primitive, places);
+      smoothShape(primitive, places);
+      smoothNormals(primitive, places);
+      primitive.getMaterial().setName(SHOES).setNormalTexture(null).setOcclusionTexture(null).setMetallicRoughnessTexture(null);
+    }
+    node.setSkin(skin).setMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    root.listScenes()[0].addChild(node);
+    own.add(node);
+  }
 }
 
 /** The height of the top of the piece each triangle of `primitive` belongs to, pieces joined where corners meet. */
@@ -43,40 +301,4 @@ function pieceTops(primitive) {
     tops.set(piece, Math.max(tops.get(piece) ?? -Infinity, height(position, v)));
   }
   return (triangle) => tops.get(find(place(indices[triangle * 3])));
-}
-
-/**
- * Puts the shoes on the body in `doc`, whose nodes are `own`: takes the bare feet off, so no toe pokes through, and
- * binds the shoes to the body's skeleton, adding their node to `own`.
- */
-export async function wearShoes(io, doc, own) {
-  const root = doc.getRoot();
-  const skin = root.listSkins()[0];
-  const jointIndex = new Map(skin.listJoints().map((joint, i) => [joint.getName(), i]));
-  for (const primitive of [...own].flatMap((node) => node.getMesh()?.listPrimitives() ?? [])) {
-    const position = primitive.getAttribute('POSITION');
-    keepTriangles(primitive, (corners) => !corners.every((v) => height(position, v) < FEET_TOP));
-  }
-  const before = new Set(root.listNodes());
-  mergeDocuments(doc, await io.read(BOOTS));
-  for (const node of root.listNodes().filter((n) => !before.has(n))) {
-    const mesh = node.getMesh();
-    if (!mesh || !node.getSkin()) continue;
-    const remap = node.getSkin().listJoints().map((joint) => {
-      if (!jointIndex.has(joint.getName())) throw new Error(`the boots' bone ${joint.getName()} isn't U-7's`);
-      return jointIndex.get(joint.getName());
-    });
-    // The pack's shape key for a bigger fit, never used, would keep the shoes from merging with the body's parts.
-    mesh.setWeights([]).setExtras({});
-    for (const primitive of mesh.listPrimitives()) {
-      for (const target of primitive.listTargets()) primitive.removeTarget(target);
-      const joints = primitive.getAttribute('JOINTS_0');
-      joints.setArray(joints.getArray().map((joint) => remap[joint]));
-      const topOf = pieceTops(primitive);
-      keepTriangles(primitive, (_, triangle) => topOf(triangle) < SHOE_TOP);
-    }
-    node.setSkin(skin).setMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-    root.listScenes()[0].addChild(node);
-    own.add(node);
-  }
 }

@@ -43,7 +43,7 @@
       ],
       "keepMaterials": [
         "MI_Superhero_Male",
-        "MI_Peasant"
+        "Shoes"
       ],
       "slim": {
         "amount": 0.15,
@@ -149,32 +149,10 @@
           "material": "MI_Superhero_Male",
           "into": "Metal",
           "bones": [
-            "foot_l",
-            "foot_r",
-            "ball_l",
-            "ball_r"
-          ]
-        },
-        {
-          "material": "MI_Superhero_Male",
-          "into": "Metal",
-          "bones": [
             "calf_l",
             "calf_r"
           ],
-          "below": 0.15
-        },
-        {
-          "material": "MI_Peasant",
-          "into": "Metal",
-          "bones": [
-            "foot_l",
-            "foot_r",
-            "ball_l",
-            "ball_r",
-            "calf_l",
-            "calf_r"
-          ]
+          "below": 0.16
         }
       ],
       "seams": {
@@ -1008,6 +986,12 @@
           "roughness": 0.05
         },
         "Metal": {
+          "colour": "#737a82",
+          "plain": true,
+          "metalness": 1,
+          "roughness": 0.22
+        },
+        "Shoes": {
           "colour": "#737a82",
           "plain": true,
           "metalness": 1,
