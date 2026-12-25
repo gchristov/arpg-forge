@@ -117,13 +117,46 @@ ARMS = [
 ]
 
 
+# The legs, laid out round the left thigh's line from the hip joint, downwards: over the thigh, a plate on its outer
+# side and the front in three, and the back, clear of the inner thigh, which rubs against the other as U-7 runs; at
+# the knee, a ridged ring above and below it, two lames over the kneecap and an octagonal housing on its outer side,
+# clear of its back; and round the ankle, above the boot, two ridged rings, the boot's surface kept as it is.
+HIP = (0.114, 0.036, 0.971)
+CALF = {'origin': (0.114, 0.036, 0.542), 'up': (0, 0.1126, -0.9936), 'front': (0, -0.9936, -0.1126), 'side': (1, 0, 0)}
+LEGS = [
+    {
+        'origin': HIP, 'up': (0, 0, -1), 'front': (1, 0, 0), 'side': (0, -1, 0), 'bones': ('thigh', 'pelvis'), 'reach': 0.125,
+        'smooth': (0.105, 0.38), 'hollow': 0.012, 'hollows': [{'across': 'up', 'from': 0.11, 'to': 0.375}],
+        'rows': [
+            {'from': 0.114, 'to': 0.25, 'within': 135, 'cuts': [40, 75, 105]},
+            {'from': 0.256, 'to': 0.37, 'within': 135, 'cuts': [40, 75, 105]},
+        ],
+    },
+    {
+        'origin': HIP, 'up': (0, 0, -1), 'front': (0, -1, 0), 'side': (1, 0, 0), 'bones': ('thigh', 'calf'), 'reach': 0.11,
+        'smooth': (0.38, 0.51), 'hollow': 0.01, 'hollows': [{'across': 'up', 'from': 0.38, 'to': 0.505}],
+        'rows': [
+            {'from': 0.378, 'to': 0.398, 'within': 135},
+            {'from': 0.404, 'to': 0.434, 'within': 70, 'shingle': (0.6, 1.3)},
+            {'from': 0.439, 'to': 0.468, 'within': 70, 'shingle': (0.6, 1.3)},
+            {'from': 0.474, 'to': 0.5, 'within': 135},
+        ],
+        'housings': [{'at': (0.432, 90), 'radius': 0.022, 'sides': 8, 'lift': 1.6}],
+    },
+    {
+        **CALF, 'bones': ('calf', 'foot'), 'reach': 0.1, 'smooth': (0.376, 0.42), 'rounds': 0, 'hollows': [], 'hollow': 0,
+        'rows': [{'from': 0.381, 'to': 0.397}, {'from': 0.402, 'to': 0.417}],
+    },
+]
+
+
 def mirror(region):
-    """The region on the other side, for a region laid out along x."""
-    x, y, z = region['origin']
-    return {**region, 'origin': (-x, y, z), 'up': tuple(-c for c in region['up'])}
+    """The region on the other side of the body."""
+    flip = lambda v: (-v[0], v[1], v[2])
+    return {**region, **{k: flip(region[k]) for k in ('origin', 'up', 'front', 'side')}}
 
 
-REGIONS = (TORSO, *ARMS, *map(mirror, ARMS))
+REGIONS = (TORSO, *ARMS, *map(mirror, ARMS), *LEGS, *map(mirror, LEGS))
 
 
 def dominant(face, deform, names):
@@ -491,12 +524,13 @@ def main():
             return (
                 low < at['h'] < high and (not width or abs(at['side']) < width + MARGIN)
                 and bone not in region.get('skip', ()) and bone.startswith(region.get('bones', ''))
+                and ((f.calc_center_median() - frame['origin']) - frame['up'] * at['h']).length < region.get('reach', 1)
             )
 
         faces = [f for f in chrome(bm) if not f[smoothed_layer] and in_region(f)]
         verts = list({v for f in faces for v in f.verts})
         fill_hollows(verts, frame, region['hollows'], region['hollow'], fade)
-        smooth(bm, verts, fade, **SMOOTH)
+        smooth(bm, verts, fade, **{**SMOOTH, 'rounds': region.get('rounds', SMOOTH['rounds'])})
         for f in faces:
             f[smoothed_layer] = number
         chrome_here = lambda bm: [f for f in bm.faces if f[smoothed_layer] == number]
