@@ -51,7 +51,7 @@ export const LEG_ARMOUR = {
    * How far each plate's face is pulled (`share`, 1 all the way) from the leg's own shape to the smooth surface that
    * best fits the leg under it, keeping it between `lift[0]` and `lift[1]` proud of the leg.
    */
-  machined: { share: 0.6, lift: [0.004, 0.0075] },
+  machined: { share: 0.9, lift: [0.004, 0.0075] },
 };
 
 /**

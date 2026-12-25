@@ -15,7 +15,8 @@ export function linear(hex) {
 /**
  * Repaints parts by material name: `colour` (#rrggbb), `opacity` (below 1 makes it see-through), `glow` (#rrggbb)
  * with `glowStrength` to light it beyond full, and `roughness` and `metalness`. `plain` drops the part's texture, so
- * it's drawn in its colour alone, such as a body painted over its skin.
+ * it's drawn in its colour alone, such as a body painted over its skin; `smooth` also drops its normal and
+ * roughness-metal maps, so the skin's bumps and muscles painted into them don't show through.
  */
 export function paintParts(doc, paint) {
   const known = new Set(doc.getRoot().listMaterials().map((m) => m.getName()));
@@ -28,6 +29,10 @@ export function paintParts(doc, paint) {
     const colour = p.colour ? linear(p.colour) : [r, g, b];
     material.setBaseColorFactor([...colour, p.opacity ?? a]);
     if (p.plain) material.setBaseColorTexture(null);
+    if (p.smooth) {
+      material.setNormalTexture(null);
+      material.setMetallicRoughnessTexture(null);
+    }
     if (p.opacity !== undefined) material.setAlphaMode(p.opacity < 1 ? 'BLEND' : 'OPAQUE');
     if (p.roughness !== undefined) material.setRoughnessFactor(p.roughness);
     if (p.metalness !== undefined) material.setMetallicFactor(p.metalness);

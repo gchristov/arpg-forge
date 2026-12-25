@@ -994,6 +994,7 @@
         "Metal": {
           "colour": "#737a82",
           "plain": true,
+          "smooth": true,
           "metalness": 1,
           "roughness": 0.22
         },
