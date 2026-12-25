@@ -205,7 +205,11 @@
               "spine",
               "upperarm",
               "lowerarm",
-              "calf"
+              "calf",
+              "thigh",
+              "foot",
+              "hand",
+              "neck"
             ]
           },
           {
@@ -218,7 +222,11 @@
               "spine",
               "upperarm",
               "lowerarm",
-              "calf"
+              "calf",
+              "thigh",
+              "foot",
+              "hand",
+              "neck"
             ]
           },
           {
@@ -228,7 +236,10 @@
             "turns": 30,
             "bones": [
               "calf",
-              "lowerarm"
+              "lowerarm",
+              "thigh",
+              "foot",
+              "hand"
             ]
           },
           {
@@ -240,7 +251,8 @@
             "phase": 90,
             "bones": [
               "upperarm",
-              "spine"
+              "spine",
+              "neck"
             ]
           },
           {
@@ -253,7 +265,11 @@
               "spine",
               "upperarm",
               "lowerarm",
-              "calf"
+              "calf",
+              "thigh",
+              "foot",
+              "hand",
+              "neck"
             ]
           },
           {
@@ -266,7 +282,11 @@
               "spine",
               "upperarm",
               "lowerarm",
-              "calf"
+              "calf",
+              "thigh",
+              "foot",
+              "hand",
+              "neck"
             ]
           },
           {
@@ -278,7 +298,10 @@
             "bones": [
               "spine",
               "upperarm",
-              "calf"
+              "calf",
+              "thigh",
+              "foot",
+              "neck"
             ]
           },
           {
@@ -291,7 +314,11 @@
               "spine",
               "upperarm",
               "lowerarm",
-              "calf"
+              "calf",
+              "thigh",
+              "foot",
+              "hand",
+              "neck"
             ]
           },
           {
@@ -304,7 +331,11 @@
               "spine",
               "upperarm",
               "lowerarm",
-              "calf"
+              "calf",
+              "thigh",
+              "foot",
+              "hand",
+              "neck"
             ]
           },
           {
@@ -315,7 +346,10 @@
             "phase": 120,
             "bones": [
               "lowerarm",
-              "calf"
+              "calf",
+              "thigh",
+              "foot",
+              "hand"
             ]
           }
         ]
@@ -348,7 +382,8 @@
             "material": "Piston",
             "colour": "#2d3238",
             "rodMaterial": "PistonRod",
-            "rodColour": "#d4d8de"
+            "rodColour": "#d4d8de",
+            "mounted": true
           },
           {
             "bones": [
@@ -362,7 +397,8 @@
             "material": "Piston",
             "colour": "#2d3238",
             "rodMaterial": "PistonRod",
-            "rodColour": "#d4d8de"
+            "rodColour": "#d4d8de",
+            "mounted": true
           },
           {
             "bones": [
@@ -376,7 +412,8 @@
             "material": "Piston",
             "colour": "#2d3238",
             "rodMaterial": "PistonRod",
-            "rodColour": "#d4d8de"
+            "rodColour": "#d4d8de",
+            "mounted": true
           },
           {
             "bones": [
@@ -390,7 +427,8 @@
             "material": "Piston",
             "colour": "#2d3238",
             "rodMaterial": "PistonRod",
-            "rodColour": "#d4d8de"
+            "rodColour": "#d4d8de",
+            "mounted": true
           },
           {
             "bones": [
@@ -405,7 +443,8 @@
             "material": "Piston",
             "colour": "#2d3238",
             "rodMaterial": "PistonRod",
-            "rodColour": "#d4d8de"
+            "rodColour": "#d4d8de",
+            "mounted": true
           },
           {
             "bones": [
@@ -420,7 +459,8 @@
             "material": "Piston",
             "colour": "#2d3238",
             "rodMaterial": "PistonRod",
-            "rodColour": "#d4d8de"
+            "rodColour": "#d4d8de",
+            "mounted": true
           }
         ],
         "parts": [

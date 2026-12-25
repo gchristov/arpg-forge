@@ -22,7 +22,8 @@ const BARREL_SHARE = 0.6;
  *   `fill` of the way out to the skin, open at the front by `gap` of the way round, and dropping `droop` metres to
  *   the front.
  * - `pistons`: a barrel `width` across and a rod coming out of it in `rodMaterial`, beside each of `bones` from `from`
- *   to `to` of its length, `out` of the way to the skin `toward` the front, back, side or otherSide.
+ *   to `to` of its length, `out` of the way to the skin `toward` the front, back, side or otherSide; `mounted` joins
+ *   each end to the bone by a short arm in `rodMaterial`, so it's held at both ends.
  * - `cables`: a cable `width` across on `bone` from `from` to `to`, sagging `sag` metres out from the bone half way.
  * - `parts`: a `canister`, `spring`, `gear`, `block`, `motor`, `battery` or `fins` `size` across on `bone`, at `at`.
  *
@@ -56,7 +57,7 @@ export function addMachinery(doc, { ribs = [], pistons = [], cables = [], parts 
   }
 
   for (const piston of pistons) {
-    const { bones: names, toward, out, from = 0.15, to = 0.85, width, material, colour, rodMaterial, rodColour } = piston;
+    const { bones: names, toward, out, from = 0.15, to = 0.85, width, material, colour, rodMaterial, rodColour, mounted = false } = piston;
     const [barrel, rod] = [materialFor(material, colour), materialFor(rodMaterial, rodColour)];
     for (const name of names) {
       const body = bodyOf(name);
@@ -75,6 +76,10 @@ export function addMachinery(doc, { ribs = [], pistons = [], cables = [], parts 
         moved(ball(width * 0.55), undefined, start),
       ]));
       add(name, rod, merged([sweep([middle, end], width * 0.2, 6), moved(ball(width * 0.35), undefined, end)]));
+      if (mounted) {
+        const arms = [start, end].map((p) => [p, [0, p[1], 0]]);
+        add(name, rod, merged(arms.flatMap(([p, axis]) => [sweep([p, axis], width * 0.18, 6), moved(ball(width * 0.3), undefined, axis)])));
+      }
     }
   }
 
