@@ -1,11 +1,26 @@
+import { relative, sep } from 'node:path';
 import { defineConfig, type Plugin } from 'vitest/config';
 
-/** Each game's short address, such as `/ashen-hollow/`, and the folder its build lives in; a game's other pages too. */
+/**
+ * Each game's short address, such as `/ashen-hollow/`, and the folder its build lives in; a game's other pages too, and
+ * the look bench's.
+ */
 const GAMES: Record<string, string> = {
   'ashen-hollow': 'games/ashen-hollow/',
   unrecalled: 'games/unrecalled/',
   'unrecalled/arena': 'games/unrecalled/arena/',
+  bench: 'tools/bench/',
 };
+
+/** Every page, by its name in the build. */
+const PAGES: Record<string, string> = {
+  index: 'index.html',
+  'ashen-hollow': 'games/ashen-hollow/index.html',
+  unrecalled: 'games/unrecalled/index.html',
+  'unrecalled-arena': 'games/unrecalled/arena/index.html',
+  bench: 'tools/bench/index.html',
+};
+const BENCH_PAGE = PAGES.bench!;
 
 /** A page that sends the visitor on to the game, keeping any `?query` and `#hash`. */
 function redirectPage(to: string): string {
@@ -39,19 +54,31 @@ function gameAddresses(): Plugin {
   };
 }
 
+/**
+ * While the dev server runs, a model rebuilt on disk is sent to the look bench, which reloads it in place, keeping what
+ * it shows, rather than the whole page reloading; the games' pages reload as a whole.
+ */
+function modelReload(): Plugin {
+  return {
+    name: 'model-reload',
+    hotUpdate({ file }) {
+      if (this.environment.name !== 'client' || !file.endsWith('.glb')) return;
+      const path = `/${relative(this.environment.config.root, file).split(sep).join('/')}`;
+      this.environment.hot.send({ type: 'custom', event: 'model-changed', data: { path } });
+      for (const page of Object.values(PAGES)) {
+        if (page !== BENCH_PAGE && page !== PAGES.index) this.environment.hot.send({ type: 'full-reload', path: `/${page}` });
+      }
+      return [];
+    },
+  };
+}
+
 export default defineConfig({
   // Relative asset paths, so a build works from any folder, including GitHub Pages under /arpg-forge/.
   base: './',
-  plugins: [gameAddresses()],
+  plugins: [gameAddresses(), modelReload()],
   build: {
-    rollupOptions: {
-      input: {
-        index: 'index.html',
-        'ashen-hollow': 'games/ashen-hollow/index.html',
-        unrecalled: 'games/unrecalled/index.html',
-        'unrecalled-arena': 'games/unrecalled/arena/index.html',
-      },
-    },
+    rollupOptions: { input: PAGES },
   },
   // Listen on all interfaces, so the servers are reachable from outside the Docker container.
   server: { host: true, port: 5173, strictPort: true },

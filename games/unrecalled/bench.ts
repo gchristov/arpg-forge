@@ -1,0 +1,101 @@
+import type { BenchConfig, BenchFrame, BenchStage } from '../../tools/bench/config';
+import { BLADE_HIT, PLASMA_BLADE } from './art/combo-look';
+import { CHARGE_COLOUR, CORE_COLOUR, FLOOR_PART, heroArmour, heroGlow, MODEL_URLS, thrusters, unrecalledLook, WORN_MODELS } from './art/look';
+import { PART_NAMES } from './content/parts';
+import { unrecalledContent } from './content/world';
+import { Lightning } from './effects/lightning';
+import { BladeEffects } from './extensions/blade-effects';
+import { COMBO_SIGNALS } from './extensions/combo';
+import { PartEffects } from './extensions/part-effects';
+import { clearFloorParts, dropPart, type PartId } from './extensions/parts';
+import { createGameState } from './rules/setup';
+import { currentLevel } from './rules/state';
+import { PART_RULES } from './step';
+
+/**
+ * Unrecalled's look bench (`tools/bench/`): U-7 with its plating, worn thrusters and blade, each machine, the thrusters
+ * as their model, and each part lying on the floor, in the arena as the game lights it, dressed and drawn by the
+ * game's own look code. The game's state is only there for that code to read: U-7's id, and the parts on the floor.
+ */
+const state = createGameState(unrecalledContent(), 1);
+const HERO_ID = String(state.hero.id);
+
+/** The subjects showing a part lying on the floor, by the part. */
+const ON_THE_FLOOR: Record<string, PartId> = {
+  'Floor: plasma blade': 'plasmaBlade',
+  'Floor: thrusters': 'thrusters',
+  'Floor: plating': 'plating',
+};
+
+/** U-7's thrusters, by their name in its look. */
+const WORN_THRUSTERS = [WORN_MODELS.thrusters!];
+
+/**
+ * What the game draws round its subjects each frame: U-7's plating easing on and wearing, its core's glow and the light
+ * it carries, its thrusters turning (burning as it dashes), its blade out, and a part lying on the floor.
+ */
+function start(stage: BenchStage): (frame: BenchFrame) => void {
+  const { renderer } = stage;
+  const world = { renderer, state, labels: stage.labels, project: stage.project };
+  const parts = new PartEffects(world, FLOOR_PART, PLASMA_BLADE, PART_NAMES, PART_RULES);
+  // Nothing is cut on the bench, so a blade blow's lightning and flashes are never asked for.
+  const view = { lightning: new Lightning(renderer), flash: () => {} };
+  const blade = new BladeEffects({ ...world, play: { view } }, PLASMA_BLADE, BLADE_HIT, CORE_COLOUR, CHARGE_COLOUR);
+  const glow = renderer.glow.bind(renderer);
+  let bladeOut = false;
+  let lying: PartId | null = null;
+  let landed = 0;
+
+  return ({ subject, toggles, x, y, frameSeconds, wallSeconds }) => {
+    const isHero = subject.actor === 'hero';
+    heroArmour.draw(toggles.plating === 1, 1 - toggles.wear!, wallSeconds);
+    // U-7's light is its core's; nothing else carries one.
+    const core = heroGlow.draw(false, wallSeconds);
+    renderer.dimViewerLight(isHero ? core : 0);
+    thrusters.draw(isHero && toggles.dashing === 1, frameSeconds, glow);
+
+    const out = isHero && toggles.blade === 1;
+    if (out !== bladeOut) {
+      bladeOut = out;
+      const name = out ? COMBO_SIGNALS.bladeOut : COMBO_SIGNALS.bladeIn;
+      blade.react([{ type: 'Signal', name, x, y, actorId: state.hero.id }]);
+    }
+    blade.draw(wallSeconds);
+
+    const part = ON_THE_FLOOR[subject.name] ?? null;
+    if (part !== lying) {
+      lying = part;
+      clearFloorParts(state);
+      if (part) landed = dropPart(state, part, x, y, x, y, []).droppedAt + PART_RULES.settleSeconds;
+    }
+    // Landed, and never fading away.
+    state.time = landed;
+    parts.draw(frameSeconds);
+  };
+}
+
+const bench: BenchConfig = {
+  look: unrecalledLook,
+  models: MODEL_URLS,
+  level: () => currentLevel(state).level,
+  subjects: [
+    { name: 'U-7', actor: 'hero', actorId: HERO_ID, wearing: (toggles) => (toggles.thrusters === 1 ? WORN_THRUSTERS : []) },
+    { name: 'Crawler', actor: 'crawler' },
+    { name: 'Loader', actor: 'loader' },
+    { name: 'Sentry', actor: 'sentry' },
+    { name: 'Thrusters', actor: FLOOR_PART.models.thrusters! },
+    { name: 'Floor: plasma blade', height: 1.1 },
+    { name: 'Floor: thrusters', height: 0.8 },
+    { name: 'Floor: plating', height: 0.9 },
+  ],
+  toggles: [
+    { id: 'plating', label: 'Plating', kind: 'switch', initial: 0 },
+    { id: 'wear', label: 'Wear', kind: 'slider', initial: 0, min: 0, max: 1, step: 0.01 },
+    { id: 'thrusters', label: 'Thrusters worn', kind: 'switch', initial: 0 },
+    { id: 'dashing', label: 'Thrusters burning', kind: 'switch', initial: 0 },
+    { id: 'blade', label: 'Blade out', kind: 'switch', initial: 0 },
+  ],
+  start,
+};
+
+export default bench;
