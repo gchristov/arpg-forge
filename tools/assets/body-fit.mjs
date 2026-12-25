@@ -55,5 +55,41 @@ export function sliceAt(body, y) {
   };
 }
 
+/**
+ * How close to a direction a point of the skin must lie, seen down the bone (the cosine of the angle), to tell how far
+ * the skin is that way.
+ */
+const TOWARDS = 0.94;
+
+/**
+ * How far the skin is from `body`'s bone at height `y` up it, in a `direction` across it: the nearest of the skin's
+ * points that lie that way, so a part kept within it stays inside where the bone runs close to one side, as a shin's
+ * does to its front. Where no point lies that way, the farthest the skin reaches in it.
+ */
+export function roomAt(body, y, direction) {
+  const band = Math.max(0.015, body.length * 0.12);
+  const near = body.points.filter((p) => Math.abs(p[1] - y) < band);
+  let room = Infinity;
+  for (const p of near) {
+    const flat = [p[0], 0, p[2]];
+    const out = Math.hypot(...flat);
+    const along = dot(flat, direction);
+    if (out > 1e-6 && along / out > TOWARDS) room = Math.min(room, along);
+  }
+  return Number.isFinite(room) ? room : sliceAt(body, y).reach(direction);
+}
+
+/**
+ * `point` (in `body`'s bone space) pulled in towards the bone, if it lies past `fill` of the way to the skin less
+ * `margin` metres, such as half a cable's width; otherwise as it was.
+ */
+export function keptIn(body, point, margin, fill) {
+  const out = Math.hypot(point[0], point[2]);
+  if (out < 1e-6) return point;
+  const direction = [point[0] / out, 0, point[2] / out];
+  const most = Math.max(0, roomAt(body, point[1], direction) * fill - margin);
+  return out <= most ? point : [direction[0] * most, point[1], direction[2] * most];
+}
+
 /** The point in `body`'s bone space `a` across, `d` to the front and `y` up the bone. */
 export const pointIn = (body, a, d, y) => [0, 1, 2].map((k) => body.side[k] * a + body.forward[k] * d + (k === 1 ? y : 0));

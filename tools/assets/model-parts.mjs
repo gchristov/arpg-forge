@@ -15,7 +15,8 @@ export function linear(hex) {
 /**
  * Repaints parts by material name: `colour` (#rrggbb), `opacity` (below 1 makes it see-through), `glow` (#rrggbb)
  * with `glowStrength` to light it beyond full, and `roughness` and `metalness`. `plain` drops the part's texture, so
- * it's drawn in its colour alone, such as a body painted over its skin.
+ * it's drawn in its colour alone, such as a body painted over its skin; `smooth` also drops its normal and
+ * roughness-metal maps, so the skin's bumps and muscles painted into them don't show through.
  */
 export function paintParts(doc, paint) {
   const known = new Set(doc.getRoot().listMaterials().map((m) => m.getName()));
@@ -28,6 +29,10 @@ export function paintParts(doc, paint) {
     const colour = p.colour ? linear(p.colour) : [r, g, b];
     material.setBaseColorFactor([...colour, p.opacity ?? a]);
     if (p.plain) material.setBaseColorTexture(null);
+    if (p.smooth) {
+      material.setNormalTexture(null);
+      material.setMetallicRoughnessTexture(null);
+    }
     if (p.opacity !== undefined) material.setAlphaMode(p.opacity < 1 ? 'BLEND' : 'OPAQUE');
     if (p.roughness !== undefined) material.setRoughnessFactor(p.roughness);
     if (p.metalness !== undefined) material.setMetallicFactor(p.metalness);
@@ -59,10 +64,16 @@ function share(values, at) {
  * `below` only those below that share of their height, for a face without the back or top of the head, and `above`
  * only those above it, such as the line of the shoulders off the top of a chest. `inner` keeps
  * only those within that share of their distance out to the side, such as the top of an arm held out from the body,
- * and `outer` only those beyond it, such as the wrist end of a forearm. Triangles across the part's edge are cut
- * along it, so the edge runs smoothly rather than along whole triangles.
+ * and `outer` only those beyond it, such as the wrist end of a forearm. `belowHeight` and `aboveHeight` keep only
+ * those below or above that height, `inFrontOf` only those in front of that depth, and `withinWidth` and `beyondWidth`
+ * only those within or beyond that distance out to the side, in the model's units: unlike a share, they stay put when
+ * points are added to the part. Triangles across the part's edge are cut along it, so the edge runs smoothly rather
+ * than along whole triangles.
  */
-export function splitPart(doc, { material: name, into, bones, front = 0, back = 1, above = 0, below = 1, inner = 1, outer = 0 }) {
+export function splitPart(doc, {
+  material: name, into, bones, front = 0, back = 1, above = 0, below = 1, inner = 1, outer = 0,
+  belowHeight, aboveHeight, inFrontOf, withinWidth, beyondWidth,
+}) {
   const root = doc.getRoot();
   const source = root.listMaterials().find((m) => m.getName() === name);
   if (!source) throw new Error(`no material ${name} to split`);
@@ -97,6 +108,11 @@ export function splitPart(doc, { material: name, into, bones, front = 0, back = 
       limit(back < 1, ([, , z]) => backTo - z);
       limit(above > 0, ([, y]) => y - aboveFrom);
       limit(below < 1, ([, y]) => belowTo - y);
+      limit(belowHeight !== undefined, ([, y]) => belowHeight - y);
+      limit(aboveHeight !== undefined, ([, y]) => y - aboveHeight);
+      limit(inFrontOf !== undefined, ([, , z]) => z - inFrontOf);
+      limit(withinWidth !== undefined, ([x]) => withinWidth - Math.abs(x));
+      limit(beyondWidth !== undefined, ([x]) => Math.abs(x) - beyondWidth);
       limit(inner < 1, ([x]) => innerTo - Math.abs(x));
       limit(outer > 0, ([x]) => Math.abs(x) - outerFrom);
       // How far inside the part a vertex is, in metres: zero on its edge, below zero outside it.

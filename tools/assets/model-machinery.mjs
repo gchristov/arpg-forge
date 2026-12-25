@@ -1,4 +1,4 @@
-import { pointIn, sliceAt } from './body-fit.mjs';
+import { keptIn, pointIn, sliceAt } from './body-fit.mjs';
 import { machineParts, placeAt, xTo } from './machine-parts.mjs';
 import { ball, box, cylinder, gear, helix, merged, moved, normalise, sweep, turnUpTo } from './shapes.mjs';
 
@@ -22,14 +22,17 @@ const BARREL_SHARE = 0.6;
  *   `fill` of the way out to the skin, open at the front by `gap` of the way round, and dropping `droop` metres to
  *   the front.
  * - `pistons`: a barrel `width` across and a rod coming out of it in `rodMaterial`, beside each of `bones` from `from`
- *   to `to` of its length, `out` of the way to the skin `toward` the front, back, side or otherSide.
+ *   to `to` of its length, `out` of the way to the skin `toward` the front, back, side or otherSide; `mounted` joins
+ *   each end to the bone by a short arm in `rodMaterial`, so it's held at both ends.
  * - `cables`: a cable `width` across on `bone` from `from` to `to`, sagging `sag` metres out from the bone half way.
  * - `parts`: a `canister`, `spring`, `gear`, `block`, `motor`, `battery` or `fins` `size` across on `bone`, at `at`.
  *
  * Places on a bone (`at`, `from`, `to`) are across and front to back as shares of the body's half size from its middle,
- * and up as a share of the bone's length (see `placeAt`); `mirror` adds a cable or part on the other side too.
+ * and up as a share of the bone's length (see `placeAt`); `mirror` adds a cable or part on the other side too. Ribs,
+ * pistons and cables are pulled in where they would reach past `fill` of the way to the skin, so they stay inside
+ * where the body is slim or its bone runs close to one side.
  */
-export function addMachinery(doc, { ribs = [], pistons = [], cables = [], parts = [] }) {
+export function addMachinery(doc, { ribs = [], pistons = [], cables = [], parts = [], fill = 0.85 }) {
   const { bodyOf, materialFor, add, build } = machineParts(doc, 'Machinery');
 
   for (const { bones: names, perBone, width, fill = 0.8, gap = 0.2, droop = 0, material, colour } of ribs) {
@@ -46,15 +49,15 @@ export function addMachinery(doc, { ribs = [], pistons = [], cables = [], parts 
             const turn = (i / RIB_STEPS) * Math.PI * (1 - gap);
             curve.push(pointIn(body, a + sign * ra * Math.sin(turn), d - rd * Math.cos(turn), y - (droop * turn) / Math.PI));
           }
-          add(name, metal, sweep(curve, width / 2));
+          add(name, metal, sweep(curve.map((p) => keptIn(body, p, width / 2, fill)), width / 2));
         }
-        add(name, metal, sweep([[0, y, 0], pointIn(body, a, d - rd, y)], width / 2));
+        add(name, metal, sweep([[0, y, 0], keptIn(body, pointIn(body, a, d - rd, y), width / 2, fill)], width / 2));
       }
     }
   }
 
   for (const piston of pistons) {
-    const { bones: names, toward, out, from = 0.15, to = 0.85, width, material, colour, rodMaterial, rodColour } = piston;
+    const { bones: names, toward, out, from = 0.15, to = 0.85, width, material, colour, rodMaterial, rodColour, mounted = false } = piston;
     const [barrel, rod] = [materialFor(material, colour), materialFor(rodMaterial, rodColour)];
     for (const name of names) {
       const body = bodyOf(name);
@@ -65,7 +68,7 @@ export function addMachinery(doc, { ribs = [], pistons = [], cables = [], parts 
         const reach = sliceAt(body, y).reach(direction) * out;
         return direction.map((v, k) => v * reach + (k === 1 ? y : 0));
       };
-      const [start, end] = [at(from), at(to)];
+      const [start, end] = [at(from), at(to)].map((p) => keptIn(body, p, width * 0.55, fill));
       const middle = start.map((v, k) => v + (end[k] - v) * BARREL_SHARE);
       add(name, barrel, merged([
         sweep([start, middle], width / 2, 8),
@@ -73,6 +76,9 @@ export function addMachinery(doc, { ribs = [], pistons = [], cables = [], parts 
         moved(ball(width * 0.55), undefined, start),
       ]));
       add(name, rod, merged([sweep([middle, end], width * 0.2, 6), moved(ball(width * 0.35), undefined, end)]));
+      if (mounted) {
+        add(name, rod, merged(pistonArms(start, end).flatMap(([p, axis]) => [sweep([p, axis], width * 0.18, 6), moved(ball(width * 0.3), undefined, axis)])));
+      }
     }
   }
 
@@ -89,7 +95,7 @@ export function addMachinery(doc, { ribs = [], pistons = [], cables = [], parts 
         const t = i / CABLE_STEPS;
         curve.push(start.map((v, k) => (1 - t) ** 2 * v + 2 * t * (1 - t) * pull[k] + t ** 2 * end[k]));
       }
-      add(name, materialFor(material, colour), sweep(curve, width / 2, width < 0.005 ? 4 : 6));
+      add(name, materialFor(material, colour), sweep(curve.map((p) => keptIn(body, p, width / 2, fill)), width / 2, width < 0.005 ? 4 : 6));
     }
   }
 
@@ -134,4 +140,9 @@ function partShape(kind, size, body, position) {
     return moved(shape, xTo(body.side), position);
   }
   throw new Error(`no machine part called ${kind}`);
+}
+
+/** The arms holding a piston from `start` to `end` to its bone: from each end straight in to the bone's line, at its height. */
+export function pistonArms(start, end) {
+  return [start, end].map((p) => [p, [0, p[1], 0]]);
 }

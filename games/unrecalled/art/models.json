@@ -42,8 +42,27 @@
         "Melee_Hook_Rec"
       ],
       "keepMaterials": [
-        "MI_Superhero_Male"
+        "MI_Superhero_Male",
+        "MI_Eyes",
+        "FootDark"
       ],
+      "slim": {
+        "amount": 0.1,
+        "bones": [
+          "spine_02",
+          "spine_03",
+          "clavicle_l",
+          "clavicle_r",
+          "upperarm_l",
+          "upperarm_r",
+          "lowerarm_l",
+          "lowerarm_r",
+          "thigh_l",
+          "thigh_r",
+          "calf_l",
+          "calf_r"
+        ]
+      },
       "split": [
         {
           "material": "MI_Superhero_Male",
@@ -51,8 +70,8 @@
           "bones": [
             "Head"
           ],
-          "front": 0.4,
-          "below": 0.92
+          "inFrontOf": 0.019666,
+          "belowHeight": 1.767006
         },
         {
           "material": "MI_Superhero_Male",
@@ -66,8 +85,8 @@
             "upperarm_l",
             "upperarm_r"
           ],
-          "above": 0.3,
-          "inner": 0.8
+          "aboveHeight": 1.38552,
+          "withinWidth": 0.244257
         },
         {
           "material": "MI_Superhero_Male",
@@ -116,7 +135,7 @@
             "hand_l",
             "hand_r"
           ],
-          "outer": 0.3
+          "beyondWidth": 0.601698
         },
         {
           "material": "MI_Superhero_Male",
@@ -131,20 +150,14 @@
           "material": "MI_Superhero_Male",
           "into": "Metal",
           "bones": [
+            "calf_l",
+            "calf_r",
             "foot_l",
             "foot_r",
             "ball_l",
             "ball_r"
-          ]
-        },
-        {
-          "material": "MI_Superhero_Male",
-          "into": "Metal",
-          "bones": [
-            "calf_l",
-            "calf_r"
           ],
-          "below": 0.15
+          "belowHeight": 0.139
         }
       ],
       "seams": {
@@ -190,7 +203,11 @@
               "spine",
               "upperarm",
               "lowerarm",
-              "calf"
+              "calf",
+              "thigh",
+              "foot",
+              "hand",
+              "neck"
             ]
           },
           {
@@ -203,7 +220,11 @@
               "spine",
               "upperarm",
               "lowerarm",
-              "calf"
+              "calf",
+              "thigh",
+              "foot",
+              "hand",
+              "neck"
             ]
           },
           {
@@ -213,7 +234,11 @@
             "turns": 30,
             "bones": [
               "calf",
-              "lowerarm"
+              "lowerarm",
+              "thigh",
+              "foot",
+              "hand",
+              "upperarm"
             ]
           },
           {
@@ -225,7 +250,10 @@
             "phase": 90,
             "bones": [
               "upperarm",
-              "spine"
+              "spine",
+              "neck",
+              "lowerarm",
+              "hand"
             ]
           },
           {
@@ -238,7 +266,11 @@
               "spine",
               "upperarm",
               "lowerarm",
-              "calf"
+              "calf",
+              "thigh",
+              "foot",
+              "hand",
+              "neck"
             ]
           },
           {
@@ -251,7 +283,11 @@
               "spine",
               "upperarm",
               "lowerarm",
-              "calf"
+              "calf",
+              "thigh",
+              "foot",
+              "hand",
+              "neck"
             ]
           },
           {
@@ -263,7 +299,12 @@
             "bones": [
               "spine",
               "upperarm",
-              "calf"
+              "calf",
+              "thigh",
+              "foot",
+              "neck",
+              "lowerarm",
+              "hand"
             ]
           },
           {
@@ -276,7 +317,11 @@
               "spine",
               "upperarm",
               "lowerarm",
-              "calf"
+              "calf",
+              "thigh",
+              "foot",
+              "hand",
+              "neck"
             ]
           },
           {
@@ -289,7 +334,11 @@
               "spine",
               "upperarm",
               "lowerarm",
-              "calf"
+              "calf",
+              "thigh",
+              "foot",
+              "hand",
+              "neck"
             ]
           },
           {
@@ -300,7 +349,11 @@
             "phase": 120,
             "bones": [
               "lowerarm",
-              "calf"
+              "calf",
+              "thigh",
+              "foot",
+              "hand",
+              "upperarm"
             ]
           }
         ]
@@ -333,7 +386,8 @@
             "material": "Piston",
             "colour": "#2d3238",
             "rodMaterial": "PistonRod",
-            "rodColour": "#d4d8de"
+            "rodColour": "#d4d8de",
+            "mounted": true
           },
           {
             "bones": [
@@ -347,7 +401,8 @@
             "material": "Piston",
             "colour": "#2d3238",
             "rodMaterial": "PistonRod",
-            "rodColour": "#d4d8de"
+            "rodColour": "#d4d8de",
+            "mounted": true
           },
           {
             "bones": [
@@ -361,7 +416,8 @@
             "material": "Piston",
             "colour": "#2d3238",
             "rodMaterial": "PistonRod",
-            "rodColour": "#d4d8de"
+            "rodColour": "#d4d8de",
+            "mounted": true
           },
           {
             "bones": [
@@ -375,7 +431,8 @@
             "material": "Piston",
             "colour": "#2d3238",
             "rodMaterial": "PistonRod",
-            "rodColour": "#d4d8de"
+            "rodColour": "#d4d8de",
+            "mounted": true
           },
           {
             "bones": [
@@ -390,7 +447,8 @@
             "material": "Piston",
             "colour": "#2d3238",
             "rodMaterial": "PistonRod",
-            "rodColour": "#d4d8de"
+            "rodColour": "#d4d8de",
+            "mounted": true
           },
           {
             "bones": [
@@ -405,7 +463,8 @@
             "material": "Piston",
             "colour": "#2d3238",
             "rodMaterial": "PistonRod",
-            "rodColour": "#d4d8de"
+            "rodColour": "#d4d8de",
+            "mounted": true
           }
         ],
         "parts": [
@@ -678,152 +737,6 @@
             "material": "Canister",
             "colour": "#2d3238"
           }
-        ],
-        "cables": [
-          {
-            "bone": "spine_01",
-            "from": [
-              0,
-              0.45,
-              0.4
-            ],
-            "to": [
-              0.1,
-              0.9,
-              -0.3
-            ],
-            "sag": 0.015,
-            "width": 0.008,
-            "mirror": true,
-            "material": "CableBlack",
-            "colour": "#15181c"
-          },
-          {
-            "bone": "spine_01",
-            "from": [
-              0.4,
-              0.85,
-              0.15
-            ],
-            "to": [
-              0.15,
-              0.1,
-              -0.2
-            ],
-            "sag": 0.012,
-            "width": 0.004,
-            "mirror": true,
-            "material": "CableRed",
-            "colour": "#d0342c"
-          },
-          {
-            "bone": "spine_01",
-            "from": [
-              0.5,
-              0.2,
-              0.0
-            ],
-            "to": [
-              0.2,
-              0.95,
-              0.3
-            ],
-            "sag": 0.01,
-            "width": 0.003,
-            "mirror": true,
-            "material": "CableYellow",
-            "colour": "#e0b020"
-          },
-          {
-            "bone": "spine_01",
-            "from": [
-              0.3,
-              0.1,
-              0.3
-            ],
-            "to": [
-              0.6,
-              0.9,
-              -0.2
-            ],
-            "sag": 0.012,
-            "width": 0.005,
-            "mirror": true,
-            "material": "CableBlue",
-            "colour": "#2a6fd0"
-          },
-          {
-            "bone": "spine_02",
-            "from": [
-              0.2,
-              0.05,
-              -0.4
-            ],
-            "to": [
-              0.55,
-              0.9,
-              -0.1
-            ],
-            "sag": 0.012,
-            "width": 0.008,
-            "mirror": true,
-            "material": "CableBlack",
-            "colour": "#15181c"
-          },
-          {
-            "bone": "spine_02",
-            "from": [
-              0.6,
-              0.1,
-              0.1
-            ],
-            "to": [
-              0.3,
-              0.95,
-              -0.35
-            ],
-            "sag": 0.012,
-            "width": 0.004,
-            "mirror": true,
-            "material": "CableRed",
-            "colour": "#d0342c"
-          },
-          {
-            "bone": "spine_02",
-            "from": [
-              0.45,
-              0.1,
-              -0.3
-            ],
-            "to": [
-              0.6,
-              0.8,
-              0.2
-            ],
-            "sag": 0.01,
-            "width": 0.003,
-            "mirror": true,
-            "material": "CableYellow",
-            "colour": "#e0b020"
-          },
-          {
-            "bone": "spine_02",
-            "from": [
-              0.1,
-              0.05,
-              -0.5
-            ],
-            "to": [
-              0.4,
-              0.9,
-              -0.5
-            ],
-            "sag": 0.012,
-            "width": 0.005,
-            "mirror": true,
-            "material": "CableBlue",
-            "colour": "#2a6fd0"
-          }
         ]
       },
       "core": {
@@ -872,13 +785,13 @@
         "bone": "Head",
         "at": [
           0,
-          0.58,
-          -0.12
+          0.54,
+          -0.08
         ],
         "fill": [
-          0.85,
-          0.55,
-          0.85
+          0.68,
+          0.46,
+          0.68
         ],
         "lobes": {
           "material": "BrainLobe",
@@ -1025,6 +938,12 @@
           "metalness": 1,
           "roughness": 0.3
         },
+        "FootDark": {
+          "colour": "#202429",
+          "plain": true,
+          "metalness": 0.5,
+          "roughness": 0.65
+        },
         "Stud": {
           "colour": "#e2e5e9",
           "plain": true,
@@ -1036,6 +955,15 @@
           "plain": true,
           "metalness": 1,
           "roughness": 0.3
+        },
+        "MI_Eyes": {
+          "colour": "#3ac8ff",
+          "plain": true,
+          "smooth": true,
+          "metalness": 0,
+          "roughness": 0.3,
+          "glow": "#3ac8ff",
+          "glowStrength": 10
         },
         "CoreRod": {
           "colour": "#8aeaff",
