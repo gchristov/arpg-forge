@@ -1,4 +1,4 @@
-import { pointIn, sliceAt } from './body-fit.mjs';
+import { keptIn, pointIn, sliceAt } from './body-fit.mjs';
 import { machineParts, placeAt, xTo } from './machine-parts.mjs';
 import { ball, box, cylinder, gear, helix, merged, moved, normalise, sweep, turnUpTo } from './shapes.mjs';
 
@@ -27,9 +27,11 @@ const BARREL_SHARE = 0.6;
  * - `parts`: a `canister`, `spring`, `gear`, `block`, `motor`, `battery` or `fins` `size` across on `bone`, at `at`.
  *
  * Places on a bone (`at`, `from`, `to`) are across and front to back as shares of the body's half size from its middle,
- * and up as a share of the bone's length (see `placeAt`); `mirror` adds a cable or part on the other side too.
+ * and up as a share of the bone's length (see `placeAt`); `mirror` adds a cable or part on the other side too. Ribs,
+ * pistons and cables are pulled in where they would reach past `fill` of the way to the skin, so they stay inside
+ * where the body is slim or its bone runs close to one side.
  */
-export function addMachinery(doc, { ribs = [], pistons = [], cables = [], parts = [] }) {
+export function addMachinery(doc, { ribs = [], pistons = [], cables = [], parts = [], fill = 0.85 }) {
   const { bodyOf, materialFor, add, build } = machineParts(doc, 'Machinery');
 
   for (const { bones: names, perBone, width, fill = 0.8, gap = 0.2, droop = 0, material, colour } of ribs) {
@@ -46,9 +48,9 @@ export function addMachinery(doc, { ribs = [], pistons = [], cables = [], parts 
             const turn = (i / RIB_STEPS) * Math.PI * (1 - gap);
             curve.push(pointIn(body, a + sign * ra * Math.sin(turn), d - rd * Math.cos(turn), y - (droop * turn) / Math.PI));
           }
-          add(name, metal, sweep(curve, width / 2));
+          add(name, metal, sweep(curve.map((p) => keptIn(body, p, width / 2, fill)), width / 2));
         }
-        add(name, metal, sweep([[0, y, 0], pointIn(body, a, d - rd, y)], width / 2));
+        add(name, metal, sweep([[0, y, 0], keptIn(body, pointIn(body, a, d - rd, y), width / 2, fill)], width / 2));
       }
     }
   }
@@ -65,7 +67,7 @@ export function addMachinery(doc, { ribs = [], pistons = [], cables = [], parts 
         const reach = sliceAt(body, y).reach(direction) * out;
         return direction.map((v, k) => v * reach + (k === 1 ? y : 0));
       };
-      const [start, end] = [at(from), at(to)];
+      const [start, end] = [at(from), at(to)].map((p) => keptIn(body, p, width * 0.55, fill));
       const middle = start.map((v, k) => v + (end[k] - v) * BARREL_SHARE);
       add(name, barrel, merged([
         sweep([start, middle], width / 2, 8),
@@ -89,7 +91,7 @@ export function addMachinery(doc, { ribs = [], pistons = [], cables = [], parts 
         const t = i / CABLE_STEPS;
         curve.push(start.map((v, k) => (1 - t) ** 2 * v + 2 * t * (1 - t) * pull[k] + t ** 2 * end[k]));
       }
-      add(name, materialFor(material, colour), sweep(curve, width / 2, width < 0.005 ? 4 : 6));
+      add(name, materialFor(material, colour), sweep(curve.map((p) => keptIn(body, p, width / 2, fill)), width / 2, width < 0.005 ? 4 : 6));
     }
   }
 

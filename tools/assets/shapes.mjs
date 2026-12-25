@@ -43,9 +43,10 @@ export const seedOf = (text) => [...text].reduce((sum, c, i) => sum + c.charCode
  * A wire `width` across, wound `around` metres out from the y axis from y = 0 to y = `length`, making `turns` turns a
  * metre (a negative number winds the other way), starting `phase` degrees round. `flat` is how thick it is beside its
  * width: 1 is a round cable, less a ribbon lying against what it winds round. `wobble` from 0 to 1 makes it uneven, as
- * wound wire is: its twist and its distance out drift along it, a way of their own for each `seed`.
+ * wound wire is: its twist and its distance out drift along it, a way of their own for each `seed`. `room(y, angle)`,
+ * if given, is the farthest out its middle may wind at that height and angle round, such as to keep it inside a body.
  */
-export function helix({ width, around, turns, phase = 0, flat = 1, wobble = 0 }, length, seed = 0) {
+export function helix({ width, around, turns, phase = 0, flat = 1, wobble = 0 }, length, seed = 0, room = () => Infinity) {
   const steps = Math.max(4, Math.ceil(Math.abs(turns) * length * STEPS_PER_TURN), Math.ceil(wobble * length * DRIFT_PER_METRE * 3));
   const twist = Math.PI * 2 * turns;
   const [across, out] = [width / 2, (width * flat) / 2];
@@ -55,7 +56,7 @@ export function helix({ width, around, turns, phase = 0, flat = 1, wobble = 0 },
   for (let i = 0; i <= steps; i++) {
     const y = (i / steps) * length;
     const a = (phase * Math.PI) / 180 + twist * y + wobble * 1.2 * drift(y * DRIFT_PER_METRE, seed);
-    const r = around * (1 + wobble * 0.25 * drift(y * DRIFT_PER_METRE * 1.7, seed + 1));
+    const r = Math.min(around * (1 + wobble * 0.25 * drift(y * DRIFT_PER_METRE * 1.7, seed + 1)), room(y, a));
     angles.push(a);
     centres.push([Math.cos(a) * r, y, Math.sin(a) * r]);
   }
@@ -136,6 +137,13 @@ export function turnUpTo([x, y, z]) {
   const q = [dz, 0, -dx, 1 + dy];
   const n = Math.hypot(...q);
   return q.map((v) => v / n);
+}
+
+/** The direction or point `v` turned by the quaternion `turn`. */
+export function turned([x, y, z, w], v) {
+  const t = cross([x, y, z], v).map((c) => c * 2);
+  const u = cross([x, y, z], t);
+  return v.map((c, k) => c + w * t[k] + u[k]);
 }
 
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -231,12 +239,7 @@ export function box([sx, sy, sz]) {
 
 /** `shape` turned by the quaternion `turn`, then moved by `by`. */
 export function moved(shape, turn = [0, 0, 0, 1], by = [0, 0, 0]) {
-  const rotate = (v) => {
-    const [x, y, z, w] = turn;
-    const t = cross([x, y, z], v).map((c) => c * 2);
-    const u = cross([x, y, z], t);
-    return v.map((c, k) => c + w * t[k] + u[k]);
-  };
+  const rotate = (v) => turned(turn, v);
   const map = (values, f) => {
     const out = [];
     for (let i = 0; i < values.length; i += 3) out.push(...f([values[i], values[i + 1], values[i + 2]]));
