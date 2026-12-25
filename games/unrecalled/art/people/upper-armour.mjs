@@ -23,8 +23,7 @@ export const UPPER_ARMOUR = {
   /** How far each machined plate's face is pulled to the smooth surface under it, and how proud it stays. */
   machined: { share: 0.6, lift: [0.004, 0.0075] },
   /**
-   * Round the body's upright axis, `axis` deep: two pectoral plates split down the middle, a collar round the neck in
-   * two halves, an upper-back plate either side of the spine and a plate over each shoulder blade, kept within `reach`
+   * Round the body's upright axis, `axis` deep: two pectoral plates split down the middle, an upper-back plate either side of the spine and a plate over each shoulder blade, kept within `reach`
    * of the middle so they stay off the shoulders. Each is laid out for the left side (x above zero) and mirrored.
    */
   chest: {
@@ -34,7 +33,6 @@ export const UPPER_ARMOUR = {
     reach: 0.138,
     plates: [
       { around: [0, 58], height: [1.404, 1.492], lift: 0.0055, corner: 0.012 },
-      { around: [0, 180], height: [1.54, 1.564], lift: 0.0055, corner: 0.005 },
       { around: [152, 180], height: [1.405, 1.535], lift: 0.0055, corner: 0.012 },
       { around: [108, 148], height: [1.405, 1.48], lift: 0.0055, corner: 0.012 },
     ],
