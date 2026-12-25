@@ -3,6 +3,7 @@
 // filled into a solid, smoothed (foot-field.mjs), and its own vertices moved onto that solid's surface, so its skinning
 // stays as it was.
 import { smoothSolid } from './foot-field.mjs';
+import { addFootPlates } from './foot-plates.mjs';
 import { readMesh, writeMesh } from './skinned-mesh.mjs';
 import { subdivided } from './subdivide.mjs';
 
@@ -284,6 +285,7 @@ export function makeRobotFeet(doc, material) {
     if (corners.some((v) => !onFoot[v])) for (const v of corners) held.add(v);
   }
   const facing = normalsOf(points, triangles);
+  const feet = [];
   for (const side of [-1, 1]) {
     const moving = points.map(([x], i) => onFoot[i] && !held.has(i) && Math.sign(x) === side);
     if (!moving.some(Boolean)) throw new Error('no vertices skinned to a foot');
@@ -292,6 +294,8 @@ export function makeRobotFeet(doc, material) {
     const [ankle, ball] = [ankleOf(side), ballOf(side)];
     const tip = Math.max(...own.map(([, , z]) => z));
     const sole = points.map(([, y], i) => y < ground + SOLE.height && facing[i][1] < -SOLE.facing);
+    const movers = points.flatMap((_, v) => (moving[v] ? [v] : []));
+    feet.push({ side, axis: footAxis(points, movers, ball), ball, ground });
     points = smoothFoot({ points, triangles, moving, ankle, ball, tip, sole });
   }
   const normals = normalsOf(points, triangles);
@@ -312,4 +316,6 @@ export function makeRobotFeet(doc, material) {
       for (const v of leg) if (points[welded[v]][1] < PLAIN_BELOW) uv.setElement(v, at);
     }
   }
+
+  addFootPlates(primitive.p, feet, (v) => footShare(boneNames, v.JOINTS_0, v.WEIGHTS_0) >= 0.5);
 }
