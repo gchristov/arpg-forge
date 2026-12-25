@@ -186,7 +186,7 @@ export function armouredFeet({ vertices, triangles }, feet, place, a = ARMOUR) {
       return { ...at, above: at.h - underside(at.s) };
     };
     const raised = raisePlates({ ...mesh, inside, ...armourPlates(frame, a), rim: a.rim });
-    dark.push(...raised.dark);
+    for (const v of raised.dark) dark.push(v);
     mesh = raised;
   }
   return { ...mesh, dark };

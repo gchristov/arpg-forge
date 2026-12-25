@@ -1,9 +1,9 @@
 // U-7's chrome above the waist made into fitted powered armour, in the style of its legs (leg-armour.mjs): many small
-// angular panels over its chest and upper back, a domed pauldron over each shoulder, plates round the wrist end of each forearm and over
-// the back of each hand, and a brow plate and cheek panel lines on its face, all raised out of the body's own surface
-// (raised-plates.mjs) with dark rims and panel gaps between them, their faces machined over the muscles and tendons
-// of the chest, back, shoulders, forearms and hands (ring-plates.mjs). Every new point is skinned as the surface under
-// it, so the plates bend with the body.
+// angular panels over its chest and upper back, layered lames over each shoulder, segments round the wrist end of each
+// forearm and over the back of each hand, and a brow plate and cheek panel lines on its face, all raised out of the
+// body's own surface (raised-plates.mjs) with dark rims and panel gaps between them, their faces machined flat over the
+// muscles and tendons of the chest, back, shoulders, forearms and hands (ring-plates.mjs). Every new point is skinned
+// as the surface under it, so the plates bend with the body.
 // The body is modelled standing with its arms held out straight along x.
 import { raisePlates } from './raised-plates.mjs';
 import { mirrored, ringPlates, surfaceSamples, turn } from './ring-plates.mjs';
@@ -51,23 +51,36 @@ export const UPPER_ARMOUR = {
       { around: [110, 148], height: [1.446, 1.482], lift: 0.0055, corner: 0.003, chamfer: [0, 0.012] },
     ],
   },
-  /** Round each upper arm: a domed pauldron over the shoulder and a lame beyond it, out to where the chrome ends. */
+  /**
+   * Round each upper arm: a domed pauldron over the shoulder and two lames beyond it, each a little lower than the one
+   * before, out to where the chrome ends.
+   */
   shoulders: {
     plates: [
-      { around: [-88, 88], height: [0.168, 0.203], lift: [0.005, 0.0065], corner: 0.012 },
-      { around: [-70, 70], height: [0.21, 0.226], lift: 0.005, corner: 0.006 },
+      { around: [-88, 88], height: [0.168, 0.185], lift: [0.0055, 0.0068], corner: 0.004 },
+      { around: [-80, 80], height: [0.191, 0.205], lift: 0.0058, corner: 0.003 },
+      { around: [-70, 70], height: [0.211, 0.225], lift: 0.0052, corner: 0.003 },
     ],
   },
-  /** Round each forearm's wrist end and hand: a long plate on its outer side, a smaller one inside, and over the hand. */
+  /**
+   * Round each forearm's wrist end and hand: three segments on its outer side and two inside, and two over the back of
+   * the hand.
+   */
   arms: {
     clear: 0.004,
-    subdivide: { times: 0, near: 0.012 },
+    subdivide: { times: 0, near: 0.01 },
     forearm: [
-      { around: [-75, 75], height: [0.617, 0.69], lift: 0.0055, corner: 0.01 },
-      { around: [112, 248], height: [0.628, 0.68], lift: 0.0055, corner: 0.01 },
+      { around: [-75, 75], height: [0.617, 0.638], lift: 0.0055, corner: 0.003 },
+      { around: [-75, 75], height: [0.644, 0.665], lift: 0.0055, corner: 0.003 },
+      { around: [-75, 75], height: [0.671, 0.686], lift: 0.0055, corner: 0.003 },
+      { around: [112, 248], height: [0.628, 0.651], lift: 0.0055, corner: 0.003 },
+      { around: [112, 248], height: [0.657, 0.68], lift: 0.0055, corner: 0.003 },
     ],
     /** The back of the hand, between the wrist and the knuckles, whose fingers bend into a fist. */
-    hand: [{ around: [-60, 60], height: [0.722, 0.806], lift: 0.005, corner: 0.008 }],
+    hand: [
+      { around: [-60, 60], height: [0.722, 0.76], lift: 0.005, corner: 0.003, chamfer: [0.008, 0] },
+      { around: [-60, 60], height: [0.766, 0.806], lift: 0.005, corner: 0.003, chamfer: [0, 0.008] },
+    ],
   },
   /**
    * Round the head's upright axis, `axis` deep: a plate across the brow, and a panel line down each cheek, laid out for
@@ -147,7 +160,7 @@ export function armouredUpperBody(mesh, { arms }, chrome, place, a = UPPER_ARMOU
   const dark = [];
   const pass = (region, inside, plates, lines) => {
     const raised = armoured(mesh, { inside, subdivide: region.subdivide, plates, lines, place, rim: a.rim });
-    dark.push(...raised.dark);
+    for (const v of raised.dark) dark.push(v);
     mesh = raised;
   };
   const chest = a.chest;
