@@ -45,9 +45,7 @@
         "MI_Superhero_Male",
         "MI_Eyes",
         "FootDark",
-        "Frame",
-        "FrameJoint",
-        "Synapse"
+        "Metal"
       ],
       "slim": {
         "amount": 0.1,
