@@ -4,7 +4,7 @@
 // surface (raised-plates.mjs) with dark rims and panel gaps between them, their faces machined (ring-plates.mjs).
 // Every new point is skinned as the surface under it, so the plates bend with the hip and knee.
 import { raisePlates } from './raised-plates.mjs';
-import { ringPlates } from './ring-plates.mjs';
+import { ringPlates, surfaceSamples } from './ring-plates.mjs';
 import { subdivided } from './subdivide.mjs';
 
 /**
@@ -90,6 +90,6 @@ export function armouredLegs({ vertices, triangles }, legs, chrome, place, a = L
   };
   const chosen = (t) => [0, 1, 2].every((k) => inside(vertices[triangles[t + k]]));
   const mesh = subdivided({ vertices, triangles, chosen, place: (v) => place(vertices[v]), curved: true });
-  const surface = mesh.vertices.filter(inside).map((v) => v.POSITION);
+  const surface = surfaceSamples(mesh, inside);
   return raisePlates({ ...mesh, inside, plates: legs.flatMap((leg) => legPlates(leg, a, surface)), rim: a.rim });
 }

@@ -2,7 +2,8 @@
 // lifted along its normals, and a wall put up along the cut so the edge is a hard step rather than a slope. Round each
 // plate runs a narrow rim of the surface, and panel lines are narrow strips of it, both to be drawn dark, so the plates
 // read apart. Every new point is skinned as the surface where it lies, so the plates bend with it. A machined plate's
-// face, lifted by more in some places than others, is shaded by its own shape rather than the surface's.
+// face is shaded by the smooth shape it's machined to rather than the surface's, so each plate catches the light as one
+// panel and the light breaks across its edges.
 import { between } from './skinned-mesh.mjs';
 
 /** How close two points of a wall are, in metres, to count as one place. */
@@ -11,8 +12,9 @@ const SAME_PLACE = 1e-6;
 /**
  * The mesh of `vertices` and `triangles` with `plates` raised out of it, among the triangles whose corners `inside`
  * says yes to. Each plate has an `edge(position)`, in metres, below zero on the plate, and is lifted `lift(position)`
- * metres along the surface's normal, or along `towards(normal)` if it has one; a `machined` plate's face takes its
- * normals from its own raised shape, so a face flattened by its lift shades flat. A rim `rim` wide runs round each
+ * metres along the surface's normal, or along `towards(normal)` if it has one; a plate with a `shape` takes its face's
+ * normals from the surface lifted by `shape(position)` instead, the smooth shape it's machined to, which its `lift`
+ * may only follow part of the way. A rim `rim` wide runs round each
  * plate, and each of `lines` is a strip where all its `edges` (each a function of position, like a plate's edge) are
  * below zero, cut along each of them apart, so a strip narrower than a triangle still has its own. Plates must lie
  * apart, further than `rim` from each other. Returns the mesh, with its triangles sorted into the surface and plates
@@ -50,14 +52,16 @@ export function raisePlates({ vertices, triangles, inside, plates, lines = [], r
     return on[0] ?? null;
   };
   const owner = mesh.vertices.map((v, i) => onPlate(i, v));
-  const raised = mesh.vertices.map((v, i) => {
+  const liftedBy = (lift) => (v, i) => {
     const plate = owner[i];
-    if (!plate) return v;
+    if (!plate) return v.POSITION;
     const normal = directions.get(i) ?? v.NORMAL;
     const along = plate.towards ? plate.towards(normal) : normal;
-    const by = plate.lift(v.POSITION);
-    return { ...v, POSITION: v.POSITION.map((x, k) => x + along[k] * by) };
-  });
+    const by = lift(plate)(v.POSITION);
+    return v.POSITION.map((x, k) => x + along[k] * by);
+  };
+  const raised = mesh.vertices.map((v, i) => ({ ...v, POSITION: liftedBy((plate) => plate.lift)(v, i) }));
+  const shaped = mesh.vertices.map(liftedBy((plate) => plate.shape ?? plate.lift));
   const [surface, dark] = [[], []];
   for (let t = 0; t < mesh.triangles.length; t += 3) {
     const corners = mesh.triangles.slice(t, t + 3);
@@ -67,21 +71,22 @@ export function raisePlates({ vertices, triangles, inside, plates, lines = [], r
       && (plates.some((plate) => plate.edge(middle) < rim) || lines.some((line) => line.edges.every((edge) => edge(middle) < 0))));
     (isDark ? dark : surface).push(...corners);
   }
-  return { vertices: machined(raised, surface, owner, walls), triangles: surface, dark };
+  return { vertices: machined(raised, shaped, surface, owner, walls), triangles: surface, dark };
 }
 
 /**
- * `vertices` with the points on each machined plate's face (by `owner`, not on its `walls`) shaded by the face's own
- * shape: the normals of its `triangles` there, weighted by their area and evened out across points in one place.
+ * `vertices` with the points on each machined plate's face (by `owner`, not on its `walls`) shaded by the shape it's
+ * machined to, the points' `shaped` positions: the normals of its `triangles` there, weighted by their area and evened
+ * out across points in one place.
  */
-function machined(vertices, triangles, owner, walls) {
-  const onFace = (i) => owner[i]?.machined && !walls.has(i);
+function machined(vertices, shaped, triangles, owner, walls) {
+  const onFace = (i) => owner[i]?.shape && !walls.has(i);
   const placeOf = (i) => vertices[i].POSITION.map((x) => Math.round(x / SAME_PLACE)).join(',');
   const facings = new Map();
   for (let t = 0; t < triangles.length; t += 3) {
     const corners = triangles.slice(t, t + 3);
     if (!corners.every((v) => onFace(v) && owner[v] === owner[corners[0]])) continue;
-    const [a, b, c] = corners.map((v) => vertices[v].POSITION);
+    const [a, b, c] = corners.map((v) => shaped[v]);
     const facing = cross([0, 1, 2].map((k) => b[k] - a[k]), [0, 1, 2].map((k) => c[k] - a[k]));
     for (const v of corners) {
       const sum = facings.get(placeOf(v)) ?? [0, 0, 0];

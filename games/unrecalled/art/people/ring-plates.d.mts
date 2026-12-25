@@ -3,6 +3,7 @@ export interface RingPlate {
   height: [number, number];
   lift: number | [number, number];
   corner: number | [number, number];
+  chamfer?: number | [number, number];
   middle?: boolean;
 }
 
@@ -17,6 +18,11 @@ export function ringPlates(
   layout: { plates: RingPlate[]; gap: number; machined?: { share: number; lift: [number, number] } },
   surface?: number[][],
   bound?: (position: number[]) => number,
-): { edge: (position: number[]) => number; lift: (position: number[]) => number; machined: boolean }[];
+): { edge: (position: number[]) => number; lift: (position: number[]) => number; shape?: (position: number[]) => number }[];
 
 export function mirrored<P extends RingPlate>(plates: P[]): P[];
+
+export function surfaceSamples<V extends { POSITION: number[] }>(
+  mesh: { vertices: V[]; triangles: number[] },
+  inside: (vertex: V) => boolean,
+): number[][];

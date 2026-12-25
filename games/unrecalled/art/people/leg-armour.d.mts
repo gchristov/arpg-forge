@@ -25,7 +25,7 @@ export function legPlates(
   leg: Leg,
   armour?: LegArmour,
   surface?: number[][],
-): { edge: (position: number[]) => number; lift: (position: number[]) => number; machined: boolean }[];
+): { edge: (position: number[]) => number; lift: (position: number[]) => number; shape?: (position: number[]) => number }[];
 
 export function armouredLegs<V extends Vertex>(
   mesh: { vertices: V[]; triangles: number[] },

@@ -1,12 +1,12 @@
-// U-7's chrome above the waist made into fitted powered armour, in the style of its legs (leg-armour.mjs): plates over
-// its chest and upper back, a domed pauldron over each shoulder, plates round the wrist end of each forearm and over
+// U-7's chrome above the waist made into fitted powered armour, in the style of its legs (leg-armour.mjs): many small
+// angular panels over its chest and upper back, a domed pauldron over each shoulder, plates round the wrist end of each forearm and over
 // the back of each hand, and a brow plate and cheek panel lines on its face, all raised out of the body's own surface
 // (raised-plates.mjs) with dark rims and panel gaps between them, their faces machined over the muscles and tendons
 // of the chest, back, shoulders, forearms and hands (ring-plates.mjs). Every new point is skinned as the surface under
 // it, so the plates bend with the body.
 // The body is modelled standing with its arms held out straight along x.
 import { raisePlates } from './raised-plates.mjs';
-import { mirrored, ringPlates, turn } from './ring-plates.mjs';
+import { mirrored, ringPlates, surfaceSamples, turn } from './ring-plates.mjs';
 import { subdivided } from './subdivide.mjs';
 
 /**
@@ -20,21 +20,35 @@ import { subdivided } from './subdivide.mjs';
 export const UPPER_ARMOUR = {
   rim: 0.003,
   gap: 0.007,
-  /** How far each machined plate's face is pulled to the smooth surface under it, and how proud it stays. */
-  machined: { share: 0.9, lift: [0.004, 0.0075] },
   /**
-   * Round the body's upright axis, `axis` deep: two pectoral plates split down the middle, an upper-back plate either side of the spine and a plate over each shoulder blade, kept within `reach`
-   * of the middle so they stay off the shoulders. Each is laid out for the left side (x above zero) and mirrored.
+   * How far each machined plate's face is pulled to the smooth surface under it (all the way, so no muscle shows in
+   * its shape where the lift allows), and how proud it stays.
+   */
+  machined: { share: 1, lift: [0.004, 0.0075] },
+  /**
+   * Round the body's upright axis, `axis` deep, kept within `reach` of the middle so they stay off the shoulders. Over
+   * the chest: a plate down the sternum, its foot cut to a point, a pectoral panel either side of it, its foot cut at an
+   * angle, a plate over each collarbone, and two rows of short segments across the chrome below them. Over the back: a
+   * column of three segments either side of the spine and two over each shoulder blade. Each is laid out for the left side (x above zero) and mirrored, except those marked `middle`.
    */
   chest: {
     clear: 0.004,
-    subdivide: { times: 1, near: 0.007 },
+    subdivide: { times: 1, near: 0.006 },
     axis: -0.02,
     reach: 0.138,
     plates: [
-      { around: [0, 58], height: [1.404, 1.492], lift: 0.0055, corner: 0.012 },
-      { around: [152, 180], height: [1.405, 1.535], lift: 0.0055, corner: 0.012 },
-      { around: [108, 148], height: [1.405, 1.48], lift: 0.0055, corner: 0.012 },
+      { around: [-13, 13], height: [1.452, 1.53], lift: 0.006, corner: 0.003, chamfer: [0.012, 0], middle: true },
+      { around: [13, 60], height: [1.452, 1.5], lift: 0.0055, corner: 0.003, chamfer: [0.01, 0] },
+      { around: [13, 50], height: [1.507, 1.532], lift: 0.0055, corner: 0.003, chamfer: [0, 0.008] },
+      ...[[0, 17], [17, 34], [34, 50]].flatMap((around) => [
+        { around, height: [1.428, 1.446], lift: 0.005, corner: 0.002 },
+        { around, height: [1.405, 1.422], lift: 0.005, corner: 0.002 },
+      ]),
+      { around: [154, 180], height: [1.405, 1.442], lift: 0.0055, corner: 0.003 },
+      { around: [154, 180], height: [1.448, 1.488], lift: 0.0055, corner: 0.003 },
+      { around: [154, 180], height: [1.494, 1.535], lift: 0.0055, corner: 0.003, chamfer: [0, 0.008] },
+      { around: [110, 148], height: [1.405, 1.44], lift: 0.0055, corner: 0.003 },
+      { around: [110, 148], height: [1.446, 1.482], lift: 0.0055, corner: 0.003, chamfer: [0, 0.012] },
     ],
   },
   /** Round each upper arm: a domed pauldron over the shoulder and a lame beyond it, out to where the chrome ends. */
@@ -116,7 +130,7 @@ function armoured({ vertices, triangles }, { inside, subdivide, plates, lines = 
     const chosen = (t) => corners(t).every(inside) && corners(t).some(chosenPoint);
     mesh = subdivided({ ...at, chosen, place: (v) => place(at.vertices[v]), curved: true });
   }
-  const surface = mesh.vertices.filter(inside).map((v) => v.POSITION);
+  const surface = surfaceSamples(mesh, inside);
   return raisePlates({ ...mesh, inside, plates: plates(surface), lines, rim });
 }
 

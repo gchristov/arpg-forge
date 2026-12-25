@@ -4,7 +4,7 @@ export interface Plate {
   edge: (position: number[]) => number;
   lift: (position: number[]) => number;
   towards?: (normal: number[]) => number[];
-  machined?: boolean;
+  shape?: (position: number[]) => number;
 }
 
 export function raisePlates<V extends Vertex>(mesh: {

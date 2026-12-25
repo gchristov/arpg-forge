@@ -189,8 +189,8 @@ describe('armouredUpperBody', () => {
 
   it('keeps the outline within 8 mm of the bare body and sinks nothing into it', () => {
     const heights = armoured.vertices.map((v) => outside(v.POSITION));
-    expect(Math.max(...heights)).toBeLessThan(0.008);
-    expect(Math.min(...heights)).toBeGreaterThan(-0.001);
+    expect(heights.reduce((a, b) => Math.max(a, b))).toBeLessThan(0.008);
+    expect(heights.reduce((a, b) => Math.min(a, b))).toBeGreaterThan(-0.001);
   });
 
   it('keeps the armour on the chrome, clear of where it ends, and the glass as it was', () => {
