@@ -1,14 +1,10 @@
 // U-7's own feet made into smooth robot feet: the gaps between the toes filled into one rounded front, and the veins,
 // tendons and knuckles smoothed off, keeping the foot's length, its flat sole and how it bends at the ball. The foot is
 // filled into a solid, smoothed (foot-field.mjs), and its own vertices moved onto that solid's surface, so its skinning
-// stays as it was. Last, the feet are armoured (foot-armour.mjs).
+// stays as it was.
 import { smoothSolid } from './foot-field.mjs';
-import { addFootArmour } from './foot-armour.mjs';
 import { readMesh, writeMesh } from './skinned-mesh.mjs';
 import { subdivided } from './subdivide.mjs';
-
-/** The material the feet's dark lines are drawn in: the one the model build lays the body's seams in. */
-const DARK_MATERIAL = 'Seam';
 
 /** How close two corners are, in metres, to count as the same point where the mesh is split for its texture. */
 const SAME_PLACE = 1e-5;
@@ -242,7 +238,7 @@ function subdivideFronts(primitive, boneNames, ankleOf, ballOf) {
 }
 
 /** Where the joint called `name` of `skin` stands in its bind pose, from its inverse bind matrix. */
-function jointPlace(skin, name) {
+export function jointPlace(skin, name) {
   const i = skin.listJoints().findIndex((j) => j.getName() === name);
   if (i < 0) throw new Error(`no joint ${name}`);
   const m = skin.getInverseBindMatrices().getElement(i, []);
@@ -252,7 +248,8 @@ function jointPlace(skin, name) {
 
 /**
  * Smooths both feet of the skinned body primitive in `doc` whose material is `material`: every vertex mostly skinned
- * to the foot's bones moves, but for those next to the rest of the leg, which hold the foot to it.
+ * to the foot's bones moves, but for those next to the rest of the leg, which hold the foot to it. Returns the body's
+ * `primitive` and the `node` it's drawn by, and each foot's frame as foot-armour.mjs takes it (`feet`).
  */
 export function makeRobotFeet(doc, material) {
   const primitive = doc.getRoot().listNodes()
@@ -319,11 +316,5 @@ export function makeRobotFeet(doc, material) {
       for (const v of leg) if (points[welded[v]][1] < PLAIN_BELOW) uv.setElement(v, at);
     }
   }
-
-  // The armour's walls, rims and panel lines are drawn dark, in the material the body's seams are.
-  const place = (v) => v.POSITION.map((x) => Math.round(x / SAME_PLACE)).join(',');
-  const dark = addFootArmour(primitive.p, feet, place);
-  const indices = primitive.p.getIndices();
-  primitive.n.getMesh().addPrimitive(primitive.p.clone().setMaterial(doc.createMaterial(DARK_MATERIAL))
-    .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(dark)).setBuffer(indices.getBuffer())));
+  return { primitive: primitive.p, node: primitive.n, feet };
 }

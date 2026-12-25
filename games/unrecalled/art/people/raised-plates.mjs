@@ -28,17 +28,21 @@ export function raisePlates({ vertices, triangles, inside, plates, lines = [], r
     mesh = splitAlong({ ...mesh, chosen: chosenIn(mesh), edge });
   }
   const lip = new Map();
+  // The cut's points on the surface's side. Set along straight lines between corners, they can lie a hair inside a
+  // curved edge, and would otherwise be lifted with the plate, pulling the surface beside it up.
+  const beside = new Set();
   const directions = new Map();
   for (const plate of plates) {
     const cut = cutAlong({ ...mesh, chosen: chosenIn(mesh), edge: plate.edge });
     for (const i of [...cut.wallFoot, ...cut.wallTop]) walls.add(i);
+    for (const i of cut.foot) beside.add(i);
     for (const i of [...cut.lip, ...cut.wallTop]) lip.set(i, plate);
     for (const [i, n] of cut.surface) directions.set(i, n);
     mesh = cut;
   }
   const onPlate = (i, v) => {
     if (lip.has(i)) return lip.get(i);
-    if (walls.has(i) || !inside(v)) return null;
+    if (walls.has(i) || beside.has(i) || !inside(v)) return null;
     const on = plates.filter((plate) => plate.edge(v.POSITION) < 0);
     if (on.length > 1) throw new Error(`plates overlap at ${v.POSITION.join(', ')}`);
     return on[0] ?? null;

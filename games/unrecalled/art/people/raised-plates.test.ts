@@ -70,6 +70,23 @@ describe('raisePlates', () => {
   });
 });
 
+describe('raisePlates round a curved edge', () => {
+  // A round plate, whose edge is curved, so the cut's points, set along straight lines between corners, lie a little
+  // either side of it.
+  const plate = { edge: ([x, , z]: number[]) => Math.hypot(x! - 0.5, z! - 0.5) - 0.3, lift: () => 0.01 };
+  const raised = raisePlates({ ...ground(12), inside: () => true, plates: [plate], rim: 0.02 });
+  const heights = (triangles: number[]) =>
+    Array.from({ length: triangles.length / 3 }, (_, t) => triangles.slice(t * 3, t * 3 + 3).map((v) => raised.vertices[v]!.POSITION[1]!));
+
+  it('lifts the whole plate and nothing beside it, so no triangle off the plate is pulled up to it', () => {
+    for (const corners of heights(raised.triangles)) {
+      expect(corners.every((h) => Math.abs(h) < 1e-9) || corners.every((h) => Math.abs(h - 0.01) < 1e-9)).toBe(true);
+    }
+    const flat = heights(raised.dark).filter((corners) => corners.every((h) => Math.abs(h - corners[0]!) < 1e-9));
+    for (const corners of flat) expect(corners[0]).toBeCloseTo(0, 9);
+  });
+});
+
 describe('cutAlong', () => {
   const cut = cutAlong({ ...ground(), chosen: () => true, edge: ([, , z]: number[]) => z! - 0.45 });
 

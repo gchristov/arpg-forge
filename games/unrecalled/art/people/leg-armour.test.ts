@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import { armouredLegs, LEG_ARMOUR, legFrame, legPlates } from './leg-armour.mjs';
+
+interface Vertex {
+  POSITION: number[];
+  NORMAL: number[];
+  JOINTS_0: number[];
+  WEIGHTS_0: number[];
+}
+
+const AXIS = [0.12, -0.03];
+const RADIUS = 0.08;
+const [BOTTOM, TOP] = [0.45, 1.1];
+/** Where the leg's chrome ends: below it, the leg is skinned to the calf (joint 2), above it to the thigh (joint 1). */
+const CHROME_FROM = 0.55;
+
+/**
+ * A smooth thigh: an upright tube 16 cm across, on the left (x above zero), its points in rings a centimetre apart,
+ * skinned to the thigh above its knee and to the calf below, blended over a few centimetres.
+ */
+function tubeLeg(round = 48) {
+  const vertices: Vertex[] = [];
+  const rings = Math.round((TOP - BOTTOM) / 0.01);
+  for (let i = 0; i <= rings; i++) {
+    const y = BOTTOM + ((TOP - BOTTOM) * i) / rings;
+    const thigh = Math.min(1, Math.max(0, 0.5 + (y - CHROME_FROM) / 0.04));
+    for (let k = 0; k < round; k++) {
+      const turn = (2 * Math.PI * k) / round;
+      const normal = [Math.sin(turn), 0, Math.cos(turn)];
+      vertices.push({
+        POSITION: [AXIS[0]! + normal[0]! * RADIUS, y, AXIS[1]! + normal[2]! * RADIUS],
+        NORMAL: normal,
+        JOINTS_0: [1, 2, 0, 0],
+        WEIGHTS_0: [thigh, 1 - thigh, 0, 0],
+      });
+    }
+  }
+  const triangles: number[] = [];
+  const at = (i: number, k: number) => i * round + (k % round);
+  for (let i = 0; i < rings; i++) {
+    for (let k = 0; k < round; k++) triangles.push(at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k), at(i + 1, k + 1), at(i, k + 1));
+  }
+  return { vertices, triangles };
+}
+
+/** How far a point lies outside the tube's surface, in metres. */
+const outside = ([x, , z]: number[]) => Math.hypot(x! - AXIS[0]!, z! - AXIS[1]!) - RADIUS;
+
+function faceNormal(points: number[][]) {
+  const [a, b, c] = points as [number[], number[], number[]];
+  const [u, w] = [b.map((x, k) => x - a[k]!), c.map((x, k) => x - a[k]!)];
+  return [u[1]! * w[2]! - u[2]! * w[1]!, u[2]! * w[0]! - u[0]! * w[2]!, u[0]! * w[1]! - u[1]! * w[0]!];
+}
+
+describe('armouredLegs', () => {
+  const bare = tubeLeg();
+  const leg = { side: 1, hip: [AXIS[0]!, 0.97, AXIS[1]!], knee: [AXIS[0]!, 0.54, AXIS[1]!] };
+  const chrome = (v: Vertex) => v.WEIGHTS_0[0]!;
+  const place = (v: Vertex) => v.POSITION.map((x) => Math.round(x * 1e5)).join(',');
+  const armoured = armouredLegs(bare, [leg], chrome, place);
+  const heights = armoured.vertices.map((v) => outside(v.POSITION));
+  const plates = legPlates(legFrame(leg));
+  const corners = (triangles: number[], t: number) => triangles.slice(t, t + 3).map((v) => armoured.vertices[v]!);
+
+  it('raises every plate clearly proud of the leg, with dark walls and rims round them', () => {
+    expect(armoured.dark.length).toBeGreaterThan(0);
+    for (const plate of plates) {
+      const on = armoured.vertices.filter((v) => plate.edge(v.POSITION) < -0.002);
+      expect(on.length).toBeGreaterThan(0);
+      for (const v of on) expect(outside(v.POSITION)).toBeGreaterThan(0.003);
+    }
+  });
+
+  it('puts up walls that face away from their plates', () => {
+    let walls = 0;
+    for (let t = 0; t < armoured.dark.length; t += 3) {
+      const points = corners(armoured.dark, t).map((v) => v.POSITION);
+      const rise = points.map(outside);
+      const n = faceNormal(points);
+      const length = Math.hypot(...n);
+      // Where a cut runs through a corner, its piece of wall there has no area, and faces no way.
+      if (Math.max(...rise) - Math.min(...rise) < 0.002 || length < 1e-12) continue;
+      walls++;
+      const middle = [0, 1, 2].map((k) => points.reduce((sum, p) => sum + p[k]!, 0) / 3);
+      const plate = plates.reduce((near, p) => (Math.abs(p.edge(middle)) < Math.abs(near.edge(middle)) ? p : near));
+      const ahead = middle.map((x, k) => x + (n[k]! / length) * 0.001);
+      expect(plate.edge(ahead)).toBeGreaterThan(plate.edge(middle));
+    }
+    expect(walls).toBeGreaterThan(0);
+  });
+
+  it('keeps the outline within 6 mm of the bare leg and sinks nothing into it', () => {
+    expect(Math.max(...heights)).toBeLessThan(0.006);
+    expect(Math.min(...heights)).toBeGreaterThan(-0.001);
+  });
+
+  it('keeps the armour on the chrome, clear of where it ends, and the glass below as it was', () => {
+    const lifted = armoured.vertices.filter((v) => outside(v.POSITION) > 0.0005);
+    const dark = armoured.dark.map((v) => armoured.vertices[v]!);
+    for (const v of [...lifted, ...dark]) expect(chrome(v)).toBeGreaterThanOrEqual(LEG_ARMOUR.region.chrome);
+    bare.vertices.forEach((v, i) => {
+      if (chrome(v) < 0.5) expect(armoured.vertices[i]!.POSITION).toEqual(v.POSITION);
+    });
+    const glass = (vertices: Vertex[], triangles: number[]) =>
+      Array.from({ length: triangles.length / 3 }, (_, t) => t * 3).filter((t) => [0, 1, 2].every((k) => chrome(vertices[triangles[t + k]!]!) < 0.5)).length;
+    expect(glass(armoured.vertices, armoured.triangles)).toBe(glass(bare.vertices, bare.triangles));
+  });
+
+  it('skins every new point as the surface where it lies, so the armour bends with the hip and knee', () => {
+    for (const v of armoured.vertices.slice(bare.vertices.length)) {
+      expect(v.WEIGHTS_0.reduce((sum, w) => sum + w, 0)).toBeCloseTo(1, 6);
+      for (const [k, joint] of v.JOINTS_0.entries()) if (v.WEIGHTS_0[k]! > 0) expect([1, 2]).toContain(joint);
+    }
+  });
+});

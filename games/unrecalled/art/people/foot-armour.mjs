@@ -1,9 +1,9 @@
 // U-7's smooth feet made into fitted powered armour: segmented plates over the toes, a plate up the instep, a cup round
-// the heel, a guard over each ankle and a thicker sole edge, all raised out of the foot's own surface
-// (raised-plates.mjs) and set apart by dark rims and panel lines. Every new point is skinned as the surface under it,
-// so the armour bends with the foot, and it stands no more than a few millimetres proud, so the foot stays slim.
+// the heel, a guard over each ankle, a plate over the front of the ankle and a thicker sole edge, all raised out of the
+// foot's own surface (raised-plates.mjs) and set apart by dark rims and panel lines. Every new point is skinned as the
+// surface under it, so the armour bends with the foot, and it stands no more than a few millimetres proud, so the foot
+// stays slim.
 import { raisePlates } from './raised-plates.mjs';
-import { readMesh, writeMesh } from './skinned-mesh.mjs';
 import { subdivided } from './subdivide.mjs';
 
 /**
@@ -14,7 +14,7 @@ import { subdivided } from './subdivide.mjs';
  */
 export const ARMOUR = {
   /** Points lower than `below` are armoured; the ankle's, from `from` up and behind `behind`, get finer triangles. */
-  below: 0.13,
+  below: 0.142,
   ankleRegion: { from: 0.035, behind: -0.07 },
   bend: 4,
   rim: 0.0025,
@@ -33,6 +33,8 @@ export const ARMOUR = {
    * at its edge to `lift[1]` in its middle.
    */
   ankle: { at: [-0.14, 0.085], radius: [0.026, 0.022], clear: 0.018, lift: [0.0035, 0.005] },
+  /** Over the front of the ankle's chrome above the instep, in front of `behind` and within `halfWidth` across. */
+  shin: { from: 0.113, top: 0.134, behind: -0.135, halfWidth: 0.03, lift: 0.0045, corner: 0.004 },
   /** Thickened outwards (not downwards, so it still stands on the ground) up to `top` above the underside. */
   sole: { top: 0.006, lift: 0.0025 },
   /** Along each side between the heel cup and the toes, at `height` above the underside. */
@@ -132,6 +134,13 @@ export function armourPlates(frame, a = ARMOUR) {
     edge: (p) => Math.max((oval(p) - 1) * Math.min(rs, rh), a.ankle.clear - frame(p).c * outward),
     lift: (p) => a.ankle.lift[0] + (a.ankle.lift[1] - a.ankle.lift[0]) * share(1 - oval(p) ** 2),
   }));
+  const shin = {
+    edge: (p) => {
+      const { s, c, h } = frame(p);
+      return rounded(a.shin.corner, a.shin.from - h, h - a.shin.top, a.shin.behind - s, Math.abs(c) - a.shin.halfWidth);
+    },
+    lift: () => a.shin.lift,
+  };
   const sole = {
     edge: (p) => frame(p).above - a.sole.top,
     lift: () => a.sole.lift,
@@ -150,7 +159,7 @@ export function armourPlates(frame, a = ARMOUR) {
   const flex = {
     edges: [(p) => flexFrom + a.rim / 2 - lame(p), (p) => lame(p) - (flexTo - a.rim / 2), (p) => a.toes.from - frame(p).above],
   };
-  return { plates: [...toes, instep, heel, ...ankles, sole], lines: [sideLine, flex] };
+  return { plates: [...toes, instep, heel, ...ankles, shin, sole], lines: [sideLine, flex] };
 }
 
 /**
@@ -181,14 +190,4 @@ export function armouredFeet({ vertices, triangles }, feet, place, a = ARMOUR) {
     mesh = raised;
   }
   return { ...mesh, dark };
-}
-
-/**
- * Armours the feet of the skinned body `primitive` (see `armouredFeet`), and returns the indices of its dark
- * triangles, to be drawn in a material of their own.
- */
-export function addFootArmour(primitive, feet, place) {
-  const armoured = armouredFeet(readMesh(primitive), feet, place);
-  writeMesh(primitive, armoured);
-  return armoured.dark;
 }

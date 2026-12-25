@@ -1,5 +1,6 @@
 // Unrecalled's look shots, taken with `./tools/browser/shots.sh games/unrecalled/shots.mjs`: U-7 close up from each
-// side, its feet, mid-move, wearing each part, the parts on the floor, and the arena as played on a phone and a desktop.
+// side, its feet, its legs, mid-move, wearing each part, the parts on the floor, and the arena as played on a phone and
+// a desktop.
 // The format is tools/browser/shot-list.ts's. Page functions run in the page, so each uses only what it's given.
 
 /** Ways U-7 can face, in tiles across the floor: the camera looks down from +x and +y. */
@@ -16,6 +17,10 @@ const hero = (game, height) => game.heroOnScreen(height);
 
 /** U-7's whole height, 1.2 tiles, with room round it. */
 const closeCrop = { around: hero, arg: 0.62, width: 520, height: 680 };
+
+/** U-7's legs, from its feet to its waist, close up and drawn twice the size. */
+const LEGS_CAMERA = { pitch: 20, closeness: 9 };
+const legsCrop = { around: hero, arg: 0.33, width: 360, height: 440 };
 
 const camera = (changes) => ({ run: (game, c) => game.setCamera(c), arg: changes });
 
@@ -92,6 +97,19 @@ export default {
       name: 'hero-feet',
       steps: [...closeUp({ pitch: 35, closeness: 8 }), ...face(TOWARDS_CAMERA)],
       crop: { around: hero, arg: 0.1, width: 360, height: 240 },
+      upscale: 2,
+    },
+    { name: 'hero-legs-front', steps: [...closeUp(LEGS_CAMERA), ...face(TOWARDS_CAMERA)], crop: legsCrop, upscale: 2 },
+    { name: 'hero-legs-side', steps: [...closeUp(LEGS_CAMERA), ...face(SIDEWAYS)], crop: legsCrop, upscale: 2 },
+    {
+      name: 'hero-legs-stride',
+      steps: [
+        ...closeUp(LEGS_CAMERA),
+        ...face(SIDEWAYS),
+        { run: (game) => game.send({ type: 'walk', x: window.shotHome.x + 3, y: window.shotHome.y - 3 }) },
+        { wait: 0.4 },
+      ],
+      crop: legsCrop,
       upscale: 2,
     },
     {
