@@ -20,6 +20,10 @@ GAP = 'Gap'
 WINDOW_BONES = ('upperarm_', 'lowerarm_', 'calf_', 'Head')
 # The core's glass, round the spine between the chest's chrome and the hips'.
 CORE = {'bones': ('spine_01', 'spine_02', 'spine_03'), 'below': 1.38552, 'within': 0.25}
+# The face, which U-7's build splits into chrome off the head's glass: in front of this depth and below this height.
+FACE = {'inFrontOf': -0.019666, 'below': 1.767006}
+# The eyes, which glow, and the chrome round them stays as it is so they sit in it as they always have.
+EYES = 'Eyes'
 # How close, in metres, chrome may be changed to the glass, so the edge where they meet, and its studded seam, stay,
 # and over how far beyond that the changes ease in.
 CLEAR = 0.012
@@ -156,7 +160,20 @@ def mirror(region):
     return {**region, **{k: flip(region[k]) for k in ('origin', 'up', 'front', 'side')}}
 
 
-REGIONS = (TORSO, *ARMS, *map(mirror, ARMS), *LEGS, *map(mirror, LEGS))
+# The face as a mask: its features smoothed and its hollows filled into clean planes, with a plate across the brow, a
+# panel line down each cheek, and the jaw a plate of its own either side of the chin.
+HEAD = {
+    'origin': (0, 0, 0), 'up': (0, 0, 1), 'front': (0, -1, 0), 'side': (1, 0, 0), 'bones': ('Head',), 'reach': 0.14,
+    'smooth': (1.585, 1.767), 'rounds': 60, 'hollow': 0.012,
+    'hollows': [{'across': 'side', 'from': 1.59, 'to': 1.765}, {'across': 'up', 'from': 1.59, 'to': 1.765}],
+    'rows': [
+        {'from': 1.6, 'to': 1.645, 'within': 85, 'cuts': [0, 40]},
+        {'from': 1.65, 'to': 1.716, 'within': 85, 'cuts': [42]},
+        {'from': 1.722, 'to': 1.752, 'within': 75},
+    ],
+}
+
+REGIONS = (TORSO, *ARMS, *map(mirror, ARMS), *LEGS, *map(mirror, LEGS), HEAD)
 
 
 def dominant(face, deform, names):
@@ -181,9 +198,10 @@ def kept_glass(face, deform, names, glass_index):
     if face.material_index != glass_index:
         return False
     bone = rigid_bone(face, deform, names)
-    if bone and bone.startswith(WINDOW_BONES):
-        return True
     centre = face.calc_center_median()
+    in_face = centre.y < FACE['inFrontOf'] and centre.z < FACE['below']
+    if bone and bone.startswith(WINDOW_BONES) and not in_face:
+        return True
     return (
         centre.z < CORE['below'] and abs(centre.x) < CORE['within']
         and dominant(face, deform, names) in CORE['bones']
@@ -499,10 +517,12 @@ def main():
     skin = [f for f in bm.faces if f.material_index in (glass_index, metal_index)]
     weld(bm, list({v for f in skin for v in f.verts}), deform)
 
-    kept = [f for f in bm.faces if kept_glass(f, deform, names, glass_index)]
-    glass = KDTree(sum(len(f.verts) for f in kept))
-    for i, v in enumerate(v for f in kept for v in f.verts):
-        glass.insert(v.co, i)
+    kept = [v.co for f in bm.faces if kept_glass(f, deform, names, glass_index) for v in f.verts]
+    eyes = bpy.data.objects[EYES]
+    kept += [eyes.matrix_world @ v.co for v in eyes.data.vertices if (eyes.matrix_world @ v.co).z > 1]
+    glass = KDTree(len(kept))
+    for i, co in enumerate(kept):
+        glass.insert(co, i)
     glass.balance()
     clear = lambda v: glass.find(v.co)[2] > CLEAR
     fade = lambda v: min(1, max(0, (glass.find(v.co)[2] - CLEAR) / FADE))
