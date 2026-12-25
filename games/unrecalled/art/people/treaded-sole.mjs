@@ -20,6 +20,11 @@ export const SOLE = {
 
 /** How far below its underside, in metres, the sole starts, so the foot's own underside never shows past it. */
 const SINK = 0.0004;
+/**
+ * How high above the floor, in metres, the sole's bottom and the foot inside it sit: anything of U-7 below the floor is
+ * drawn through it as U-7's see-through outline.
+ */
+export const ABOVE_FLOOR = 0.001;
 /** How many steps its outline is measured in, to space its grooves evenly along it. */
 const STEPS = 2000;
 
@@ -64,9 +69,10 @@ function outwardOf(outline, angle) {
 
 /**
  * The faces of a treaded sole for a foot of `frame` and `place` (foot-frame.mjs) whose underside is at `underside(s)`,
+ * its bottom at `floor`,
  * fitted round `points` of its surface (positions): each face as its three corners' positions and the way it faces.
  */
-export function treadedSole({ frame, place, underside, points }, sole = SOLE) {
+export function treadedSole({ frame, place, underside, floor, points }, sole = SOLE) {
   const near = points.map((p) => {
     const { s, c, h } = frame(p);
     return { s, c, above: h - underside(s) };
@@ -78,6 +84,13 @@ export function treadedSole({ frame, place, underside, points }, sole = SOLE) {
     return (Math.min(...values) + Math.max(...values)) / 2;
   });
   const [foot, top] = [band, ledge].map((set) => outlineOf(set, centre, sole));
+  // The foot's underside curls up at its toe and heel, so the sole's bottom stays flat on the ground there, where the
+  // foot stands, and the sole grows taller to keep its top `top` above the foot's underside.
+  const ground = floor;
+  const heightAt = (s, up) => {
+    const bottom = Math.min(underside(s), ground);
+    return bottom + (up * (underside(s) + sole.top - bottom)) / sole.top;
+  };
   const angles = Array.from({ length: STEPS + 1 }, (_, i) => -Math.PI + (2 * Math.PI * i) / STEPS);
   const outer = (angle) => {
     const [p, n] = [foot(angle), outwardOf(foot, angle)];
@@ -104,13 +117,13 @@ export function treadedSole({ frame, place, underside, points }, sole = SOLE) {
     const angle = angleAt(along);
     const [p, n] = [outer(angle), outwardOf(foot, angle)];
     const [s, c] = [p[0] - n[0] * inward, p[1] - n[1] * inward];
-    return place({ s, c, h: underside(s) + up });
+    return place({ s, c, h: heightAt(s, up) });
   };
   const ledgeAt = (along, up) => {
     const angle = angleAt(along);
     const [p, n] = [top(angle), outwardOf(top, angle)];
     const [s, c] = [p[0] - n[0] * sole.into, p[1] - n[1] * sole.into];
-    return place({ s, c, h: underside(s) + up });
+    return place({ s, c, h: heightAt(s, up) });
   };
   const depthAt = (along) => {
     const n = outwardOf(foot, angleAt(along));

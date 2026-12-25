@@ -1,12 +1,12 @@
 // U-7's smooth feet given a boot's details, fitted to them and skinned as the surface under them so they bend with the
-// foot: a treaded sole (treaded-sole.mjs), panels sunk into its sides and the top of the foot, and a strap across the
-// front of its ankle with a stud at each end and one in the middle, and a raised toe cap (raised-plates.mjs). Its dark
-// parts are drawn in a material of their own, and its studs in its eyes' material, glowing with them.
+// foot: a treaded sole (treaded-sole.mjs), a strap across the front of its ankle with a stud at each end and one in
+// the middle, and a raised toe cap (raised-plates.mjs). Its dark parts are drawn in a material of their own, and its
+// studs in its eyes' material, glowing with them.
 import { footFrame, skinnedLike, undersideOf } from './foot-frame.mjs';
 import { raisePlates } from './raised-plates.mjs';
 import { readMesh, writeMesh } from './skinned-mesh.mjs';
 import { subdivided } from './subdivide.mjs';
-import { SOLE, treadedSole } from './treaded-sole.mjs';
+import { ABOVE_FLOOR, SOLE, treadedSole } from './treaded-sole.mjs';
 
 const DARK_MATERIAL = 'FootDark';
 
@@ -24,18 +24,8 @@ const STRAP_REACH = 0.02;
 /** How close two corners are, in metres, to count as the same point where the mesh is split for its texture. */
 const SAME_PLACE = 1e-5;
 
-/**
- * The details, in metres, in a foot's frame (foot-frame.mjs). Panels are sunk `depth` into it with corners rounded
- * `corner` across: on each side, from `beyond` out from its middle, between `above` over its underside and along it
- * as `sides` says; and one on top, along it as `s` says, within `halfWidth` of its middle, from `above` up.
- */
+/** The details, in metres, in a foot's frame (foot-frame.mjs). */
 export const DETAILS = {
-  panels: {
-    depth: 0.0025,
-    corner: 0.004,
-    sides: { along: [[-0.158, -0.118], [-0.108, -0.066], [-0.056, -0.016]], above: [0.021, 0.043], beyond: 0.02 },
-    top: { s: [-0.084, -0.036], halfWidth: 0.015, above: 0.045 },
-  },
   /**
    * Raised `lift` round the front of the ankle, between heights `h` above the ground, in front of `back`, its ends
    * rounded `corner` across. A stud `radius` across and `height` high sits in its middle and `inset` in from each end.
@@ -62,20 +52,6 @@ const rounded = (r, ...fields) => {
   const q = fields.map((f) => f + r);
   return Math.hypot(...q.map((x) => Math.max(x, 0))) + Math.min(Math.max(...q), 0) - r;
 };
-
-/** The panels sunk into a foot whose frame, with `above`, is `frame`. */
-function panels(frame, { depth, corner, sides, top }) {
-  const sunk = (edge) => ({ edge, lift: () => -depth, sunk: true, dark: true });
-  const onSides = [1, -1].flatMap((outward) => sides.along.map(([from, to]) => sunk((p) => {
-    const { s, c, above } = frame(p);
-    return rounded(corner, from - s, s - to, sides.above[0] - above, above - sides.above[1], sides.beyond - c * outward);
-  })));
-  const onTop = sunk((p) => {
-    const { s, c, above } = frame(p);
-    return rounded(corner, top.s[0] - s, s - top.s[1], Math.abs(c) - top.halfWidth, top.above - above);
-  });
-  return [...onSides, onTop];
-}
 
 /** The strap round the front of a foot's ankle, whose frame is `frame`. */
 function strap(frame, { h: [low, high], back, lift, corner }) {
@@ -219,9 +195,11 @@ export function addFootDetails(doc, { primitive, node, feet }, details = DETAILS
     };
     for (let pass = 0; pass < SPLITS; pass++) mesh = subdivided({ ...mesh, chosen: coarse(pass), place, curved: true });
     const own = mesh.vertices.filter(onFoot);
+    for (const v of own) v.POSITION = [v.POSITION[0], Math.max(v.POSITION[1], ABOVE_FLOOR), v.POSITION[2]];
     const underside = undersideOf(own, frame, () => true);
     const skin = skinnedLike(own);
-    const sole = treadedSole({ frame, place: at, underside, points: own.map((v) => v.POSITION) });
+    const floor = frame([0, ABOVE_FLOOR, 0]).h;
+    const sole = treadedSole({ frame, place: at, underside, floor, points: own.map((v) => v.POSITION) });
     dark.push(...addFaces(mesh, sole, skin));
     const framed = (p) => {
       const where = frame(p);
@@ -231,12 +209,10 @@ export function addFootDetails(doc, { primitive, node, feet }, details = DETAILS
     for (const spot of studPlaces(own.filter(inside), frame, details.strap, details.studs)) {
       studs.push(...stud(spot, details.studs).map((face) => face.map(({ position, normal }) => ({ ...skin(position), NORMAL: normal }))));
     }
-    // Sunk panels, then raised ones with a dark panel line round them.
-    for (const [plates, rim] of [[panels(framed, details.panels), 0], [[strap(framed, details.strap), toeCap(framed, details.toeCap)], details.rim]]) {
-      const detailed = raisePlates({ ...mesh, inside, plates, rim });
-      dark.push(...detailed.dark);
-      mesh = detailed;
-    }
+    // The strap and the toe cap, raised with a dark panel line round them.
+    const detailed = raisePlates({ ...mesh, inside, plates: [strap(framed, details.strap), toeCap(framed, details.toeCap)], rim: details.rim });
+    dark.push(...detailed.dark);
+    mesh = detailed;
   }
   writeMesh(primitive, mesh);
   const eyes = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).find((p) => p.getMaterial()?.getName() === EYES_MATERIAL);
