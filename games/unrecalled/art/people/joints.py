@@ -2,8 +2,7 @@
 # material the model's build splits its other chrome into, so it's painted and coated alike), and glass is left only as
 # rigid windows on the parts that don't bend, each carried by its one bone so it never stretches or folds. The core's
 # glass, between the chest's chrome and the waist's, still bends with the spine: carried by its middle alone, it would
-# push through the chrome above and below it as U-7 twists. Run on U-7's model by tools/blender/run-script.py (see
-# make.sh).
+# push through the chrome above and below it as U-7 twists. Run on U-7's model by machine.py.
 import bmesh
 import bpy
 from math import cos, radians, sin
@@ -164,4 +163,5 @@ def main():
     armature.data.pose_position = 'POSE'
 
 
-main()
+if __name__ == '__main__':
+    main()

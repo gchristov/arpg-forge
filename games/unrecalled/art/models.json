@@ -45,7 +45,8 @@
         "MI_Superhero_Male",
         "MI_Eyes",
         "FootDark",
-        "Metal"
+        "Metal",
+        "Gap"
       ],
       "slim": {
         "amount": 0.1,
@@ -894,8 +895,17 @@
         "Metal": {
           "colour": "#737a82",
           "plain": true,
+          "smooth": true,
           "metalness": 1,
           "roughness": 0.22
+        },
+        "Gap": {
+          "colour": "#0b0d10",
+          "plain": true,
+          "smooth": true,
+          "opacity": 1,
+          "metalness": 0.5,
+          "roughness": 0.7
         },
         "Frame": {
           "colour": "#5a616a",
