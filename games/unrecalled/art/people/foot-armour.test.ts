@@ -58,19 +58,19 @@ describe('armouredFeet', () => {
   it('raises plates that stand clearly proud of the foot, with dark walls, rims and lines between them', () => {
     expect(Math.max(...heights)).toBeGreaterThan(0.005);
     expect(armoured.dark.length).toBeGreaterThan(0);
-    const share = heights.filter((h) => h > 0.003).length / heights.length;
+    const share = heights.filter((h) => h > 0.0045).length / heights.length;
     expect(share).toBeGreaterThan(0.2);
   });
 
-  it('keeps the outline within 6 mm of the bare foot, nothing sunk into it and the sole on the ground', () => {
-    expect(Math.max(...heights)).toBeLessThan(0.006);
+  it('keeps the outline within 8 mm of the bare foot, nothing sunk into it and the sole on the ground', () => {
+    expect(Math.max(...heights)).toBeLessThan(0.008);
     expect(Math.min(...heights)).toBeGreaterThan(-0.001);
     const extent = (vertices: Vertex[], k: number): [number, number] =>
       [Math.min(...vertices.map((v) => v.POSITION[k]!)), Math.max(...vertices.map((v) => v.POSITION[k]!))];
     for (const k of [0, 1, 2]) {
       const [[from, to], [armouredFrom, armouredTo]] = [extent(bare.vertices, k), extent(armoured.vertices, k)];
-      expect(from - armouredFrom).toBeLessThan(0.006);
-      expect(armouredTo - to).toBeLessThan(0.006);
+      expect(from - armouredFrom).toBeLessThan(0.008);
+      expect(armouredTo - to).toBeLessThan(0.008);
     }
     expect(extent(armoured.vertices, 1)[0]).toBeCloseTo(extent(bare.vertices, 1)[0], 6);
   });

@@ -4,6 +4,7 @@ import { platingArmour, type PlatingArmourLook } from './plating-armour';
 
 const LOOK: PlatingArmourLook = {
   materials: ['Metal'],
+  gaps: { materials: ['Gap'], colour: 0x0b0d10, glow: 0x3ac8ff, glowStrength: 0.5 },
   colour: 0x2c3036, metalness: 0.3, roughness: 0.7,
   rim: { colour: 0xffffff, strength: 0.2, power: 3 },
   cracks: {
@@ -14,12 +15,14 @@ const LOOK: PlatingArmourLook = {
   gleam: { colour: 0xffffff, strength: 1, seconds: 0.5 },
 };
 
-function model(): { model: THREE.Group; metal: THREE.MeshStandardMaterial; glass: THREE.MeshStandardMaterial } {
+function model(): { model: THREE.Group; metal: THREE.MeshStandardMaterial; gap: THREE.MeshStandardMaterial; glass: THREE.MeshStandardMaterial } {
   const metal = new THREE.MeshStandardMaterial({ name: 'Metal', color: 0xaaaaaa, metalness: 1, roughness: 0.2 });
+  const gap = new THREE.MeshStandardMaterial({ name: 'Gap', color: 0x111111 });
   const glass = new THREE.MeshStandardMaterial({ name: 'Glass' });
   const group = new THREE.Group();
-  group.add(new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), metal), new THREE.Mesh(new THREE.BoxGeometry(), glass));
-  return { model: group, metal, glass };
+  group.add(new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), metal), new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), gap));
+  group.add(new THREE.Mesh(new THREE.BoxGeometry(), glass));
+  return { model: group, metal, gap, glass };
 }
 
 /** What the coat's shader would read of `material`, by compiling it as a renderer would. */
@@ -42,6 +45,21 @@ describe('platingArmour', () => {
     expect(compiled(metal).fragmentShader).toContain('coatMarks');
     expect(compiled(metal).uniforms.coatArmour!.value).toBe(0);
     expect(compiled(glass).fragmentShader).not.toContain('coatMarks');
+  });
+
+  it('coats the gaps between armour plates apart from the chrome, lit faintly, so the plates still read under it', () => {
+    const { model: hero, metal, gap } = model();
+    const armour = platingArmour(LOOK);
+    armour.dress(hero);
+    armour.draw(true, 1, 1);
+    const [chrome, gaps] = [compiled(metal).uniforms, compiled(gap).uniforms];
+    expect((gaps.coatColour!.value as THREE.Color).getHex()).toBe(LOOK.gaps.colour);
+    expect((chrome.coatColour!.value as THREE.Color).getHex()).toBe(LOOK.colour);
+    expect((gaps.coatShine!.value as THREE.Color).getHex()).not.toBe(0);
+    expect((chrome.coatShine!.value as THREE.Color).getHex()).toBe(0);
+    expect(gaps.coatArmour!.value).toBe(1);
+    // One bounds for both, so the cracks run on across the gaps.
+    expect(gaps.coatCrackOrigin!.value).toEqual(chrome.coatCrackOrigin!.value);
   });
 
   it('eases on as plating is worn and off once it breaks', () => {

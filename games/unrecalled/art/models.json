@@ -43,7 +43,7 @@
       ],
       "keepMaterials": [
         "MI_Superhero_Male",
-        "Seam"
+        "PlateGap"
       ],
       "slim": {
         "amount": 0.1,
@@ -1038,6 +1038,12 @@
           "plain": true,
           "metalness": 1,
           "roughness": 0.3
+        },
+        "PlateGap": {
+          "colour": "#121418",
+          "plain": true,
+          "metalness": 0.7,
+          "roughness": 0.6
         },
         "Stud": {
           "colour": "#e2e5e9",

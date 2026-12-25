@@ -1,7 +1,10 @@
 // U-7's chrome legs made into fitted powered armour, in the style of its feet (foot-armour.mjs): a large plate over
 // the front of each thigh, plates down its outer and inner sides and its back, a plate over the outer hip and a domed
 // cap over the top of the knee, all raised out of the leg's own surface (raised-plates.mjs) with dark rims and panel
-// gaps between them. Every new point is skinned as the surface under it, so the plates bend with the hip and knee.
+// gaps between them. Each plate's face is machined: pulled part of the way to the smooth surface that best fits the
+// leg under it, curved round the leg and straight along it, so it reads as a made plate rather than following every
+// muscle. Every new point is skinned as the surface under it, so the plates bend with the hip and knee.
+import { plateFit } from './plate-fit.mjs';
 import { raisePlates } from './raised-plates.mjs';
 import { subdivided } from './subdivide.mjs';
 
@@ -24,13 +27,18 @@ export const LEG_ARMOUR = {
    * back and its inner side, the outer hip, and a domed plate over the top of the knee, as far down as the chrome goes.
    */
   plates: [
-    { around: [-55, 50], height: [0.634, 0.86], lift: 0.004, corner: 0.008 },
-    { around: [50, 125], height: [0.62, 0.84], lift: 0.004, corner: 0.008 },
-    { around: [125, 235], height: [0.62, 0.825], lift: 0.004, corner: 0.008 },
-    { around: [235, 305], height: [0.62, 0.78], lift: 0.004, corner: 0.008 },
-    { around: [45, 135], height: [0.88, 1.02], lift: 0.004, corner: 0.012 },
-    { around: [-55, 50], height: [0.578, 0.626], lift: [0.0035, 0.005], corner: 0.01 },
+    { around: [-55, 50], height: [0.634, 0.86], lift: 0.0055, corner: 0.008 },
+    { around: [50, 125], height: [0.62, 0.84], lift: 0.0055, corner: 0.008 },
+    { around: [125, 235], height: [0.62, 0.825], lift: 0.0055, corner: 0.008 },
+    { around: [235, 305], height: [0.62, 0.78], lift: 0.0055, corner: 0.008 },
+    { around: [45, 135], height: [0.88, 1.02], lift: 0.0055, corner: 0.012 },
+    { around: [-55, 50], height: [0.578, 0.626], lift: [0.005, 0.0065], corner: 0.01 },
   ],
+  /**
+   * How far each plate's face is pulled (`share`, 1 all the way) from the leg's own shape to the smooth surface that
+   * best fits the leg under it, keeping it between `lift[0]` and `lift[1]` proud of the leg.
+   */
+  machined: { share: 0.6, lift: [0.004, 0.0075] },
 };
 
 /** Where the intersection of `fields` (each below zero inside) ends, with its corners rounded `r` across. */
@@ -55,22 +63,38 @@ export function legFrame({ side, hip, knee }) {
   };
 }
 
-/** The armour's plates, as `raisePlates` takes them, for a leg of frame `frame`. */
-export function legPlates(frame, a = LEG_ARMOUR) {
+/**
+ * The armour's plates, as `raisePlates` takes them, for a leg of frame `frame`, their faces machined (see
+ * `LEG_ARMOUR.machined`) to the smooth surface that best fits those of the leg's `surface` points (positions) under each.
+ */
+export function legPlates(frame, a = LEG_ARMOUR, surface = []) {
   return a.plates.map(({ around: [from, to], height: [bottom, top], lift, corner }) => {
     const [middle, half] = [(from + to) / 2, (to - from) / 2];
     const [edgeLift, middleLift] = typeof lift === 'number' ? [lift, lift] : lift;
+    const across = (around) => turn(middle, around) / half;
+    const up = (h) => (2 * h - top - bottom) / (top - bottom);
+    const edge = (p) => {
+      const { h, around, r } = frame(p);
+      const sideways = ((Math.abs(turn(middle, around)) - half) * Math.PI * r) / 180;
+      return rounded(corner, sideways + a.gap / 2, bottom - h, h - top);
+    };
+    const under = surface.filter((p) => edge(p) < 0).map((p) => {
+      const { h, around, r } = frame(p);
+      return [across(around), up(h), r];
+    });
+    const smooth = under.length >= 5 ? plateFit(under) : null;
+    const [lowest, highest] = a.machined.lift;
     return {
-      edge: (p) => {
-        const { h, around, r } = frame(p);
-        const across = ((Math.abs(turn(middle, around)) - half) * Math.PI * r) / 180;
-        return rounded(corner, across + a.gap / 2, bottom - h, h - top);
-      },
+      edge,
       lift: (p) => {
-        const { h, around } = frame(p);
-        const out = Math.hypot(turn(middle, around) / half, (2 * h - top - bottom) / (top - bottom));
-        return edgeLift + (middleLift - edgeLift) * Math.max(0, 1 - out * out);
+        const { h, around, r } = frame(p);
+        const out = Math.hypot(across(around), up(h));
+        const domed = edgeLift + (middleLift - edgeLift) * Math.max(0, 1 - out * out);
+        if (!smooth) return domed;
+        const machined = domed + a.machined.share * (smooth(across(around), up(h)) - r);
+        return Math.min(highest, Math.max(lowest, machined));
       },
+      machined: Boolean(smooth),
     };
   });
 }
@@ -93,7 +117,8 @@ export function armouredLegs({ vertices, triangles }, legs, chrome, place, a = L
     };
     const chosen = (t) => [0, 1, 2].every((k) => inside(mesh.vertices[mesh.triangles[t + k]]));
     mesh = subdivided({ ...mesh, chosen, place: (v) => place(mesh.vertices[v]), curved: true });
-    const raised = raisePlates({ ...mesh, inside, plates: legPlates(frame, a), rim: a.rim });
+    const surface = mesh.vertices.filter(inside).map((v) => v.POSITION);
+    const raised = raisePlates({ ...mesh, inside, plates: legPlates(frame, a, surface), rim: a.rim });
     dark.push(...raised.dark);
     mesh = raised;
   }

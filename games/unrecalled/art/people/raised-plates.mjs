@@ -1,7 +1,8 @@
 // Plates raised out of a skinned mesh's own surface: the mesh cut along where a plate's edge runs, the plate's side
 // lifted along its normals, and a wall put up along the cut so the edge is a hard step rather than a slope. Round each
 // plate runs a narrow rim of the surface, and panel lines are narrow strips of it, both to be drawn dark, so the plates
-// read apart. Every new point is skinned as the surface where it lies, so the plates bend with it.
+// read apart. Every new point is skinned as the surface where it lies, so the plates bend with it. A machined plate's
+// face, lifted by more in some places than others, is shaded by its own shape rather than the surface's.
 import { between } from './skinned-mesh.mjs';
 
 /** How close two points of a wall are, in metres, to count as one place. */
@@ -10,7 +11,8 @@ const SAME_PLACE = 1e-6;
 /**
  * The mesh of `vertices` and `triangles` with `plates` raised out of it, among the triangles whose corners `inside`
  * says yes to. Each plate has an `edge(position)`, in metres, below zero on the plate, and is lifted `lift(position)`
- * metres along the surface's normal, or along `towards(normal)` if it has one. A rim `rim` wide runs round each
+ * metres along the surface's normal, or along `towards(normal)` if it has one; a `machined` plate's face takes its
+ * normals from its own raised shape, so a face flattened by its lift shades flat. A rim `rim` wide runs round each
  * plate, and each of `lines` is a strip where all its `edges` (each a function of position, like a plate's edge) are
  * below zero, cut along each of them apart, so a strip narrower than a triangle still has its own. Plates must lie
  * apart, further than `rim` from each other. Returns the mesh, with its triangles sorted into the surface and plates
@@ -65,7 +67,28 @@ export function raisePlates({ vertices, triangles, inside, plates, lines = [], r
       && (plates.some((plate) => plate.edge(middle) < rim) || lines.some((line) => line.edges.every((edge) => edge(middle) < 0))));
     (isDark ? dark : surface).push(...corners);
   }
-  return { vertices: raised, triangles: surface, dark };
+  return { vertices: machined(raised, surface, owner, walls), triangles: surface, dark };
+}
+
+/**
+ * `vertices` with the points on each machined plate's face (by `owner`, not on its `walls`) shaded by the face's own
+ * shape: the normals of its `triangles` there, weighted by their area and evened out across points in one place.
+ */
+function machined(vertices, triangles, owner, walls) {
+  const onFace = (i) => owner[i]?.machined && !walls.has(i);
+  const placeOf = (i) => vertices[i].POSITION.map((x) => Math.round(x / SAME_PLACE)).join(',');
+  const facings = new Map();
+  for (let t = 0; t < triangles.length; t += 3) {
+    const corners = triangles.slice(t, t + 3);
+    if (!corners.every((v) => onFace(v) && owner[v] === owner[corners[0]])) continue;
+    const [a, b, c] = corners.map((v) => vertices[v].POSITION);
+    const facing = cross([0, 1, 2].map((k) => b[k] - a[k]), [0, 1, 2].map((k) => c[k] - a[k]));
+    for (const v of corners) {
+      const sum = facings.get(placeOf(v)) ?? [0, 0, 0];
+      facings.set(placeOf(v), sum.map((x, k) => x + facing[k]));
+    }
+  }
+  return vertices.map((v, i) => (onFace(i) && facings.has(placeOf(i)) ? { ...v, NORMAL: normalised(facings.get(placeOf(i))) } : v));
 }
 
 /**

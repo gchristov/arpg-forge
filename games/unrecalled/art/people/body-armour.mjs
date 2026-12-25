@@ -1,11 +1,11 @@
 // U-7's chrome armoured: its feet (foot-armour.mjs) and its legs (leg-armour.mjs), with their dark walls, rims and
-// panel lines drawn in the material the model build lays the body's seams in.
+// panel lines in a material of their own, which the model build paints and the game coats apart from the chrome.
 import { armouredFeet } from './foot-armour.mjs';
 import { armouredLegs } from './leg-armour.mjs';
 import { jointPlace } from './robot-feet.mjs';
 import { readMesh, writeMesh } from './skinned-mesh.mjs';
 
-const DARK_MATERIAL = 'Seam';
+const DARK_MATERIAL = 'PlateGap';
 
 /** The bones the model build makes the legs' chrome of (models.json's `split`), above the knee. */
 const LEG_CHROME_BONES = ['pelvis', 'thigh_l', 'thigh_r'];

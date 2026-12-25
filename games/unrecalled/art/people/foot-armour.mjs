@@ -23,18 +23,18 @@ export const ARMOUR = {
    * The gap after the `flex`th is wide and dark, over the crease where the toes bend, so the plates either side of it
    * don't run into each other.
    */
-  toes: { edges: [[-0.016, 0.008], [0.019, 0.041], [0.044, 0.07]], flex: 0, from: 0.011, lift: [0.0035, 0.0055], corner: 0.004 },
+  toes: { edges: [[-0.016, 0.008], [0.019, 0.041], [0.044, 0.07]], flex: 0, from: 0.011, lift: [0.005, 0.006], corner: 0.004 },
   /** Over the top of the foot, from `from` above the underside, so it keeps off the sole under the arch. */
-  instep: { front: -0.022, back: -0.11, halfWidth: 0.026, from: 0.03, top: 0.098, lift: 0.0045, corner: 0.006 },
+  instep: { front: -0.022, back: -0.11, halfWidth: 0.026, from: 0.03, top: 0.098, lift: 0.0055, corner: 0.006 },
   /** Its front edge at `front` where it's lowest, slanting back by `slant` for each metre up. */
-  heel: { front: -0.15, slant: 0.6, from: 0.011, top: 0.052, lift: 0.0045, corner: 0.004 },
+  heel: { front: -0.15, slant: 0.6, from: 0.011, top: 0.052, lift: 0.0055, corner: 0.004 },
   /**
    * An oval on each side, round `at` (s, h), clear of the front and back of the ankle by `clear`, domed from `lift[0]`
    * at its edge to `lift[1]` in its middle.
    */
-  ankle: { at: [-0.14, 0.085], radius: [0.026, 0.022], clear: 0.018, lift: [0.0035, 0.005] },
+  ankle: { at: [-0.14, 0.085], radius: [0.026, 0.022], clear: 0.018, lift: [0.005, 0.006] },
   /** Over the front of the ankle's chrome above the instep, in front of `behind` and within `halfWidth` across. */
-  shin: { from: 0.113, top: 0.134, behind: -0.135, halfWidth: 0.03, lift: 0.0045, corner: 0.004 },
+  shin: { from: 0.113, top: 0.134, behind: -0.135, halfWidth: 0.03, lift: 0.0055, corner: 0.004 },
   /** Thickened outwards (not downwards, so it still stands on the ground) up to `top` above the underside. */
   sole: { top: 0.006, lift: 0.0025 },
   /** Along each side between the heel cup and the toes, at `height` above the underside. */

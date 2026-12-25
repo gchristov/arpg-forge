@@ -18,7 +18,7 @@ const CHROME_FROM = 0.55;
  * A smooth thigh: an upright tube 16 cm across, on the left (x above zero), its points in rings a centimetre apart,
  * skinned to the thigh above its knee and to the calf below, blended over a few centimetres.
  */
-function tubeLeg(round = 48) {
+function tubeLeg(round = 48, bump = 0) {
   const vertices: Vertex[] = [];
   const rings = Math.round((TOP - BOTTOM) / 0.01);
   for (let i = 0; i <= rings; i++) {
@@ -27,8 +27,9 @@ function tubeLeg(round = 48) {
     for (let k = 0; k < round; k++) {
       const turn = (2 * Math.PI * k) / round;
       const normal = [Math.sin(turn), 0, Math.cos(turn)];
+      const radius = RADIUS + bump * muscle(y, turn);
       vertices.push({
-        POSITION: [AXIS[0]! + normal[0]! * RADIUS, y, AXIS[1]! + normal[2]! * RADIUS],
+        POSITION: [AXIS[0]! + normal[0]! * radius, y, AXIS[1]! + normal[2]! * radius],
         NORMAL: normal,
         JOINTS_0: [1, 2, 0, 0],
         WEIGHTS_0: [thigh, 1 - thigh, 0, 0],
@@ -42,6 +43,9 @@ function tubeLeg(round = 48) {
   }
   return { vertices, triangles };
 }
+
+/** A muscle over the front of the thigh, from nothing round its edge to 1 at its peak, by height and way round. */
+const muscle = (y: number, turn: number) => Math.max(0, 1 - ((y - 0.72) / 0.06) ** 2 - (Math.atan2(Math.sin(turn), Math.cos(turn)) / 0.5) ** 2);
 
 /** How far a point lies outside the tube's surface, in metres. */
 const outside = ([x, , z]: number[]) => Math.hypot(x! - AXIS[0]!, z! - AXIS[1]!) - RADIUS;
@@ -67,7 +71,7 @@ describe('armouredLegs', () => {
     for (const plate of plates) {
       const on = armoured.vertices.filter((v) => plate.edge(v.POSITION) < -0.002);
       expect(on.length).toBeGreaterThan(0);
-      for (const v of on) expect(outside(v.POSITION)).toBeGreaterThan(0.003);
+      for (const v of on) expect(outside(v.POSITION)).toBeGreaterThan(0.0035);
     }
   });
 
@@ -89,8 +93,8 @@ describe('armouredLegs', () => {
     expect(walls).toBeGreaterThan(0);
   });
 
-  it('keeps the outline within 6 mm of the bare leg and sinks nothing into it', () => {
-    expect(Math.max(...heights)).toBeLessThan(0.006);
+  it('keeps the outline within 8 mm of the bare leg and sinks nothing into it', () => {
+    expect(Math.max(...heights)).toBeLessThan(0.008);
     expect(Math.min(...heights)).toBeGreaterThan(-0.001);
   });
 
@@ -111,5 +115,42 @@ describe('armouredLegs', () => {
       expect(v.WEIGHTS_0.reduce((sum, w) => sum + w, 0)).toBeCloseTo(1, 6);
       for (const [k, joint] of v.JOINTS_0.entries()) if (v.WEIGHTS_0[k]! > 0) expect([1, 2]).toContain(joint);
     }
+  });
+});
+
+describe('armouredLegs over a muscle', () => {
+  const BUMP = 0.003;
+  const bare = tubeLeg(48, BUMP);
+  const leg = { side: 1, hip: [AXIS[0]!, 0.97, AXIS[1]!], knee: [AXIS[0]!, 0.54, AXIS[1]!] };
+  const place = (v: Vertex) => v.POSITION.map((x) => Math.round(x * 1e5)).join(',');
+  const armoured = armouredLegs(bare, [leg], (v) => v.WEIGHTS_0[0]!, place);
+  const [front] = legPlates(legFrame(leg));
+  const onFront = (vertices: Vertex[]) => vertices.filter((v) => front!.edge(v.POSITION) < -0.004 && Math.abs(v.POSITION[1]! - 0.72) < 0.1);
+  const spread = (vertices: Vertex[]) => {
+    const out = vertices.map((v) => outside(v.POSITION));
+    return Math.max(...out) - Math.min(...out);
+  };
+
+  it('machines the plate over it flatter than the muscle under it, still proud of it and within 8 mm', () => {
+    expect(spread(onFront(armoured.vertices))).toBeLessThan(spread(onFront(bare.vertices)) * 0.75);
+    const bareAt = (v: Vertex) => outside(v.POSITION) - BUMP * muscle(v.POSITION[1]!, Math.atan2(v.POSITION[0]! - AXIS[0]!, v.POSITION[2]! - AXIS[1]!));
+    for (const v of onFront(armoured.vertices)) {
+      expect(bareAt(v)).toBeGreaterThan(0.0035);
+      expect(bareAt(v)).toBeLessThan(0.008);
+    }
+  });
+
+  it('shades the machined face by its own shape, not the muscle\'s', () => {
+    let faces = 0;
+    for (let t = 0; t < armoured.triangles.length; t += 3) {
+      const corners = armoured.triangles.slice(t, t + 3).map((v) => armoured.vertices[v]!);
+      if (!corners.every((v) => front!.edge(v.POSITION) < -0.004)) continue;
+      const n = faceNormal(corners.map((v) => v.POSITION));
+      const length = Math.hypot(...n);
+      if (length < 1e-9) continue;
+      faces++;
+      for (const v of corners) expect(v.NORMAL.reduce((sum, x, k) => sum + (x * n[k]!) / length, 0)).toBeGreaterThan(0.98);
+    }
+    expect(faces).toBeGreaterThan(0);
   });
 });
