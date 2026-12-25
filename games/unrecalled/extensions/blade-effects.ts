@@ -6,6 +6,7 @@ import { PlasmaBlade } from '../effects/plasma-blade';
 import { softGlow } from '../effects/soft-glow';
 import { Sparks } from '../effects/sparks';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
+import type { WorldView } from '../play/world-view';
 import type { SimEvent } from '../rules/state';
 import { swingUnderWay, type Swing } from './basic-attack';
 import { BladeSnap } from './blade-snap';
@@ -91,7 +92,7 @@ export class BladeEffects {
   private swept: Swing | null = null;
 
   constructor(
-    private readonly game: Game<UnrecalledPlay>,
+    private readonly game: Pick<Game<UnrecalledPlay>, 'renderer' | 'state'> & { play: { view: Pick<WorldView, 'lightning' | 'flash'> } },
     private readonly look: PlasmaBladeLook,
     private readonly hitLook: BladeHitLook,
     private readonly colour: number,

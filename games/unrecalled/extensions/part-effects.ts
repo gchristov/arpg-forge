@@ -63,7 +63,7 @@ export class PartEffects {
   private time = 0;
 
   constructor(
-    private readonly game: Game<UnrecalledPlay>,
+    private readonly game: Pick<Game<UnrecalledPlay>, 'renderer' | 'state' | 'labels' | 'project'>,
     private readonly look: FloorPartLook,
     private readonly bladeLook: PlasmaBladeLook,
     private readonly names: Record<PartId, string>,

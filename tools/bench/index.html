@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Look bench</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #15171b; color: #dfe3e8; font: 13px/1.4 system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  a { color: #8fd0ff; }
+  h1, .games { margin: 16px; }
+  .panel { position: fixed; top: 8px; left: 8px; z-index: 10; max-width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
+    overflow: auto; padding: 6px 10px; background: rgba(15, 17, 21, 0.82); border: 1px solid #2c3138; border-radius: 8px; }
+  .panel summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0; }
+  .label { width: 52px; color: #9aa3ad; }
+  button, select { font: inherit; color: inherit; background: #252a31; border: 1px solid #3a414a; border-radius: 5px; padding: 5px 8px; }
+  button:active { background: #3a414a; }
+  select { max-width: 230px; }
+  .scrub, .slider { flex: 1; min-width: 120px; }
+  .time { width: 52px; text-align: right; font-variant-numeric: tabular-nums; }
+  .check { display: inline-flex; align-items: center; gap: 4px; }
+  .readout { margin: 8px 0 4px; white-space: pre-wrap; color: #9aa3ad; font: 11px/1.4 ui-monospace, monospace; }
+  .note { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 10; padding: 6px 12px; border-radius: 6px;
+    background: rgba(15, 17, 21, 0.85); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+  .note.shown { opacity: 1; }
+  .problems { margin: 16px; color: #ff8a7a; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div id="bench"></div>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
