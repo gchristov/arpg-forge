@@ -44,7 +44,10 @@
       "keepMaterials": [
         "MI_Superhero_Male",
         "MI_Eyes",
-        "FootDark"
+        "FootDark",
+        "Frame",
+        "FrameJoint",
+        "Synapse"
       ],
       "slim": {
         "amount": 0.1,

@@ -1,10 +1,12 @@
 # U-7's arms as a machine's rather than rubber: the glass of each upper arm and forearm is a rigid shell carried by its
 # one bone, its open ends turned in to a rounded rim, with a gap at the shoulder and at the elbow so the shells clear
-# each other as the arm moves. Run on U-7's model by tools/blender/run-script.py (see make.sh).
+# each other as the arm moves, and a joint in each gap in the frame's metal, a ball at the shoulder and a hinge drum
+# across the elbow, each ringed with a thin line glowing in the core's colour. Run on U-7's model by
+# tools/blender/run-script.py (see make.sh).
 import bmesh
 import bpy
 from math import cos, radians, sin
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 BODY = 'SuperHero_Male'
 SIDES = ('l', 'r')
@@ -27,6 +29,17 @@ SHOULDER = {'end': 0.045, 'start': 0.08, 'tilt': radians(30), 'toward': DOWN}
 ELBOW = {'gap': 0.012, 'tilt': radians(65), 'toward': FORWARD}
 # Each open end turns in to a lip `depth` deep, its edge rounded `round` across in `segments` steps.
 RIM = {'depth': 0.004, 'round': 0.0015, 'segments': 2}
+# The shoulder's ball, `at` along the upper arm from where it turns and `below` its line, so it sits in the middle of the
+# arm rather than up by the bone; hung off the upper arm.
+BALL = {'at': 0.062, 'below': 0.012, 'radius': 0.036}
+# The elbow's drum, across it about the way it folds, `below` its middle so it spans the arm, which hangs below the
+# bone; hung off the forearm, so it turns with it.
+DRUM = {'radius': 0.024, 'length': 0.074, 'below': 0.012}
+# Thin rings round the joints, glowing in the core's colour: `inset` in from a drum's ends and a ball's middle.
+GLOW = {'width': 0.0018, 'inset': 0.004}
+# The materials the joints are drawn in, named as the frame's and the brain's glowing nodes are, so the model's build
+# paints them alike and they're drawn together.
+JOINT_MATERIALS = {'body': 'Frame', 'cap': 'FrameJoint', 'glow': 'Synapse'}
 # How near a cut, in metres, an edge lies to be one of a piece's open ends.
 ON_CUT = 1e-4
 # Pieces of each arm, in order out from the body; the gaps between them are cut away.
@@ -124,12 +137,15 @@ def keep_only(obj, code):
 
 
 def make_rigid(bm, obj, bone):
-    """Hangs every point of the piece off `bone` alone, so it moves as one rigid part."""
+    """Hangs the piece off `bone` alone, so it moves as one rigid part, except where the hand moves it, so it still
+    meets the hand at the wrist as the hand turns."""
     deform = bm.verts.layers.deform.active
     group = obj.vertex_groups[bone].index
+    hand = {g.index for g in obj.vertex_groups if g.name.startswith(HAND)}
     for v in bm.verts:
-        v[deform].clear()
-        v[deform][group] = 1.0
+        if hand.isdisjoint(v[deform].keys()):
+            v[deform].clear()
+            v[deform][group] = 1.0
 
 
 def add_rims(bm, arm, ends, line):
@@ -179,8 +195,79 @@ def finish_piece(obj, arm, piece):
     obj.data.auto_smooth_angle = radians(50)
 
 
+def material(name):
+    found = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    # One-sided, as the frame's own materials are.
+    found.use_backface_culling = True
+    return found
+
+
+def hung_off(armature, bone, obj):
+    """Hangs `obj` off `bone` where it stands, so it moves with the bone as the frame's parts do."""
+    placed = obj.matrix_world.copy()
+    obj.parent = armature
+    obj.parent_type = 'BONE'
+    obj.parent_bone = bone
+    bpy.context.view_layer.update()
+    obj.matrix_world = placed
+
+
+def shape(make, at, axis, name, materials, **size):
+    """A primitive made by `make` at `at`, its own up turned along `axis`, in `materials` (one per material slot)."""
+    make(location=at, rotation=Vector((0, 0, 1)).rotation_difference(axis).to_euler(), **size)
+    obj = bpy.context.active_object
+    obj.name = name
+    for m in materials:
+        obj.data.materials.append(material(m))
+    for face in obj.data.polygons:
+        face.use_smooth = True
+    return obj
+
+
+def glow_ring(at, axis, radius, name):
+    return shape(
+        bpy.ops.mesh.primitive_torus_add, at, axis, name, [JOINT_MATERIALS['glow']],
+        major_radius=radius, minor_radius=GLOW['width'] / 2, major_segments=24, minor_segments=4,
+    )
+
+
+def add_joints(armature, arm):
+    """A ball in the shoulder's gap and a hinge drum across the elbow's, with their glowing rings."""
+    side = arm['side']
+    upper = (arm['elbow'] - arm['shoulder']).normalized()
+    ball_at = arm['shoulder'] + upper * BALL['at'] + DOWN * BALL['below']
+    ball = shape(
+        bpy.ops.mesh.primitive_uv_sphere_add, ball_at, upper, f'Joint.shoulder_{side}', [JOINT_MATERIALS['cap']],
+        radius=BALL['radius'], segments=16, ring_count=10,
+    )
+    ring = glow_ring(ball_at, upper, BALL['radius'] + GLOW['width'] / 2 - GLOW['inset'] / 4, f'Glow.shoulder_{side}')
+    for obj in (ball, ring):
+        hung_off(armature, f'upperarm_{side}', obj)
+
+    # The forearm folds forwards, so it turns about the line square to the arm and to the front.
+    hinge = upper.cross(ELBOW['toward']).normalized()
+    drum_at = arm['elbow'] + DOWN * DRUM['below']
+    drum = shape(
+        bpy.ops.mesh.primitive_cylinder_add, drum_at, hinge, f'Joint.elbow_{side}',
+        [JOINT_MATERIALS['body'], JOINT_MATERIALS['cap']], radius=DRUM['radius'], depth=DRUM['length'], vertices=20,
+    )
+    # The drum's flat ends in the brighter metal.
+    for face in drum.data.polygons:
+        face.material_index = 1 if len(face.vertices) > 4 else 0
+        face.use_smooth = len(face.vertices) == 4
+    drum.data.use_auto_smooth = True
+    rings = [
+        glow_ring(drum_at + hinge * end * (DRUM['length'] / 2 - GLOW['inset']), hinge, DRUM['radius'], f'Glow.elbow_{side}')
+        for end in (1, -1)
+    ]
+    for obj in (drum, *rings):
+        hung_off(armature, f'lowerarm_{side}', obj)
+
+
 def main():
     armature = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
+    # Parts are placed on the skeleton as it stands at rest.
+    armature.data.pose_position = 'REST'
     body = bpy.data.objects[BODY]
     arms = [arm_of(armature, side) for side in SIDES]
     cut_arms(body, arms)
@@ -201,6 +288,9 @@ def main():
     bpy.context.view_layer.objects.active = body
     bpy.ops.object.join()
     body.data.attributes.remove(body.data.attributes['piece'])
+    for arm in arms:
+        add_joints(armature, arm)
+    armature.data.pose_position = 'POSE'
 
 
 main()
