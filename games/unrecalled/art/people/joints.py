@@ -1,7 +1,9 @@
 # U-7 as a machine's body rather than rubber: no glass over anything that bends. Every joint is chrome (`Metal`, the
 # material the model's build splits its other chrome into, so it's painted and coated alike), and glass is left only as
-# rigid windows on the parts that don't bend, each carried by its one bone so it never stretches or folds. Run on
-# U-7's model by tools/blender/run-script.py (see make.sh).
+# rigid windows on the parts that don't bend, each carried by its one bone so it never stretches or folds. The core's
+# glass, between the chest's chrome and the waist's, still bends with the spine: carried by its middle alone, it would
+# push through the chrome above and below it as U-7 twists. Run on U-7's model by tools/blender/run-script.py (see
+# make.sh).
 import bmesh
 import bpy
 from math import cos, radians, sin
@@ -34,6 +36,10 @@ REACH = 0.1
 # The armpit is moved mostly by the chest, but bends with the arm: skin within reach of the upper arm's line, up to
 # this far in from the shoulder's turning point, is chrome too.
 SHOULDER_INWARD = 0.08
+# The glass at the back of the head, behind the face (which the build splits into chrome at the same depth), is carried
+# by the head alone from `above` this height up; below it, down to where the build's chest chrome takes over, the back
+# of the neck bends, so it's chrome.
+HEAD = {'bone': 'Head', 'neck': 'neck_01', 'above': 1.65, 'chest': 1.38552, 'behind': -0.019666}
 
 
 def line_of(armature, bone, to, side):
@@ -95,6 +101,17 @@ def in_shoulder(shoulders, face):
     return any((at := along(w, centre)) is not None and -SHOULDER_INWARD < at < w['from'] for w in shoulders)
 
 
+def in_head(face, deform, head):
+    centre = face.calc_center_median()
+    return centre.z > HEAD['chest'] and centre.y > HEAD['behind'] and weight_on(face, deform, head) > 0.5
+
+
+def bisect(bm, faces, plane):
+    """Cuts `faces` along `plane`, so a piece's edge runs straight rather than along whole faces."""
+    geom = [*faces, *{e for f in faces for e in f.edges}, *{v for f in faces for v in f.verts}]
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=plane['at'], plane_no=plane['normal'])
+
+
 def main():
     armature = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
     # The windows are placed on the skeleton as it stands at rest.
@@ -115,14 +132,12 @@ def main():
     bm = bmesh.new()
     bm.from_mesh(body.data)
     deform = bm.verts.layers.deform.active
+    glass = lambda: [f for f in bm.faces if f.material_index == glass_index]
     for window in windows:
         for plane in window['planes']:
-            faces = [
-                f for f in bm.faces
-                if f.material_index == glass_index and along(window, f.calc_center_median()) is not None
-            ]
-            geom = [*faces, *{e for f in faces for e in f.edges}, *{v for f in faces for v in f.verts}]
-            bmesh.ops.bisect_plane(bm, geom=geom, plane_co=plane['at'], plane_no=plane['normal'])
+            bisect(bm, [f for f in glass() if along(window, f.calc_center_median()) is not None], plane)
+    head = {body.vertex_groups[HEAD['bone']].index, body.vertex_groups[HEAD['neck']].index}
+    bisect(bm, [f for f in glass() if in_head(f, deform, head)], {'at': (0, 0, HEAD['above']), 'normal': (0, 0, 1)})
     rigid = {}
     for f in bm.faces:
         if f.material_index != glass_index:
@@ -134,6 +149,12 @@ def main():
                 rigid[v] = window['group']
         elif on_limb or in_shoulder(shoulders, f):
             f.material_index = metal_index
+        elif in_head(f, deform, head):
+            if f.calc_center_median().z > HEAD['above']:
+                for v in f.verts:
+                    rigid[v] = body.vertex_groups[HEAD['bone']].index
+            else:
+                f.material_index = metal_index
     # Each window hangs off its bone alone, its edge too, so the chrome round it is drawn up to meet it as it moves.
     for v, group in rigid.items():
         v[deform].clear()
