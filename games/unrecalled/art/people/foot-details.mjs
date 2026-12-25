@@ -1,7 +1,7 @@
 // U-7's smooth feet given a boot's details, fitted to them and skinned as the surface under them so they bend with the
 // foot: a treaded sole (treaded-sole.mjs), panels sunk into its sides and the top of the foot, and a strap across the
-// front of its ankle (raised-plates.mjs) with a stud at each end and one in the middle. Its dark parts are drawn in a
-// material of their own, and its studs in its eyes' material, glowing with them.
+// front of its ankle with a stud at each end and one in the middle, and a raised toe cap (raised-plates.mjs). Its dark
+// parts are drawn in a material of their own, and its studs in its eyes' material, glowing with them.
 import { footFrame, skinnedLike, undersideOf } from './foot-frame.mjs';
 import { raisePlates } from './raised-plates.mjs';
 import { readMesh, writeMesh } from './skinned-mesh.mjs';
@@ -42,8 +42,13 @@ export const DETAILS = {
    */
   strap: { h: [0.104, 0.12], back: -0.148, lift: 0.003, corner: 0.006 },
   studs: { radius: 0.0034, height: 0.0026, inset: 0.008, segments: 10 },
+  /**
+   * Raised `lift` over the front of the toes, from `from` above the underside, its back edge at `line` along the foot,
+   * bending back towards the sides by `bend` times the square of the way across, so it runs round the toes.
+   */
+  toeCap: { line: 0.014, bend: 5, from: 0.016, lift: 0.002, corner: 0.004 },
   /** How wide the dark panel line round a raised part is. */
-  rim: 0.0012,
+  rim: 0.0015,
 };
 
 const EYES_MATERIAL = 'MI_Eyes';
@@ -78,6 +83,17 @@ function strap(frame, { h: [low, high], back, lift, corner }) {
     edge: (p) => {
       const { s, h } = frame(p);
       return rounded(corner, low - h, h - high, back - s);
+    },
+    lift: () => lift,
+  };
+}
+
+/** The cap over the toes of a foot whose frame, with `above`, is `frame`. */
+function toeCap(frame, { line, bend, from, lift, corner }) {
+  return {
+    edge: (p) => {
+      const { s, c, above } = frame(p);
+      return rounded(corner, line - (s + bend * c * c), from - above);
     },
     lift: () => lift,
   };
@@ -216,7 +232,7 @@ export function addFootDetails(doc, { primitive, node, feet }, details = DETAILS
       studs.push(...stud(spot, details.studs).map((face) => face.map(({ position, normal }) => ({ ...skin(position), NORMAL: normal }))));
     }
     // Sunk panels, then raised ones with a dark panel line round them.
-    for (const [plates, rim] of [[panels(framed, details.panels), 0], [[strap(framed, details.strap)], details.rim]]) {
+    for (const [plates, rim] of [[panels(framed, details.panels), 0], [[strap(framed, details.strap), toeCap(framed, details.toeCap)], details.rim]]) {
       const detailed = raisePlates({ ...mesh, inside, plates, rim });
       dark.push(...detailed.dark);
       mesh = detailed;
