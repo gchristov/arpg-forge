@@ -239,7 +239,8 @@
               "lowerarm",
               "thigh",
               "foot",
-              "hand"
+              "hand",
+              "upperarm"
             ]
           },
           {
@@ -252,7 +253,9 @@
             "bones": [
               "upperarm",
               "spine",
-              "neck"
+              "neck",
+              "lowerarm",
+              "hand"
             ]
           },
           {
@@ -301,7 +304,9 @@
               "calf",
               "thigh",
               "foot",
-              "neck"
+              "neck",
+              "lowerarm",
+              "hand"
             ]
           },
           {
@@ -349,7 +354,8 @@
               "calf",
               "thigh",
               "foot",
-              "hand"
+              "hand",
+              "upperarm"
             ]
           }
         ]
