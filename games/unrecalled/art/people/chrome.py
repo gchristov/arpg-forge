@@ -78,10 +78,11 @@ TORSO = {
 }
 
 # The arms, laid out round the left upper arm's line from the shoulder joint, out along x, in its rest pose (held out
-# straight): its top is upwards and its front forwards. Over the shoulder, three lames, each tucked under the one
-# before; at the elbow, two ridged rings either side of its bend and plates over its back and sides, with an octagonal
-# housing on each side of the hinge, all clear of the crease it folds into; round the wrist end of the forearm, three
-# rings of segments; and two plates over the back of the hand.
+# straight): its top is upwards and its front forwards. Over the shoulder, four narrowing lames, each tucked under the
+# one before, the first and third split; at the elbow, two ridged rings either side of its bend and plates over its
+# back and sides, with an octagonal housing on each side of the hinge, all clear of the crease it folds into; over the
+# forearm, long plates down its back and underside between two side plates that taper towards the wrist, and a cuff
+# of short segments; and a plate over the back of the hand above five small knuckle plates.
 SHOULDER = (0.212, 0.065, 1.455)
 ARM = {'origin': SHOULDER, 'up': (1, 0, 0), 'front': (0, 0, 1), 'side': (0, -1, 0), 'hollow': 0.01}
 ARMS = [
@@ -89,9 +90,10 @@ ARMS = [
         **ARM, 'bones': ('clavicle', 'upperarm'), 'smooth': (-0.03, 0.082),
         'hollows': [{'across': 'up', 'from': -0.01, 'to': 0.08}],
         'rows': [
-            {'from': -0.012, 'to': 0.022, 'within': 110, 'shingle': (0.6, 1.3)},
-            {'from': 0.027, 'to': 0.05, 'within': 100, 'shingle': (0.6, 1.2)},
-            {'from': 0.055, 'to': 0.076, 'within': 90, 'shingle': (0.6, 1.1)},
+            {'from': -0.012, 'to': 0.012, 'within': 115, 'cuts': [40], 'shingle': (0.6, 1.3)},
+            {'from': 0.016, 'to': 0.034, 'within': 105, 'shingle': (0.6, 1.25)},
+            {'from': 0.038, 'to': 0.056, 'within': 95, 'cuts': [50], 'shingle': (0.6, 1.2)},
+            {'from': 0.06, 'to': 0.076, 'within': 85, 'shingle': (0.6, 1.1)},
         ],
     },
     {
@@ -113,16 +115,15 @@ ARMS = [
         **ARM, 'bones': ('lowerarm', 'hand'), 'smooth': (0.395, 0.497),
         'hollows': [{'across': 'up', 'from': 0.4, 'to': 0.49}],
         'rows': [
-            {'from': 0.402, 'to': 0.424, 'cuts': [60, 120]},
-            {'from': 0.429, 'to': 0.451, 'cuts': [60, 120]},
-            {'from': 0.456, 'to': 0.476, 'cuts': [60, 120]},
+            {'from': 0.402, 'to': 0.451, 'cuts': [55, {'at': 125, 'lean': -0.15}]},
+            {'from': 0.456, 'to': 0.476, 'cuts': [25, 70, 115, 155]},
         ],
     },
     {
         **ARM, 'bones': ('hand_',), 'smooth': (0.497, 0.56), 'hollows': [],
         'rows': [
-            {'from': 0.502, 'to': 0.524, 'within': 70, 'cuts': [25]},
-            {'from': 0.529, 'to': 0.552, 'within': 70, 'cuts': [25]},
+            {'from': 0.502, 'to': 0.53, 'within': 65},
+            {'from': 0.535, 'to': 0.552, 'within': 70, 'cuts': [14, 42]},
         ],
     },
 ]
