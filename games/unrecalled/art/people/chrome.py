@@ -160,15 +160,14 @@ def mirror(region):
     return {**region, **{k: flip(region[k]) for k in ('origin', 'up', 'front', 'side')}}
 
 
-# The face as a mask: its features smoothed and its hollows filled into clean planes, with a plate across the brow, a
-# panel line down each cheek, and the jaw a plate of its own either side of the chin.
+# The face as a plain mask: its features smoothed and its hollows filled into clean planes, one smooth plate from the
+# chin to the brow and a narrow plate across the brow above it, the line between them the face's only one.
 HEAD = {
     'origin': (0, 0, 0), 'up': (0, 0, 1), 'front': (0, -1, 0), 'side': (1, 0, 0), 'bones': ('Head',), 'reach': 0.14,
     'smooth': (1.585, 1.767), 'rounds': 60, 'hollow': 0.012,
     'hollows': [{'across': 'side', 'from': 1.59, 'to': 1.765}, {'across': 'up', 'from': 1.59, 'to': 1.765}],
     'rows': [
-        {'from': 1.6, 'to': 1.645, 'within': 85, 'cuts': [0, 40]},
-        {'from': 1.65, 'to': 1.716, 'within': 85, 'cuts': [42]},
+        {'from': 1.6, 'to': 1.716, 'within': 85},
         {'from': 1.722, 'to': 1.752, 'within': 75},
     ],
 }
