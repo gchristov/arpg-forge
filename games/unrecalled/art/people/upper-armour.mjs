@@ -40,7 +40,7 @@ export const UPPER_ARMOUR = {
   /** Round each upper arm: a domed pauldron over the shoulder and a lame beyond it, out to where the chrome ends. */
   shoulders: {
     plates: [
-      { around: [-88, 88], height: [0.158, 0.203], lift: [0.005, 0.0065], corner: 0.012 },
+      { around: [-88, 88], height: [0.168, 0.203], lift: [0.005, 0.0065], corner: 0.012 },
       { around: [-70, 70], height: [0.21, 0.226], lift: 0.005, corner: 0.006 },
     ],
   },
@@ -61,9 +61,9 @@ export const UPPER_ARMOUR = {
    */
   face: {
     clear: 0.004,
-    subdivide: { times: 0, near: 0.01 },
+    subdivide: { times: 1, near: 0.01 },
     axis: -0.01,
-    plates: [{ around: [-46, 46], height: [1.714, 1.75], lift: 0.005, corner: 0.01, middle: true }],
+    plates: [{ around: [-40, 40], height: [1.714, 1.75], lift: 0.005, corner: 0.014, middle: true }],
     lines: [{ around: [37.5, 39.2], height: [1.615, 1.67] }],
   },
 };
