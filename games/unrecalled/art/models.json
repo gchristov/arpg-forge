@@ -44,7 +44,8 @@
       "keepMaterials": [
         "MI_Superhero_Male",
         "MI_Eyes",
-        "FootDark"
+        "FootDark",
+        "Metal"
       ],
       "slim": {
         "amount": 0.1,
