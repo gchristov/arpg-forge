@@ -13,18 +13,22 @@ METAL = 'Metal'
 SIDES = ('l', 'r')
 # Directions in the model's rest pose (a T-pose), in Blender's axes: z up, the model facing -y.
 FORWARD = Vector((0, -1, 0))
+BACK = -FORWARD
 
 # Each limb's windows: the bone carrying it, the bone at its far end (giving its line), and where along that line, in
 # metres from the bone's head, it starts and ends, where the skin is moved by that bone alone or nearly. The forearm's
 # ends at the wrist's cuff, which the build splits off at the same place. An end by a joint that folds far is also cut
 # back on the side it folds toward, turned that far from square, so the chrome there has room to crease without
-# reaching the glass: the elbow folds forwards, and the shoulder creases in front as the arm swings across.
+# reaching the glass: the elbow folds forwards, the shoulder creases in front as the arm swings across, and the knee
+# folds backwards. The shin's ends just above the boot.
 WINDOWS = {
     'upperarm': {'to': 'lowerarm', 'start': 0.09, 'end': 0.17, 'notch': {'start': (FORWARD, radians(40))}},
     'lowerarm': {'to': 'hand', 'start': 0.07, 'end': 0.138, 'notch': {'start': (FORWARD, radians(45))}},
+    'calf': {'to': 'foot', 'start': 0.09, 'end': 0.367, 'notch': {'start': (BACK, radians(45))}},
 }
-# The bones of each limb whose glass turns to chrome outside its windows: the shoulder, elbow and wrist. The hands are left to the build, which splits them into chrome as it always has.
-LIMBS = (('clavicle', 'upperarm', 'lowerarm'),)
+# The bones of each limb whose glass turns to chrome outside its windows: the shoulder, elbow and wrist, and the knee
+# and ankle. The hands and the soles are left to the build, which splits them into chrome as it always has.
+LIMBS = (('clavicle', 'upperarm', 'lowerarm'), ('thigh', 'calf', 'foot'))
 # How far from a window's line, in metres, skin counts as the limb's.
 REACH = 0.1
 # The armpit is moved mostly by the chest, but bends with the arm: skin within reach of the upper arm's line, up to
@@ -77,12 +81,12 @@ def along(window, point):
     return distance if (offset - window['direction'] * distance).length <= REACH else None
 
 
-def in_window(window, face, deform):
+def in_window(window, face, on_limb):
     centre = face.calc_center_median()
     return (
-        along(window, centre) is not None
+        on_limb
+        and along(window, centre) is not None
         and all((centre - plane['at']).dot(plane['normal']) < 0 for plane in window['planes'])
-        and weight_on(face, deform, {window['group']}) > 0.5
     )
 
 
@@ -123,11 +127,12 @@ def main():
     for f in bm.faces:
         if f.material_index != glass_index:
             continue
-        window = next((w for w in windows if in_window(w, f, deform)), None)
+        on_limb = weight_on(f, deform, limb_groups) > 0.5
+        window = next((w for w in windows if in_window(w, f, on_limb)), None)
         if window:
             for v in f.verts:
                 rigid[v] = window['group']
-        elif weight_on(f, deform, limb_groups) > 0.5 or in_shoulder(shoulders, f):
+        elif on_limb or in_shoulder(shoulders, f):
             f.material_index = metal_index
     # Each window hangs off its bone alone, its edge too, so the chrome round it is drawn up to meet it as it moves.
     for v, group in rigid.items():
