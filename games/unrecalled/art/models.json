@@ -43,7 +43,8 @@
       ],
       "keepMaterials": [
         "MI_Superhero_Male",
-        "MI_Eyes"
+        "MI_Eyes",
+        "FootDark"
       ],
       "slim": {
         "amount": 0.1,
@@ -1038,6 +1039,12 @@
           "plain": true,
           "metalness": 1,
           "roughness": 0.3
+        },
+        "FootDark": {
+          "colour": "#202429",
+          "plain": true,
+          "metalness": 0.5,
+          "roughness": 0.65
         },
         "Stud": {
           "colour": "#e2e5e9",

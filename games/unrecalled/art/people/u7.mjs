@@ -1,14 +1,16 @@
-// U-7: the plain male base body with smooth robot feet (robot-feet.mjs), given the animations the game plays on it, renamed to what the game calls them.
+// U-7: the plain male base body with smooth robot feet (robot-feet.mjs) given a boot's details (foot-details.mjs),
+// given the animations the game plays on it, renamed to what the game calls them.
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { mergeDocuments, prune, unpartition } from '@gltf-transform/functions';
+import { addFootDetails } from './foot-details.mjs';
 import { makeRobotFeet } from './robot-feet.mjs';
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const C = 'tools/assets/cache';
 const doc = await io.read(`${C}/ubc/Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf`);
 const root = doc.getRoot();
-makeRobotFeet(doc, 'MI_Superhero_Male');
+addFootDetails(doc, makeRobotFeet(doc, 'MI_Superhero_Male'));
 const own = new Set(root.listNodes());
 const byName = new Map([...own].map((n) => [n.getName(), n]));
 // The first animation library, converted from its Unreal Engine rig, and the second, published on the same rig.
