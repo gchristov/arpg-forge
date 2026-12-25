@@ -1,9 +1,11 @@
 # Poses a skinned model on every frame of each of its animations and reports where its parts poke through each other.
-# Usage (inside the Blender image): blender ... --python tools/blender/check.py -- <model.glb> [parts] [every] [animations]
+# Usage (inside the Blender image):
+#   blender ... --python tools/blender/check.py -- <model.glb> [parts] [every] [animations] [apart]
 # A part is a mesh's faces in one material, and those of its faces that a single bone carries alone (rigid pieces, such
 # as a window held by one bone) make a part of their own, named `<material>@<bone>`. `parts` (comma-separated, each
-# a name or the start of one; all of them when empty) are checked against every part; triangles that touch at rest,
-# sharing a corner, don't count. `every` checks every Nth frame, and `animations` (comma-separated) only those named.
+# a name or the start of one; all of them when empty) are checked against every part; faces that share a corner or
+# already touch as the model rests don't count, nor, with `apart` (in the model's units), those that close at rest.
+# `every` checks every Nth frame, and `animations` (comma-separated) only those named.
 import sys
 from collections import defaultdict
 
@@ -20,6 +22,7 @@ path = args[0]
 chosen = [p for p in (args[1] if len(args) > 1 else '').split(',') if p]
 every = int(args[2]) if len(args) > 2 and args[2] else 1
 only = [a for a in (args[3] if len(args) > 3 else '').split(',') if a]
+apart = float(args[4]) if len(args) > 4 and args[4] else 0
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=path, bone_heuristic='BLENDER')
@@ -63,45 +66,70 @@ if armature.animation_data:
         track.mute = True
 else:
     armature.animation_data_create()
+
+
+def neighbours(a, b):
+    if rest[a] & rest[b]:
+        return True
+    return apart > 0 and min(sum((p - q) ** 2 for p, q in zip(c, d)) for c in rest[a] for d in rest[b]) < apart ** 2
+
+
+def overlaps():
+    """Each pair's overlapping faces in the pose the armature stands in now, leaving out those sharing a corner."""
+    graph = bpy.context.evaluated_depsgraph_get()
+    posed = {}
+    for obj in meshes:
+        evaluated = obj.evaluated_get(graph)
+        m = evaluated.to_mesh()
+        posed[obj.name] = ([evaluated.matrix_world @ v.co for v in m.vertices], [list(p.vertices) for p in m.polygons])
+        evaluated.to_mesh_clear()
+    trees = {}
+    for name in {n for pair in pairs for n in pair}:
+        by_object = defaultdict(list)
+        for obj, face in parts[name]:
+            by_object[obj].append(face)
+        # One tree per part, its faces indexed in the order of `faces`.
+        points, polygons, faces = [], [], []
+        for obj, indices in by_object.items():
+            co, polys = posed[obj]
+            base = len(points)
+            points.extend(co)
+            for i in indices:
+                polygons.append([base + v for v in polys[i]])
+                faces.append((obj, i))
+        trees[name] = (BVHTree.FromPolygons(points, polygons, all_triangles=False), faces)
+    found = {}
+    for a, b in pairs:
+        (tree_a, faces_a), (tree_b, faces_b) = trees[a], trees[b]
+        found[(a, b)] = {
+            (faces_a[x], faces_b[y]) for x, y in tree_a.overlap(tree_b) if not neighbours(faces_a[x], faces_b[y])
+        }
+    return found
+
+
+# Faces that already touch as the model rests, such as a plate's edge against its neighbour, aren't poking through.
+armature.data.pose_position = 'REST'
+bpy.context.view_layer.update()
+touching = overlaps()
+armature.data.pose_position = 'POSE'
 scene = bpy.context.scene
 for action in bpy.data.actions:
     if only and action.name not in only:
         continue
     armature.animation_data.action = action
     first, last = (int(f) for f in action.frame_range)
-    hits = defaultdict(lambda: [0, 0, None])
+    hits = defaultdict(lambda: [0, 0, None, None])
     for frame in range(first, last + 1, every):
         scene.frame_set(frame)
-        graph = bpy.context.evaluated_depsgraph_get()
-        posed = {}
-        for obj in meshes:
-            evaluated = obj.evaluated_get(graph)
-            m = evaluated.to_mesh()
-            posed[obj.name] = ([evaluated.matrix_world @ v.co for v in m.vertices], [list(p.vertices) for p in m.polygons])
-            evaluated.to_mesh_clear()
-        trees = {}
-        for name in {n for pair in pairs for n in pair}:
-            by_object = defaultdict(list)
-            for obj, face in parts[name]:
-                by_object[obj].append(face)
-            # One tree per part, its faces indexed in the order of `faces`.
-            points, polygons, faces = [], [], []
-            for obj, indices in by_object.items():
-                co, polys = posed[obj]
-                base = len(points)
-                points.extend(co)
-                for i in indices:
-                    polygons.append([base + v for v in polys[i]])
-                    faces.append((obj, i))
-            trees[name] = (BVHTree.FromPolygons(points, polygons, all_triangles=False), faces)
-        for a, b in pairs:
-            (tree_a, faces_a), (tree_b, faces_b) = trees[a], trees[b]
-            count = sum(1 for x, y in tree_a.overlap(tree_b) if not rest[faces_a[x]] & rest[faces_b[y]])
-            if count:
-                hit = hits[(a, b)]
+        for pair, faces in overlaps().items():
+            poking = faces - touching[pair]
+            if poking:
+                hit = hits[pair]
                 hit[0] += 1
-                if count > hit[1]:
-                    hit[1], hit[2] = count, frame
+                if len(poking) > hit[1]:
+                    corners = [c for face, _ in poking for c in rest[face]]
+                    box = [tuple(round(f(c[i] for c in corners), 2) for i in range(3)) for f in (min, max)]
+                    hit[1:] = len(poking), frame, box
     print(action.name, f'{first}-{last}', 'clear' if not hits else '')
-    for (a, b), (frames, worst, at) in sorted(hits.items()):
-        print(f'   {a} x {b}: {frames} frames, worst {worst} triangles at frame {at}')
+    for (a, b), (frames, worst, at, where) in sorted(hits.items()):
+        print(f'   {a} x {b}: {frames} frames, worst {worst} triangles at frame {at}, within {where[0]} to {where[1]} at rest')

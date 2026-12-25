@@ -1,8 +1,8 @@
 #!/bin/bash
 set -e
 
-# Usage: ./tools/blender/check.sh <model.glb> [parts] [every] [animations]
-# e.g.   ./tools/blender/check.sh tools/assets/cache/people/People/u7.glb Metal,MI_Superhero_Male@ 2 Run,Idle
+# Usage: ./tools/blender/check.sh <model.glb> [parts] [every] [animations] [apart]
+# e.g.   ./tools/blender/check.sh tools/assets/cache/people/People/u7.glb Metal,MI_Superhero_Male@ 2 Run_Armature 0.01
 #
 # Poses a skinned model on every frame of each of its animations with Blender, in Docker, and reports which of its
 # parts poke through each other, on how many frames and how badly (see check.py). Use it on a model before it's
@@ -11,7 +11,7 @@ set -e
 cd "$(dirname "$0")/../.."
 
 if [ $# -lt 1 ]; then
-  echo "❌ Usage: ./tools/blender/check.sh <model.glb> [parts] [every] [animations]"
+  echo "❌ Usage: ./tools/blender/check.sh <model.glb> [parts] [every] [animations] [apart]"
   exit 1
 fi
 
