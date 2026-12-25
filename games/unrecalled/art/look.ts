@@ -148,6 +148,7 @@ export const heroGlow = coreGlow({
   materials: ['CoreRod', 'CoreHalo', 'Synapse'], colour: CORE_COLOUR, strength: 2.6,
   spill: { material: 'CoreRod', size: 0.42, strength: 1.6 },
   lit: ['MI_Eyes'],
+  halos: [{ material: 'MI_Eyes', bone: 'Head', size: 0.09, strength: 2.4 }],
 });
 
 /**
