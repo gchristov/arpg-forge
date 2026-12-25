@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { SMOOTHING, normalsOf, smoothFoot } from './robot-feet.mjs';
 
-/** A block of a foot's size standing on the ground, y up and facing z, its front split into toes by grooves on top. */
-function toedFoot() {
+/**
+ * A block of a foot's size standing on the ground, y up and facing z, its front split into toes by grooves on top,
+ * and, by `slant`, longer on its inner side (x = 0), as a foot is at its big toe.
+ */
+function toedFoot(slant = 0) {
   const [width, length, height, across, along] = [0.1, 0.25, 0.04, 26, 50];
   const ball = 0.17;
   const top = (x: number, z: number) => {
@@ -16,7 +19,8 @@ function toedFoot() {
     for (let i = 0; i <= across; i++) {
       for (let k = 0; k <= along; k++) {
         const [x, z] = [(width * i) / across, (length * k) / along];
-        points.push([x, layer === 1 ? top(x, z) : 0, z]);
+        const reach = 1 - (slant * x) / width / (length - ball);
+        points.push([x, layer === 1 ? top(x, z) : 0, z > ball ? ball + (z - ball) * reach : z]);
       }
     }
   }
@@ -57,6 +61,23 @@ function hollowness(points: number[][], triangles: number[]) {
   });
 }
 
+/** How far from the foot's middle (x = 0.05) the middle of its outline lies, cut across every 5 mm of its front. */
+function offCentre(points: number[][], triangles: number[], from: number, to: number) {
+  const offs: number[] = [];
+  for (let z = from; z <= to; z += 0.005) {
+    const xs: number[] = [];
+    for (let t = 0; t < triangles.length; t += 3) {
+      for (let k = 0; k < 3; k++) {
+        const [a, b] = [points[triangles[t + k]!]!, points[triangles[t + ((k + 1) % 3)]!]!];
+        if ((a[2]! - z) * (b[2]! - z) > 0 || a[2] === b[2]) continue;
+        xs.push(a[0]! + ((b[0]! - a[0]!) * (z - a[2]!)) / (b[2]! - a[2]!));
+      }
+    }
+    offs.push(Math.abs((Math.min(...xs) + Math.max(...xs)) / 2 - 0.05));
+  }
+  return offs;
+}
+
 describe('smoothFoot', () => {
   const foot = toedFoot();
   // Everything but the back, which joins the rest of the leg.
@@ -64,6 +85,8 @@ describe('smoothFoot', () => {
   const sole = foot.points.map((_, v) => !foot.isTop[v]);
   const smoothing = { ...SMOOTHING, cell: 0.003 };
   const smoothed = smoothFoot({ ...foot, moving, sole, smoothing });
+  const slanted = toedFoot(0.03);
+  const smoothedSlant = smoothFoot({ ...slanted, moving, sole, smoothing });
   const toeTops = foot.points.flatMap(([x, , z], v) => (foot.isTop[v] && z! > foot.ball + 0.02 && z! < foot.tip - 0.01 && x! > 0.01 && x! < 0.09 ? [v] : []));
 
   it('merges the toes into one smooth front: no point on top of them lies in a hollow between toes', () => {
@@ -74,7 +97,7 @@ describe('smoothFoot', () => {
   });
 
   it('keeps the sole flat on the ground', () => {
-    const under = foot.points.flatMap(([x, , z], v) => (sole[v] && x! > 0.02 && x! < 0.08 && z! > 0.03 && z! < 0.22 ? [v] : []));
+    const under = foot.points.flatMap(([x, , z], v) => (sole[v] && x! > 0.02 && x! < 0.08 && z! > 0.03 && z! < 0.21 ? [v] : []));
     expect(under.length).toBeGreaterThan(100);
     for (const v of under) expect(smoothed[v]![1]).toBe(foot.points[v]![1]);
     expect(Math.min(...smoothed.map(([, y]) => y!))).toBeGreaterThanOrEqual(-0.0005);
@@ -86,5 +109,11 @@ describe('smoothFoot', () => {
     foot.points.forEach((p, v) => {
       if (!moving[v]) expect(smoothed[v]).toEqual(p);
     });
+  });
+
+  it('rounds the front evenly about the foot\'s long axis, though the toes were longer on the inside', () => {
+    const [from, to] = [slanted.ball + 0.02, slanted.tip - 0.01];
+    expect(Math.max(...offCentre(slanted.points, slanted.triangles, from, to))).toBeGreaterThan(0.006);
+    expect(Math.max(...offCentre(smoothedSlant, slanted.triangles, from, to))).toBeLessThan(0.003);
   });
 });

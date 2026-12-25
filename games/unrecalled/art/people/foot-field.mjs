@@ -99,10 +99,12 @@ export function filled(points, triangles, min, cell, [nx, ny, nz]) {
 
 /**
  * The solid of the closed mesh in the box from `min` to `max`, sampled every `cell` metres, with gaps narrower than
- * twice `close` filled, ridges narrower than twice `open` taken away and blurred by `blur`, all in metres. Returns
+ * twice `close` filled, ridges narrower than twice `open` taken away and blurred by `blur`, and its edges rounded by
+ * blurring its distance by `round`, all in metres: a blurred distance keeps flat faces where they are but rounds
+ * edges and smooths ripples about as far across as `round`. Returns
  * `distance(p)`: how far `p` lies outside its surface (negative inside), and `towardsOutside(p)`: the way out.
  */
-export function smoothSolid({ points, triangles, min, max, cell, close, open, blur }) {
+export function smoothSolid({ points, triangles, min, max, cell, close, open, blur, round = cell * 1.5 }) {
   const size = [0, 1, 2].map((k) => Math.ceil((max[k] - min[k]) / cell));
   let solid = filled(points, triangles, min, cell, size);
   solid = shrink(grow(solid, size, close / cell), size, close / cell);
@@ -112,7 +114,7 @@ export function smoothSolid({ points, triangles, min, max, cell, close, open, bl
   const inside = squaredDistanceTo(smooth.map((c) => 1 - c), size);
   // Half a cell either side, so the surface lies between the cells rather than on them; blurred again so the
   // surface is free of the cells' steps.
-  const signed = blurred(outside.map((d, i) => (d > 0 ? Math.sqrt(d) - 0.5 : 0.5 - Math.sqrt(inside[i]))), size, 1.5);
+  const signed = blurred(outside.map((d, i) => (d > 0 ? Math.sqrt(d) - 0.5 : 0.5 - Math.sqrt(inside[i]))), size, round / cell);
   const [nx, ny, nz] = size;
   const at = (x, y, z) => signed[(Math.min(nz - 1, Math.max(0, z)) * ny + Math.min(ny - 1, Math.max(0, y))) * nx + Math.min(nx - 1, Math.max(0, x))];
   const distance = (p) => {

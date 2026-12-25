@@ -3,6 +3,8 @@
 // filled into a solid, smoothed (foot-field.mjs), and its own vertices moved onto that solid's surface, so its skinning
 // stays as it was.
 import { smoothSolid } from './foot-field.mjs';
+import { readMesh, writeMesh } from './skinned-mesh.mjs';
+import { subdivided } from './subdivide.mjs';
 
 /** How close two corners are, in metres, to count as the same point where the mesh is split for its texture. */
 const SAME_PLACE = 1e-5;
@@ -25,18 +27,22 @@ const SOLE_STAYS = 0.0015;
  */
 export const SMOOTHING = {
   cell: 0.0015,
-  foot: { close: 0.01, open: 0.012, blur: 0.004 },
-  toes: { close: 0.04, open: 0.008, blur: 0.005 },
+  foot: { close: 0.01, open: 0.012, blur: 0.004, round: 0.004 },
+  toes: { close: 0.04, open: 0.008, blur: 0.005, round: 0.007 },
   front: [-0.3, 0.3],
 };
+/** How far from its ankle to its ball, as a share, the front of a foot starts that's given finer triangles. */
+const SUBDIVIDE_FROM = 0.4;
+/** How far either side of its heel and ball, in metres, the points are that tell where the foot's long axis runs. */
+const AXIS_SLICE = 0.015;
+/** How high above the ground, in metres, the front of the toes is looked for along the foot's axis. */
+const PROBE_HEIGHT = 0.03;
 /** Room round a foot past the farthest it's closed, in metres, so the box doesn't cut into its solid. */
 const MARGIN = 0.01;
 
 /** Steps that move a point onto the surface, and passes that even the points out over it. */
-const PROJECT_STEPS = 4;
+const PROJECT_STEPS = 8;
 const EVEN_PASSES = 20;
-/** How far back from the tip of the toes, in metres, the points are left where they're put on the surface. */
-const TIP = 0.006;
 /** Taubin passes after (shrinking by `LAMBDA`, then growing back by `MU`), rounding off bumps wider than the solid's own. */
 const ROUND_PASSES = 60;
 const LAMBDA = 0.5;
@@ -69,24 +75,43 @@ export function smoothFoot({ points, triangles, moving, sole, ankle, ball, tip, 
     const t = Math.min(1, Math.max(0, (q[2] - from) / (to - from)));
     return t * t * (3 - 2 * t);
   };
+  // The toes' solid is made even about the foot's own long axis, so the front comes round evenly rather than to a
+  // point where the big toe was longest: it's the mean of the solid's distance and that of its mirror image. That
+  // ends short of the big toe, so it's stretched from the ball to reach as far as the toes did.
+  const axis = footAxis(points, movers, ball);
+  const mirror = mirrorAcross(axis);
+  const evenToes = (q) => (toes.distance(q) + toes.distance(mirror(q))) / 2;
+  const ground = Math.min(...movers.map((v) => points[v][1]));
+  const onAxis = (z, y) => [axis.at[0] + ((z - axis.at[1]) * axis.along[0]) / axis.along[1], y, z];
+  let toesEnd = ball;
+  for (let z = ball; z < tip + MARGIN; z += smoothing.cell / 4) {
+    for (let y = ground; y < ground + PROBE_HEIGHT; y += smoothing.cell) if (evenToes(onAxis(z, y)) < 0) toesEnd = z;
+  }
+  const stretch = (tip - ball) / (toesEnd - ball);
+  const unstretched = (q) => (q[2] > ball ? [q[0], q[1], ball + (q[2] - ball) / stretch] : q);
   const distance = (q) => {
     const t = toeShare(q);
-    return foot.distance(q) * (1 - t) + toes.distance(q) * t;
+    return foot.distance(q) * (1 - t) + evenToes(unstretched(q)) * t;
   };
-  const towardsOutside = (q) => {
+  const gradient = (q) => {
     const e = smoothing.cell / 2;
-    const g = [0, 1, 2].map((k) => {
+    return [0, 1, 2].map((k) => {
       const [a, b] = [-1, 1].map((sign) => q.map((v, j) => (j === k ? v + sign * e : v)));
       return (distance(b) - distance(a)) / (2 * e);
     });
+  };
+  const towardsOutside = (q) => {
+    const g = gradient(q);
     const length = Math.hypot(...g) || 1;
     return g.map((v) => v / length);
   };
   const p = points.map((q) => [...q]);
+  // Newton's steps: the mirrored mean isn't a true distance, so each step is scaled by how fast it grows there.
   const onSurface = (q) => {
     for (let step = 0; step < PROJECT_STEPS; step++) {
-      const [d, out] = [distance(q), towardsOutside(q)];
-      for (let k = 0; k < 3; k++) q[k] -= d * out[k];
+      const [d, g] = [distance(q), gradient(q)];
+      const slope = Math.max(0.25, g[0] * g[0] + g[1] * g[1] + g[2] * g[2]);
+      for (let k = 0; k < 3; k++) q[k] -= (d * g[k]) / slope;
     }
   };
   const neighbours = points.map(() => new Set());
@@ -119,9 +144,7 @@ export function smoothFoot({ points, triangles, moving, sole, ankle, ball, tip, 
       keepHeight(v);
     });
   };
-  // The tip of the toes isn't evened out, or its points would slide back over the rounded front and shorten the foot.
-  const evened = movers.filter((v) => p[v][2] < tip - TIP);
-  for (let pass = 0; pass < EVEN_PASSES; pass++) even(evened);
+  for (let pass = 0; pass < EVEN_PASSES; pass++) even(movers);
   for (let pass = 0; pass < ROUND_PASSES; pass++) {
     for (const factor of [LAMBDA, MU]) {
       const steps = movers.map((v) => {
@@ -133,6 +156,11 @@ export function smoothFoot({ points, triangles, moving, sole, ankle, ball, tip, 
         keepHeight(v);
       });
     }
+  }
+  // Back onto the surface, which by now is smooth enough that the points needn't be rounded off it.
+  for (const v of movers) {
+    onSurface(p[v]);
+    keepHeight(v);
   }
   // Smoothing rounds the ends of the foot off a little, so it's stretched back to its own length: the toes from the
   // ball, the heel from the ankle.
@@ -153,6 +181,30 @@ export function smoothFoot({ points, triangles, moving, sole, ankle, ball, tip, 
   return p;
 }
 
+/**
+ * The foot's long axis seen from above, as a point and a direction across the ground: from the middle of its heel to
+ * the middle of its ball, each the middle between the farthest of the `movers` either side, within `AXIS_SLICE`.
+ */
+export function footAxis(points, movers, ball) {
+  const back = Math.min(...movers.map((v) => points[v][2]));
+  const middle = (z) => {
+    const xs = movers.filter((v) => Math.abs(points[v][2] - z) < AXIS_SLICE).map((v) => points[v][0]);
+    return [(Math.min(...xs) + Math.max(...xs)) / 2, z];
+  };
+  const [heel, front] = [middle(back + AXIS_SLICE), middle(ball)];
+  const length = Math.hypot(front[0] - heel[0], front[1] - heel[1]);
+  return { at: heel, along: [(front[0] - heel[0]) / length, (front[1] - heel[1]) / length] };
+}
+
+/** Mirrors a point across the upright plane through `axis`. */
+function mirrorAcross({ at, along }) {
+  const across = [along[1], -along[0]];
+  return (q) => {
+    const off = (q[0] - at[0]) * across[0] + (q[2] - at[1]) * across[1];
+    return [q[0] - 2 * off * across[0], q[1], q[2] - 2 * off * across[1]];
+  };
+}
+
 /** Each point's normal: the sum of its triangles' normals, weighted by their area, made unit length. */
 export function normalsOf(points, triangles) {
   const normal = points.map(() => [0, 0, 0]);
@@ -166,6 +218,23 @@ export function normalsOf(points, triangles) {
     const length = Math.hypot(...n) || 1;
     return n.map((x) => x / length);
   });
+}
+
+const footShare = (boneNames, joints, weights) => joints.reduce((sum, joint, k) => sum + (FOOT_BONE.test(boneNames[joint]) ? weights[k] : 0), 0);
+
+/**
+ * Splits the triangles of the front of each foot, from `SUBDIVIDE_FROM` of the way from its ankle to its ball, into
+ * four, so its rounded toe and edges have points enough to be smooth.
+ */
+function subdivideFronts(primitive, boneNames, ankleOf, ballOf) {
+  const { vertices, triangles } = readMesh(primitive);
+  const from = Object.fromEntries([-1, 1].map((side) => [side, ankleOf(side) + (ballOf(side) - ankleOf(side)) * SUBDIVIDE_FROM]));
+  const front = (v) => {
+    const { POSITION: [x, , z], JOINTS_0, WEIGHTS_0 } = vertices[v];
+    return footShare(boneNames, JOINTS_0, WEIGHTS_0) >= 0.5 && z > from[Math.sign(x)];
+  };
+  const place = (v) => vertices[v].POSITION.map((x) => Math.round(x / SAME_PLACE)).join(',');
+  writeMesh(primitive, subdivided({ vertices, triangles, chosen: (t) => [0, 1, 2].every((k) => front(triangles[t + k])), place }));
 }
 
 /** Where the joint called `name` of `skin` stands in its bind pose, from its inverse bind matrix. */
@@ -188,11 +257,11 @@ export function makeRobotFeet(doc, material) {
     .find(({ p }) => p.getMaterial()?.getName() === material);
   if (!primitive) throw new Error(`no skinned body in ${material}`);
   const boneNames = primitive.n.getSkin().listJoints().map((j) => j.getName());
+  const skin = primitive.n.getSkin();
+  const [ankleOf, ballOf] = ['foot', 'ball'].map((bone) => (side) => jointPlace(skin, `${bone}_${side > 0 ? 'l' : 'r'}`)[2]);
+  subdivideFronts(primitive.p, boneNames, ankleOf, ballOf);
   const [position, normalOf, joints, weights] = ['POSITION', 'NORMAL', 'JOINTS_0', 'WEIGHTS_0'].map((a) => primitive.p.getAttribute(a));
-  const onFootShare = (v) => {
-    const [j, w] = [joints.getElement(v, []), weights.getElement(v, [])];
-    return j.reduce((sum, joint, k) => sum + (FOOT_BONE.test(boneNames[joint]) ? w[k] : 0), 0);
-  };
+  const onFootShare = (v) => footShare(boneNames, joints.getElement(v, []), weights.getElement(v, []));
 
   // The mesh is split where its texture is, so its corners are joined by place before working out neighbours.
   const pointOf = new Map();
@@ -220,7 +289,7 @@ export function makeRobotFeet(doc, material) {
     if (!moving.some(Boolean)) throw new Error('no vertices skinned to a foot');
     const own = points.filter((_, i) => moving[i]);
     const ground = Math.min(...own.map(([, y]) => y));
-    const [ankle, ball] = ['foot', 'ball'].map((bone) => jointPlace(primitive.n.getSkin(), `${bone}_${side > 0 ? 'l' : 'r'}`)[2]);
+    const [ankle, ball] = [ankleOf(side), ballOf(side)];
     const tip = Math.max(...own.map(([, , z]) => z));
     const sole = points.map(([, y], i) => y < ground + SOLE.height && facing[i][1] < -SOLE.facing);
     points = smoothFoot({ points, triangles, moving, ankle, ball, tip, sole });

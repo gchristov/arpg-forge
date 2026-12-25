@@ -1,7 +1,7 @@
 export interface FootSmoothing {
   cell: number;
-  foot: { close: number; open: number; blur: number };
-  toes: { close: number; open: number; blur: number };
+  foot: { close: number; open: number; blur: number; round?: number };
+  toes: { close: number; open: number; blur: number; round?: number };
   front: [number, number];
 }
 
