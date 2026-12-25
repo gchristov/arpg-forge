@@ -5,7 +5,7 @@ set -e
 #
 # Makes the "people" pack the game's models.json builds U-7 from, in tools/assets/cache/people: Quaternius's
 # Universal Base Characters, its feet made smooth robot feet (robot-feet.mjs) with a boot's details (foot-details.mjs),
-# given the animations of both Universal Animation Libraries. Run it before ./tools/assets/build-models.sh whenever the
+# given the animations of both Universal Animation Libraries, then changed with Blender by joints.py. Run it before ./tools/assets/build-models.sh whenever the
 # cache is empty.
 #
 # The character pack is only published on itch.io, so it's downloaded by hand (CC0, pay what you want):
@@ -31,3 +31,4 @@ FBX="$CACHE/animations/Animation Library[Standard]/Unreal Engine/AL_Standard.fbx
 [ "$CACHE/ual-ue.glb" -nt "$FBX" ] || ./tools/blender/run.sh "$FBX" "$CACHE/ual-ue.glb" | grep -E '^(animations|converted)'
 
 ./tools/node/run.sh node games/unrecalled/art/people/u7.mjs
+./tools/blender/script.sh games/unrecalled/art/people/joints.py "$CACHE/people/u7-assembled.glb" "$CACHE/people/People/u7.glb"

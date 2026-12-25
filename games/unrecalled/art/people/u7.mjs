@@ -64,6 +64,7 @@ for (const node of root.listNodes()) if (!own.has(node)) node.dispose();
 for (const scene of root.listScenes().slice(1)) scene.dispose();
 for (const skin of root.listSkins().slice(1)) skin.dispose();
 await doc.transform(prune(), unpartition());
-const out = `${C}/people/People/u7.glb`;
+// joints.py makes its last changes with Blender, writing People/u7.glb (see make.sh).
+const out = `${C}/people/u7-assembled.glb`;
 await io.write(out, doc);
 console.log('wrote', out);
