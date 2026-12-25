@@ -3,7 +3,7 @@
 # near-black gap (`Gap`) along every panel line. Only the body's chrome is changed, never its glass windows, core or
 # skull, and every new point is skinned as the surface under it, so the plates bend with the body. Run after joints.py
 # on U-7's model (see machine.py).
-from math import atan2, cos, degrees, radians, sin
+from math import atan2, cos, degrees, pi, radians, sin
 
 import bmesh
 import bpy
@@ -66,7 +66,64 @@ TORSO = {
     ],
 }
 
-REGIONS = (TORSO,)
+# The arms, laid out round the left upper arm's line from the shoulder joint, out along x, in its rest pose (held out
+# straight): its top is upwards and its front forwards. Over the shoulder, three lames, each tucked under the one
+# before; at the elbow, two ridged rings either side of its bend and plates over its back and sides, with an octagonal
+# housing on each side of the hinge, all clear of the crease it folds into; round the wrist end of the forearm, three
+# rings of segments; and two plates over the back of the hand.
+SHOULDER = (0.212, 0.065, 1.455)
+ARM = {'origin': SHOULDER, 'up': (1, 0, 0), 'front': (0, 0, 1), 'side': (0, -1, 0), 'hollow': 0.01}
+ARMS = [
+    {
+        **ARM, 'bones': ('clavicle', 'upperarm'), 'smooth': (-0.03, 0.082),
+        'hollows': [{'across': 'up', 'from': -0.01, 'to': 0.08}],
+        'rows': [
+            {'from': -0.012, 'to': 0.022, 'within': 110, 'shingle': (0.6, 1.3)},
+            {'from': 0.027, 'to': 0.05, 'within': 100, 'shingle': (0.6, 1.2)},
+            {'from': 0.055, 'to': 0.076, 'within': 90, 'shingle': (0.6, 1.1)},
+        ],
+    },
+    {
+        **ARM, 'front': (0, 1, 0), 'side': (0, 0, 1), 'bones': ('upperarm', 'lowerarm'), 'smooth': (0.175, 0.315),
+        'hollows': [{'across': 'up', 'from': 0.18, 'to': 0.31}],
+        'rows': [
+            {'from': 0.186, 'to': 0.204, 'within': 150},
+            {'from': 0.208, 'to': 0.226, 'within': 150},
+            {'from': 0.232, 'to': 0.27, 'within': 125, 'cuts': [40]},
+            {'from': 0.276, 'to': 0.292, 'within': 150},
+            {'from': 0.296, 'to': 0.31, 'within': 150},
+        ],
+        'housings': [
+            {'at': (0.251, 90), 'radius': 0.02, 'sides': 8, 'lift': 1.6},
+            {'at': (0.251, -90), 'radius': 0.02, 'sides': 8, 'lift': 1.6},
+        ],
+    },
+    {
+        **ARM, 'bones': ('lowerarm', 'hand'), 'smooth': (0.395, 0.497),
+        'hollows': [{'across': 'up', 'from': 0.4, 'to': 0.49}],
+        'rows': [
+            {'from': 0.402, 'to': 0.424, 'cuts': [60, 120]},
+            {'from': 0.429, 'to': 0.451, 'cuts': [60, 120]},
+            {'from': 0.456, 'to': 0.476, 'cuts': [60, 120]},
+        ],
+    },
+    {
+        **ARM, 'bones': ('hand_',), 'smooth': (0.497, 0.56), 'hollows': [],
+        'rows': [
+            {'from': 0.502, 'to': 0.524, 'within': 70, 'cuts': [25]},
+            {'from': 0.529, 'to': 0.552, 'within': 70, 'cuts': [25]},
+        ],
+    },
+]
+
+
+def mirror(region):
+    """The region on the other side, for a region laid out along x."""
+    x, y, z = region['origin']
+    return {**region, 'origin': (-x, y, z), 'up': tuple(-c for c in region['up'])}
+
+
+REGIONS = (TORSO, *ARMS, *map(mirror, ARMS))
 
 
 def dominant(face, deform, names):
@@ -190,15 +247,52 @@ def beyond(bound, at):
 
 
 def in_row(row, at):
-    return beyond(row['from'], at) >= 0 and beyond(row['to'], at) < 0
+    within = row.get('within')
+    return (
+        beyond(row['from'], at) >= 0 and beyond(row['to'], at) < 0
+        and (within is None or abs(at['around']) < within)
+    )
 
 
 def mirrored(cuts):
     return sorted({a for c in cuts for a in (c, -c) if abs(a) != 180} | ({180} if 180 in cuts else set()))
 
 
-def lines_of(region):
-    """Every panel line as a plane (a point and a unit normal) and where on it the line runs."""
+def housing_of(frame, housing, verts):
+    """A housing's outline, a regular polygon `radius` across from its middle to each corner, on the surface of the
+    region's `verts` at `at` (a distance along the axis and an angle round it), each side flat."""
+    h, a = housing['at']
+    o, u = frame['origin'], frame['up']
+    out = frame['front'] * cos(radians(a)) + frame['side'] * sin(radians(a))
+    along = frame['side'] * cos(radians(a)) - frame['front'] * sin(radians(a))
+    reach = sorted(
+        (v.co - o).dot(out) for v in verts
+        if abs((v.co - o).dot(u) - h) < 0.01 and (v.co - o - u * (v.co - o).dot(u)).normalized().dot(out) > 0.95
+    )
+    middle = o + u * h + out * (reach[len(reach) // 2] if reach else 0)
+    sides = housing['sides']
+    corners = [
+        middle + (u * cos(t) + along * sin(t)) * housing['radius']
+        for t in (2 * pi * (k + 0.5) / sides for k in range(sides))
+    ]
+    return {'middle': middle, 'out': out, 'u': u, 'along': along, 'corners': corners, 'housing': housing}
+
+
+def in_housing(outline, p, margin=0.0):
+    q = p - outline['middle']
+    if q.dot(outline['out']) < -0.03 or q.length > outline['housing']['radius'] * 2:
+        return False
+    flat = Vector((q.dot(outline['u']), q.dot(outline['along'])))
+    sides = outline['housing']['sides']
+    apothem = outline['housing']['radius'] * cos(pi / sides)
+    return all(
+        flat.dot(Vector((cos(2 * pi * k / sides), sin(2 * pi * k / sides)))) < apothem + margin for k in range(sides)
+    )
+
+
+def lines_of(region, verts):
+    """Every panel line as a plane (a point and a unit normal) and where on it the line runs (`on`, given a point and
+    where it lies round the region's axis)."""
     frame = frame_of(region)
     o, u, f, s = frame['origin'], frame['up'], frame['front'], frame['side']
     width = region.get('width')
@@ -212,20 +306,42 @@ def lines_of(region):
                 length = normal.length
                 lines.append({
                     'point': o + u * h, 'normal': normal / length,
-                    'on': lambda at, sign=sign: within(at) and at['side'] * sign >= 0,
+                    'on': lambda p, at, sign=sign, row=row: (
+                        within(at) and at['side'] * sign >= 0
+                        and (row.get('within') is None or abs(at['around']) < row['within'])
+                    ),
                 })
-        for a in mirrored(row['cuts']):
+        for a in mirrored(row.get('cuts', []) + ([row['within']] if 'within' in row else [])):
             lines.append({
                 'point': o, 'normal': s * cos(radians(a)) - f * sin(radians(a)),
-                'on': lambda at, row=row, a=a: within(at) and in_row(row, at) and _towards(at, a),
+                'on': lambda p, at, row=row, a=a: within(at) and _row_span(row, at) and _towards(at, a),
             })
     if width:
         for sign in (1, -1):
             lines.append({
                 'point': o + s * width * sign, 'normal': s,
-                'on': lambda at: any(in_row(row, at) for row in region['rows']),
+                'on': lambda p, at: any(in_row(row, at) for row in region['rows']),
             })
+    for housing in region.get('housings', []):
+        outline = housing_of(frame, housing, verts)
+        corners = outline['corners']
+        for k, start in enumerate(corners):
+            end = corners[(k + 1) % len(corners)]
+            edge = end - start
+            lines.append({
+                'point': start, 'normal': edge.cross(outline['out']).normalized(),
+                'on': lambda p, at, start=start, edge=edge, outline=outline: (
+                    -0.15 < (p - start).dot(edge) / edge.length_squared < 1.15
+                    and (p - outline['middle']).dot(outline['out']) > -0.03
+                    and (p - outline['middle']).length < outline['housing']['radius'] * 2
+                ),
+            })
+        region.setdefault('_outlines', []).append(outline)
     return lines
+
+
+def _row_span(row, at):
+    return beyond(row['from'], at) >= 0 and beyond(row['to'], at) < 0
 
 
 def _towards(at, a):
@@ -235,13 +351,34 @@ def _towards(at, a):
 
 def distance_to_lines(lines, frame, p):
     at = place(frame, p)
-    return min((abs((p - line['point']).dot(line['normal'])) for line in lines if line['on'](at)), default=float('inf'))
+    return min((abs((p - line['point']).dot(line['normal'])) for line in lines if line['on'](p, at)), default=float('inf'))
+
+
+def housing_at(region, p, margin=0.0):
+    return next((o for o in region.get('_outlines', []) if in_housing(o, p, margin)), None)
 
 
 def panelled(region, frame, p):
     at = place(frame, p)
     width = region.get('width')
-    return (not width or abs(at['side']) <= width) and any(in_row(row, at) for row in region['rows'])
+    in_rows = (not width or abs(at['side']) <= width) and any(in_row(row, at) for row in region['rows'])
+    return in_rows or housing_at(region, p, PLATE['gap'] + PLATE['bevel']) is not None
+
+
+def lift_at(region, frame, p):
+    """How far the plate at `p` rises, as a share of a plate's lift: a housing's own, or its row's, which rises from
+    `shingle[0]` at the row's start to `shingle[1]` at its end, so each lame looks tucked under the one before."""
+    outline = housing_at(region, p)
+    if outline:
+        return outline['housing'].get('lift', 1)
+    at = place(frame, p)
+    for row in region['rows']:
+        if in_row(row, at):
+            start, end = row.get('shingle', (1, 1))
+            span = bound_of(row['to'])[0] - bound_of(row['from'])[0]
+            t = min(max(beyond(row['from'], at) / span, 0), 1) if span else 0
+            return row.get('lift', 1) * (start + (end - start) * t)
+    return 1
 
 
 def bisect(bm, faces, at, normal):
@@ -256,13 +393,13 @@ def armour(bm, region, chrome, metal_index, gap_index, kinds):
     the plates between them: the gap stays on the surface, the bevel slopes up to the plate."""
     frame = frame_of(region)
     reach = PLATE['gap'] + PLATE['bevel']
-    lines = lines_of(region)
+    lines = lines_of(region, list({v for f in chrome(bm) for v in f.verts}))
     for line in lines:
         for offset in (-reach, -PLATE['gap'], PLATE['gap'], reach):
             plane = line['point'] + line['normal'] * offset
             near = lambda f: (
                 abs((f.calc_center_median() - plane).dot(line['normal'])) < 0.05
-                and line['on'](place(frame, f.calc_center_median()))
+                and line['on'](f.calc_center_median(), place(frame, f.calc_center_median()))
             )
             bisect(bm, [f for f in chrome(bm) if near(f)], plane, line['normal'])
     faces = [f for f in chrome(bm) if panelled(region, frame, f.calc_center_median())]
@@ -275,7 +412,7 @@ def armour(bm, region, chrome, metal_index, gap_index, kinds):
             continue
         d = distance_to_lines(lines, frame, v.co)
         rise = min(max((d - PLATE['gap']) / PLATE['bevel'], 0), 1)
-        v.co += normals[v] * PLATE['lift'] * rise
+        v.co += normals[v] * PLATE['lift'] * rise * lift_at(region, frame, v.co)
     for f in faces:
         d = distance_to_lines(lines, frame, f.calc_center_median())
         if d < PLATE['gap']:
@@ -346,14 +483,17 @@ def main():
     for number, region in enumerate(REGIONS, 1):
         frame = frame_of(region)
         low, high = region['smooth']
-        skipped = lambda f: dominant(f, deform, names) in region['skip']
         width = region.get('width')
 
         def in_region(f):
             at = place(frame, f.calc_center_median())
-            return low < at['h'] < high and (not width or abs(at['side']) < width + MARGIN) and not skipped(f)
+            bone = dominant(f, deform, names)
+            return (
+                low < at['h'] < high and (not width or abs(at['side']) < width + MARGIN)
+                and bone not in region.get('skip', ()) and bone.startswith(region.get('bones', ''))
+            )
 
-        faces = [f for f in chrome(bm) if in_region(f)]
+        faces = [f for f in chrome(bm) if not f[smoothed_layer] and in_region(f)]
         verts = list({v for f in faces for v in f.verts})
         fill_hollows(verts, frame, region['hollows'], region['hollow'], fade)
         smooth(bm, verts, fade, **SMOOTH)
