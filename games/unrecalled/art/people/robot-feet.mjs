@@ -249,7 +249,7 @@ export function jointPlace(skin, name) {
 /**
  * Smooths both feet of the skinned body primitive in `doc` whose material is `material`: every vertex mostly skinned
  * to the foot's bones moves, but for those next to the rest of the leg, which hold the foot to it. Returns the body's
- * `primitive` and the `node` it's drawn by, and each foot's frame as foot-armour.mjs takes it (`feet`).
+ * `primitive` and the `node` it's drawn by, and each foot's frame (`feet`).
  */
 export function makeRobotFeet(doc, material) {
   const primitive = doc.getRoot().listNodes()

@@ -19,10 +19,7 @@ export interface ArmourCoatLook {
   };
 }
 
-/**
- * What a coat's shader reads: how far it's on (`armour`), its wear, where it sits and how it looks, with a light of its
- * own (`shine`) where it's on and whole, none unless set.
- */
+/** What a coat's shader reads: how far it's on (`armour`), its wear, where it sits and how it looks. */
 export interface CoatUniforms {
   [name: string]: THREE.IUniform;
   coatArmour: THREE.IUniform<number>;
@@ -33,7 +30,6 @@ export interface CoatUniforms {
   coatMetalness: THREE.IUniform<number>;
   coatRoughness: THREE.IUniform<number>;
   coatRim: THREE.IUniform<THREE.Color>;
-  coatShine: THREE.IUniform<THREE.Color>;
 }
 
 /** The attribute holding where each point of a coated part lies as it rests, which the coat's cracks follow. */
@@ -62,7 +58,6 @@ export function coatUniforms(look: ArmourCoatLook, bounds: THREE.Box3): CoatUnif
     coatMetalness: { value: look.metalness },
     coatRoughness: { value: look.roughness },
     coatRim: { value: new THREE.Color(look.rim.colour).multiplyScalar(look.rim.strength) },
-    coatShine: { value: new THREE.Color(0) },
     coatRimPower: { value: look.rim.power },
     coatCrackColour: { value: new THREE.Color(cracks.colour) },
     coatGlowColour: { value: new THREE.Color(cracks.glow).multiplyScalar(cracks.glowStrength) },
@@ -151,7 +146,7 @@ function coat(shader: THREE.WebGLProgramParametersWithUniforms, uniforms: CoatUn
       metalnessFactor = mix(metalnessFactor, 0.0, coatHere.y);`)
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       float coatEdge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), coatRimPower);
-      totalEmissiveRadiance += coatGlowColour * coatHere.z + (coatGleam + coatShine + coatRim * coatEdge) * max(0.0, coatHere.x - coatHere.y);`);
+      totalEmissiveRadiance += coatGlowColour * coatHere.z + (coatGleam + coatRim * coatEdge) * max(0.0, coatHere.x - coatHere.y);`);
 }
 
 const COAT_GLSL = /* glsl */ `
@@ -172,7 +167,6 @@ uniform vec3 coatCrackColour;
 uniform vec3 coatGlowColour;
 uniform vec3 coatGleam;
 uniform vec3 coatRim;
-uniform vec3 coatShine;
 uniform float coatRimPower;
 
 vec3 coatHash3(vec3 p) {

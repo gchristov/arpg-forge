@@ -6,13 +6,10 @@ import { armourAfter, wearMarksOf, type WearMarks } from './plating-wear';
 /**
  * How U-7's plating looks on it: its parts in `materials` (its chrome) coated in armour (`armour-coat.ts`) while it's
  * worn, easing on over `seconds` and off over `offSeconds`, so a break shows little of the coat halfway; it gleams in
- * `gleam.colour` at `strength` as it goes on or is made whole, fading over `seconds`. The gaps between its armour
- * plates (`gaps.materials`) take a coat of their own, in `gaps.colour` lit faintly in `gaps.glow` at `glowStrength`,
- * so the plates still read apart under the dark coat.
+ * `gleam.colour` at `strength` as it goes on or is made whole, fading over `seconds`.
  */
 export interface PlatingArmourLook extends ArmourCoatLook {
   materials: string[];
-  gaps: { materials: string[]; colour: number; glow: number; glowStrength: number };
   seconds: number;
   offSeconds: number;
   gleam: { colour: number; strength: number; seconds: number };
@@ -34,22 +31,17 @@ export function platingArmour(look: PlatingArmourLook) {
   let gleaming = 0;
 
   const dress = (model: THREE.Object3D): void => {
-    const [chrome, gaps] = [look.materials, look.gaps.materials].map((names) => names.flatMap((name) => partsIn(model, name)));
-    if (chrome!.length === 0) return;
-    // One bounds for both, so the cracks run on across the gaps.
+    const meshes = look.materials.flatMap((name) => partsIn(model, name));
+    if (meshes.length === 0) return;
     const bounds = new THREE.Box3();
-    for (const mesh of [...chrome!, ...gaps!]) bounds.union(new THREE.Box3().setFromArray(setRestingPoints(mesh, () => restingPoints(model, mesh))));
-    const gapUniforms = coatUniforms({ ...look, colour: look.gaps.colour }, bounds);
-    gapUniforms.coatShine.value.set(look.gaps.glow).multiplyScalar(look.gaps.glowStrength);
-    for (const [meshes, uniforms] of [[chrome!, coatUniforms(look, bounds)], [gaps!, gapUniforms]] as const) {
-      if (meshes.length === 0) continue;
-      coats.add(uniforms);
-      const materials = new Set(meshes.map((mesh) => mesh.material as THREE.Material));
-      for (const material of materials) coated.add(material, uniforms);
-      const [first] = materials;
-      first!.addEventListener('dispose', () => coats.delete(uniforms));
-      put(uniforms);
-    }
+    for (const mesh of meshes) bounds.union(new THREE.Box3().setFromArray(setRestingPoints(mesh, () => restingPoints(model, mesh))));
+    const uniforms = coatUniforms(look, bounds);
+    coats.add(uniforms);
+    const materials = new Set(meshes.map((mesh) => mesh.material as THREE.Material));
+    for (const material of materials) coated.add(material, uniforms);
+    const [first] = materials;
+    first!.addEventListener('dispose', () => coats.delete(uniforms));
+    put(uniforms);
   };
 
   const put = (uniforms: CoatUniforms): void => {

@@ -43,8 +43,7 @@
       ],
       "keepMaterials": [
         "MI_Superhero_Male",
-        "MI_Eyes",
-        "PlateGap"
+        "MI_Eyes"
       ],
       "slim": {
         "amount": 0.1,
@@ -995,7 +994,6 @@
         "Metal": {
           "colour": "#737a82",
           "plain": true,
-          "smooth": true,
           "metalness": 1,
           "roughness": 0.22
         },
@@ -1040,12 +1038,6 @@
           "plain": true,
           "metalness": 1,
           "roughness": 0.3
-        },
-        "PlateGap": {
-          "colour": "#121418",
-          "plain": true,
-          "metalness": 0.7,
-          "roughness": 0.6
         },
         "Stud": {
           "colour": "#e2e5e9",
