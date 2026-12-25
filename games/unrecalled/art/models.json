@@ -42,7 +42,8 @@
         "Melee_Hook_Rec"
       ],
       "keepMaterials": [
-        "MI_Superhero_Male"
+        "MI_Superhero_Male",
+        "Seam"
       ],
       "slim": {
         "amount": 0.1,
@@ -148,31 +149,14 @@
           "material": "MI_Superhero_Male",
           "into": "Metal",
           "bones": [
-            "foot_l",
-            "foot_r",
-            "ball_l",
-            "ball_r"
-          ]
-        },
-        {
-          "material": "MI_Superhero_Male",
-          "into": "Metal",
-          "bones": [
             "calf_l",
-            "calf_r"
-          ],
-          "below": 0.15
-        },
-        {
-          "material": "Metal",
-          "into": "Sole",
-          "bones": [
+            "calf_r",
             "foot_l",
             "foot_r",
             "ball_l",
             "ball_r"
           ],
-          "below": 0.2
+          "belowHeight": 0.139
         }
       ],
       "seams": [
@@ -191,16 +175,6 @@
             "material": "Stud",
             "colour": "#d4d8de"
           }
-        },
-        {
-          "between": [
-            "Metal",
-            "Sole"
-          ],
-          "material": "Seam",
-          "colour": "#5a616a",
-          "width": 0.004,
-          "raise": 0.001
         }
       ],
       "frame": {
@@ -1018,12 +992,6 @@
           "roughness": 0.05
         },
         "Metal": {
-          "colour": "#737a82",
-          "plain": true,
-          "metalness": 1,
-          "roughness": 0.22
-        },
-        "Sole": {
           "colour": "#737a82",
           "plain": true,
           "metalness": 1,

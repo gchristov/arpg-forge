@@ -59,10 +59,11 @@ function share(values, at) {
  * `below` only those below that share of their height, for a face without the back or top of the head, and `above`
  * only those above it, such as the line of the shoulders off the top of a chest. `inner` keeps
  * only those within that share of their distance out to the side, such as the top of an arm held out from the body,
- * and `outer` only those beyond it, such as the wrist end of a forearm. Triangles across the part's edge are cut
- * along it, so the edge runs smoothly rather than along whole triangles.
+ * and `outer` only those beyond it, such as the wrist end of a forearm. `belowHeight` keeps only those below that
+ * height, in the model's units: unlike a share, it stays put when points are added to the part. Triangles across the
+ * part's edge are cut along it, so the edge runs smoothly rather than along whole triangles.
  */
-export function splitPart(doc, { material: name, into, bones, front = 0, back = 1, above = 0, below = 1, inner = 1, outer = 0 }) {
+export function splitPart(doc, { material: name, into, bones, front = 0, back = 1, above = 0, below = 1, inner = 1, outer = 0, belowHeight }) {
   const root = doc.getRoot();
   const source = root.listMaterials().find((m) => m.getName() === name);
   if (!source) throw new Error(`no material ${name} to split`);
@@ -97,6 +98,7 @@ export function splitPart(doc, { material: name, into, bones, front = 0, back = 
       limit(back < 1, ([, , z]) => backTo - z);
       limit(above > 0, ([, y]) => y - aboveFrom);
       limit(below < 1, ([, y]) => belowTo - y);
+      limit(belowHeight !== undefined, ([, y]) => belowHeight - y);
       limit(inner < 1, ([x]) => innerTo - Math.abs(x));
       limit(outer > 0, ([x]) => Math.abs(x) - outerFrom);
       // How far inside the part a vertex is, in metres: zero on its edge, below zero outside it.

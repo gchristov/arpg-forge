@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cutAlong, lifted } from './raised-plates.mjs';
+import { cutAlong, raisePlates } from './raised-plates.mjs';
 
 interface Vertex {
   POSITION: number[];
@@ -28,32 +28,54 @@ function faceNormal(points: number[][]) {
   return [u[1]! * w[2]! - u[2]! * w[1]!, u[2]! * w[0]! - u[0]! * w[2]!, u[0]! * w[1]! - u[1]! * w[0]!];
 }
 
-describe('cutAlong', () => {
-  const plain = ground();
-  // A plate over the back of the square, its edge across it at z = 0.45, between rows of points.
-  const cut = cutAlong({ ...plain, chosen: () => true, edge: ([, , z]: number[]) => z! - 0.45 });
-  const raised = lifted(cut.vertices, (i: number, v: Vertex) =>
-    (cut.lip.has(i) || cut.wallTop.has(i) || (!cut.foot.has(i) && !cut.wallFoot.has(i) && v.POSITION[2]! < 0.45) ? 0.01 : 0), cut.surface);
-  const faces = Array.from({ length: cut.triangles.length / 3 }, (_, t) => cut.triangles.slice(t * 3, t * 3 + 3).map((v) => raised[v]!.POSITION));
+const facesOf = (vertices: Vertex[], triangles: number[]) =>
+  Array.from({ length: triangles.length / 3 }, (_, t) => triangles.slice(t * 3, t * 3 + 3).map((v) => vertices[v]!.POSITION));
+const areaOf = (faces: number[][][]) => faces.reduce((sum, f) => sum + Math.hypot(...faceNormal(f)) / 2, 0);
 
-  it('lifts the plate and leaves the rest where it was, with a hard step between', () => {
-    for (const [i, v] of raised.entries()) {
-      if (cut.wallFoot.has(i) || cut.wallTop.has(i)) continue;
-      const expected = v.POSITION[2]! < 0.45 || cut.lip.has(i) ? 0.01 : 0;
-      expect(v.POSITION[1]).toBeCloseTo(expected, 9);
+describe('raisePlates', () => {
+  // A plate across the middle of the ground, from z = 0.3 to 0.7, between rows of points; a rim of 0.05 along it; and
+  // a line 0.02 wide along z = 0.9, far narrower than a triangle.
+  const plate = { edge: ([, , z]: number[]) => Math.max(0.3 - z!, z! - 0.7), lift: () => 0.01 };
+  const line = { edges: [([, , z]: number[]) => z! - 0.91, ([, , z]: number[]) => 0.89 - z!] };
+  const raised = raisePlates({ ...ground(), inside: () => true, plates: [plate], lines: [line], rim: 0.05 });
+  const [surface, dark] = [facesOf(raised.vertices, raised.triangles), facesOf(raised.vertices, raised.dark)];
+  const isWall = (f: number[][]) => Math.max(...f.map((p) => p[1]!)) - Math.min(...f.map((p) => p[1]!)) > 1e-6;
+
+  it('lifts the plate by its lift and leaves the surface round it where it was', () => {
+    for (const f of surface) {
+      const middle = f.reduce((sum, p) => sum + p[2]!, 0) / 3;
+      for (const p of f) expect(p[1]).toBeCloseTo(middle > 0.3 && middle < 0.7 ? 0.01 : 0, 9);
     }
-    expect(cut.lip.size).toBe(cut.foot.size);
-    expect(cut.lip.size).toBeGreaterThan(0);
   });
 
-  it('keeps every face of the surface facing up, and every face of the wall facing away from the plate', () => {
-    const walls = faces.filter((f) => Math.abs(f[0]![1]! - f[1]![1]!) + Math.abs(f[1]![1]! - f[2]![1]!) > 1e-6 && f.every((p) => Math.abs(p[2]! - 0.45) < 1e-9));
-    expect(walls.length).toBe(6 * 2 * 2);
+  it('puts up walls round the plate that face away from it, and draws them dark', () => {
+    const walls = dark.filter(isWall);
+    expect(walls.length).toBeGreaterThan(0);
     for (const f of walls) {
       const n = faceNormal(f);
-      expect(n[2]).toBeGreaterThan(0);
+      const middle = f.reduce((sum, p) => sum + p[2]!, 0) / 3;
+      expect(n[2]! * (middle - 0.5)).toBeGreaterThan(0);
     }
-    for (const f of faces.filter((x) => !walls.includes(x))) expect(faceNormal(f)[1]).toBeGreaterThan(0);
+    expect(surface.some(isWall)).toBe(false);
+  });
+
+  it('draws the rim round the plate and the narrow line dark, and nothing else', () => {
+    const flat = dark.filter((f) => !isWall(f));
+    expect(areaOf(flat)).toBeCloseTo(2 * 0.05 + 0.02, 9);
+    for (const f of flat) {
+      const middle = f.reduce((sum, p) => sum + p[2]!, 0) / 3;
+      const inRim = (middle > 0.25 && middle < 0.3) || (middle > 0.7 && middle < 0.75);
+      expect(inRim || Math.abs(middle - 0.9) < 0.01).toBe(true);
+    }
+  });
+});
+
+describe('cutAlong', () => {
+  const cut = cutAlong({ ...ground(), chosen: () => true, edge: ([, , z]: number[]) => z! - 0.45 });
+
+  it('gives the plate its own points along the cut, as many as the surface beside it has', () => {
+    expect(cut.lip.size).toBe(cut.foot.size);
+    expect(cut.lip.size).toBeGreaterThan(0);
   });
 
   it('gives the wall points of their own that face away from the plate, so its edges shade hard', () => {

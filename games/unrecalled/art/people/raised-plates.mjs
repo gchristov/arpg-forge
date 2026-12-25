@@ -1,7 +1,101 @@
 // Plates raised out of a skinned mesh's own surface: the mesh cut along where a plate's edge runs, the plate's side
-// lifted along its normals, and a wall put up along the cut so the edge is a hard step rather than a slope. Every new
-// point is skinned as the surface where it lies, so the plates bend with it.
+// lifted along its normals, and a wall put up along the cut so the edge is a hard step rather than a slope. Round each
+// plate runs a narrow rim of the surface, and panel lines are narrow strips of it, both to be drawn dark, so the plates
+// read apart. Every new point is skinned as the surface where it lies, so the plates bend with it.
 import { between } from './skinned-mesh.mjs';
+
+/** How close two points of a wall are, in metres, to count as one place. */
+const SAME_PLACE = 1e-6;
+
+/**
+ * The mesh of `vertices` and `triangles` with `plates` raised out of it, among the triangles whose corners `inside`
+ * says yes to. Each plate has an `edge(position)`, in metres, below zero on the plate, and is lifted `lift(position)`
+ * metres along the surface's normal, or along `towards(normal)` if it has one. A rim `rim` wide runs round each
+ * plate, and each of `lines` is a strip where all its `edges` (each a function of position, like a plate's edge) are
+ * below zero, cut along each of them apart, so a strip narrower than a triangle still has its own. Plates must lie
+ * apart, further than `rim` from each other. Returns the mesh, with its triangles sorted into the surface and plates
+ * (`triangles`) and the walls, rims and lines (`dark`).
+ */
+export function raisePlates({ vertices, triangles, inside, plates, lines = [], rim }) {
+  const walls = new Set();
+  const chosenIn = (mesh) => (t) => [0, 1, 2].every((k) => {
+    const v = mesh.triangles[t + k];
+    return !walls.has(v) && inside(mesh.vertices[v]);
+  });
+  let mesh = { vertices, triangles };
+  // The rims' and lines' outer edges first: cuts that only add points, so the plates' cuts may cross them.
+  for (const edge of [...plates.map((plate) => (p) => plate.edge(p) - rim), ...lines.flatMap((line) => line.edges)]) {
+    mesh = splitAlong({ ...mesh, chosen: chosenIn(mesh), edge });
+  }
+  const lip = new Map();
+  const directions = new Map();
+  for (const plate of plates) {
+    const cut = cutAlong({ ...mesh, chosen: chosenIn(mesh), edge: plate.edge });
+    for (const i of [...cut.wallFoot, ...cut.wallTop]) walls.add(i);
+    for (const i of [...cut.lip, ...cut.wallTop]) lip.set(i, plate);
+    for (const [i, n] of cut.surface) directions.set(i, n);
+    mesh = cut;
+  }
+  const onPlate = (i, v) => {
+    if (lip.has(i)) return lip.get(i);
+    if (walls.has(i) || !inside(v)) return null;
+    const on = plates.filter((plate) => plate.edge(v.POSITION) < 0);
+    if (on.length > 1) throw new Error(`plates overlap at ${v.POSITION.join(', ')}`);
+    return on[0] ?? null;
+  };
+  const owner = mesh.vertices.map((v, i) => onPlate(i, v));
+  const raised = mesh.vertices.map((v, i) => {
+    const plate = owner[i];
+    if (!plate) return v;
+    const normal = directions.get(i) ?? v.NORMAL;
+    const along = plate.towards ? plate.towards(normal) : normal;
+    const by = plate.lift(v.POSITION);
+    return { ...v, POSITION: v.POSITION.map((x, k) => x + along[k] * by) };
+  });
+  const [surface, dark] = [[], []];
+  for (let t = 0; t < mesh.triangles.length; t += 3) {
+    const corners = mesh.triangles.slice(t, t + 3);
+    const middle = [0, 1, 2].map((k) => corners.reduce((sum, v) => sum + mesh.vertices[v].POSITION[k], 0) / 3);
+    const isDark = corners.some((v) => walls.has(v)) || (corners.every((v) => inside(mesh.vertices[v]))
+      && plates.every((plate) => plate.edge(middle) >= 0)
+      && (plates.some((plate) => plate.edge(middle) < rim) || lines.some((line) => line.edges.every((edge) => edge(middle) < 0))));
+    (isDark ? dark : surface).push(...corners);
+  }
+  return { vertices: raised, triangles: surface, dark };
+}
+
+/**
+ * The mesh of `vertices` and `triangles` cut along where `edge(position)` is zero, in the triangles `chosen(t)` says
+ * yes to, with the points on the cut shared by both sides, so the surface stays as it was.
+ */
+export function splitAlong({ vertices, triangles, chosen, edge }) {
+  const out = [...vertices];
+  const level = vertices.map((v) => edge(v.POSITION));
+  const crossings = new Map();
+  const crossing = (a, b) => {
+    const key = a < b ? `${a},${b}` : `${b},${a}`;
+    if (!crossings.has(key)) {
+      crossings.set(key, out.length);
+      out.push(between(vertices[a], vertices[b], level[a] / (level[a] - level[b])));
+    }
+    return crossings.get(key);
+  };
+  const result = [];
+  for (let t = 0; t < triangles.length; t += 3) {
+    const corners = triangles.slice(t, t + 3);
+    const below = corners.map((v) => level[v] < 0);
+    const count = below.filter(Boolean).length;
+    if (!chosen(t) || count === 0 || count === 3) {
+      result.push(...corners);
+      continue;
+    }
+    const alone = below.findIndex((on) => on === (count === 1));
+    const [a, b, c] = [0, 1, 2].map((k) => corners[(alone + k) % 3]);
+    const [ab, ac] = [crossing(a, b), crossing(a, c)];
+    result.push(a, ab, ac, ab, b, c, ab, c, ac);
+  }
+  return { vertices: out, triangles: result };
+}
 
 /**
  * The mesh of `vertices` and `triangles` cut along where `edge(position)` is zero, in the triangles `chosen(t)` says
@@ -45,6 +139,15 @@ export function cutAlong({ vertices, triangles, chosen, edge }) {
     result.push(a, ab[aSide], ac[aSide], ab[otherSide], b, c, ab[otherSide], c, ac[otherSide]);
     addWall(out, result, vertices, [a, b, c], count === 1, [ab[0], ac[0]], { wallFoot, wallTop, surface });
   }
+  // Each triangle's piece of wall faces its own way; where two pieces meet their normals are evened out, so the wall
+  // shades smoothly along its length and stays hard only at its top and foot.
+  const facings = new Map();
+  const placeOf = (i) => out[i].POSITION.map((x) => Math.round(x / SAME_PLACE)).join(',');
+  for (const i of [...wallFoot, ...wallTop]) {
+    const sum = facings.get(placeOf(i)) ?? [0, 0, 0];
+    facings.set(placeOf(i), sum.map((x, k) => x + out[i].NORMAL[k]));
+  }
+  for (const i of [...wallFoot, ...wallTop]) out[i] = { ...out[i], NORMAL: normalised(facings.get(placeOf(i))) };
   return { vertices: out, triangles: result, foot, lip, wallFoot, wallTop, surface };
 }
 
@@ -76,16 +179,3 @@ const normalised = (v) => {
   const length = Math.hypot(...v) || 1;
   return v.map((x) => x / length);
 };
-
-/**
- * Moves each of `vertices` out by `lift(index, vertex)` metres along the surface's normal there: its own, or the one
- * `surface` holds for it.
- */
-export function lifted(vertices, lift, surface = new Map()) {
-  return vertices.map((v, i) => {
-    const by = lift(i, v);
-    if (!by) return v;
-    const n = surface.get(i) ?? v.NORMAL;
-    return { ...v, POSITION: v.POSITION.map((x, k) => x + n[k] * by) };
-  });
-}
