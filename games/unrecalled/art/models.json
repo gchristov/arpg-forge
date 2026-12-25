@@ -160,24 +160,22 @@
           "belowHeight": 0.139
         }
       ],
-      "seams": [
-        {
-          "between": [
-            "Metal",
-            "MI_Superhero_Male"
-          ],
-          "material": "Seam",
-          "colour": "#5a616a",
-          "width": 0.012,
-          "raise": 0.0015,
-          "studs": {
-            "every": 0.03,
-            "size": 0.006,
-            "material": "Stud",
-            "colour": "#d4d8de"
-          }
+      "seams": {
+        "between": [
+          "Metal",
+          "MI_Superhero_Male"
+        ],
+        "material": "Seam",
+        "colour": "#5a616a",
+        "width": 0.012,
+        "raise": 0.0015,
+        "studs": {
+          "every": 0.03,
+          "size": 0.006,
+          "material": "Stud",
+          "colour": "#d4d8de"
         }
-      ],
+      },
       "frame": {
         "material": "Frame",
         "colour": "#5a616a",
@@ -739,8 +737,7 @@
             "material": "Canister",
             "colour": "#2d3238"
           }
-        ],
-        "cables": []
+        ]
       },
       "core": {
         "bone": "spine_02",

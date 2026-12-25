@@ -133,7 +133,7 @@ export function coreGlow({ materials, colour, strength, spill, lit: selfLit = []
     keep(material);
     return (holder: THREE.Object3D, at: THREE.Vector3, modelScale: number): void => {
       const sprite = new THREE.Sprite(material);
-      sprite.position.copy(holder.worldToLocal(at.clone()));
+      sprite.position.copy(at);
       sprite.scale.setScalar((size * modelScale) / holder.getWorldScale(new THREE.Vector3()).x);
       sprite.renderOrder = AFTER_GLASS;
       holder.add(sprite);
@@ -153,11 +153,21 @@ export function coreGlow({ materials, colour, strength, spill, lit: selfLit = []
   return { dress, draw };
 }
 
-/** Where, in the world, the part of `mesh` carried most by `bone` sits on each side of the model, and that bone. */
+/**
+ * Where the part of `mesh` carried most by `bone` sits on each side of the model, in that bone's own space as it was
+ * bound, so it's right whatever pose the bones are in now; and that bone.
+ */
 function sideCentres(mesh: THREE.Mesh, bone: string): { holder: THREE.Object3D; at: THREE.Vector3 }[] {
-  const { skeleton } = mesh as THREE.SkinnedMesh;
-  const index = skeleton?.bones.findIndex((b) => b.name === bone) ?? -1;
-  if (index < 0) return [];
+  const { skeleton, bindMatrix } = mesh as THREE.SkinnedMesh;
+  if (!skeleton) {
+    console.warn(`no skeleton on ${mesh.name || 'a part'} for a halo on ${bone}`);
+    return [];
+  }
+  const index = skeleton.bones.findIndex((b) => b.name === bone);
+  if (index < 0) {
+    console.warn(`no bone ${bone} on ${mesh.name || 'a part'} for a halo`);
+    return [];
+  }
   const [positions, indices, weights] = ['position', 'skinIndex', 'skinWeight'].map((name) => mesh.geometry.getAttribute(name));
   const sums = [new THREE.Vector3(), new THREE.Vector3()];
   const counts = [0, 0];
@@ -175,8 +185,9 @@ function sideCentres(mesh: THREE.Mesh, bone: string): { holder: THREE.Object3D; 
     counts[side]! += 1;
   }
   const holder = skeleton.bones[index]!;
+  const toBone = skeleton.boneInverses[index]!.clone().multiply(bindMatrix);
   return [0, 1].filter((side) => counts[side]! > 0)
-    .map((side) => ({ holder, at: sums[side]!.divideScalar(counts[side]!).applyMatrix4(mesh.matrixWorld) }));
+    .map((side) => ({ holder, at: sums[side]!.divideScalar(counts[side]!).applyMatrix4(toBone) }));
 }
 
 /** The bone that carries most of a skinned part's weight, or null for a part that isn't skinned. */

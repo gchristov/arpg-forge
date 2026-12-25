@@ -52,7 +52,8 @@ const FADE_RINGS = 3;
 
 /**
  * How high, in metres, the leg's texture coordinates are all one point: above the top of its chrome ankle, so where
- * the skin's normal map starts again is inside the glass.
+ * the skin's normal map starts again is inside the glass. The glass calf from the chrome's top up to this height takes
+ * that one point too, so it shows none of the skin's bumps there.
  */
 const PLAIN_BELOW = 0.2;
 
@@ -185,7 +186,7 @@ export function smoothFoot({ points, triangles, moving, sole, ankle, ball, tip, 
  * The foot's long axis seen from above, as a point and a direction across the ground: from the middle of its heel to
  * the middle of its ball, each the middle between the farthest of the `movers` either side, within `AXIS_SLICE`.
  */
-export function footAxis(points, movers, ball) {
+function footAxis(points, movers, ball) {
   const back = Math.min(...movers.map((v) => points[v][2]));
   const middle = (z) => {
     const xs = movers.filter((v) => Math.abs(points[v][2] - z) < AXIS_SLICE).map((v) => points[v][0]);
@@ -238,7 +239,7 @@ function subdivideFronts(primitive, boneNames, ankleOf, ballOf) {
 }
 
 /** Where the joint called `name` of `skin` stands in its bind pose, from its inverse bind matrix. */
-export function jointPlace(skin, name) {
+function jointPlace(skin, name) {
   const i = skin.listJoints().findIndex((j) => j.getName() === name);
   if (i < 0) throw new Error(`no joint ${name}`);
   const m = skin.getInverseBindMatrices().getElement(i, []);

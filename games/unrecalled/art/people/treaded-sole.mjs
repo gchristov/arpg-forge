@@ -22,7 +22,8 @@ export const SOLE = {
 const SINK = 0.0004;
 /**
  * How high above the floor, in metres, the sole's bottom and the foot inside it sit: anything of U-7 below the floor is
- * drawn through it as U-7's see-through outline.
+ * drawn through it as U-7's see-through outline. The sole's points are never lower than the floor, whatever `SINK`
+ * and the toe's curl make of them.
  */
 export const ABOVE_FLOOR = 0.001;
 /** How many steps its outline is measured in, to space its grooves evenly along it. */
@@ -69,8 +70,8 @@ function outwardOf(outline, angle) {
 
 /**
  * The faces of a treaded sole for a foot of `frame` and `place` (foot-frame.mjs) whose underside is at `underside(s)`,
- * its bottom at `floor`,
- * fitted round `points` of its surface (positions): each face as its three corners' positions and the way it faces.
+ * standing on a floor at height `floor`, fitted round `points` of its surface (positions): each face as its three
+ * corners' positions and the way it faces.
  */
 export function treadedSole({ frame, place, underside, floor, points }, sole = SOLE) {
   const near = points.map((p) => {
@@ -85,11 +86,13 @@ export function treadedSole({ frame, place, underside, floor, points }, sole = S
   });
   const [foot, top] = [band, ledge].map((set) => outlineOf(set, centre, sole));
   // The foot's underside curls up at its toe and heel, so the sole's bottom stays flat on the ground there, where the
-  // foot stands, and the sole grows taller to keep its top `top` above the foot's underside.
-  const ground = floor;
+  // foot stands, and the sole grows taller to keep its top `top` above the foot's underside. Stretched that way, the
+  // little it starts below the underside reaches further down where the toe curls most, so every height is held at
+  // the floor: nothing of the sole lies below it, however far the toe curls.
+  const bottomAt = floor + ABOVE_FLOOR;
   const heightAt = (s, up) => {
-    const bottom = Math.min(underside(s), ground);
-    return bottom + (up * (underside(s) + sole.top - bottom)) / sole.top;
+    const bottom = Math.min(underside(s), bottomAt);
+    return Math.max(floor, bottom + (up * (underside(s) + sole.top - bottom)) / sole.top);
   };
   const angles = Array.from({ length: STEPS + 1 }, (_, i) => -Math.PI + (2 * Math.PI * i) / STEPS);
   const outer = (angle) => {

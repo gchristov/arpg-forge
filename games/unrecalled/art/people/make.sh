@@ -4,7 +4,9 @@ set -e
 # Usage: ./games/unrecalled/art/people/make.sh
 #
 # Makes the "people" pack the game's models.json builds U-7 from, in tools/assets/cache/people: Quaternius's
-# Universal Base Characters, its feet made smooth robot feet (robot-feet.mjs), given the Universal Animation Libraries' animations (the first and the second). Run it before ./tools/assets/build-models.sh whenever the cache is empty.
+# Universal Base Characters, its feet made smooth robot feet (robot-feet.mjs) with a boot's details (foot-details.mjs),
+# given the animations of both Universal Animation Libraries. Run it before ./tools/assets/build-models.sh whenever the
+# cache is empty.
 #
 # The character pack is only published on itch.io, so it's downloaded by hand (CC0, pay what you want):
 #   https://quaternius.itch.io/universal-base-characters   → unzip into tools/assets/cache/ubc

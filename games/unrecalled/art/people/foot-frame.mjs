@@ -1,6 +1,6 @@
 // A foot's own frame, to lay out what's added to it: `s` along its long axis from its ball (forward), `c` across it
-// (outward), `h` above the ground and `above` above the foot's underside there, which isn't flat: the heel and toes
-// stand a little off the ground.
+// (outward) and `h` above the ground; and the height of the foot's underside along it, which isn't flat: the heel and
+// toes stand a little off the ground.
 
 /**
  * A foot's frame: `s`, `c` and `h` of a position, for the foot on `side` (the sign of x) whose long `axis` runs through
@@ -26,12 +26,11 @@ export function footFrame({ side, axis: { at, along }, ball, ground }) {
 const UNDERSIDE = { cell: 0.005, facing: 0.5, lowest: 0.035, middle: 0.025, blur: 2 };
 
 /**
- * How high the underside of a foot of `frame` stands at each `s` along it, from those of `vertices` that `inside` says
- * yes to: the lowest of those facing down near its middle, in each slice along it, carried on past its ends and
- * blurred, so it runs smoothly.
+ * How high the underside of a foot of `frame` stands at each `s` along it, from its `vertices`: the lowest of those
+ * facing down near its middle, in each slice along it, carried on past its ends and blurred, so it runs smoothly.
  */
-export function undersideOf(vertices, frame, inside, how = UNDERSIDE) {
-  const placed = vertices.filter((v) => inside(v) && v.NORMAL[1] < -how.facing).map((v) => frame(v.POSITION))
+export function undersideOf(vertices, frame, how = UNDERSIDE) {
+  const placed = vertices.filter((v) => v.NORMAL[1] < -how.facing).map((v) => frame(v.POSITION))
     .filter(({ c, h }) => h < how.lowest && Math.abs(c) < how.middle);
   const from = Math.min(...placed.map(({ s }) => s));
   const count = Math.ceil((Math.max(...placed.map(({ s }) => s)) - from) / how.cell) + 1;

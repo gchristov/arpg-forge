@@ -10,7 +10,10 @@ import { ABOVE_FLOOR, SOLE, treadedSole } from './treaded-sole.mjs';
 
 const DARK_MATERIAL = 'FootDark';
 
-/** How high above the ground, in metres, a foot's points are fitted round: up to the top of its ankle's chrome. */
+/**
+ * How high above the ground, in metres, a foot's points are fitted round: up to the top of its ankle's chrome, which
+ * is the last `split` in the game's models.json, into chrome below its `belowHeight` (0.139). Change the two together.
+ */
 const FOOT_TOP = 0.14;
 
 /** Triangles of a foot with an edge longer than this, in metres, are split before it's detailed, so its cuts run smoothly. */
@@ -25,7 +28,7 @@ const STRAP_REACH = 0.02;
 const SAME_PLACE = 1e-5;
 
 /** The details, in metres, in a foot's frame (foot-frame.mjs). */
-export const DETAILS = {
+const DETAILS = {
   /**
    * Raised `lift` round the front of the ankle, between heights `h` above the ground, in front of `back`, its ends
    * rounded `corner` across. A stud `radius` across and `height` high sits in its middle and `inset` in from each end.
@@ -135,14 +138,18 @@ function stud({ at, facing }, { radius, height, segments }) {
 }
 
 /**
- * Adds `faces` (each three corners, as vertices) to the primitive `eyes`, taking what they lack of its attributes (its
- * further texture coordinates, which its plain paint doesn't read) from its first vertex.
+ * Adds `faces` (each three corners, as vertices skinned to the joints of `skin`) to the primitive `eyes`, drawn by a
+ * node with the same joints, taking what they lack of its attributes (its further texture coordinates, which its plain
+ * paint doesn't read) from its first vertex.
  */
-function addToEyes(eyes, faces) {
+function addToEyes(doc, eyes, faces, skin) {
+  const eyesSkin = doc.getRoot().listNodes().find((n) => n.getMesh()?.listPrimitives().includes(eyes))?.getSkin();
+  const names = (s) => s?.listJoints().map((j) => j.getName()).join(',');
+  if (names(eyesSkin) !== names(skin)) throw new Error(`${EYES_MATERIAL} is skinned to other joints than the body, so its studs would bend wrongly`);
   const mesh = readMesh(eyes);
-  const names = Object.keys(mesh.vertices[0]);
+  const attributes = Object.keys(mesh.vertices[0]);
   for (const corner of faces.flat()) {
-    mesh.vertices.push(Object.fromEntries(names.map((name) => [name, corner[name] ?? mesh.vertices[0][name]])));
+    mesh.vertices.push(Object.fromEntries(attributes.map((name) => [name, corner[name] ?? mesh.vertices[0][name]])));
     mesh.triangles.push(mesh.vertices.length - 1);
   }
   writeMesh(eyes, mesh);
@@ -178,7 +185,7 @@ function addFaces(mesh, faces, skin) {
  * Details both `feet` (as makeRobotFeet returns them) of the skinned body `primitive`, drawn by `node`, and adds a
  * primitive of their dark parts to the node's mesh.
  */
-export function addFootDetails(doc, { primitive, node, feet }, details = DETAILS) {
+export function addFootDetails(doc, { primitive, node, feet }) {
   let mesh = readMesh(primitive);
   const dark = [];
   const studs = [];
@@ -186,7 +193,7 @@ export function addFootDetails(doc, { primitive, node, feet }, details = DETAILS
   for (const foot of feet) {
     const { frame, place: at } = footFrame(foot);
     const onFoot = (v) => Math.sign(v.POSITION[0]) === foot.side && frame(v.POSITION).h < FOOT_TOP;
-    const strapMiddle = (details.strap.h[0] + details.strap.h[1]) / 2;
+    const strapMiddle = (DETAILS.strap.h[0] + DETAILS.strap.h[1]) / 2;
     const strapBand = (v) => Math.sign(v.POSITION[0]) === foot.side && Math.abs(frame(v.POSITION).h - strapMiddle) < STRAP_REACH;
     const coarse = (pass) => (t) => {
       const corners = mesh.triangles.slice(t, t + 3).map((v) => mesh.vertices[v]);
@@ -196,9 +203,9 @@ export function addFootDetails(doc, { primitive, node, feet }, details = DETAILS
     for (let pass = 0; pass < SPLITS; pass++) mesh = subdivided({ ...mesh, chosen: coarse(pass), place, curved: true });
     const own = mesh.vertices.filter(onFoot);
     for (const v of own) v.POSITION = [v.POSITION[0], Math.max(v.POSITION[1], ABOVE_FLOOR), v.POSITION[2]];
-    const underside = undersideOf(own, frame, () => true);
+    const underside = undersideOf(own, frame);
     const skin = skinnedLike(own);
-    const floor = frame([0, ABOVE_FLOOR, 0]).h;
+    const floor = frame([0, 0, 0]).h;
     const sole = treadedSole({ frame, place: at, underside, floor, points: own.map((v) => v.POSITION) });
     dark.push(...addFaces(mesh, sole, skin));
     const framed = (p) => {
@@ -206,18 +213,18 @@ export function addFootDetails(doc, { primitive, node, feet }, details = DETAILS
       return { ...where, above: where.h - underside(where.s) };
     };
     const inside = (v) => onFoot(v) && framed(v.POSITION).above > SOLE.top;
-    for (const spot of studPlaces(own.filter(inside), frame, details.strap, details.studs)) {
-      studs.push(...stud(spot, details.studs).map((face) => face.map(({ position, normal }) => ({ ...skin(position), NORMAL: normal }))));
+    for (const spot of studPlaces(own.filter(inside), frame, DETAILS.strap, DETAILS.studs)) {
+      studs.push(...stud(spot, DETAILS.studs).map((face) => face.map(({ position, normal }) => ({ ...skin(position), NORMAL: normal }))));
     }
     // The strap and the toe cap, raised with a dark panel line round them.
-    const detailed = raisePlates({ ...mesh, inside, plates: [strap(framed, details.strap), toeCap(framed, details.toeCap)], rim: details.rim });
+    const detailed = raisePlates({ ...mesh, inside, plates: [strap(framed, DETAILS.strap), toeCap(framed, DETAILS.toeCap)], rim: DETAILS.rim });
     dark.push(...detailed.dark);
     mesh = detailed;
   }
   writeMesh(primitive, mesh);
   const eyes = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).find((p) => p.getMaterial()?.getName() === EYES_MATERIAL);
   if (!eyes) throw new Error(`no ${EYES_MATERIAL} to put the studs in`);
-  addToEyes(eyes, studs);
+  addToEyes(doc, eyes, studs, node.getSkin());
   node.getMesh().addPrimitive(primitive.clone().setMaterial(doc.createMaterial(DARK_MATERIAL))
     .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(dark)).setBuffer(primitive.getIndices().getBuffer())));
 }

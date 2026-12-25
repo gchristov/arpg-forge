@@ -77,8 +77,7 @@ export function addMachinery(doc, { ribs = [], pistons = [], cables = [], parts 
       ]));
       add(name, rod, merged([sweep([middle, end], width * 0.2, 6), moved(ball(width * 0.35), undefined, end)]));
       if (mounted) {
-        const arms = [start, end].map((p) => [p, [0, p[1], 0]]);
-        add(name, rod, merged(arms.flatMap(([p, axis]) => [sweep([p, axis], width * 0.18, 6), moved(ball(width * 0.3), undefined, axis)])));
+        add(name, rod, merged(pistonArms(start, end).flatMap(([p, axis]) => [sweep([p, axis], width * 0.18, 6), moved(ball(width * 0.3), undefined, axis)])));
       }
     }
   }
@@ -141,4 +140,9 @@ function partShape(kind, size, body, position) {
     return moved(shape, xTo(body.side), position);
   }
   throw new Error(`no machine part called ${kind}`);
+}
+
+/** The arms holding a piston from `start` to `end` to its bone: from each end straight in to the bone's line, at its height. */
+export function pistonArms(start, end) {
+  return [start, end].map((p) => [p, [0, p[1], 0]]);
 }

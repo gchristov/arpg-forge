@@ -31,7 +31,7 @@ function distanceAlong(d, start, stride, count, f, z, v, out) {
 }
 
 /** The squared distance, in cells, from every cell of a grid of `size` to the nearest cell where `inside` is true. */
-export function squaredDistanceTo(inside, [nx, ny, nz]) {
+function squaredDistanceTo(inside, [nx, ny, nz]) {
   const d = new Float64Array(nx * ny * nz);
   for (let i = 0; i < d.length; i++) d[i] = inside[i] ? 0 : FAR;
   const most = Math.max(nx, ny, nz);
@@ -46,7 +46,7 @@ const grow = (inside, size, r) => squaredDistanceTo(inside, size).map((d) => (d 
 const shrink = (inside, size, r) => squaredDistanceTo(inside.map((c) => 1 - c), size).map((d) => (d > r * r ? 1 : 0));
 
 /** `values` on a grid of `size` blurred by a Gaussian `sigma` cells across, one axis at a time. */
-export function blurred(values, [nx, ny, nz], sigma) {
+function blurred(values, [nx, ny, nz], sigma) {
   const reach = Math.ceil(sigma * 3);
   const kernel = Array.from({ length: reach * 2 + 1 }, (_, i) => Math.exp(-((i - reach) ** 2) / (2 * sigma * sigma)));
   const total = kernel.reduce((a, b) => a + b, 0);
@@ -65,7 +65,7 @@ export function blurred(values, [nx, ny, nz], sigma) {
 }
 
 /** Which cells of a grid of `size` cells `cell` across from `min` lie inside the closed mesh of `points` and `triangles`. */
-export function filled(points, triangles, min, cell, [nx, ny, nz]) {
+function filled(points, triangles, min, cell, [nx, ny, nz]) {
   const crossings = Array.from({ length: ny * nz }, () => []);
   for (let t = 0; t < triangles.length; t += 3) {
     const [a, b, c] = [triangles[t], triangles[t + 1], triangles[t + 2]].map((v) => points[v]);

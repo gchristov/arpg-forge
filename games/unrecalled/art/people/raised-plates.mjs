@@ -1,7 +1,7 @@
-// Plates raised out of a skinned mesh's own surface, or sunk into it: the mesh cut along where a plate's edge runs, the
-// plate's side moved along its normals, and a wall put up along the cut so the edge is a hard step rather than a
-// slope. Round each plate may run a narrow rim of the surface, to be drawn dark as a panel line. Every new point is
-// skinned as the surface where it lies, so the plates bend with it.
+// Plates raised out of a skinned mesh's own surface: the mesh cut along where a plate's edge runs, the plate's side
+// moved along its normals, and a wall put up along the cut so the edge is a hard step rather than a slope. Round each
+// plate may run a narrow rim of the surface, to be drawn dark as a panel line. Every new point is skinned as the
+// surface where it lies, so the plates bend with it.
 import { between } from './skinned-mesh.mjs';
 
 /** How close two points of a wall are, in metres, to count as one place. */
@@ -10,10 +10,9 @@ const SAME_PLACE = 1e-6;
 /**
  * The mesh of `vertices` and `triangles` with `plates` raised out of it, among the triangles whose corners `inside`
  * says yes to. Each plate has an `edge(position)`, in metres, below zero on the plate, and is lifted `lift(position)`
- * metres along the surface's normal (below zero, sunk into it, if it's `sunk`); a `dark` plate's face is drawn dark.
- * A rim `rim` wide (none if 0) runs round each plate. Plates must lie apart, further than `rim` from each other.
- * Returns the mesh, with its triangles sorted into the surface and plates (`triangles`) and the walls, rims and dark
- * faces (`dark`).
+ * metres along the surface's normal. A rim `rim` wide (none if 0) runs round each plate. Plates must lie apart, further
+ * than `rim` from each other. Returns the mesh, with its triangles sorted into the surface and plates (`triangles`)
+ * and the walls and rims (`dark`).
  */
 export function raisePlates({ vertices, triangles, inside, plates, rim = 0 }) {
   const walls = new Set();
@@ -30,7 +29,7 @@ export function raisePlates({ vertices, triangles, inside, plates, rim = 0 }) {
   const beside = new Set();
   const directions = new Map();
   for (const plate of plates) {
-    const cut = cutAlong({ ...mesh, chosen: chosenIn(mesh), edge: plate.edge, sunk: plate.sunk });
+    const cut = cutWithWall({ ...mesh, chosen: chosenIn(mesh), edge: plate.edge });
     for (const i of [...cut.wallFoot, ...cut.wallTop]) walls.add(i);
     for (const i of cut.foot) beside.add(i);
     for (const i of [...cut.lip, ...cut.wallTop]) lip.set(i, plate);
@@ -56,10 +55,9 @@ export function raisePlates({ vertices, triangles, inside, plates, rim = 0 }) {
   for (let t = 0; t < mesh.triangles.length; t += 3) {
     const corners = mesh.triangles.slice(t, t + 3);
     const middle = [0, 1, 2].map((k) => corners.reduce((sum, v) => sum + mesh.vertices[v].POSITION[k], 0) / 3);
-    const darkFace = corners.every((v) => owner[v]?.dark && !walls.has(v) && owner[v] === owner[corners[0]]);
     const onRim = rim > 0 && corners.every((v) => inside(mesh.vertices[v]))
       && plates.every((plate) => plate.edge(middle) >= 0) && plates.some((plate) => plate.edge(middle) < rim);
-    (darkFace || onRim || corners.some((v) => walls.has(v)) ? dark : surface).push(...corners);
+    (onRim || corners.some((v) => walls.has(v)) ? dark : surface).push(...corners);
   }
   return { vertices: raised, triangles: surface, dark };
 }
@@ -68,7 +66,7 @@ export function raisePlates({ vertices, triangles, inside, plates, rim = 0 }) {
  * The mesh of `vertices` and `triangles` cut along where `edge(position)` is zero, in the triangles `chosen(t)` says
  * yes to, with the points on the cut shared by both sides, so the surface stays as it was.
  */
-export function splitAlong({ vertices, triangles, chosen, edge }) {
+function splitAlong({ vertices, triangles, chosen, edge }) {
   const out = [...vertices];
   const level = vertices.map((v) => edge(v.POSITION));
   const crossings = new Map();
@@ -101,11 +99,10 @@ export function splitAlong({ vertices, triangles, chosen, edge }) {
  * The mesh of `vertices` and `triangles` cut along where `edge(position)` is zero, in the triangles `chosen(t)` says
  * yes to, with the side where it's below zero (the plate) given its own points along the cut. Returns the cut mesh,
  * and which of its points are on the cut on the lower side (`foot`), on the plate's side (`lip`), and on the wall
- * between them, at its foot (`wallFoot`) and at its top (`wallTop`). The wall faces away from the plate, or towards it
- * if it's `sunk`, so its points have normals of their own; `surface` holds the surface's normal where each of them
- * stands, to move them along.
+ * between them, at its foot (`wallFoot`) and at its top (`wallTop`). The wall faces away from the plate, so its points
+ * have normals of their own; `surface` holds the surface's normal where each of them stands, to move them along.
  */
-export function cutAlong({ vertices, triangles, chosen, edge, sunk = false }) {
+function cutWithWall({ vertices, triangles, chosen, edge }) {
   const out = [...vertices];
   const level = vertices.map((v) => edge(v.POSITION));
   const [foot, lip, wallFoot, wallTop] = [new Set(), new Set(), new Set(), new Set()];
@@ -138,7 +135,7 @@ export function cutAlong({ vertices, triangles, chosen, edge, sunk = false }) {
     const [ab, ac] = [crossing(a, b), crossing(a, c)];
     const [aSide, otherSide] = count === 1 ? [1, 0] : [0, 1];
     result.push(a, ab[aSide], ac[aSide], ab[otherSide], b, c, ab[otherSide], c, ac[otherSide]);
-    addWall(out, result, vertices, [a, b, c], (count === 1) !== sunk, [ab[0], ac[0]], { wallFoot, wallTop, surface });
+    addWall(out, result, vertices, [a, b, c], count === 1, [ab[0], ac[0]], { wallFoot, wallTop, surface });
   }
   // Each triangle's piece of wall faces its own way; where two pieces meet their normals are evened out, so the wall
   // shades smoothly along its length and stays hard only at its top and foot.

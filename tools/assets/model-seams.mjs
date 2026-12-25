@@ -13,18 +13,15 @@ const SAME_PLACE = 1e-4;
 const placeKey = (p) => p.map((v) => Math.round(v / SAME_PLACE)).join(',');
 
 /**
- * Adds a seam, in a material called `material` of `colour`, along every edge where a triangle in material
- * `between[0]` meets one in `between[1]`: a band `width` across, raised `raise` off the surface, with, if `studs` are
- * given, a domed stud `studs.size` across on it every `studs.every` metres, in a material of its own (`studs.material`,
- * `studs.colour`). A material of that name made by an earlier seam is used again, so seams of one look share it.
+ * Adds a seam, in a new material called `material` of `colour`, along every edge where a triangle in material
+ * `between[0]` meets one in `between[1]`: a band `width` across, raised `raise` off the surface, with a domed stud
+ * `studs.size` across on it every `studs.every` metres, in a material of its own (`studs.material`, `studs.colour`).
  */
 export function addSeams(doc, { between: [first, second], material: name, colour, width, raise, studs }) {
   const metal = (materialName, c) =>
-    (doc.getRoot().listMaterials().find((m) => m.getName() === materialName) ?? doc.createMaterial(materialName))
-      .setBaseColorFactor([...linear(c), 1]).setMetallicFactor(0.9).setRoughnessFactor(0.35);
-  const material = metal(name, colour);
-  const studMaterial = studs && metal(studs.material, studs.colour);
-  const dome = studs && ball(studs.size / 2, STUD_RINGS);
+    doc.createMaterial(materialName).setBaseColorFactor([...linear(c), 1]).setMetallicFactor(0.9).setRoughnessFactor(0.35);
+  const [material, studMaterial] = [metal(name, colour), metal(studs.material, studs.colour)];
+  const dome = ball(studs.size / 2, STUD_RINGS);
   let seams = 0;
   for (const mesh of doc.getRoot().listMeshes()) {
     const primitives = mesh.listPrimitives().filter((p) => p.getAttribute('JOINTS_0'));
@@ -68,7 +65,6 @@ export function addSeams(doc, { between: [first, second], material: name, colour
         const band = [from, to].flatMap((c) => [-1, 1].map((side) => ({ ...c, p: lift(c, side) })));
         addQuad(seam, [band[0], band[2], band[3], band[1]]);
       }
-      if (!studs) continue;
       // As many studs as fit `studs.every` apart, spaced evenly along the whole line.
       const total = pieces.reduce((sum, { length }) => sum + length, 0);
       const count = Math.max(1, Math.round(total / studs.every));
@@ -85,7 +81,7 @@ export function addSeams(doc, { between: [first, second], material: name, colour
       }
     }
     mesh.addPrimitive(seamPrimitive(doc, primitives[0], seam, material));
-    if (studs) mesh.addPrimitive(seamPrimitive(doc, primitives[0], studded, studMaterial));
+    mesh.addPrimitive(seamPrimitive(doc, primitives[0], studded, studMaterial));
     seams++;
   }
   if (seams === 0) throw new Error(`no edges where ${first} meets ${second}`);
