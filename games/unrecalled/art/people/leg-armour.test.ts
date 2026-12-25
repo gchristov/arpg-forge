@@ -45,7 +45,7 @@ function tubeLeg(round = 48, bump = 0) {
 }
 
 /** A muscle over the front of the thigh, from nothing round its edge to 1 at its peak, by height and way round. */
-const muscle = (y: number, turn: number) => Math.max(0, 1 - ((y - 0.72) / 0.06) ** 2 - (Math.atan2(Math.sin(turn), Math.cos(turn)) / 0.5) ** 2);
+const muscle = (y: number, turn: number) => Math.max(0, 1 - ((y - 0.685) / 0.04) ** 2 - (Math.atan2(Math.sin(turn), Math.cos(turn)) / 0.5) ** 2);
 
 /** How far a point lies outside the tube's surface, in metres. */
 const outside = ([x, , z]: number[]) => Math.hypot(x! - AXIS[0]!, z! - AXIS[1]!) - RADIUS;
@@ -125,7 +125,7 @@ describe('armouredLegs over a muscle', () => {
   const place = (v: Vertex) => v.POSITION.map((x) => Math.round(x * 1e5)).join(',');
   const armoured = armouredLegs(bare, [leg], (v) => v.WEIGHTS_0[0]!, place);
   const [front] = legPlates(leg);
-  const onFront = (vertices: Vertex[]) => vertices.filter((v) => front!.edge(v.POSITION) < -0.004 && Math.abs(v.POSITION[1]! - 0.72) < 0.1);
+  const onFront = (vertices: Vertex[]) => vertices.filter((v) => front!.edge(v.POSITION) < -0.004 && Math.abs(v.POSITION[1]! - 0.685) < 0.05);
   const spread = (vertices: Vertex[]) => {
     const out = vertices.map((v) => outside(v.POSITION));
     return Math.max(...out) - Math.min(...out);
@@ -140,24 +140,34 @@ describe('armouredLegs over a muscle', () => {
     }
   });
 
-  it('shades the machined face by its own shape, not the muscle\'s', () => {
-    let faces = 0;
-    for (let t = 0; t < armoured.triangles.length; t += 3) {
-      const corners = armoured.triangles.slice(t, t + 3).map((v) => armoured.vertices[v]!);
-      if (!corners.every((v) => front!.edge(v.POSITION) < -0.004)) continue;
-      const n = faceNormal(corners.map((v) => v.POSITION));
-      const length = Math.hypot(...n);
-      if (length < 1e-9) continue;
-      faces++;
-      for (const v of corners) expect(v.NORMAL.reduce((sum, x, k) => sum + (x * n[k]!) / length, 0)).toBeGreaterThan(0.98);
-    }
-    expect(faces).toBeGreaterThan(0);
+  it('shades the machined face as the smooth surface fitted under it, not the muscle', () => {
+    /** How far, in degrees, a direction at `p` leans from straight out from the leg's axis. */
+    const lean = (p: number[], n: number[]) => {
+      const out = [p[0]! - AXIS[0]!, 0, p[2]! - AXIS[1]!];
+      // Either way along it: the test leg's triangles are wound to face in.
+      const cos = Math.abs(n[0]! * out[0]! + n[2]! * out[2]!) / (Math.hypot(...n) * Math.hypot(...out));
+      return (Math.acos(Math.min(1, cos)) * 180) / Math.PI;
+    };
+    const steepest = (vertices: Vertex[], triangles: number[], normal: (corners: Vertex[]) => number[][]) => {
+      let most = 0;
+      for (let t = 0; t < triangles.length; t += 3) {
+        const corners = triangles.slice(t, t + 3).map((v) => vertices[v]!);
+        if (!corners.every((v) => front!.edge(v.POSITION) < -0.004 && Math.abs(v.POSITION[1]! - 0.685) < 0.04)) continue;
+        normal(corners).forEach((n, k) => (most = Math.max(most, lean(corners[k]!.POSITION, n))));
+      }
+      return most;
+    };
+    const muscle = steepest(bare.vertices, bare.triangles, (corners) => corners.map(() => faceNormal(corners.map((v) => v.POSITION))));
+    const shaded = steepest(armoured.vertices, armoured.triangles, (corners) => corners.map((v) => v.NORMAL));
+    expect(muscle).toBeGreaterThan(1);
+    expect(shaded).toBeLessThan(muscle / 2);
   });
 });
 
 describe('legPlates', () => {
   const leg = { side: 1, hip: [AXIS[0]!, 0.97, AXIS[1]!], knee: [AXIS[0]!, 0.54, AXIS[1]!] };
-  const [front, , , inner, , knee] = legPlates(leg);
+  const plates = legPlates(leg);
+  const [front, upperInnerFront, , , , , , inner, , , knee] = plates;
   /** The point on the bare leg `around` degrees round it and `h` high. */
   const at = (around: number, h: number) => {
     const turn = (around * Math.PI) / 180;
@@ -165,6 +175,15 @@ describe('legPlates', () => {
   };
   /** How far round the leg a millimetre beyond the edge of the panel gap is, in degrees. */
   const pastGap = ((LEG_ARMOUR.gap / 2 + 0.001) / RADIUS) * (180 / Math.PI);
+
+  it('cuts the upper front plates\' top corners off at an angle, as machined panels are', () => {
+    const corner = upperInnerFront!.edge(at(-3 - pastGap, 0.86 - 0.001));
+    const alongTop = upperInnerFront!.edge(at(-29, 0.86 - 0.001));
+    const downTheSide = upperInnerFront!.edge(at(-3 - pastGap, 0.8));
+    expect(corner).toBeGreaterThan(0);
+    expect(alongTop).toBeLessThan(0);
+    expect(downTheSide).toBeLessThan(0);
+  });
 
   it('squares the front and knee plates\' corners where their gap meets the inner plate, leaving no notch', () => {
     expect(legFrame(leg)(at(-55 + pastGap, 0.7)).around).toBeCloseTo(-55 + pastGap, 6);

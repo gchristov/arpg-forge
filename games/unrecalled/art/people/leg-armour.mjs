@@ -1,7 +1,7 @@
-// U-7's chrome legs and waist made into fitted powered armour, in the style of its feet (foot-armour.mjs): a large
-// plate over the front of each thigh, plates down its outer and inner sides and its back, a plate over the outer hip,
-// a domed cap over the top of the knee and a belt of segments round the waist, all raised out of the body's own
-// surface (raised-plates.mjs) with dark rims and panel gaps between them, their faces machined (ring-plates.mjs).
+// U-7's chrome legs and waist made into fitted powered armour, in the style of its feet (foot-armour.mjs): angular
+// panels over the front, sides and back of each thigh, plates over the outer hip and the back of the hip, a domed cap
+// over the top of the knee and a belt of segments round the waist, all raised out of the body's own surface
+// (raised-plates.mjs) with dark rims and panel gaps between them, their faces machined flat (ring-plates.mjs).
 // Every new point is skinned as the surface under it, so the plates bend with the hip and knee.
 import { raisePlates } from './raised-plates.mjs';
 import { ringPlates, surfaceSamples } from './ring-plates.mjs';
@@ -22,18 +22,25 @@ export const LEG_ARMOUR = {
   gap: 0.007,
   /**
    * Each plate between two ways round (`around`, going outward from the first) and two heights, raised `lift`, or
-   * domed from `lift[0]` at its edge to `lift[1]` in its middle. In order: the front of the thigh, its outer side, its
-   * back and its inner side, the outer hip, and a domed plate over the top of the knee, as far down as the chrome goes.
-   * The thigh plates' lower corners and the knee plate's upper ones are nearly square, so the gaps between them meet
-   * squarely where the knee plate ends beside the side plates.
+   * domed from `lift[0]` at its edge to `lift[1]` in its middle, its corners rounded `corner` across and cut off at an
+   * angle `chamfer` along each side (see `ringPlates`). In order: the front of the thigh, a panel over its lower half
+   * and two side by side over its upper half; its outer side in two rows; its back in two side by side; its inner
+   * side; the outer hip and the back of the hip; and a domed plate over the top of the knee, as far down as the chrome
+   * goes. Where a gap ends against another plate's straight side, the corners either side of it are nearly square, so
+   * the gaps meet squarely; the corners cut at an angle are those standing free.
    */
   plates: [
-    { around: [-55, 50], height: [0.634, 0.86], lift: 0.0055, corner: [0.002, 0.008] },
-    { around: [50, 125], height: [0.62, 0.84], lift: 0.0055, corner: [0.002, 0.008] },
-    { around: [125, 235], height: [0.62, 0.825], lift: 0.0055, corner: [0.002, 0.008] },
-    { around: [235, 305], height: [0.62, 0.78], lift: 0.0055, corner: [0.002, 0.008] },
-    { around: [45, 135], height: [0.88, 0.972], lift: 0.0055, corner: 0.012 },
-    { around: [-55, 50], height: [0.578, 0.626], lift: [0.005, 0.0065], corner: [0.01, 0.002] },
+    { around: [-55, 50], height: [0.634, 0.737], lift: 0.0055, corner: 0.002 },
+    { around: [-55, -3], height: [0.743, 0.86], lift: 0.0055, corner: 0.002, chamfer: [0, 0.022] },
+    { around: [-3, 50], height: [0.743, 0.86], lift: 0.0055, corner: 0.002, chamfer: [0, 0.022] },
+    { around: [50, 125], height: [0.62, 0.737], lift: 0.0055, corner: 0.002 },
+    { around: [50, 125], height: [0.743, 0.84], lift: 0.0055, corner: 0.002, chamfer: [0, 0.016] },
+    { around: [125, 180], height: [0.62, 0.825], lift: 0.0055, corner: 0.002, chamfer: [0, 0.016] },
+    { around: [180, 235], height: [0.62, 0.825], lift: 0.0055, corner: 0.002, chamfer: [0, 0.016] },
+    { around: [235, 305], height: [0.62, 0.78], lift: 0.0055, corner: 0.002, chamfer: [0, 0.016] },
+    { around: [45, 135], height: [0.88, 0.972], lift: 0.0055, corner: 0.003, chamfer: [0.016, 0] },
+    { around: [135, 215], height: [0.885, 0.972], lift: 0.0055, corner: 0.003, chamfer: [0.016, 0] },
+    { around: [-55, 50], height: [0.578, 0.626], lift: [0.005, 0.0065], corner: 0.002, chamfer: [0.012, 0] },
   ],
   /**
    * A belt of segments round the waist, each leg's half of it in that leg's frame, from the middle of the front (where
@@ -51,7 +58,7 @@ export const LEG_ARMOUR = {
    * How far each plate's face is pulled (`share`, 1 all the way) from the leg's own shape to the smooth surface that
    * best fits the leg under it, keeping it between `lift[0]` and `lift[1]` proud of the leg.
    */
-  machined: { share: 0.9, lift: [0.004, 0.0075] },
+  machined: { share: 1, lift: [0.004, 0.0075] },
 };
 
 /**
