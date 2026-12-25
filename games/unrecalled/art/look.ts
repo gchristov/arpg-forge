@@ -147,8 +147,8 @@ export const heroGlow = coreGlow({
 });
 
 /**
- * U-7's plating, as a change of outfit: while it's worn, U-7's chrome (its `Metal` shell, with its legs' and feet's
- * armour, and the seams and studs along its edges) turns a dark gunmetal, with a soft sheen and a faint cool rim at its
+ * U-7's plating, as a change of outfit: while it's worn, U-7's chrome (its `Metal` shell, with the armour plates
+ * raised from it, and the seams and studs along its edges) turns a dark gunmetal, with a soft sheen and a faint cool rim at its
  * edges, darker and duller than the chrome, the gaps between its armour plates near black and lit faintly in its core
  * colour so the plates still read apart, easing on in a fifth of a second and back to chrome faster once it breaks or comes off,
  * its glass and insides as they are. As it wears, thin cracks glowing with U-7's core open from the front of its chest, where it's hit most,

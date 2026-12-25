@@ -63,7 +63,7 @@ describe('armouredLegs', () => {
   const place = (v: Vertex) => v.POSITION.map((x) => Math.round(x * 1e5)).join(',');
   const armoured = armouredLegs(bare, [leg], chrome, place);
   const heights = armoured.vertices.map((v) => outside(v.POSITION));
-  const plates = legPlates(legFrame(leg));
+  const plates = legPlates(leg);
   const corners = (triangles: number[], t: number) => triangles.slice(t, t + 3).map((v) => armoured.vertices[v]!);
 
   it('raises every plate clearly proud of the leg, with dark walls and rims round them', () => {
@@ -124,7 +124,7 @@ describe('armouredLegs over a muscle', () => {
   const leg = { side: 1, hip: [AXIS[0]!, 0.97, AXIS[1]!], knee: [AXIS[0]!, 0.54, AXIS[1]!] };
   const place = (v: Vertex) => v.POSITION.map((x) => Math.round(x * 1e5)).join(',');
   const armoured = armouredLegs(bare, [leg], (v) => v.WEIGHTS_0[0]!, place);
-  const [front] = legPlates(legFrame(leg));
+  const [front] = legPlates(leg);
   const onFront = (vertices: Vertex[]) => vertices.filter((v) => front!.edge(v.POSITION) < -0.004 && Math.abs(v.POSITION[1]! - 0.72) < 0.1);
   const spread = (vertices: Vertex[]) => {
     const out = vertices.map((v) => outside(v.POSITION));
@@ -152,5 +152,24 @@ describe('armouredLegs over a muscle', () => {
       for (const v of corners) expect(v.NORMAL.reduce((sum, x, k) => sum + (x * n[k]!) / length, 0)).toBeGreaterThan(0.98);
     }
     expect(faces).toBeGreaterThan(0);
+  });
+});
+
+describe('legPlates', () => {
+  const leg = { side: 1, hip: [AXIS[0]!, 0.97, AXIS[1]!], knee: [AXIS[0]!, 0.54, AXIS[1]!] };
+  const [front, , , inner, , knee] = legPlates(leg);
+  /** The point on the bare leg `around` degrees round it and `h` high. */
+  const at = (around: number, h: number) => {
+    const turn = (around * Math.PI) / 180;
+    return [AXIS[0]! + Math.sin(turn) * RADIUS, h, AXIS[1]! + Math.cos(turn) * RADIUS];
+  };
+  /** How far round the leg a millimetre beyond the edge of the panel gap is, in degrees. */
+  const pastGap = ((LEG_ARMOUR.gap / 2 + 0.001) / RADIUS) * (180 / Math.PI);
+
+  it('squares the front and knee plates\' corners where their gap meets the inner plate, leaving no notch', () => {
+    expect(legFrame(leg)(at(-55 + pastGap, 0.7)).around).toBeCloseTo(-55 + pastGap, 6);
+    expect(front!.edge(at(-55 + pastGap, 0.634 + 0.001))).toBeLessThan(0);
+    expect(knee!.edge(at(-55 + pastGap, 0.626 - 0.001))).toBeLessThan(0);
+    expect(inner!.edge(at(-55 - pastGap, 0.62 + 0.001))).toBeLessThan(0);
   });
 });

@@ -1,3 +1,5 @@
+import type { RingPlate } from './ring-plates.mjs';
+
 type Vertex = { POSITION: number[]; NORMAL: number[]; JOINTS_0?: number[]; WEIGHTS_0?: number[] };
 
 export interface Leg {
@@ -7,10 +9,11 @@ export interface Leg {
 }
 
 export interface LegArmour {
-  region: { from: number; to: number; midline: number; chrome: number };
+  region: { from: number; to: number; chrome: number };
   rim: number;
   gap: number;
-  plates: { around: [number, number]; height: [number, number]; lift: number | [number, number]; corner: number }[];
+  plates: RingPlate[];
+  belt: RingPlate[];
   machined: { share: number; lift: [number, number] };
 }
 
@@ -19,7 +22,7 @@ export const LEG_ARMOUR: LegArmour;
 export function legFrame(leg: Leg): (position: number[]) => { h: number; around: number; r: number };
 
 export function legPlates(
-  frame: (position: number[]) => { h: number; around: number; r: number },
+  leg: Leg,
   armour?: LegArmour,
   surface?: number[][],
 ): { edge: (position: number[]) => number; lift: (position: number[]) => number; machined: boolean }[];

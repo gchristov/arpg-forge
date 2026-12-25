@@ -1,4 +1,4 @@
-// U-7: the plain male base body with smooth robot feet (robot-feet.mjs), its feet and legs armoured
+// U-7: the plain male base body with smooth robot feet (robot-feet.mjs), its chrome armoured
 // (body-armour.mjs), given the animations the game plays on it, renamed to what the game calls them.
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';

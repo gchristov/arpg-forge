@@ -69,8 +69,8 @@
           "bones": [
             "Head"
           ],
-          "front": 0.4,
-          "below": 0.92
+          "inFrontOf": 0.019666,
+          "belowHeight": 1.767006
         },
         {
           "material": "MI_Superhero_Male",
@@ -84,8 +84,8 @@
             "upperarm_l",
             "upperarm_r"
           ],
-          "above": 0.3,
-          "inner": 0.8
+          "aboveHeight": 1.38552,
+          "withinWidth": 0.244257
         },
         {
           "material": "MI_Superhero_Male",
@@ -134,7 +134,7 @@
             "hand_l",
             "hand_r"
           ],
-          "outer": 0.3
+          "beyondWidth": 0.601698
         },
         {
           "material": "MI_Superhero_Male",

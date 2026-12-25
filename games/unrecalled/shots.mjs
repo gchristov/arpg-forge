@@ -1,6 +1,6 @@
 // Unrecalled's look shots, taken with `./tools/browser/shots.sh games/unrecalled/shots.mjs`: U-7 close up from each
-// side, its feet, its legs, mid-move, wearing each part, the parts on the floor, and the arena as played on a phone and
-// a desktop.
+// side, its feet, its legs, its torso, arms and head, mid-move, wearing each part, the parts on the floor, and the
+// arena as played on a phone and a desktop.
 // The format is tools/browser/shot-list.ts's. Page functions run in the page, so each uses only what it's given.
 
 /** Ways U-7 can face, in tiles across the floor: the camera looks down from +x and +y. */
@@ -22,7 +22,30 @@ const closeCrop = { around: hero, arg: 0.62, width: 520, height: 680 };
 const LEGS_CAMERA = { pitch: 20, closeness: 9 };
 const legsCrop = { around: hero, arg: 0.33, width: 360, height: 440 };
 
+/** U-7's torso, from its hips to its collar, its arms and its head, close up and drawn twice the size. */
+const TORSO_CAMERA = { pitch: 20, closeness: 9 };
+const TORSO_HEIGHT = 0.82;
+const torsoCrop = { around: hero, arg: TORSO_HEIGHT, width: 400, height: 420 };
+const HEAD_CAMERA = { pitch: 15, closeness: 16 };
+const HEAD_HEIGHT = 1.12;
+const headCrop = { around: hero, arg: HEAD_HEIGHT, width: 300, height: 300 };
+
 const camera = (changes) => ({ run: (game, c) => game.setCamera(c), arg: changes });
+
+/**
+ * Frames U-7 `height` tiles up from its feet in the middle of the view, for close-ups of its upper body that the
+ * camera, framing its feet, would otherwise leave above the top.
+ */
+const frameAt = (height) => [
+  {
+    run: (game, h) => {
+      const { y } = game.heroOnScreen(h);
+      game.setCamera({ screenOffset: game.camera().screenOffset - (y - window.innerHeight / 2) });
+    },
+    arg: height,
+  },
+  { wait: 0.5 },
+];
 
 /** Shows or hides the HUD, which close-ups leave out. */
 const hud = (shown) => ({
@@ -101,6 +124,20 @@ export default {
     },
     { name: 'hero-legs-front', steps: [...closeUp(LEGS_CAMERA), ...face(TOWARDS_CAMERA)], crop: legsCrop, upscale: 2 },
     { name: 'hero-legs-side', steps: [...closeUp(LEGS_CAMERA), ...face(SIDEWAYS)], crop: legsCrop, upscale: 2 },
+    {
+      name: 'hero-torso-front',
+      steps: [...closeUp(TORSO_CAMERA), ...face(TOWARDS_CAMERA), ...frameAt(TORSO_HEIGHT)],
+      crop: torsoCrop,
+      upscale: 2,
+    },
+    {
+      name: 'hero-torso-back',
+      steps: [...closeUp(TORSO_CAMERA), ...face(AWAY), ...frameAt(TORSO_HEIGHT)],
+      crop: torsoCrop,
+      upscale: 2,
+    },
+    { name: 'hero-arms', steps: [...closeUp(TORSO_CAMERA), ...face([1, 0]), ...frameAt(TORSO_HEIGHT)], crop: torsoCrop, upscale: 2 },
+    { name: 'hero-head', steps: [...closeUp(HEAD_CAMERA), ...face(TOWARDS_CAMERA), ...frameAt(HEAD_HEIGHT)], crop: headCrop, upscale: 2 },
     {
       name: 'hero-legs-stride',
       steps: [
