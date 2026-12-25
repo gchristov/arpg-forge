@@ -1,8 +1,8 @@
 // End-to-end smoke test of the built site (dist/) in headless Chromium with WebGL. Every page must load without
-// errors; on each game page the models must load, the title must start the game, and a tap on the ground must move
-// the hero (read through `?debug`'s `window.game`); in a game walked by an on-screen stick on touch, a click at desktop
-// size and a drag in the screen's left part at phone size. Desktop and phone sizes run side by side. One screenshot per
-// page goes to tools/browser/out/smoke-*.png. Exits non-zero on any failure.
+// errors; the look bench must show its models; on each game page the models must load, the title must start the game,
+// and a tap on the ground must move the hero (read through `?debug`'s `window.game`); in a game walked by an on-screen
+// stick on touch, a click at desktop size and a drag in the screen's left part at phone size. Desktop and phone sizes
+// run side by side. One screenshot per page goes to tools/browser/out/smoke-*.png. Exits non-zero on any failure.
 import { launchBrowser, serveDist } from './browser.mjs';
 
 const PAGES = [
@@ -11,6 +11,8 @@ const PAGES = [
   // For now the game opens into the practice arena, as the arena's own address does, with `?debug`'s Tools panel.
   { path: '/unrecalled/?debug', name: 'unrecalled', game: true, stick: true },
   { path: '/unrecalled/arena/?debug', name: 'unrecalled-arena', game: true, stick: true },
+  // The look bench, at its short address, showing a game's models.
+  { path: '/bench/?game=unrecalled', name: 'bench-unrecalled', bench: true },
 ];
 const SIZES = [
   { width: 1280, height: 800, label: 'desktop' },
@@ -69,6 +71,7 @@ async function checkSize(size) {
       const response = await page.goto(`http://localhost:${port}${p.path}`, { waitUntil: 'load' });
       if (!response?.ok()) failures.push(`${label}: HTTP ${response?.status()}`);
       if (p.game) await playGame(page, size, p.stick);
+      if (p.bench) await expectSoon(page, 'the bench never showed its models', () => window.bench?.ready, null, 60000);
       await page.screenshot({ path: `tools/browser/out/smoke-${p.name}-${size.label}.png` });
     } catch (e) {
       failures.push(`${label}: ${e.message.split('\n')[0]}`);
