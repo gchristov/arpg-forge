@@ -30,6 +30,7 @@ import { FeelKnobs, feelTunables } from './play/tuning';
 import { ToolsPanel } from './play/tools-panel';
 import { CameraTools } from './play/camera-tools';
 import { TuningPanel } from '../../engine/ui/tuning-panel';
+import type { CameraLook } from '../../engine/render/look';
 
 const game = new Game<UnrecalledPlay>({
   canvas: document.querySelector<HTMLCanvasElement>('#game')!,
@@ -78,6 +79,13 @@ function debugTools(): ToolsPanel {
     details: { label: 'Details', tunables: details },
     footer: panel.footer(),
     copy: () => panel.json(),
+  });
+  // For `tools/browser/shots.sh`: reads and frames the camera as a look round needs, closer than the sliders go, and
+  // tells where on screen a point `height` tiles above U-7's feet is, to crop round it.
+  Object.assign((window as unknown as { game: object }).game, {
+    camera: (): CameraLook => structuredClone(game.renderer.cameraSettings),
+    setCamera: (changes: Partial<CameraLook>) => game.renderer.setCamera(changes),
+    heroOnScreen: (height = 0) => game.project(state.hero.x, state.hero.y, height, { x: 0, y: 0 }),
   });
   return panel;
 }
