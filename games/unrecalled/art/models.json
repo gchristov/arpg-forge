@@ -43,6 +43,7 @@
       ],
       "keepMaterials": [
         "MI_Superhero_Male",
+        "MI_Eyes",
         "PlateGap"
       ],
       "slim": {
@@ -1057,6 +1058,15 @@
           "plain": true,
           "metalness": 1,
           "roughness": 0.3
+        },
+        "MI_Eyes": {
+          "colour": "#3ac8ff",
+          "plain": true,
+          "smooth": true,
+          "metalness": 0,
+          "roughness": 0.3,
+          "glow": "#3ac8ff",
+          "glowStrength": 10
         },
         "CoreRod": {
           "colour": "#8aeaff",

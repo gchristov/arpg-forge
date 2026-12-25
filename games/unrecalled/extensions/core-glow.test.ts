@@ -29,6 +29,22 @@ describe('coreGlow', () => {
     expect(material!.color.r).toBeCloseTo(0.5);
   });
 
+  it('dims the parts glowing by their own light with the rest, and brings them back to full, casting no shadow', () => {
+    const glow = coreGlow({ materials: ['Core'], colour: 0xffffff, strength: 1, lit: ['Eyes'] });
+    const eyes = new THREE.MeshStandardMaterial({ emissive: 0xffffff, emissiveIntensity: 6 });
+    eyes.name = 'Eyes';
+    const model = modelWithCore();
+    const eyesMesh = new THREE.Mesh(new THREE.BoxGeometry(), eyes);
+    eyesMesh.castShadow = true;
+    model.add(eyesMesh);
+    glow.dress(model, () => {});
+    expect(eyesMesh.castShadow).toBe(false);
+    glow.draw(true, FADE_SECONDS / 2);
+    expect(eyes.emissiveIntensity).toBeCloseTo(3);
+    glow.draw(false, FADE_SECONDS);
+    expect(eyes.emissiveIntensity).toBeCloseTo(6);
+  });
+
   it('forgets a glow once it is disposed, leaving it as it was', () => {
     const glow = coreGlow({ materials: ['Core'], colour: 0xffffff, strength: 1 });
     const kept: THREE.Material[] = [];

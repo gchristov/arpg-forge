@@ -43,17 +43,22 @@ let halo: THREE.DataTexture | null = null;
  * solid in front. Round the part in `spill.material`, a soft halo `spill.size` across, always facing the camera, adds
  * the light spilling out round it at `spill.strength`.
  *
+ * The parts in the named `lit` materials glow by their own light, painted on by the model build, and fade with the rest.
+ *
  * `dress` adds the glow to a model; `draw` each frame fades every glow it added out while the one wearing it is dead,
  * and back in when they get up, and says how bright it is now, from 0 to 1, for the light they carry to follow.
  */
-export function coreGlow({ materials, colour, strength, spill }: {
+export function coreGlow({ materials, colour, strength, spill, lit: selfLit = [] }: {
   materials: string[];
   colour: number;
   strength: number;
   spill?: { material: string; size: number; strength: number };
+  lit?: string[];
 }) {
   /** Each glow added, and its colour at full brightness, until the figure wearing it is gone and it's disposed. */
   const glows = new Map<THREE.MeshBasicMaterial | THREE.SpriteMaterial, THREE.Color>();
+  /** Each part glowing by its own light, and how strongly it glows at full brightness. */
+  const ownGlows = new Map<THREE.MeshStandardMaterial, number>();
   let lit = 1;
   const glowing = <M extends THREE.MeshBasicMaterial | THREE.SpriteMaterial>(material: M): M => {
     glows.set(material, material.color.clone());
@@ -66,9 +71,21 @@ export function coreGlow({ materials, colour, strength, spill }: {
     if (level === lit) return lit;
     lit = level;
     for (const [material, full] of glows) material.color.copy(full).multiplyScalar(lit);
+    for (const [material, full] of ownGlows) material.emissiveIntensity = full * lit;
     return lit;
   };
+  const dressSelfLit = (model: THREE.Object3D): void => {
+    for (const mesh of selfLit.flatMap((name) => partsIn(model, name))) {
+      mesh.castShadow = false;
+      const material = mesh.material as THREE.MeshStandardMaterial;
+      if (ownGlows.has(material)) continue;
+      ownGlows.set(material, material.emissiveIntensity);
+      material.addEventListener('dispose', () => ownGlows.delete(material));
+      material.emissiveIntensity *= lit;
+    }
+  };
   const dress = (model: THREE.Object3D, keep: (material: THREE.Material) => void): void => {
+    dressSelfLit(model);
     const meshes = materials.flatMap((name) => partsIn(model, name));
     if (meshes.length === 0) return;
     const glow = glowing(new THREE.MeshBasicMaterial({

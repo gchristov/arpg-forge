@@ -140,10 +140,14 @@ export const thrusters = thrusterFans(THRUSTER_LOOK);
 /** U-7's body is drawn in its own material, painted as glass by its model build. */
 const glass = glassShine({ material: 'MI_Superhero_Male', strength: 1.1 });
 
-/** U-7's core and brain nodes, drawn glowing through the glass over them, going out when it dies. */
+/**
+ * U-7's core and brain nodes, drawn glowing through the glass over them, and its eyes, glowing in the core's colour by
+ * their own light (painted on by its model build), all going out when it dies.
+ */
 export const heroGlow = coreGlow({
   materials: ['CoreRod', 'CoreHalo', 'Synapse'], colour: CORE_COLOUR, strength: 2.6,
   spill: { material: 'CoreRod', size: 0.42, strength: 1.6 },
+  lit: ['MI_Eyes'],
 });
 
 /**
@@ -190,8 +194,8 @@ export const PLATING_EFFECTS: PlatingEffectsLook = {
 };
 
 /**
- * What the game adds to U-7's model: a bright rim at the edges of its glass, its core and brain glowing through it, and
- * its plating.
+ * What the game adds to U-7's model: a bright rim at the edges of its glass, its core and brain glowing through it, its
+ * eyes' glow, and its plating.
  */
 const dressHero = (model: THREE.Object3D, keep: (material: THREE.Material) => void): void => {
   glass(model, keep);
