@@ -1,6 +1,6 @@
 # U-7's chrome as a machine's armour rather than a muscled body: the hollows between its muscles filled and the muscles
 # smoothed away, then laid out in panels, each raised a few millimetres as a plate with a bevelled edge, with a
-# near-black gap (`Gap`) along every panel line. Only the body's chrome is changed, never its glass windows, core or
+# near-black gap (`Gap`) along every panel line. Only the body's chrome is changed, never its glass windows, core, face or
 # skull, and every new point is skinned as the surface under it, so the plates bend with the body. Run after joints.py
 # on U-7's model (see machine.py).
 from math import atan2, cos, degrees, pi, radians, sin
@@ -168,19 +168,7 @@ def mirror(region):
     return {**region, **{k: flip(region[k]) for k in ('origin', 'up', 'front', 'side')}}
 
 
-# The face as a plain mask: its features smoothed and its hollows filled into clean planes, one smooth plate from the
-# chin to the brow and a narrow plate across the brow above it, the line between them the face's only one.
-HEAD = {
-    'origin': (0, 0, 0), 'up': (0, 0, 1), 'front': (0, -1, 0), 'side': (1, 0, 0), 'bones': ('Head',), 'reach': 0.14,
-    'smooth': (1.585, 1.767), 'rounds': 60, 'hollow': 0.012,
-    'hollows': [{'across': 'side', 'from': 1.59, 'to': 1.765}, {'across': 'up', 'from': 1.59, 'to': 1.765}],
-    'rows': [
-        {'from': 1.6, 'to': 1.716, 'within': 85},
-        {'from': 1.722, 'to': 1.752, 'within': 75},
-    ],
-}
-
-REGIONS = (TORSO, *ARMS, *map(mirror, ARMS), *LEGS, *map(mirror, LEGS), HEAD)
+REGIONS = (TORSO, *ARMS, *map(mirror, ARMS), *LEGS, *map(mirror, LEGS))
 
 
 def dominant(face, deform, names):
