@@ -39,9 +39,11 @@ SMOOTH = {'rounds': 150, 'grow': 0.5, 'shrink': -0.53}
 
 # Each region's panels are laid out round an axis through `origin` along `up`, `front` being where `around` is 0 and
 # `side` where it's 90 degrees. Each row runs between two distances along the axis, a distance being a number or
-# (distance, slope), moving by `slope` for each metre out to the side so a row's edge can point at the middle; and is
-# cut round the axis at the angles in `cuts`, in degrees, mirrored to the other side. Only points within `width` of
-# the middle, to the side, are panelled. Hollows are filled between the heights in `hollows`, by up to `hollow`.
+# (distance, slope), moving by `slope` for each metre out to the side so a row's edge can point at the middle; covers
+# the angles round the axis in its `span` (or up to `within`), in degrees either side of the front; and is cut round
+# the axis at the angles in `cuts`, mirrored to the other side, a cut being an angle or {'at': angle, 'lean': metres
+# round the axis for each metre along it}, so a panel can taper. Only points within `width` of the middle, to the
+# side, are panelled. Hollows are filled between the heights in `hollows`, by up to `hollow`.
 TORSO = {
     'origin': (0, 0.02, 0),
     'up': (0, 0, 1),
@@ -57,16 +59,21 @@ TORSO = {
     ],
     'hollow': 0.015,
     'rows': [
-        # Hips: a front plate, plates over each hip, and over the seat.
-        {'from': 0.905, 'to': 0.975, 'cuts': [22, 70, 115, 160]},
-        # A belt round the waist, in short segments.
-        {'from': 0.975, 'to': 1.035, 'cuts': [0, 30, 60, 90, 120, 150]},
-        # Under the chest: short segments in front, and the back in panels either side of the spine.
-        {'from': 1.41, 'to': (1.45, 0.25), 'cuts': [0, 20, 42, 66, 100, 140, 166]},
-        # The chest: a plate down the breastbone and one over each side, its foot angled, and the upper back.
-        {'from': (1.45, 0.25), 'to': 1.53, 'cuts': [12, 66, 100, 140, 166]},
-        # The collar and the tops of the shoulders.
-        {'from': 1.53, 'to': 1.565, 'cuts': [28, 75, 115, 158]},
+        # The hips: one plate over the front, from the crotch to the waist; over each hip a long plate below a short
+        # belt segment; and the seat in two, either side of the spine.
+        {'from': 0.905, 'to': 1.035, 'span': (0, 38)},
+        {'from': 0.905, 'to': 0.99, 'span': (38, 125)},
+        {'from': 0.996, 'to': 1.035, 'span': (38, 125), 'cuts': [80]},
+        {'from': 0.905, 'to': 1.035, 'span': (125, 180), 'cuts': [180]},
+        # The breastplate, one plate across the chest, its top sweeping up to the shoulders, with a gorget above it.
+        {'from': 1.41, 'to': (1.5, 0.38), 'span': (0, 72)},
+        {'from': (1.506, 0.38), 'to': 1.565, 'span': (0, 72)},
+        # Under each arm, a plate up the side, and over it the top of the shoulder.
+        {'from': 1.41, 'to': 1.528, 'span': (72, 118)},
+        {'from': 1.534, 'to': 1.565, 'span': (72, 118)},
+        # The back, a plate either side of the spine, under a yoke across the shoulders.
+        {'from': 1.41, 'to': 1.532, 'span': (118, 180), 'cuts': [180]},
+        {'from': 1.538, 'to': 1.565, 'span': (118, 180)},
     ],
 }
 
@@ -121,8 +128,9 @@ ARMS = [
 ]
 
 
-# The legs, laid out round the left thigh's line from the hip joint, downwards: over the thigh, a plate on its outer
-# side and the front in three, and the back, clear of the inner thigh, which rubs against the other as U-7 runs; at
+# The legs, laid out round the left thigh's line from the hip joint, downwards: over the thigh, three long panels down
+# its outer side, its front, tapering towards the knee, and its back, clear of the inner thigh, which rubs against the
+# other as U-7 runs; at
 # the knee, a ridged ring above and below it, two lames over the kneecap and an octagonal housing on its outer side,
 # clear of its back; and round the ankle, above the boot, two ridged rings, the boot's surface kept as it is.
 HIP = (0.114, 0.036, 0.971)
@@ -132,8 +140,7 @@ LEGS = [
         'origin': HIP, 'up': (0, 0, -1), 'front': (1, 0, 0), 'side': (0, -1, 0), 'bones': ('thigh', 'pelvis'), 'reach': 0.125,
         'smooth': (0.105, 0.38), 'hollow': 0.012, 'hollows': [{'across': 'up', 'from': 0.11, 'to': 0.375}],
         'rows': [
-            {'from': 0.114, 'to': 0.25, 'within': 135, 'cuts': [40, 75, 105]},
-            {'from': 0.256, 'to': 0.37, 'within': 135, 'cuts': [40, 75, 105]},
+            {'from': 0.114, 'to': 0.37, 'within': 125, 'cuts': [{'at': 50, 'lean': 0.09}]},
         ],
     },
     {
@@ -296,16 +303,32 @@ def beyond(bound, at):
     return at['h'] - h - slope * abs(at['side'])
 
 
+def angles_of(row):
+    """The angles round the axis, either side of the front, that a row covers: its `span`, or up to its `within`."""
+    return row.get('span', (0, row.get('within', 180)))
+
+
+def in_angles(row, at):
+    low, high = angles_of(row)
+    return low <= abs(at['around']) < high
+
+
 def in_row(row, at):
-    within = row.get('within')
-    return (
-        beyond(row['from'], at) >= 0 and beyond(row['to'], at) < 0
-        and (within is None or abs(at['around']) < within)
-    )
+    return beyond(row['from'], at) >= 0 and beyond(row['to'], at) < 0 and in_angles(row, at)
 
 
-def mirrored(cuts):
-    return sorted({a for c in cuts for a in (c, -c) if abs(a) != 180} | ({180} if 180 in cuts else set()))
+def cuts_of(row):
+    """A row's cuts, and the edges of the angles it covers, mirrored to the other side, each as (angle, lean, height):
+    a cut that leans moves round the axis by `lean` metres for each metre along it from the row's start."""
+    cuts = [c if isinstance(c, dict) else {'at': c} for c in row.get('cuts', [])]
+    cuts += [{'at': a} for a in angles_of(row) if 0 < a < 180]
+    start = bound_of(row['from'])[0]
+    mirrored = {}
+    for cut in cuts:
+        a, lean = cut['at'], cut.get('lean', 0)
+        for angle, tilt in ((a, lean), (-a, -lean)):
+            mirrored[(180 if abs(angle) == 180 else angle + 0.0, tilt + 0.0)] = start
+    return [(a, lean, h) for (a, lean), h in sorted(mirrored.items())]
 
 
 def housing_of(frame, housing, verts):
@@ -357,13 +380,13 @@ def lines_of(region, verts):
                 lines.append({
                     'point': o + u * h, 'normal': normal / length,
                     'on': lambda p, at, sign=sign, row=row: (
-                        within(at) and at['side'] * sign >= 0
-                        and (row.get('within') is None or abs(at['around']) < row['within'])
+                        within(at) and at['side'] * sign >= 0 and in_angles(row, at)
                     ),
                 })
-        for a in mirrored(row.get('cuts', []) + ([row['within']] if 'within' in row else [])):
+        for a, lean, start in cuts_of(row):
+            normal = s * cos(radians(a)) - f * sin(radians(a)) - u * lean
             lines.append({
-                'point': o, 'normal': s * cos(radians(a)) - f * sin(radians(a)),
+                'point': o + u * start, 'normal': normal.normalized(),
                 'on': lambda p, at, row=row, a=a: within(at) and _row_span(row, at) and _towards(at, a),
             })
     if width:
