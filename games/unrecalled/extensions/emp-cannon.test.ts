@@ -80,6 +80,14 @@ describe('the EMP cannon', () => {
     expect(signals(play(state, DT, [FIRE]), EMP_SIGNALS.fired)).toHaveLength(1);
   });
 
+  it('fires on every press with no cooldown', () => {
+    const state = cannonArena([]);
+    state.rules.hero.parts!.empCannon = { ...EMP_SETTINGS, cooldown: 0 };
+    expect(signals(play(state, DT, [FIRE]), EMP_SIGNALS.fired)).toHaveLength(1);
+    expect(empCooldownLeft(state)).toBe(0);
+    expect(signals(play(state, DT, [FIRE]), EMP_SIGNALS.fired)).toHaveLength(1);
+  });
+
   it('damages every machine within the burst, and none outside it, by its power', () => {
     const state = cannonArena([
       { kind: 'dummy', x: 7.5, y: 5.5 },

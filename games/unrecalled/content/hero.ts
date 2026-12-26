@@ -20,7 +20,7 @@ import type { LinkSettings } from '../extensions/link';
  *   numbers are as the punch's, with `radius` for the slam. Each fist's hit lands harder than the last: the jab doesn't
  *   move a machine, the hook shoves it and the slam throws it back.
  * - `dash` (`extensions/dash.ts`): while U-7 wears its thrusters; it cancels a swing.
- * - `emp` (`extensions/emp-cannon.ts`): while U-7 wears the EMP cannon, on a long cooldown, aiming as far as a sentry
+ * - `emp` (`extensions/emp-cannon.ts`): while U-7 wears the EMP cannon, with no cooldown for now, so every press fires, aiming as far as a sentry
  *   notices U-7 from, and dealing every machine in the burst half as much again as the jab (1.8 times U-7's damage to
  *   the jab's 1.2). Delivered by a seismic strike instead, the fist strikes the floor 0.35 s after the press and the
  *   shock runs underground a little slower than the missile flies. As a palm blast, the bolt leaves the hand 0.12 s
@@ -58,7 +58,7 @@ export const U7_FIGHTING = {
   } satisfies ComboSettings as ComboSettings,
   dash: { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 } satisfies DashSettings,
   emp: {
-    cooldown: 12, range: 8, cone: 120, near: 1.5, speed: 14, ahead: 5, radius: 2.5, stun: 2, power: 1.8,
+    cooldown: 0, range: 8, cone: 120, near: 1.5, speed: 14, ahead: 5, radius: 2.5, stun: 2, power: 1.8,
     seismic: { windUp: 0.35, speed: 11 },
     palm: { windUp: 0.12 },
   } satisfies EmpCannonSettings,
