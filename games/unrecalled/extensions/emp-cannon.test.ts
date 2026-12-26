@@ -98,4 +98,42 @@ describe('the EMP cannon', () => {
     expect(ofType(events, 'HeroHurt')).toEqual([]);
     expect(state.hero.hp).toBe(state.hero.maxHp);
   });
+
+  it('stuns the machines in the burst, which neither move, turn nor attack until it wears off, and not those outside it', () => {
+    const state = cannonArena([
+      { kind: 'brute', x: 6.3, y: 5.5 },
+      { kind: 'brute', x: 7.5, y: 6.7 },
+      { kind: 'brute', x: 5.5, y: 12.5 },
+    ]);
+    const machines = currentLevel(state).enemies;
+    for (const e of machines) {
+      e.hunting = true;
+      e.facingX = 0;
+      e.facingY = -1;
+    }
+    state.rules.enemies.brute = { ...state.rules.enemies.brute!, speed: 2.4 };
+    const [close, near, far] = machines;
+    play(state, DT, [FIRE]);
+    const where = (e: typeof close) => [e!.x, e!.y, e!.facingX, e!.facingY];
+    const stood = [where(close), where(near)];
+    const farFrom = where(far);
+    const stunned = play(state, EMP_SETTINGS.stun - 2 * DT);
+    expect([where(close), where(near)]).toEqual(stood);
+    expect(ofType(stunned, 'HeroHurt')).toEqual([]);
+    expect(where(far)).not.toEqual(farFrom);
+    const after = play(state, 2);
+    expect(where(near)).not.toEqual(stood[1]);
+    expect(ofType(after, 'HeroHurt').length).toBeGreaterThan(0);
+  });
+
+  it('stuns nothing outside the burst, and never U-7', () => {
+    const state = cannonArena([{ kind: 'brute', x: 6.5, y: 5.5 }, { kind: 'brute', x: 6.5, y: 12.5 }]);
+    const [, far] = currentLevel(state).enemies;
+    play(state, DT, [FIRE]);
+    expect(far!.stunnedFor).toBe(0);
+    expect(state.hero.move).toBe(null);
+    const y = state.hero.y;
+    play(state, 0.2, [{ type: 'walk', x: 3.5, y: 9.5 }]);
+    expect(state.hero.y).toBeGreaterThan(y);
+  });
 });

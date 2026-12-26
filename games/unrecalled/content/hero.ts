@@ -54,7 +54,7 @@ export const U7_FIGHTING = {
     },
   } satisfies ComboSettings as ComboSettings,
   dash: { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 } satisfies DashSettings,
-  emp: { cooldown: 12, range: 8, cone: 120, near: 1.5, speed: 14, ahead: 5, radius: 2.5, power: 1.8 } satisfies EmpCannonSettings,
+  emp: { cooldown: 12, range: 8, cone: 120, near: 1.5, speed: 14, ahead: 5, radius: 2.5, stun: 1, power: 1.8 } satisfies EmpCannonSettings,
 };
 
 /** U-7's numbers. It fights with its fists and the parts it wears, and healing items are patch kits. */

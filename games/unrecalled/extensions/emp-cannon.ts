@@ -19,7 +19,8 @@ import { steeredWay, unrecalled } from './unrecalled-state';
  * - `speed`: the missile flies this fast, following its machine as it moves.
  * - `ahead`: with no machine to aim at, the missile flies this far ahead and bursts there.
  * - `radius`: the burst reaches every machine whose body is within this of where it bursts.
- * - `power`: each machine it reaches takes this many times U-7's damage.
+ * - `stun`: each machine it reaches can't move, turn or attack for this long.
+ * - `power`: and takes this many times U-7's damage.
  */
 export interface EmpCannonSettings {
   cooldown: number;
@@ -29,6 +30,7 @@ export interface EmpCannonSettings {
   speed: number;
   ahead: number;
   radius: number;
+  stun: number;
   power: number;
 }
 
@@ -147,13 +149,14 @@ export function updateEmp(state: GameState, dt: number, events: SimEvent[]): voi
 
 /**
  * The EMP bursting at (`x`, `y`): every standing machine on U-7's level whose body is within the burst's `radius`
- * takes `power` times U-7's damage. U-7 never does.
+ * is stunned for `stun` seconds, or longer if it already was, and takes `power` times U-7's damage. U-7 never is.
  */
 export function burst(state: GameState, settings: EmpCannonSettings, x: number, y: number, events: SimEvent[]): void {
   events.push({ type: 'Signal', name: EMP_SIGNALS.burst, x, y, radius: settings.radius });
   const { hero } = state;
   for (const e of currentLevel(state).enemies) {
     if (e.dead || dist(x, y, e.x, e.y) - e.r > settings.radius) continue;
+    e.stunnedFor = Math.max(e.stunnedFor, settings.stun);
     const amount = Math.max(1, Math.round(range(state.rng, hero.damage[0], hero.damage[1]) * settings.power));
     const d = dist(x, y, e.x, e.y);
     damageEnemy(state, e, amount, false, d > 0 ? (e.x - x) / d : 0, d > 0 ? (e.y - y) / d : 0, 0, events);
