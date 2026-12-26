@@ -1,7 +1,8 @@
 import { dist } from '../../../engine/core/math';
 import { range } from '../../../engine/core/rng';
+import { isSolidAt } from '../../../engine/world/tile-map';
 import { damageEnemy } from '../rules/combat';
-import { currentLevel, type GameState, type SimEvent } from '../rules/state';
+import { currentLevel, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { softLock } from './basic-attack';
 import { edgeGap } from './combo-blows';
 import { wears } from './parts';
@@ -14,7 +15,9 @@ import { steeredWay, unrecalled } from './unrecalled-state';
  * - `range` and `cone`: it aims as the basic attack does, at the nearest machine in sight within `range` of U-7's edge
  *   in a cone `cone` degrees wide ahead (the way the player steers, or else the way U-7 faces), or else the nearest any
  *   way round.
- * - `ahead`: with no machine to aim at, the shot bursts this far ahead.
+ * - `near`: a machine within this of U-7's edge is too close for the missile to fly, and the shot bursts round it at once.
+ * - `speed`: the missile flies this fast, following its machine as it moves.
+ * - `ahead`: with no machine to aim at, the missile flies this far ahead and bursts there.
  * - `radius`: the burst reaches every machine whose body is within this of where it bursts.
  * - `power`: each machine it reaches takes this many times U-7's damage.
  */
@@ -22,6 +25,8 @@ export interface EmpCannonSettings {
   cooldown: number;
   range: number;
   cone: number;
+  near: number;
+  speed: number;
   ahead: number;
   radius: number;
   power: number;
@@ -36,12 +41,27 @@ export const EMP_CANNON = 'empCannon';
  */
 export const EMP_SIGNALS = { fired: 'empFired', burst: 'empBurst' } as const;
 
-/** The game time the cannon can fire again. */
-export interface EmpCannon {
-  readyAt: number;
+/** A missile in flight, by its own id, flying to (`toX`, `toY`), or to the machine `targetId` while it stands. */
+export interface EmpMissile {
+  id: number;
+  levelId: string;
+  x: number;
+  y: number;
+  prevX: number;
+  prevY: number;
+  toX: number;
+  toY: number;
+  targetId: number | null;
 }
 
-export const newEmpCannon = (): EmpCannon => ({ readyAt: 0 });
+/** The game time the cannon can fire again, and its missiles in flight. */
+export interface EmpCannon {
+  readyAt: number;
+  missiles: EmpMissile[];
+  nextId: number;
+}
+
+export const newEmpCannon = (): EmpCannon => ({ readyAt: 0, missiles: [], nextId: 1 });
 
 const cannonOf = (state: GameState): EmpCannon => unrecalled(state).emp;
 
@@ -55,16 +75,20 @@ export const canFireEmp = (state: GameState): boolean => wears(state, 'empCannon
 /** Seconds until the cannon can fire again; 0 when it can. */
 export const empCooldownLeft = (state: GameState): number => Math.max(0, cannonOf(state).readyAt - state.time);
 
+/** The missiles in flight, of every level. */
+export const empMissiles = (state: GameState): readonly EmpMissile[] => cannonOf(state).missiles;
+
 /**
- * Fires the cannon, if U-7 wears it, stands and its cooldown is over: bursting round the machine it aims at, or with
- * none in range, `ahead` tiles straight ahead. U-7 carries on as it was: firing doesn't turn it or stop a swing.
- * Whether it fired.
+ * Fires the cannon, if U-7 wears it, stands and its cooldown is over: at the machine it aims at, bursting round it at
+ * once if it's `near`, or else sending a missile after it; with none in range, a missile straight ahead, to burst
+ * `ahead` tiles off. U-7 carries on as it was: firing doesn't turn it or stop a swing. Whether it fired.
  */
 export function fireEmp(state: GameState, events: SimEvent[]): boolean {
   const settings = empSettings(state);
   const { hero } = state;
   if (!settings || !canFireEmp(state) || hero.dead || empCooldownLeft(state) > 0) return false;
-  cannonOf(state).readyAt = state.time + settings.cooldown;
+  const cannon = cannonOf(state);
+  cannon.readyAt = state.time + settings.cooldown;
   const ahead = aheadOf(state);
   const target = softLock(state, ahead, settings.range, settings.cone) ?? softLock(state, ahead, settings.range, 360);
   const toX = target ? target.x : hero.x + ahead.x * settings.ahead;
@@ -75,8 +99,50 @@ export function fireEmp(state: GameState, events: SimEvent[]): boolean {
     dirX: d > 0 ? (toX - hero.x) / d : ahead.x, dirY: d > 0 ? (toY - hero.y) / d : ahead.y,
     ...(target ? { enemyId: target.id } : {}),
   });
-  burst(state, settings, toX, toY, events);
+  if (target && edgeGap(hero, target) <= settings.near) {
+    burst(state, settings, target.x, target.y, events);
+    return true;
+  }
+  cannon.missiles.push({
+    id: cannon.nextId++, levelId: state.levelId, x: hero.x, y: hero.y, prevX: hero.x, prevY: hero.y, toX, toY,
+    targetId: target?.id ?? null,
+  });
   return true;
+}
+
+/**
+ * Each step, the missiles in flight on U-7's level fly on, each following its machine while it stands and then to where
+ * it was last, and burst on reaching where they fly to, or a wall, where they meet it.
+ */
+export function updateEmp(state: GameState, dt: number, events: SimEvent[]): void {
+  const settings = empSettings(state);
+  const { missiles } = cannonOf(state);
+  if (!settings) return;
+  const { map } = currentLevel(state).level;
+  for (let k = missiles.length - 1; k >= 0; k--) {
+    const m = missiles[k]!;
+    if (m.levelId !== state.levelId) continue;
+    m.prevX = m.x;
+    m.prevY = m.y;
+    const target = standing(state, m.targetId);
+    if (target) {
+      m.toX = target.x;
+      m.toY = target.y;
+    } else m.targetId = null;
+    const left = dist(m.x, m.y, m.toX, m.toY);
+    const stride = settings.speed * dt;
+    const there = left <= stride;
+    const x = there ? m.toX : m.x + ((m.toX - m.x) / left) * stride;
+    const y = there ? m.toY : m.y + ((m.toY - m.y) / left) * stride;
+    const wall = isSolidAt(map, x, y);
+    if (!wall) {
+      m.x = x;
+      m.y = y;
+    }
+    if (!there && !wall) continue;
+    missiles.splice(k, 1);
+    burst(state, settings, m.x, m.y, events);
+  }
 }
 
 /**
@@ -93,6 +159,9 @@ export function burst(state: GameState, settings: EmpCannonSettings, x: number, 
     damageEnemy(state, e, amount, false, d > 0 ? (e.x - x) / d : 0, d > 0 ? (e.y - y) / d : 0, 0, events);
   }
 }
+
+const standing = (state: GameState, id: number | null): Enemy | null =>
+  id === null ? null : (currentLevel(state).enemies.find((e) => e.id === id && !e.dead) ?? null);
 
 /** The way the cannon fires before it's aimed at a machine: the way the player steers, or else the way U-7 faces. */
 function aheadOf(state: GameState): { x: number; y: number } {

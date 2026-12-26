@@ -23,7 +23,9 @@ const LINK_SETTINGS: LinkSettings = {
   windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5, seconds: 0.4, heal: 6, fling: 0.9,
 };
 export const DASH_SETTINGS: DashSettings = { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 };
-export const EMP_SETTINGS: EmpCannonSettings = { cooldown: 12, range: 8, cone: 120, ahead: 5, radius: 2.5, power: 2 };
+export const EMP_SETTINGS: EmpCannonSettings = {
+  cooldown: 12, range: 8, cone: 120, near: 1.5, speed: 14, ahead: 5, radius: 2.5, power: 2,
+};
 
 export const PRESS: Command = { type: 'attackNearest' };
 

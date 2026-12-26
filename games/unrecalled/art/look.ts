@@ -58,7 +58,7 @@ export const CHARGE_COLOUR = 0xc4ecff;
 /** The EMP's blue, its dome and lightning, and the cannon's glow on the floor. */
 export const EMP_COLOUR = 0x5ac8ff;
 /** How the EMP cannon's shot looks (`extensions/emp-effects.ts`). */
-export const EMP_LOOK: EmpLook = { colour: EMP_COLOUR, burstSeconds: 0.5 };
+export const EMP_LOOK: EmpLook = { colour: EMP_COLOUR, burstSeconds: 0.5, missileLight: { radius: 1.4, intensity: 1.2 } };
 /**
  * How far into U-7's `Punch` clip its fist is out furthest, as a share of the clip: 0.24 s of its 0.9 s. Measured by
  * playing the clip from `hero.glb` headless and sampling it 120 times, for the moment `hand_l` (the clip jabs with the

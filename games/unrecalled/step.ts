@@ -7,7 +7,7 @@ import { beginStep, updateWorld, type Step } from './rules/step';
 import { arenaCommand, arenaSwitch, holdMachines } from './extensions/arena-switches';
 import { markCarriers } from './extensions/carriers';
 import { basicAttackCommand, updateBasicAttack } from './extensions/basic-attack';
-import { fireEmp } from './extensions/emp-cannon';
+import { fireEmp, updateEmp } from './extensions/emp-cannon';
 import { choosePart, PART_SLOTS, updateParts, type PartRules } from './extensions/parts';
 import { unrecalled } from './extensions/unrecalled-state';
 
@@ -20,7 +20,7 @@ export const PART_RULES: PartRules = { slots: PART_SLOTS, reach: 1, settleSecond
 
 /**
  * Unrecalled's rules each step: the rules' own, with U-7 swinging its basic attack and the arena's switches and
- * buttons; the machines fighting, or standing where they are while they don't fight back; then which machines carry
+ * buttons; the EMP cannon's missiles flying on and bursting; the machines fighting, or standing where they are while they don't fight back; then which machines carry
  * a part, the fallen dropping theirs, and the parts on the floor by `partRules`, before the dead whose fade is over
  * are cleared away.
  */
@@ -28,6 +28,7 @@ export function unrecalledStepWith(partRules: PartRules): Step {
   return (state, input, dt) => {
     const events = beginStep(state, dt);
     updateU7(state, partRules, input, dt, events);
+    updateEmp(state, dt, events);
     if (arenaSwitch(state, 'machinesFight')) moveEnemies(state, dt, events);
     else holdMachines(state, dt, events);
     markCarriers(state, events);

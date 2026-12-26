@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { currentLevel, type Command, type SimEvent } from '../rules/state';
-import { DT, ofType } from '../rules/testing';
-import { EMP_SIGNALS } from './emp-cannon';
+import { DT, ofType, OPEN_ROOM } from '../rules/testing';
+import { EMP_SIGNALS, empMissiles } from './emp-cannon';
 import { takeAllOff } from './parts';
 import { EMP_SETTINGS, partsArena, play, wearing } from './parts-testing';
 
@@ -21,26 +21,52 @@ describe('the EMP cannon', () => {
     expect(ofType(events, 'EnemyDamaged')).toEqual([]);
   });
 
-  it('bursts round a machine close by', () => {
+  it('bursts round a machine close by at once, with no missile', () => {
     const state = cannonArena([{ kind: 'dummy', x: 6.5, y: 5.5 }]);
     const [burst] = signals(play(state, DT, [FIRE]), EMP_SIGNALS.burst);
     expect([burst!.x, burst!.y]).toEqual([6.5, 5.5]);
+    expect(empMissiles(state)).toEqual([]);
   });
 
-  it('bursts round a machine further off, within its range', () => {
+  it('sends a missile after a machine further off, bursting round it once it gets there', () => {
     const state = cannonArena([{ kind: 'dummy', x: 11.5, y: 7.5 }]);
-    const bursts = signals(play(state, 1, [FIRE]), EMP_SIGNALS.burst);
+    const flight = Math.hypot(11.5 - 5.5, 7.5 - 5.5) / EMP_SETTINGS.speed;
+    expect(signals(play(state, flight - 2 * DT, [FIRE]), EMP_SIGNALS.burst)).toEqual([]);
+    expect(empMissiles(state)).toHaveLength(1);
+    const bursts = signals(play(state, 4 * DT), EMP_SIGNALS.burst);
     expect(bursts).toHaveLength(1);
     expect(bursts[0]!.x).toBeCloseTo(11.5, 5);
     expect(bursts[0]!.y).toBeCloseTo(7.5, 5);
+    expect(empMissiles(state)).toEqual([]);
   });
 
-  it('with no machine in range, bursts ahead of U-7 at its set distance', () => {
+  it('follows the machine it was fired at as it moves', () => {
+    const state = cannonArena([{ kind: 'dummy', x: 12.5, y: 5.5 }]);
+    const [machine] = currentLevel(state).enemies;
+    play(state, DT, [FIRE]);
+    machine!.x = 12.5;
+    machine!.y = 9.5;
+    const [burst] = signals(play(state, 1), EMP_SIGNALS.burst);
+    expect(burst!.x).toBeCloseTo(12.5, 5);
+    expect(burst!.y).toBeCloseTo(9.5, 5);
+  });
+
+  it('with no machine in range, sends the missile straight ahead to burst at its set distance', () => {
     const state = cannonArena([{ kind: 'dummy', x: 5.5, y: 18.5 }]);
-    const bursts = signals(play(state, 1, [FIRE]), EMP_SIGNALS.burst);
+    expect(signals(play(state, DT, [FIRE]), EMP_SIGNALS.burst)).toEqual([]);
+    const bursts = signals(play(state, 1), EMP_SIGNALS.burst);
     expect(bursts).toHaveLength(1);
     expect(bursts[0]!.x).toBeCloseTo(5.5 + EMP_SETTINGS.ahead, 5);
     expect(bursts[0]!.y).toBeCloseTo(5.5, 5);
+  });
+
+  it('bursts where the missile meets a wall in its way', () => {
+    const rows = OPEN_ROOM.map((row, y) => (y === 5 ? `${row.slice(0, 8)}#${row.slice(9)}` : row));
+    const state = wearing(partsArena([], rows), 'empCannon');
+    const [burst] = signals(play(state, 1, [FIRE]), EMP_SIGNALS.burst);
+    expect(burst!.x).toBeGreaterThan(7.5);
+    expect(burst!.x).toBeLessThan(8);
+    expect(burst!.y).toBeCloseTo(5.5, 5);
   });
 
   it('waits out its cooldown before firing again', () => {
