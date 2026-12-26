@@ -6,17 +6,23 @@ import { unrecalled } from './unrecalled-state';
 
 /**
  * The parts U-7 can wear: thrusters, which give it the dash (`dash.ts`), the plasma blade, the combo's blade hits
- * (`combo.ts`), and plating, which takes hits before its health (`plating.ts`).
+ * (`combo.ts`), plating, which takes hits before its health (`plating.ts`), and the EMP cannon, which fires an EMP that
+ * stuns machines where it bursts (`emp-cannon.ts`).
  */
-export type PartId = 'thrusters' | 'plasmaBlade' | 'plating';
+export type PartId = 'thrusters' | 'plasmaBlade' | 'plating' | 'empCannon';
 /** Where on U-7 a part is worn, one part to a slot. */
-export type Slot = 'back' | 'rightArm' | 'chest';
+export type Slot = 'back' | 'rightArm' | 'chest' | 'shoulders';
 
-/** Each part's slot: the thrusters on U-7's back, the plasma blade in its right arm and plating over its chest. */
-export const PART_SLOTS: Readonly<Record<PartId, Slot>> = { thrusters: 'back', plasmaBlade: 'rightArm', plating: 'chest' };
+/**
+ * Each part's slot: the thrusters on U-7's back, the plasma blade in its right arm, plating over its chest and the EMP
+ * cannon on its shoulders.
+ */
+export const PART_SLOTS: Readonly<Record<PartId, Slot>> = {
+  thrusters: 'back', plasmaBlade: 'rightArm', plating: 'chest', empCannon: 'shoulders',
+};
 
 export const PART_IDS = Object.keys(PART_SLOTS) as PartId[];
-export const SLOTS: readonly Slot[] = ['back', 'rightArm', 'chest'];
+export const SLOTS: readonly Slot[] = ['back', 'rightArm', 'chest', 'shoulders'];
 
 /** A part lying on the floor of a level, by its own id, since when (game time). */
 export interface FloorPart {

@@ -32,16 +32,16 @@ describe('carriers', () => {
     expect(roll()).toEqual(first);
   });
 
-  it('carry the thrusters, the plasma blade or plating, chosen at random as each is marked, the same for the same seed', () => {
+  it('carry the thrusters, the plasma blade, plating or the EMP cannon, chosen at random as each is marked, the same for the same seed', () => {
     const roll = (seed: number) => {
       const state = partsArena([]);
       state.rng.state = seed;
-      const brutes = appear(state, 'brute', 1, 60);
+      const brutes = appear(state, 'brute', 1, 80);
       play(state, DT);
       return brutes.map(partCarried);
     };
     const first = roll(7);
-    const counts = (['thrusters', 'plasmaBlade', 'plating'] as const).map((id) => first.filter((part) => part === id).length);
+    const counts = (['thrusters', 'plasmaBlade', 'plating', 'empCannon'] as const).map((id) => first.filter((part) => part === id).length);
     expect(counts.reduce((sum, n) => sum + n, 0)).toBe(first.length);
     for (const count of counts) expect(count).toBeGreaterThan(8);
     expect(roll(7)).toEqual(first);

@@ -7,6 +7,7 @@ import { beginStep, updateWorld, type Step } from './rules/step';
 import { arenaCommand, arenaSwitch, holdMachines } from './extensions/arena-switches';
 import { markCarriers } from './extensions/carriers';
 import { basicAttackCommand, updateBasicAttack } from './extensions/basic-attack';
+import { fireEmp } from './extensions/emp-cannon';
 import { choosePart, PART_SLOTS, updateParts, type PartRules } from './extensions/parts';
 import { unrecalled } from './extensions/unrecalled-state';
 
@@ -40,7 +41,7 @@ export function unrecalledStepWith(partRules: PartRules): Step {
 export const unrecalledStep = unrecalledStepWith(PART_RULES);
 
 /**
- * The rules' `updateHero`, with the arena's commands, the choice of a part offered, and U-7's basic attack taking
+ * The rules' `updateHero`, with the arena's commands, the choice of a part offered, the EMP cannon fired, and U-7's basic attack taking
  * attack presses and walking's place while it swings, and U-7 facing the way it walks at once.
  */
 function updateU7(state: GameState, partRules: PartRules, input: StepInput, dt: number, events: SimEvent[]): void {
@@ -52,6 +53,10 @@ function updateU7(state: GameState, partRules: PartRules, input: StepInput, dt: 
     if (arenaCommand(state, command, events)) continue;
     if (command.type === 'choosePart') {
       choosePart(state, partRules, command.swap, events);
+      continue;
+    }
+    if (command.type === 'fireEmp') {
+      fireEmp(state, events);
       continue;
     }
     if (basicAttackCommand(state, command, events)) continue;

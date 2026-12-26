@@ -15,6 +15,7 @@ export const schemeOf = (kind: InputKind): ControlScheme => (kind === 'touch' ||
 const ACTIONS = {
   attack: (): Command => ({ type: 'attackNearest' }),
   dash: dashCommand,
+  emp: (): Command => ({ type: 'fireEmp' }),
   swap: (): Command => ({ type: 'choosePart', swap: true }),
   keep: (): Command => ({ type: 'choosePart', swap: false }),
   patch: (): Command => ({ type: 'heal' }),
@@ -24,6 +25,7 @@ const ACTIONS = {
 export const KEYS: Record<string, keyof typeof ACTIONS> = {
   ' ': 'attack',
   shift: 'dash',
+  e: 'emp',
   f: 'swap',
   g: 'keep',
   q: 'patch',

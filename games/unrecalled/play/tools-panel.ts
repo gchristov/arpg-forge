@@ -35,7 +35,7 @@ const FIRST_CARRIER_RATE = 1;
  * `?debug`'s Tools panel for setting the arena up to try a fight out, its buttons sending the arena's own commands
  * (`extensions/arena-switches.ts`): under Machines, adding a group of a kind in front of U-7, closing the panel so the
  * fight is in view, the group's size, breaking the nearest and clearing them away; under U-7, its level up and down;
- * under Parts, the plasma blade, the thrusters or plating dropped on the floor in front of U-7, the plating it wears
+ * under Parts, the plasma blade, the thrusters, plating or the EMP cannon dropped on the floor in front of U-7, the plating it wears
  * broken, and every part it wears taken off; under Switches, how many added machines carry parts and the arena's
  * switches; under Feel, the feel presets, then the feel knobs and the camera's sliders (`CameraTools`); and at its
  * foot, Frame stats, which shows or hides `?debug`'s overlay of frame timings, Reset camera, and Reset all, which puts
@@ -109,6 +109,7 @@ export class ToolsPanel {
       { label: 'Drop blade', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'plasmaBlade' }) },
       { label: 'Drop thrusters', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'thrusters' }) },
       { label: 'Drop plating', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'plating' }) },
+      { label: 'Drop EMP cannon', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'empCannon' }) },
       { label: 'Break plating', group: 'Parts', run: () => this.send({ type: 'breakPlating' }) },
       { label: 'Unequip all', group: 'Parts', run: () => this.send({ type: 'takePartsOff' }) },
       {

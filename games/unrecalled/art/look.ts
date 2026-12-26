@@ -18,6 +18,7 @@ import type { ArmourCoatLook } from '../extensions/armour-coat';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 import { thrusterFans, type ThrusterLook } from '../extensions/thruster-fans';
+import type { EmpLook } from '../extensions/emp-effects';
 
 /**
  * Unrecalled's look, for now its base: every model drawn as its kit made it, under plain light. The game's own look
@@ -54,6 +55,10 @@ export const PUNCH_CHARGE: PunchChargeLook = { fistGlow: 1, arcs: 6, arcLength: 
 export const PUNCH_DUST_COLOUR = 0x5a5650;
 /** The blue-white of electricity, that the charge's arcs crackle in and its glow is tinted towards. */
 export const CHARGE_COLOUR = 0xc4ecff;
+/** The EMP's blue, its dome and lightning, and the cannon's glow on the floor. */
+export const EMP_COLOUR = 0x5ac8ff;
+/** How the EMP cannon's shot looks (`extensions/emp-effects.ts`). */
+export const EMP_LOOK: EmpLook = { colour: EMP_COLOUR, burstSeconds: 0.5 };
 /**
  * How far into U-7's `Punch` clip its fist is out furthest, as a share of the clip: 0.24 s of its 0.9 s. Measured by
  * playing the clip from `hero.glb` headless and sampling it 120 times, for the moment `hand_l` (the clip jabs with the
@@ -243,7 +248,7 @@ export const WORN_MODELS: Partial<Record<PartId, string>> = { thrusters: 'thrust
  * How a part lying on the floor looks (`extensions/part-effects.ts`), Diablo's way, so it reads as an item to pick up:
  * hovering a little off the floor, bobbing and slowly spinning, over a glowing ring with a soft beam rising from it and
  * a light pulsing gently under it, in its own colour (the blade's cyan, the thrusters' warm amber, plating's cool
- * steel blue, not so pale that its beam washes the dark plate out), its name over it; falling in as it's thrown,
+ * steel blue, the EMP cannon's electric blue, not so pale that its beam washes the dark plate out), its name over it; falling in as it's thrown,
  * bursting as it's picked up and fading out over its last two seconds; the plasma blade as a weapon, its blade
  * coming out of a dark hilt and leant over, the thrusters as their model, and plating as a breastplate in a darker,
  * duller coat than U-7 wears, with a brighter rim so it reads under the overhead light, standing upright.
@@ -253,7 +258,7 @@ export const FLOOR_PART: FloorPartLook = {
   spinHz: 0.2,
   fall: { height: 0.6 },
   fadeSeconds: 2,
-  colours: { plasmaBlade: CORE_COLOUR, thrusters: 0xffa040, plating: 0x7f98b4 },
+  colours: { plasmaBlade: CORE_COLOUR, thrusters: 0xffa040, plating: 0x7f98b4, empCannon: EMP_COLOUR },
   label: { height: 1.25, colour: '#bfeeff', size: 13 },
   glow: { radius: 1, intensity: 1.4, pulse: 0.25, pulseHz: 0.8 },
   beam: { ring: 0.46, beam: { radius: 0.3, height: 1.8 }, brightness: 1 },
