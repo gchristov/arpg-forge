@@ -102,9 +102,7 @@ export class ToolsPanel {
   actions(): TuningAction[] {
     const groupSize = () => this.group;
     const carriers = () => CARRIER_RATES[this.carriers]!.label;
-    const mount = () => this.cannon.mount;
-    const delivery = () => this.delivery;
-    const punch = () => this.seismic.punch;
+    const emp = () => (this.delivery === 'seismic' ? `Seismic: ${this.seismic.punch}` : `Cannon: ${this.cannon.mount}`);
     return [
       ...Object.entries(ADDS).map(([kind, label]) => ({
         label, group: 'Machines', run: () => {
@@ -132,24 +130,10 @@ export class ToolsPanel {
       { label: 'Unequip all', group: 'Parts', run: () => this.send({ type: 'takePartsOff' }) },
       {
         get label() {
-          return `Cannon mount: ${mount()}`;
+          return `EMP: ${emp()}`;
         },
         group: 'Parts',
-        run: () => this.nextMount(),
-      },
-      {
-        get label() {
-          return `EMP delivery: ${delivery()}`;
-        },
-        group: 'Parts',
-        run: () => this.nextDelivery(),
-      },
-      {
-        get label() {
-          return `Ground punch: ${punch()}`;
-        },
-        group: 'Parts',
-        run: () => this.nextPunch(),
+        run: () => this.nextEmp(),
       },
       {
         get label() {
@@ -219,21 +203,31 @@ export class ToolsPanel {
     this.group = GROUP_SIZES[(GROUP_SIZES.indexOf(this.group) + 1) % GROUP_SIZES.length]!;
   }
 
-  private nextMount(): void {
-    this.cannon.mount = EMP_MOUNTS[(EMP_MOUNTS.indexOf(this.cannon.mount) + 1) % EMP_MOUNTS.length]!;
-  }
-
-  private nextDelivery(): void {
-    this.delivery = EMP_DELIVERIES[(EMP_DELIVERIES.indexOf(this.delivery) + 1) % EMP_DELIVERIES.length]!;
+  /** The next way of firing the EMP: the cannon on each of its mounts in turn, then the seismic strike with each ground punch. */
+  private nextEmp(): void {
+    if (this.delivery === 'cannon') {
+      const next = EMP_MOUNTS.indexOf(this.cannon.mount) + 1;
+      if (next < EMP_MOUNTS.length) {
+        this.cannon.mount = EMP_MOUNTS[next]!;
+        return;
+      }
+      this.delivery = 'seismic';
+      this.seismic.punch = GROUND_PUNCHES[0];
+      this.sendDelivery();
+      return;
+    }
+    const next = GROUND_PUNCHES.indexOf(this.seismic.punch) + 1;
+    if (next < GROUND_PUNCHES.length) {
+      this.seismic.punch = GROUND_PUNCHES[next]!;
+      return;
+    }
+    this.delivery = 'cannon';
+    this.cannon.mount = EMP_MOUNTS[0];
     this.sendDelivery();
   }
 
   private sendDelivery(): void {
     this.send({ type: 'empDelivery', delivery: this.delivery });
-  }
-
-  private nextPunch(): void {
-    this.seismic.punch = GROUND_PUNCHES[(GROUND_PUNCHES.indexOf(this.seismic.punch) + 1) % GROUND_PUNCHES.length]!;
   }
 
   private nextCarriers(): void {

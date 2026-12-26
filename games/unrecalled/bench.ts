@@ -11,7 +11,6 @@ import { Lightning } from './effects/lightning';
 import { BladeEffects } from './extensions/blade-effects';
 import { EMP_MOUNTS } from './extensions/cannon-mount';
 import { COMBO_SIGNALS } from './extensions/combo';
-import { EMP_DELIVERIES } from './extensions/emp-cannon';
 import { GROUND_PUNCHES, SeismicEffects } from './extensions/seismic-effects';
 import { PartEffects } from './extensions/part-effects';
 import { clearFloorParts, dropPart, type PartId } from './extensions/parts';
@@ -38,10 +37,15 @@ const ON_THE_FLOOR: Record<string, PartId> = {
 };
 
 /** The parts U-7 wears by the bench's toggles: each toggle's id, and the part's name in U-7's look. */
-const WORN_BY_TOGGLE: Array<[string, string]> = [['thrusters', WORN_MODELS.thrusters!], ['cannon', WORN_MODELS.empCannon!]];
+const WORN_BY_TOGGLE: Array<[string, string]> = [['thrusters', WORN_MODELS.thrusters!]];
 
-/** Whether the bench's EMP delivery is the seismic strike, which shows no cannon. */
-const seismicOn = (toggles: Readonly<Record<string, number>>): boolean => EMP_DELIVERIES[toggles.delivery!] === 'seismic';
+/** Each way of firing the EMP the bench shows, picked from one list: none, the cannon on each mount, or the seismic strike with each ground punch. */
+const EMP_VARIANTS: Array<{ label: string; mount?: (typeof EMP_MOUNTS)[number]; punch?: (typeof GROUND_PUNCHES)[number] }> = [
+  { label: 'None' },
+  ...EMP_MOUNTS.map((mount) => ({ label: `Cannon: ${mount}`, mount })),
+  ...GROUND_PUNCHES.map((punch) => ({ label: `Seismic: ${punch}`, punch })),
+];
+const empVariant = (toggles: Readonly<Record<string, number>>) => EMP_VARIANTS[toggles.emp!] ?? EMP_VARIANTS[0]!;
 
 /**
  * What the game draws round its subjects each frame: U-7's plating easing on and wearing, its core's glow and the light
@@ -83,11 +87,12 @@ function start(stage: BenchStage): (frame: BenchFrame) => void {
     }
     blade.draw(wallSeconds);
 
-    empCannon.mount = EMP_MOUNTS[toggles.mount!] ?? EMP_MOUNTS[0];
-    SEISMIC_LOOK.punch = GROUND_PUNCHES[toggles.punch!] ?? GROUND_PUNCHES[0];
+    const variant = empVariant(toggles);
+    if (variant.mount) empCannon.mount = variant.mount;
+    if (variant.punch) SEISMIC_LOOK.punch = variant.punch;
     if (fired !== null && toggles.fire !== fired) {
-      if (seismicOn(toggles)) seismic.strike(SEISMIC_WIND_UP);
-      else empCannon.fire();
+      if (variant.punch) seismic.strike(SEISMIC_WIND_UP);
+      else if (variant.mount) empCannon.fire();
     }
     fired = toggles.fire!;
     empCannon.draw(wallSeconds, toggles.cannonPose);
@@ -112,7 +117,10 @@ const bench: BenchConfig = {
   subjects: [
     {
       name: 'U-7', actor: 'hero', actorId: HERO_ID,
-      wearing: (toggles) => WORN_BY_TOGGLE.filter(([id]) => toggles[id] === 1 && !(id === 'cannon' && seismicOn(toggles))).map(([, worn]) => worn),
+      wearing: (toggles) => [
+        ...WORN_BY_TOGGLE.filter(([id]) => toggles[id] === 1).map(([, worn]) => worn),
+        ...(empVariant(toggles).mount ? [WORN_MODELS.empCannon!] : []),
+      ],
     },
     { name: 'Crawler', actor: 'crawler' },
     { name: 'Loader', actor: 'loader' },
@@ -130,11 +138,8 @@ const bench: BenchConfig = {
     { id: 'thrusters', label: 'Thrusters worn', kind: 'switch', initial: 0 },
     { id: 'dashing', label: 'Thrusters burning', kind: 'switch', initial: 0 },
     { id: 'blade', label: 'Blade out', kind: 'switch', initial: 0 },
-    { id: 'cannon', label: 'EMP cannon worn', kind: 'switch', initial: 0 },
-    { id: 'mount', label: 'Cannon mount', kind: 'choice', options: EMP_MOUNTS, initial: 0 },
+    { id: 'emp', label: 'EMP', kind: 'choice', options: EMP_VARIANTS.map(({ label }) => label), initial: 0 },
     { id: 'cannonPose', label: 'Cannon pose', kind: 'slider', initial: 0, min: 0, max: 1, step: 0.01 },
-    { id: 'delivery', label: 'EMP delivery', kind: 'choice', options: EMP_DELIVERIES, initial: 0 },
-    { id: 'punch', label: 'Ground punch', kind: 'choice', options: GROUND_PUNCHES, initial: 0 },
     { id: 'fire', label: 'Fire', kind: 'button' },
   ],
   start,
