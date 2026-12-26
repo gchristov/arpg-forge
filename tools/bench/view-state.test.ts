@@ -3,7 +3,7 @@ import { pinchStep } from './gestures';
 import { decodeView, encodeView, type BenchView } from './view-state';
 
 const VIEW: BenchView = {
-  subject: 'U-7', clip: 'Punch', time: 0.216, playing: false, turn: 0.785, pitch: 25, closeness: 6,
+  subject: 'U-7', clip: 'Punch', time: 0.216, playing: false, speed: 0.25, turn: 0.785, pitch: 25, closeness: 6,
   focus: { x: 0, y: 0, h: 0.62 }, light: 'plain', dressed: false, toggles: { plating: 1, wear: 0.4 },
 };
 
@@ -13,7 +13,7 @@ describe('the bench view in the address', () => {
   });
 
   it('takes what an address leaves out or gets wrong from the fallback, and keeps the camera in range', () => {
-    const view = decodeView('#s=Loader&pitch=200&light=dusk&f=1,2&tg.wear=x&tg.unknown=1', VIEW);
+    const view = decodeView('#s=Loader&speed=3&pitch=200&light=dusk&f=1,2&tg.wear=x&tg.unknown=1', VIEW);
     expect(view).toEqual({ ...VIEW, subject: 'Loader', pitch: 89 });
   });
 });

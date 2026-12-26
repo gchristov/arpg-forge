@@ -5,7 +5,7 @@ import type { Project, WorldLabels } from '../../engine/ui/world-labels';
 import type { Level } from '../../engine/world/level';
 
 /** The close-ups the bench frames on a subject's bones. */
-export type BodyPart = 'feet' | 'hands' | 'head';
+export type BodyPart = 'feet' | 'hands' | 'leftArm' | 'head';
 
 /**
  * One thing the bench shows, such as a character, a machine or a part. With `actor`, the bench draws it as the game
@@ -46,8 +46,9 @@ export interface BenchStage {
 
 /**
  * Each frame, what's shown and where: the subject at (`x`, `y`), drawn under `actorId`, the game's toggles, and how
- * long the frame is on the subject's clock (`frameSeconds`, 0 while its animation is held still) and in real time
- * (`wallSeconds`, for things that ease to a toggle even while it's held).
+ * long the frame is on the subject's clock (`frameSeconds`, 0 while its animation is held still) and on the bench's
+ * (`wallSeconds`, for things that ease to a toggle even while it's held). Both are slowed by the bench's speed, so
+ * whatever the game draws by them plays in slow motion with the clip.
  */
 export interface BenchFrame {
   subject: BenchSubject;

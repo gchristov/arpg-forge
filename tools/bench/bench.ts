@@ -30,7 +30,7 @@ const READOUT_FRAMES = 15;
 /**
  * The look bench: one subject at a time, drawn by the engine's renderer with the game's own look, models, level and
  * drawing, as the game draws it, under the game's camera, which the bench turns, tilts, zooms and pans. Its clip can be
- * played, held and scrubbed; the light switched to a plain one; the game's dressing and toggles changed; and a model
+ * played, held and scrubbed, and played slower, with everything the game draws on the bench; the light switched to a plain one; the game's dressing and toggles changed; and a model
  * reloaded in place when it's rebuilt.
  */
 export class Bench {
@@ -48,6 +48,8 @@ export class Bench {
   /** What a frame costs without the subject, measured once a level is shown. */
   private baseline: { calls: number; triangles: number } | null = null;
   private last = 0;
+  /** Seconds on the bench's clock, which runs at its speed, for what flickers or pulses by the time. */
+  private clock = 0;
   private frames = 0;
   private saveTimer = 0;
   private readonly bone: WorldPoint = { x: 0, y: 0, h: 0 };
@@ -57,7 +59,7 @@ export class Bench {
     const toggles = initialToggles(config.toggles);
     const first = config.subjects[0]!;
     this.view = decodeView(location.hash, {
-      subject: first.name, clip: '', time: 0, playing: true, turn: QUICK_TURNS.front, pitch: config.look.camera.pitch,
+      subject: first.name, clip: '', time: 0, playing: true, speed: 1, turn: QUICK_TURNS.front, pitch: config.look.camera.pitch,
       closeness: config.look.camera.closeness ?? 1, focus: { x: 0, y: 0, h: 0 }, light: 'game', dressed: true, toggles,
     });
     if (!this.subjectNamed(this.view.subject)) this.view.subject = first.name;
@@ -73,6 +75,7 @@ export class Bench {
       closeUp: (part) => this.closeUp(part),
       pickClip: (clip) => this.pickClip(clip),
       playOrPause: () => this.change({ playing: !this.view.playing }),
+      pickSpeed: (speed) => this.change({ speed }),
       scrub: (seconds) => this.scrub(seconds),
       pickLight: (light) => this.pickLight(light),
       dress: (on) => this.dress(on),
@@ -127,8 +130,9 @@ export class Bench {
   }
 
   private frame(now: number): void {
-    const wallSeconds = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
+    const wallSeconds = (this.last ? Math.min(0.1, (now - this.last) / 1000) : 0) * this.view.speed;
     this.last = now;
+    this.clock += wallSeconds;
     const subject = this.subjectNamed(this.view.subject)!;
     const duration = this.clipSeconds(subject);
     let frameSeconds = this.advance;
@@ -146,7 +150,7 @@ export class Bench {
     this.placeCamera();
     this.renderer.follow(ground.x, ground.y, 0, true);
     this.renderer.lightViewer(at.x, at.y);
-    this.renderer.render(now / 1000, frameSeconds);
+    this.renderer.render(this.clock, frameSeconds);
     if (measuring) {
       this.baseline = this.renderer.stats();
       // The subject's figure went with that frame: it's made afresh at the pose it had.
@@ -269,7 +273,7 @@ export class Bench {
   }
 
   private showAll(): void {
-    this.panel.showSettings(this.view.light, this.view.dressed, this.view.toggles);
+    this.panel.showSettings(this.view.speed, this.view.light, this.view.dressed, this.view.toggles);
   }
 
   /** Keeps the address up to date with what's shown, now and then, so a reload or a link comes back to it. */

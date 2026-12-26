@@ -4,9 +4,12 @@ import { CLOSENESS_RANGE, PITCH_RANGE, type WorldPoint } from './framing';
 /** The light a subject is shown under: the game's own, or a plain neutral one for checking a kit as it comes. */
 export type BenchLight = 'game' | 'plain';
 
+/** How fast the bench plays what it shows, its clip and the game's effects alike, against real time. */
+export const BENCH_SPEEDS = [1, 0.5, 0.25, 0.1] as const;
+
 /**
  * Everything the bench shows, kept in the page's address so a reload, or a link, comes back to it: the subject, its
- * clip and how far into it, whether it plays, how it's turned, the camera, where it looks (from the subject's feet),
+ * clip and how far into it, whether it plays and how fast (one of `BENCH_SPEEDS`), how it's turned, the camera, where it looks (from the subject's feet),
  * the light, whether the game's dressing is on, and the game's toggles.
  */
 export interface BenchView {
@@ -14,6 +17,7 @@ export interface BenchView {
   clip: string;
   time: number;
   playing: boolean;
+  speed: number;
   turn: number;
   pitch: number;
   closeness: number;
@@ -32,6 +36,7 @@ export function encodeView(view: BenchView): string {
     c: view.clip,
     t: round(view.time),
     play: view.playing ? '1' : '0',
+    speed: round(view.speed),
     turn: round(view.turn),
     pitch: round(view.pitch),
     z: round(view.closeness),
@@ -55,11 +60,13 @@ export function decodeView(hash: string, fallback: BenchView): BenchView {
   const toggles = { ...fallback.toggles };
   for (const id of Object.keys(toggles)) toggles[id] = number(TOGGLE + id, toggles[id]!);
   const light = params.get('light');
+  const speed = number('speed', fallback.speed);
   return {
     subject: params.get('s') ?? fallback.subject,
     clip: params.get('c') ?? fallback.clip,
     time: Math.max(0, number('t', fallback.time)),
     playing: flag('play', fallback.playing),
+    speed: BENCH_SPEEDS.some((s) => s === speed) ? speed : fallback.speed,
     turn: number('turn', fallback.turn),
     pitch: clamp(number('pitch', fallback.pitch), ...PITCH_RANGE),
     closeness: clamp(number('z', fallback.closeness), ...CLOSENESS_RANGE),
