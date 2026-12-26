@@ -149,6 +149,44 @@ describe('Unrecalled scenarios', () => {
   });
 });
 
+describe('the arena\'s crowds', () => {
+  /** The arena with U-7 walked up beside its pair of crawlers, which come for it, one of them hurt. */
+  function besideThePair() {
+    const state = untouchable(createGameState(content, 1));
+    const ls = currentLevel(state);
+    const pair = ls.crowds.find((c) => c.id === 'pair')!;
+    const crawlers = ls.enemies.filter((e) => pair.members.includes(e.id));
+    const east = Math.max(...pair.spawns.map((s) => s.x));
+    const { y } = pair.spawns[0]!;
+    state.hero.x = state.hero.prevX = east + 3;
+    state.hero.y = state.hero.prevY = y;
+    play(state, 0.5);
+    expect(crawlers.map((e) => e.mode)).toEqual(['chase', 'chase']);
+    crawlers[0]!.hp = crawlers[0]!.maxHp / 2;
+    return { state, crawlers, east, y };
+  }
+
+  it('give up once U-7 runs past their leash, walk home and heal to full', () => {
+    const { state, crawlers, east, y } = besideThePair();
+    const leash = state.rules.leash.distance;
+    const ran = play(state, 6, [{ type: 'walk', x: east + leash + 4, y }]);
+    expect(ran.filter((e) => e.type === 'EnemyGaveUp').map((e) => e.type === 'EnemyGaveUp' && e.enemyId).sort()).toEqual(crawlers.map((e) => e.id).sort());
+    play(state, 10);
+    for (const e of crawlers) {
+      expect([e.mode, e.hp]).toEqual(['idle', e.maxHp]);
+      expect(dist(e.x, e.y, e.homeX, e.homeY)).toBeLessThan(2.5 * Math.SQRT2 + 0.5);
+    }
+  });
+
+  it('keep chasing U-7 while it stays within their leash', () => {
+    const { state, crawlers, east, y } = besideThePair();
+    const events = play(state, 6, [{ type: 'walk', x: east + state.rules.leash.distance - 3, y }]);
+    expect(events.filter((e) => e.type === 'EnemyGaveUp')).toEqual([]);
+    expect(crawlers.map((e) => e.mode)).toEqual(['chase', 'chase']);
+    expect(events.some((e) => e.type === 'HeroHurt')).toBe(true);
+  });
+});
+
 describe('U-7\'s level, set from the Tools panel', () => {
   it('goes up as levelling would leave it, full of health, with the machines regrowing to match', () => {
     const levelled = createGameState(content, 1);

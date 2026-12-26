@@ -123,6 +123,15 @@ export interface HeroRules {
   parts?: Record<string, unknown>;
 }
 
+/**
+ * How far an enemy chases: it gives up once the hero has been more than `distance` tiles from its home, or it has itself
+ * strayed that far, for `graceSeconds`, then walks home, healing on the way, and is as it started once there.
+ */
+export interface LeashRules {
+  distance: number;
+  graceSeconds: number;
+}
+
 /** What a game hands the rules: its levels, where play starts, and the numbers the rules need. */
 export interface GameContent {
   levels: LevelContent[];
@@ -131,6 +140,8 @@ export interface GameContent {
   enemies: Record<string, EnemyType>;
   /** Every enemy grows this share stronger, in health and damage, for each level the hero gains. None if not given. */
   enemyGrowthPerHeroLevel?: number;
+  /** How far enemies chase; `DEFAULT_LEASH` (`enemy-brain.ts`) if not given. */
+  leash?: LeashRules;
   /** What the game keeps of its own at the start, as plain data a save can hold; its state's `game`. */
   newGame?: () => unknown;
   /** The game's own enemy abilities, by the names its enemies list them under. */

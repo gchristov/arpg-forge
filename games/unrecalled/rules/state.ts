@@ -2,7 +2,7 @@ import type { Vec2 } from '../../../engine/core/math';
 import type { Rng } from '../../../engine/core/rng';
 import type { Level } from './level';
 import type { Behaviours } from './behaviours';
-import type { Container, Crowd, EnemyType, HeroRules } from './content';
+import type { Container, Crowd, EnemyType, HeroRules, LeashRules } from './content';
 import type { Walker } from './walking';
 
 export interface Actor extends Walker {
@@ -76,6 +76,8 @@ export interface Enemy extends Actor {
   slideY: number;
   /** How much tougher than its kind it is, from where it stands; see `enemy-strength.ts`. */
   strength: number;
+  /** Seconds it has chased past its leash (`LeashRules`); 0 while within it. */
+  strayedFor: number;
   /** Hunts the hero down wherever it is on the level and never gives up the chase, once a game sets it to. */
   hunting?: boolean;
 }
@@ -135,6 +137,7 @@ export interface GameState {
     hero: HeroRules;
     enemies: Record<string, EnemyType>;
     enemyGrowthPerHeroLevel?: number;
+    leash: LeashRules;
   };
   behaviours: Behaviours;
   /** What the game keeps of its own, as plain data, such as whether the arena's machines fight back: its content's `newGame`. */

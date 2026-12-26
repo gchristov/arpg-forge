@@ -1,5 +1,6 @@
 import { behavioursOf } from './behaviours';
 import { createRng } from '../../../engine/core/rng';
+import { DEFAULT_LEASH } from './enemy-brain';
 import type { GameContent, HeroRules } from './content';
 import { newCrowd, spawnCrowd } from './crowds';
 import { spawnEnemy } from './spawning';
@@ -17,6 +18,7 @@ export function createGameState(content: GameContent, seed: number, startLevel =
     rules: {
       hero: content.hero, enemies: content.enemies,
       ...(content.enemyGrowthPerHeroLevel === undefined ? {} : { enemyGrowthPerHeroLevel: content.enemyGrowthPerHeroLevel }),
+      leash: content.leash ?? { ...DEFAULT_LEASH },
     },
     behaviours: behavioursOf(content),
     game: content.newGame?.() ?? null,

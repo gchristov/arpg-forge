@@ -18,6 +18,8 @@ export function unrecalledContent(): GameContent {
     enemies: ENEMIES,
     // Machines grow a fifth stronger each level U-7 gains, a little less than U-7 itself, so it stays slightly ahead.
     enemyGrowthPerHeroLevel: 0.2,
+    // A machine gives up once U-7 has been 9 tiles from its home for a second, so running off, or dashing, gets away.
+    leash: { distance: 9, graceSeconds: 1 },
     abilities: { carrier: CARRIER },
     newGame: newUnrecalledData,
     weaponAttacks: { [BASIC_ATTACK]: BASIC },
