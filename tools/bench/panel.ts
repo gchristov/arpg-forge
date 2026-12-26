@@ -16,7 +16,7 @@ export interface PanelActions {
 }
 
 const QUICK_TURNS: Array<[QuickTurn, string]> = [['front', 'Front'], ['threeQuarter', '¾'], ['side', 'Side'], ['back', 'Back']];
-const CLOSE_UPS: Array<[BodyPart, string]> = [['feet', 'Feet'], ['hands', 'Hands'], ['head', 'Head']];
+const CLOSE_UPS: Array<[BodyPart, string]> = [['feet', 'Feet'], ['hands', 'Hands'], ['leftArm', 'Left arm'], ['head', 'Head']];
 
 /**
  * The bench's controls, a column over the left of the view that folds away on a small screen: the subject, quick
@@ -70,6 +70,13 @@ export class BenchPanel {
         const box = checkbox((on) => actions.toggle(toggle.id, on ? 1 : 0));
         this.toggles.set(toggle.id, box);
         row('', labelled(box, toggle.label));
+      } else if (toggle.kind === 'button') {
+        let presses = 0;
+        // An action plays on the model, so the panel folds away to show it.
+        row('', button(toggle.label, () => {
+          panel.open = false;
+          actions.toggle(toggle.id, ++presses);
+        }));
       } else {
         const slider = Object.assign(element('input', 'slider'), {
           type: 'range', min: String(toggle.min), max: String(toggle.max), step: String(toggle.step),

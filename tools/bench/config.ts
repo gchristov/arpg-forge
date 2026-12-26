@@ -5,7 +5,7 @@ import type { Project, WorldLabels } from '../../engine/ui/world-labels';
 import type { Level } from '../../engine/world/level';
 
 /** The close-ups the bench frames on a subject's bones. */
-export type BodyPart = 'feet' | 'hands' | 'head';
+export type BodyPart = 'feet' | 'hands' | 'leftArm' | 'head';
 
 /**
  * One thing the bench shows, such as a character, a machine or a part. With `actor`, the bench draws it as the game
@@ -24,10 +24,14 @@ export interface BenchSubject {
   bones?: Partial<Record<BodyPart, readonly string[]>>;
 }
 
-/** A switch (0 off, 1 on) or a slider of the game's own, such as a part worn or how worn it is. */
+/**
+ * A switch (0 off, 1 on), a slider or a button (its value counting the presses, so the game sees a press as a change)
+ * of the game's own, such as a part worn or how worn it is.
+ */
 export type BenchToggle =
   | { id: string; label: string; kind: 'switch'; initial: 0 | 1 }
-  | { id: string; label: string; kind: 'slider'; initial: number; min: number; max: number; step: number };
+  | { id: string; label: string; kind: 'slider'; initial: number; min: number; max: number; step: number }
+  | { id: string; label: string; kind: 'button' };
 
 export type ToggleValues = Readonly<Record<string, number>>;
 
@@ -101,7 +105,7 @@ export function configProblems(config: {
 
 /** The toggles as they start. */
 export function initialToggles(toggles: readonly BenchToggle[]): Record<string, number> {
-  return Object.fromEntries(toggles.map((t) => [t.id, t.initial]));
+  return Object.fromEntries(toggles.map((t) => [t.id, t.kind === 'button' ? 0 : t.initial]));
 }
 
 function repeated(names: readonly string[]): string[] {

@@ -46,4 +46,18 @@ describe('Hud', () => {
     hud.update(state);
     expect(bar().hidden).toBe(true);
   });
+
+  it('shows the EMP button only while the palm blast is worn', () => {
+    const state = partsArena([]);
+    const hud = new Hud(() => {}, () => {}, PART_RULES.plating);
+    const button = () => page.get('bEmp')!;
+    hud.update(state);
+    expect(button().hidden).toBe(true);
+    wearing(state, 'palmBlast');
+    hud.update(state);
+    expect(button().hidden).toBe(false);
+    takeAllOff(state);
+    hud.update(state);
+    expect(button().hidden).toBe(true);
+  });
 });

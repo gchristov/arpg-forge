@@ -41,6 +41,10 @@ const DOME_LIGHT = { reach: 1.8, intensity: 1.6 };
 /** How far round the machine's middle a strike lands, in tiles. */
 const STRIKE_SCATTER = 0.25;
 
+/** The colour a charging fist glows, from U-7's core colour (`core`) and the charge's (`charge`). */
+export const chargeGlowColour = (core: number, charge: number): number =>
+  new THREE.Color(core).lerp(new THREE.Color(charge), CHARGE_TINT).getHex();
+
 /** How U-7's fist crackles with charge: its look, its colour and what to do as a charge fizzles out, such as a sound. */
 export interface ChargeStyle {
   look: PunchChargeLook;
@@ -131,7 +135,7 @@ export class SwingEffects {
       retime: (seconds) => renderer.retimeActor(hero, seconds),
     });
     const chargeColour = style.colour;
-    this.glowColour = new THREE.Color(colour).lerp(new THREE.Color(chargeColour), CHARGE_TINT).getHex();
+    this.glowColour = chargeGlowColour(colour, chargeColour);
     const random = createRng(CHARGE_SEED);
     const charging: ChargeDrawing = {
       arc: (from, to, seconds, width) => view.lightning.strike(from.x, from.y, from.h, to.x, to.y, to.h, chargeColour, seconds, 0, width),

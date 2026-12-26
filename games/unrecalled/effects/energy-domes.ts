@@ -35,7 +35,7 @@ export class EnergyDomes {
     const sphere = new THREE.SphereGeometry(1, 32, 20);
     const plane = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     for (let i = 0; i < POOL; i++) {
-      const shell = new THREE.Mesh(sphere, material(SHELL_VERTEX, SHELL_FRAGMENT, THREE.DoubleSide));
+      const shell = new THREE.Mesh(sphere, energyShell());
       const mist = new THREE.Mesh(plane, material(MIST_VERTEX, MIST_FRAGMENT, THREE.FrontSide));
       shell.visible = false;
       mist.visible = false;
@@ -92,6 +92,14 @@ export class EnergyDomes {
       }
     }
   }
+}
+
+/**
+ * A dome's shell, for anything drawn as a ball of energy: see-through with a bright rim and veins of lightning crawling
+ * over it, set by its `time`, `seed`, `intensity` and `colour` uniforms.
+ */
+export function energyShell(): THREE.ShaderMaterial {
+  return material(SHELL_VERTEX, SHELL_FRAGMENT, THREE.DoubleSide);
 }
 
 function material(vertexShader: string, fragmentShader: string, side: THREE.Side): THREE.ShaderMaterial {

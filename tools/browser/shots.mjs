@@ -1,11 +1,11 @@
 // Takes a game's shot list (see shot-list.ts) on this Mac's GPU: connects to the Chrome that tools/browser/shots.sh
-// starts, loads each page once, sets each shot up through `?debug`'s `window.game` and saves it as a PNG.
+// starts, loads the list's page once, sets each shot up through `?debug`'s `window.game` and saves it as a PNG.
 // Usage (inside the browser tool's Docker image): node shots.mjs <shot list> <base URL> <out folder> [shot name]...
 import { lookup } from 'node:dns/promises';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-import { byPage, cropAround, cropWithin, framesFor, pickShots, shotListProblems } from './shot-list.ts';
+import { cropAround, cropWithin, framesFor, pageUrl, pickShots, shotListProblems } from './shot-list.ts';
 
 const { chromium } = createRequire('/opt/browser-tool/')('playwright');
 const [listPath, base, outDir, ...names] = process.argv.slice(2);
@@ -104,42 +104,39 @@ const context = await browser.newContext({ viewport: list.viewport, deviceScaleF
 await context.addInitScript(gameTime);
 await mkdir(outDir, { recursive: true });
 const errors = [];
-let loaded = 0;
 
-for (const { url, shots } of byPage(base, list)) {
-  const page = await context.newPage();
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.setViewportSize(list.viewport);
-  await page.goto(url);
-  // Polled on a timer: the page's own animation frames stop while it's held.
-  const waiting = { timeout: 60000, polling: 100 };
-  await page.waitForFunction(() => window.game && window.shotClock, null, waiting);
-  if (list.ready) await page.waitForFunction(`(${list.ready})(window.game)`, null, waiting);
-  await playFor(page, 0);
-  await runSteps(page, list.start);
-  loaded = loaded || Date.now();
-  for (const shot of shots) {
-    const shotStarted = Date.now();
-    const viewport = shot.viewport ?? list.viewport;
-    await page.setViewportSize(viewport);
-    await runSteps(page, list.before);
-    await runSteps(page, shot.steps);
-    // A frame drawn at this size, since resizing the canvas clears it, and the page held still on it.
-    await playFor(page, 1);
-    const clip = await cropFor(page, shot, viewport);
-    let png = await page.screenshot({ clip });
-    if (shot.upscale && shot.upscale !== 1) png = await upscaled(context, png, shot.upscale);
-    const path = `${outDir}/${shot.name}.png`;
-    await writeFile(path, png);
-    console.log(`${path}  (${((Date.now() - shotStarted) / 1000).toFixed(1)} s)`);
-  }
-  await page.close();
+const page = await context.newPage();
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+await page.setViewportSize(list.viewport);
+await page.goto(pageUrl(base, list));
+// Polled on a timer: the page's own animation frames stop while it's held.
+const waiting = { timeout: 60000, polling: 100 };
+await page.waitForFunction(() => window.game && window.shotClock, null, waiting);
+if (list.ready) await page.waitForFunction(`(${list.ready})(window.game)`, null, waiting);
+await playFor(page, 0);
+await runSteps(page, list.start);
+const loaded = Date.now();
+for (const shot of list.shots) {
+  const shotStarted = Date.now();
+  const viewport = shot.viewport ?? list.viewport;
+  await page.setViewportSize(viewport);
+  await runSteps(page, list.before);
+  await runSteps(page, shot.steps);
+  // A frame drawn at this size, since resizing the canvas clears it, and the page held still on it.
+  await playFor(page, 1);
+  const clip = await cropFor(page, shot, viewport);
+  let png = await page.screenshot({ clip });
+  if (shot.upscale && shot.upscale !== 1) png = await upscaled(context, png, shot.upscale);
+  const path = `${outDir}/${shot.name}.png`;
+  await writeFile(path, png);
+  console.log(`${path}  (${((Date.now() - shotStarted) / 1000).toFixed(1)} s)`);
 }
+await page.close();
 await context.close();
 await browser.close();
 const seconds = (since) => ((Date.now() - since) / 1000).toFixed(1);
-console.log(`${list.shots.length} shots in ${seconds(started)} s, ${seconds(loaded)} s after the first page loaded`);
+console.log(`${list.shots.length} shots in ${seconds(started)} s, ${seconds(loaded)} s after the page loaded`);
 if (errors.length) {
   console.error(`❌ Page errors:\n${errors.join('\n')}`);
   process.exit(1);

@@ -18,6 +18,8 @@ import type { ArmourCoatLook } from '../extensions/armour-coat';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 import { thrusterFans, type ThrusterLook } from '../extensions/thruster-fans';
+import type { EmpLook } from '../extensions/emp-effects';
+import type { PalmLook } from '../extensions/palm-effects';
 
 /**
  * Unrecalled's look, for now its base: every model drawn as its kit made it, under plain light. The game's own look
@@ -54,6 +56,39 @@ export const PUNCH_CHARGE: PunchChargeLook = { fistGlow: 1, arcs: 6, arcLength: 
 export const PUNCH_DUST_COLOUR = 0x5a5650;
 /** The blue-white of electricity, that the charge's arcs crackle in and its glow is tinted towards. */
 export const CHARGE_COLOUR = 0xc4ecff;
+/** The EMP's blue, its dome and lightning, and the palm blast's on the floor. */
+export const EMP_COLOUR = 0x5ac8ff;
+/** How the palm blast's EMP looks where it bursts (`extensions/emp-effects.ts`): its dome and lightning. */
+export const EMP_LOOK: EmpLook = {
+  colour: EMP_COLOUR,
+  dome: { seconds: 0.6, brightness: 1, light: 2.2, bolts: [3, 5], sparks: [2, 4] },
+  stun: { flicker: 0.4, hz: 10, arcs: 18, arcLength: 0.3 },
+};
+/**
+ * How the palm blast looks (`extensions/palm-effects.ts`), in U-7's core colour: U-7 lifting its open left hand and
+ * thrusting it out in `PalmBlast` (joined by `people/u7.mjs`, the thrust at 0.41 s), the palm charging as the jab's fist
+ * does, a flash and arcs at the palm as the bolt leaves, and the bolt, a ball of lightning shedding sparks and arcs.
+ */
+export const PALM_LOOK: PalmLook = {
+  colour: CORE_COLOUR,
+  clip: 'PalmBlast',
+  hand: 'hand_l',
+  elbow: 'lowerarm_l',
+  drawIn: {
+    reach: [0.45, 0.9], spread: 70, ramp: 2.5, every: [0.22, 0.025], bolts: [1, 2], seconds: [0.04, 0.12], width: [0.2, 1.5],
+    brightness: [0.3, 0.85], volley: { lead: 0.06, bolts: 4 },
+  },
+  glow: { size: [0.35, 1.4], brightness: [0.3, 1.4] },
+  release: { flash: 0.32, seconds: 0.15, crawl: 0.18, arcs: 2 },
+  bolt: {
+    size: 0.4, core: 0.32, shell: 1.6, height: 0.6,
+    arcs: { every: 0.03, strokes: 3, seconds: 0.07 },
+    shed: { sparks: 70, reach: 0.45 },
+    light: { radius: 1.6, intensity: 1.8 },
+  },
+  burst: { shake: 0.6 },
+};
+
 /**
  * How far into U-7's `Punch` clip its fist is out furthest, as a share of the clip: 0.24 s of its 0.9 s. Measured by
  * playing the clip from `hero.glb` headless and sampling it 120 times, for the moment `hand_l` (the clip jabs with the
@@ -243,17 +278,18 @@ export const WORN_MODELS: Partial<Record<PartId, string>> = { thrusters: 'thrust
  * How a part lying on the floor looks (`extensions/part-effects.ts`), Diablo's way, so it reads as an item to pick up:
  * hovering a little off the floor, bobbing and slowly spinning, over a glowing ring with a soft beam rising from it and
  * a light pulsing gently under it, in its own colour (the blade's cyan, the thrusters' warm amber, plating's cool
- * steel blue, not so pale that its beam washes the dark plate out), its name over it; falling in as it's thrown,
- * bursting as it's picked up and fading out over its last two seconds; the plasma blade as a weapon, its blade
- * coming out of a dark hilt and leant over, the thrusters as their model, and plating as a breastplate in a darker,
- * duller coat than U-7 wears, with a brighter rim so it reads under the overhead light, standing upright.
+ * steel blue, not so pale that its beam washes the dark plate out, and the palm blast's electric blue), its name over
+ * it; falling in as it's thrown, bursting as it's picked up and fading out over its last two seconds; the plasma blade
+ * as a weapon, its blade coming out of a dark hilt and leant over, the thrusters as their model, plating as a
+ * breastplate in a darker, duller coat than U-7 wears, with a brighter rim so it reads under the overhead light,
+ * standing upright, and the palm blast as a small ball of lightning like its bolt in flight, a little bigger.
  */
 export const FLOOR_PART: FloorPartLook = {
   hover: { height: 0.22, bob: 0.06, bobHz: 0.45 },
   spinHz: 0.2,
   fall: { height: 0.6 },
   fadeSeconds: 2,
-  colours: { plasmaBlade: CORE_COLOUR, thrusters: 0xffa040, plating: 0x7f98b4 },
+  colours: { plasmaBlade: CORE_COLOUR, thrusters: 0xffa040, plating: 0x7f98b4, palmBlast: EMP_COLOUR },
   label: { height: 1.25, colour: '#bfeeff', size: 13 },
   glow: { radius: 1, intensity: 1.4, pulse: 0.25, pulseHz: 0.8 },
   beam: { ring: 0.46, beam: { radius: 0.3, height: 1.8 }, brightness: 1 },
@@ -267,6 +303,7 @@ export const FLOOR_PART: FloorPartLook = {
       ...PLATING_COAT, colour: 0x16181c, metalness: 0.3, roughness: 0.85, rim: { ...PLATING_COAT.rim, strength: 0.2, power: 5 },
     },
   },
+  orb: { size: 0.32, core: 0.36, shell: 1.6, arcs: { every: 0.06, strokes: 2, seconds: 0.08 } },
 };
 
 /** The soft warm tint a machine that carries a part is drawn in, over its own colours. */

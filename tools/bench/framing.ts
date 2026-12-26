@@ -97,6 +97,8 @@ export function panned(focus: WorldPoint, dx: number, dy: number, pitch: number,
 const BODY_PARTS: Record<BodyPart, { at: number; span: number }> = {
   feet: { at: 0.06, span: 0.4 },
   hands: { at: 0.5, span: 0.55 },
+  // Room for the hand raised to the shoulder and thrust out, as in a cast.
+  leftArm: { at: 0.62, span: 0.9 },
   head: { at: 0.9, span: 0.35 },
 };
 
@@ -104,6 +106,7 @@ const BODY_PARTS: Record<BodyPart, { at: number; span: number }> = {
 export const USUAL_BONES: Record<BodyPart, readonly string[]> = {
   feet: ['foot_l', 'foot_r'],
   hands: ['hand_l', 'hand_r'],
+  leftArm: ['upperarm_l', 'hand_l'],
   head: ['head'],
 };
 

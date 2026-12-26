@@ -1,6 +1,8 @@
 import type { Game } from '../../../engine/game/game';
 import { EmitterHilt, type HiltLook } from '../effects/emitter-hilt';
 import type { ArmPoint } from '../effects/fist-glow';
+import { GlowPoints } from '../effects/glow-points';
+import { LightningBalls } from '../effects/lightning-balls';
 import { LootBeam, type LootBeamShape } from '../effects/loot-beam';
 import { PlasmaBlade } from '../effects/plasma-blade';
 import { Sparks } from '../effects/sparks';
@@ -9,6 +11,7 @@ import type { SimEvent } from '../rules/state';
 import type { PlasmaBladeLook } from './blade-effects';
 import { floorPartPose, type FloorPartMotion, type FloorPartPose } from './floor-part-pose';
 import { FloorPlatings, type FloorPlatingLook } from './floor-plating';
+import { ForkedLightning, type Point, type Stroke } from './forked-lightning';
 import { floorParts, PART_SIGNALS, type FloorPart, type PartId, type PartRules } from './parts';
 import { PLATING_SIGNALS } from './plating';
 
@@ -27,6 +30,9 @@ import { PLATING_SIGNALS } from './plating';
  *   was, and `sparks` thrown off.
  * - `models`: the actor look each part drawn as a model floats as, such as the thrusters.
  * - `plating`: plating drawn as a plate of armour (`floor-plating.ts`).
+ * - `orb`: the palm blast drawn as a small ball of lightning `size` across (`effects/lightning-balls.ts`), its shell
+ *   `shell` times as bright as the EMP's dome, round a glow `core` across, with `arcs.strokes` arcs crawling over it
+ *   every `arcs.every` seconds, each lasting `arcs.seconds`.
  */
 export interface FloorPartLook extends FloorPartMotion {
   colours: Record<PartId, number>;
@@ -38,6 +44,7 @@ export interface FloorPartLook extends FloorPartMotion {
   pickup: { flash: number; seconds: number; sparks: number };
   models: Partial<Record<PartId, string>>;
   plating: FloorPlatingLook;
+  orb: { size: number; core: number; shell: number; arcs: { every: number; strokes: number; seconds: number } };
 }
 
 /** A part landing flashes this big, for this long. */
@@ -47,14 +54,19 @@ const LANDING_FLASH = { radius: 0.5, seconds: 0.2 };
  * Draws the parts lying on the floor (`parts.ts`) as items to pick up, Diablo's way: each part itself, hovering, bobbing
  * and slowly spinning over a glowing ring with a beam of light rising from it in its colour, its name over it and a soft
  * light under it; the plasma blade as a weapon, its glowing blade coming out of a hilt, the thrusters as their model,
- * and plating as a plate of armour. Each falls in as it's thrown, flashes as it lands, bursts as it's picked up, and
- * fades out at the end of its time on the floor.
+ * plating as a plate of armour, and the palm blast as a small ball of lightning, arcs crawling over it. Each falls in as
+ * it's thrown, flashes as it lands, bursts as it's picked up, and fades out at the end of its time on the floor.
  */
 export class PartEffects {
   private readonly beams: LootBeam[];
   private readonly hilts: EmitterHilt[];
   private readonly blades: PlasmaBlade[];
   private readonly platings: FloorPlatings;
+  private readonly orbs: LightningBalls;
+  private readonly orbCores: GlowPoints;
+  private readonly arcs: ForkedLightning;
+  private readonly orbAt: Point = { x: 0, y: 0, h: 0 };
+  private untilArcs = 0;
   private readonly sparks: Sparks;
   private readonly pose: FloorPartPose = { height: 0, turn: 0, shown: 0 };
   private readonly base: ArmPoint = { x: 0, y: 0, h: 0 };
@@ -68,6 +80,7 @@ export class PartEffects {
     private readonly bladeLook: PlasmaBladeLook,
     private readonly names: Record<PartId, string>,
     private readonly rules: PartRules,
+    stroke: Stroke,
   ) {
     const { renderer } = game;
     this.beams = Array.from({ length: rules.most }, () => new LootBeam(renderer));
@@ -75,6 +88,9 @@ export class PartEffects {
     this.blades = Array.from({ length: rules.most }, () => new PlasmaBlade(renderer));
     this.sparks = new Sparks(renderer);
     this.platings = new FloorPlatings(renderer, rules.most, look.plating);
+    this.orbs = new LightningBalls(renderer, look.colours.palmBlast, rules.most);
+    this.orbCores = new GlowPoints(renderer, look.colours.palmBlast, rules.most);
+    this.arcs = new ForkedLightning(stroke);
     renderer.animate({
       update: () => {},
       setAllVisible: (visible) => {
@@ -109,6 +125,11 @@ export class PartEffects {
     let drawn = 0;
     let blades = 0;
     let platings = 0;
+    this.untilArcs -= frameSeconds;
+    const arcsNow = this.untilArcs <= 0;
+    if (arcsNow) this.untilArcs = look.orb.arcs.every;
+    this.orbs.begin(frameSeconds);
+    this.orbCores.begin();
     labels.beginTags();
     for (const part of floorParts(state)) {
       if (part.levelId !== state.levelId || drawn >= this.rules.most) continue;
@@ -123,7 +144,7 @@ export class PartEffects {
       } else if (part.part === 'plasmaBlade') this.drawBlade(blades++, part, colour);
       else if (part.part === 'plating') {
         this.platings.show(platings++, part.x, part.y, pose.height, pose.turn, pose.shown, colour, look.plating);
-      }
+      } else if (part.part === 'palmBlast') this.drawOrb(part, colour, arcsNow);
       const pulse = 1 + look.glow.pulse * Math.sin(this.time * Math.PI * 2 * look.glow.pulseHz + part.id);
       renderer.glow(part.x, part.y, look.glow.radius, colour, look.glow.intensity * pulse * pose.shown);
       if (pose.shown > 0) {
@@ -131,12 +152,26 @@ export class PartEffects {
       }
     }
     labels.endTags();
+    this.orbs.end();
+    this.orbCores.end();
     for (let k = drawn; k < this.rules.most; k++) this.beams[k]!.setVisible(false);
     this.platings.hideFrom(platings);
     for (let k = blades; k < this.rules.most; k++) {
       this.hilts[k]!.setVisible(false);
       this.blades[k]!.hide();
     }
+  }
+
+  /** The palm blast at `part` as a ball of lightning hovering and turning, arcs crawling over it now and then. */
+  private drawOrb(part: FloorPart, colour: number, arcsNow: boolean): void {
+    const { orb } = this.look;
+    const { pose, orbAt } = this;
+    orbAt.x = part.x;
+    orbAt.y = part.y;
+    orbAt.h = pose.height + orb.size / 2;
+    this.orbs.add(orbAt.x, orbAt.y, orbAt.h, orb.size, orb.shell * pose.shown, pose.turn);
+    this.orbCores.add(orbAt.x, orbAt.y, orbAt.h, orb.core, 1.6 * pose.shown);
+    if (arcsNow && pose.shown > 0) this.arcs.crawl(orbAt, orb.size * 0.6, colour, orb.arcs.seconds, orb.arcs.strokes);
   }
 
   /** The plasma blade at `part` as a weapon, its hilt at the bottom, leant over and turned as its pose says. */

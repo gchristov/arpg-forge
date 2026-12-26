@@ -6,6 +6,7 @@ import { CARRIER } from './carrier-ability';
 import type { ComboSettings, HitSettings } from './combo';
 import { DASH, type DashSettings } from './dash';
 import { LINK, type LinkSettings } from './link';
+import type { PalmBlastSettings } from './palm-blast';
 import { newUnrecalledData, unrecalled } from './unrecalled-state';
 import { PART_SLOTS, type PartId } from './parts';
 import { PLATING } from './plating';
@@ -22,13 +23,17 @@ const LINK_SETTINGS: LinkSettings = {
   windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5, seconds: 0.4, heal: 6, fling: 0.9,
 };
 export const DASH_SETTINGS: DashSettings = { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 };
+export const PALM_BLAST_SETTINGS: PalmBlastSettings = {
+  cooldown: 12, range: 8, cone: 120, windUp: 0.41, followThrough: 0.15, near: 1.5, speed: 10, ahead: 5, radius: 2.5,
+  stun: 1, power: 2,
+};
 
 export const PRESS: Command = { type: 'attackNearest' };
 
 /**
- * U-7 bare-handed at (5.5, 5.5) facing east, wearing nothing, with the combo, Link and the dash its thrusters give,
- * among machines that keep still: brutes and the lord always carry a part, dummies never. Its damage is always 10. The
- * room is open, unless `rows` say otherwise.
+ * U-7 bare-handed at (5.5, 5.5) facing east, wearing nothing, with the combo, Link, the dash its thrusters give and the
+ * palm blast's EMP, among machines that keep still: brutes and the lord always carry a part, dummies never. Its damage
+ * is always 10. The room is open, unless `rows` say otherwise.
  */
 export function partsArena(enemies: Array<{ kind: string; x: number; y: number }>, rows = OPEN_ROOM): GameState {
   const state = withBehaviours(
@@ -40,6 +45,7 @@ export function partsArena(enemies: Array<{ kind: string; x: number; y: number }
         attack: { [BASIC_ATTACK]: { ...FIST, aim: { cone: 120, range: 2.5 }, combo: structuredClone(COMBO) } satisfies BasicAttackSettings },
       },
       moves: { link: { ...LINK_SETTINGS }, dash: { ...DASH_SETTINGS } },
+      parts: { palmBlast: { ...PALM_BLAST_SETTINGS } },
     }),
     {
       weaponAttacks: { [BASIC_ATTACK]: BASIC }, heroMoves: { link: LINK, dash: DASH }, abilities: { carrier: CARRIER },

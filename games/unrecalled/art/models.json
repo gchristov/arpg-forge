@@ -39,7 +39,8 @@
         "Sword_Regular_B_Rec",
         "Sword_Regular_C",
         "Melee_Hook",
-        "Melee_Hook_Rec"
+        "Melee_Hook_Rec",
+        "PalmBlast"
       ],
       "keepMaterials": [
         "MI_Superhero_Male",
