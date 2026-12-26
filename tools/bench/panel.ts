@@ -76,7 +76,11 @@ export class BenchPanel {
         row(toggle.label, picker);
       } else if (toggle.kind === 'button') {
         let presses = 0;
-        row('', button(toggle.label, () => actions.toggle(toggle.id, ++presses)));
+        // An action plays on the model, so the panel folds away to show it.
+        row('', button(toggle.label, () => {
+          panel.open = false;
+          actions.toggle(toggle.id, ++presses);
+        }));
       } else {
         const slider = Object.assign(element('input', 'slider'), {
           type: 'range', min: String(toggle.min), max: String(toggle.max), step: String(toggle.step),
