@@ -150,6 +150,7 @@ const platingEffects = new PlatingEffects(game, PLATING_EFFECTS, heroArmour, PAR
 const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR, CARRIER_LOOK, LINK_LOOK, LINK_CLIPS);
 const carrierMarks = new CarrierMarks(game, CARRIER_LOOK);
 const empEffects = new EmpEffects(game, EMP_LOOK, empCannon.find);
+empCannon.playClip = (clip, seconds) => game.renderer.playActor(String(state.hero.id), 'attack', seconds, { clip });
 const glowOnFloor = game.renderer.glow.bind(game.renderer);
 
 /** Unrecalled's sounds for the rules' events. */

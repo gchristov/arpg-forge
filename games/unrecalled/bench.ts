@@ -50,6 +50,7 @@ function start(stage: BenchStage): (frame: BenchFrame) => void {
   let lying: PartId | null = null;
   let landed = 0;
   let fired: number | null = null;
+  empCannon.playClip = (clip, seconds) => renderer.playActor(HERO_ID, 'attack', seconds, { clip });
 
   return ({ subject, toggles, x, y, frameSeconds, wallSeconds }) => {
     const isHero = subject.actor === 'hero';

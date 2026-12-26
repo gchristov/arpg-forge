@@ -158,13 +158,16 @@ export const thrusters = thrusterFans(THRUSTER_LOOK);
  * The EMP cannon U-7 wears, one of the loader's gun pods (`emp-cannon` in `models.json`), whose muzzle its shot leaves
  * from (the model is centred, 0.59 of its own units long, its barrels along its +z), on a mount built of U-7's frame
  * metal that swings it up as it fires (`extensions/cannon-mount.ts`): up in 0.15 s, so the shot leaves as it rises,
- * kicked back, held up a moment and settling back to rest over most of a second.
+ * kicked back, held up a moment and settling back to rest over most of a second; or strapped to the left forearm, fired
+ * with a jab.
  */
 export const empCannon = cannonMount({
   raise: 0.15, holdUntil: 0.5, settle: 0.8, kick: 0.04, kickFade: 0.25, mostYaw: 1.3,
   // The turn that lays the pod level on `spine_03` as U-7 stands.
   level: -0.245,
   materials: { frame: 'Frame', joint: 'FrameJoint', rod: 'PistonRod' },
+  // On the forearm, a quick jab, the arm out a little over a tenth of a second in.
+  jab: { clip: 'Punch', seconds: 0.5 },
 }, cannonMuzzle(0.295));
 
 /** U-7's body is drawn in its own material, painted as glass by its model build. */

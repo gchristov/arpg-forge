@@ -2,7 +2,8 @@ import * as THREE from 'three';
 
 /**
  * The mounts the EMP cannon can be carried on (`cannon-mount.ts`), each built of simple shapes in U-7's frame metal,
- * in tiles, in a frame on `spine_03` levelled as U-7 stands: x to its left, y up and z ahead.
+ * in tiles, in a frame on `spine_03` levelled as U-7 stands: x to its left, y up and z ahead; or carried by a bone of
+ * its own (`CannonRig.bone`), in that bone's frame.
  */
 
 /** U-7's own materials the mounts are built in: its frame, the frame's joints and its pistons' rods. */
@@ -27,6 +28,8 @@ export interface PodSize {
 export interface CannonRig {
   root: THREE.Object3D;
   holder: THREE.Object3D;
+  /** The bone that carries it, if not the one the cannon is worn on. */
+  bone?: string;
   pose(raised: number, yaw: number, recoil: number): void;
 }
 
@@ -204,6 +207,42 @@ export function foldoutRig(materials: RigMaterials, pod: PodSize): CannonRig {
       hinge.rotation.x = lerp(FOLDOUT_PITCH.rest, FOLDOUT_PITCH.raised, raised) + FOLDOUT_RECOIL.pitch * recoil;
       roll.rotation.z = Math.PI * (1 - raised);
       holder.position.z = seat[2] - FOLDOUT_RECOIL.back * recoil;
+    },
+  };
+}
+
+/**
+ * Where the forearm pod sits, in tiles in `lowerarm_l`'s own frame (y along the forearm from the elbow to the wrist,
+ * -x its outside, away from the body as the arm hangs and on top as it jabs): its middle `along` the forearm, drawn
+ * back at rest, its barrels' end by the fist, and slid forward raised, so they run on past it; `out` off the forearm's
+ * line, clear of its skin, with straps round the forearm at `straps`, `strap` across.
+ */
+const FOREARM = { along: { rest: 0.11, raised: 0.15 }, out: 0.045, straps: [0.06, 0.13], strap: 0.036 };
+const FOREARM_RECOIL = { back: 0.025 };
+
+/**
+ * The pod strapped along the outside of the left forearm: a cradle between the pod and the arm and two straps round the
+ * forearm, all carried by `lowerarm_l`, so it goes where the arm goes; as U-7 jabs it slides forward on its cradle,
+ * its barrels out past the fist, and kicks back along the arm.
+ */
+export function forearmRig(materials: RigMaterials, pod: PodSize): CannonRig {
+  const { frame, joint } = materials;
+  const root = group([0, 0, 0],
+    box(frame, [0.006, pod.length * 0.6, pod.width * 0.7], [-FOREARM.out + 0.002, FOREARM.along.rest, 0]),
+    ...FOREARM.straps.map((along) => shape(RING, joint, [FOREARM.strap, FOREARM.strap, FOREARM.strap], [-0.004, along, 0], [Math.PI / 2, 0, 0])),
+  );
+  // The pod's barrels (the holder's +z) along the forearm towards the fist, its top (+y) facing out.
+  const holder = group([-FOREARM.out - pod.height / 2, FOREARM.along.rest, 0]);
+  holder.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+    new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0),
+  ));
+  root.add(holder);
+  return {
+    root,
+    holder,
+    bone: 'lowerarm_l',
+    pose(raised, _yaw, recoil) {
+      holder.position.y = lerp(FOREARM.along.rest, FOREARM.along.raised, raised) - FOREARM_RECOIL.back * recoil;
     },
   };
 }
