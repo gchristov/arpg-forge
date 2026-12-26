@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { currentLevel, type Command, type SimEvent } from '../rules/state';
 import { DT, ofType, OPEN_ROOM } from '../rules/testing';
+import { unrecalledStep } from '../step';
 import { arenaCommand } from './arena-switches';
 import { empCooldownLeft, type EmpDelivery, EMP_SIGNALS, empMissiles } from './emp-cannon';
 import { takeAllOff } from './parts';
@@ -224,5 +225,28 @@ describe('the EMP delivered by a seismic strike or a palm blast', () => {
     expect(signals(play(state, DT, [FIRE]), EMP_SIGNALS.fired)).toHaveLength(1);
     expect(state.hero.facingX).toBeCloseTo(0, 5);
     expect(state.hero.facingY).toBeCloseTo(1, 5);
+  });
+
+  it('stands U-7 still while it casts a palm blast, then walks it on the way the stick is still held', () => {
+    const state = partsArena([{ kind: 'dummy', x: 5.5, y: 9.5 }]);
+    arenaCommand(state, { type: 'empDelivery', delivery: 'palm' }, []);
+    const east = { x: 1, y: 0 };
+    const steered = (seconds: number, commands: Command[] = []) => {
+      for (let i = 0; i < Math.round(seconds / DT); i++) {
+        unrecalledStep(state, { commands: i === 0 ? commands : [], held: null, steer: east }, DT);
+      }
+    };
+    steered(0.2);
+    expect(state.hero.moving).toBe(true);
+    const x = state.hero.x;
+    const { windUp, followThrough } = EMP_SETTINGS.palm;
+    steered(windUp + followThrough - DT, [FIRE]);
+    expect([state.hero.x, state.hero.moving]).toEqual([x, false]);
+    // Still facing the machine it fired at, rather than the way it's steered.
+    const toMachine = Math.atan2(9.5 - state.hero.y, 5.5 - x);
+    expect(Math.atan2(state.hero.facingY, state.hero.facingX)).toBeCloseTo(toMachine, 5);
+    steered(0.2);
+    expect(state.hero.x).toBeGreaterThan(x + 0.5);
+    expect(state.hero.moving).toBe(true);
   });
 });

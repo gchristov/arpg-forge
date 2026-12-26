@@ -27,6 +27,9 @@ import { steeredWay, unrecalled } from './unrecalled-state';
  *   after the press, and the shock runs underground from there at `speed` to where the missile would burst.
  * - `palm`: delivered as a palm blast instead, U-7 turns to where it fires and its bolt leaves the hand `windUp` seconds
  *   after the press, flying as the missile does but at its own `speed`.
+ *
+ * Either of those stands U-7 still from the press until `followThrough` seconds after its `windUp`, so its clip plays
+ * whole, then lets it walk on the way it's still steered.
  */
 export interface EmpCannonSettings {
   cooldown: number;
@@ -38,8 +41,15 @@ export interface EmpCannonSettings {
   radius: number;
   stun: number;
   power: number;
-  seismic: { windUp: number; speed: number };
-  palm: { windUp: number; speed: number };
+  seismic: EmpCast;
+  palm: EmpCast;
+}
+
+/** A delivery U-7 casts with its own body: its wind-up, its follow-through after it and how fast its shot flies. */
+export interface EmpCast {
+  windUp: number;
+  followThrough: number;
+  speed: number;
 }
 
 /**
@@ -79,15 +89,19 @@ export interface EmpMissile {
   waitFor: number;
 }
 
-/** The game time the EMP can fire again, its missiles in flight, and how it's delivered. */
+/**
+ * The game time the EMP can fire again, its missiles in flight, how it's delivered, and the game time U-7 can walk again
+ * after casting it (`castUntil`).
+ */
 export interface EmpCannon {
   readyAt: number;
   missiles: EmpMissile[];
   nextId: number;
   delivery: EmpDelivery;
+  castUntil: number;
 }
 
-export const newEmpCannon = (): EmpCannon => ({ readyAt: 0, missiles: [], nextId: 1, delivery: 'cannon' });
+export const newEmpCannon = (): EmpCannon => ({ readyAt: 0, missiles: [], nextId: 1, delivery: 'cannon', castUntil: 0 });
 
 const cannonOf = (state: GameState): EmpCannon => unrecalled(state).emp;
 
@@ -110,6 +124,16 @@ export function setEmpDelivery(state: GameState, delivery: EmpDelivery): void {
 export const canFireEmp = (state: GameState): boolean =>
   (wears(state, 'empCannon') || empDelivery(state) !== 'cannon') && empSettings(state) !== null;
 
+/**
+ * Whether U-7 stands casting the EMP, by a seismic strike or a palm blast, until its follow-through is over: it doesn't
+ * walk, though the way it's steered is kept for after. A move, such as a dash, or going down ends the cast's hold.
+ */
+export function castingEmp(state: GameState): boolean {
+  const cannon = cannonOf(state);
+  if (state.hero.move !== null || state.hero.dead) cannon.castUntil = 0;
+  return state.time < cannon.castUntil;
+}
+
 /** Seconds until the cannon can fire again; 0 when it can. */
 export const empCooldownLeft = (state: GameState): number => Math.max(0, cannonOf(state).readyAt - state.time);
 
@@ -121,8 +145,9 @@ export const empMissiles = (state: GameState): readonly EmpMissile[] => cannonOf
  * it's `near`, or else sending a missile after it; with none in range, a missile straight ahead, to burst `ahead` tiles
  * off. A seismic strike does the same once the fist strikes the floor, `windUp` seconds on, its shock running
  * underground in place of the missile, or erupting under a machine that's near; and a palm blast once its bolt leaves
- * the hand, `windUp` seconds on, flying as the missile does, or bursting round a machine that's near. U-7 carries on as
- * it was: firing doesn't stop a swing, and turns it only for a palm blast, to face where it fires. Whether it fired.
+ * the hand, `windUp` seconds on, flying as the missile does, or bursting round a machine that's near. Firing doesn't stop
+ * a swing; the cannon leaves U-7 walking, while a seismic strike or a palm blast stands it still (`castingEmp`), a palm
+ * blast turning it to face where it fires. Whether it fired.
  */
 export function fireEmp(state: GameState, events: SimEvent[]): boolean {
   const settings = empSettings(state);
@@ -142,6 +167,10 @@ export function fireEmp(state: GameState, events: SimEvent[]): boolean {
   if (delivery === 'palm') {
     hero.facingX = dirX;
     hero.facingY = dirY;
+  }
+  if (delivery !== 'cannon') {
+    cannon.castUntil = state.time + windUp + settings[delivery].followThrough;
+    hero.moving = false;
   }
   events.push({
     type: 'Signal', name: EMP_SIGNALS.fired, x: hero.x, y: hero.y, actorId: hero.id, kind: delivery, dirX, dirY,
@@ -207,11 +236,12 @@ export function updateEmp(state: GameState, dt: number, events: SimEvent[]): voi
   }
 }
 
-/** Readies the cannon at once and takes its missiles out of the air, as U-7 started. */
+/** Readies the cannon at once, takes its missiles out of the air and ends a cast, as U-7 started. */
 export function resetEmp(state: GameState): void {
   const cannon = cannonOf(state);
   cannon.readyAt = state.time;
   cannon.missiles.length = 0;
+  cannon.castUntil = 0;
 }
 
 /**

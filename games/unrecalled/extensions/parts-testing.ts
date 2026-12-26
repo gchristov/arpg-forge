@@ -25,8 +25,8 @@ const LINK_SETTINGS: LinkSettings = {
 export const DASH_SETTINGS: DashSettings = { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 };
 export const EMP_SETTINGS: EmpCannonSettings = {
   cooldown: 12, range: 8, cone: 120, near: 1.5, speed: 14, ahead: 5, radius: 2.5, stun: 1, power: 2,
-  seismic: { windUp: 0.35, speed: 11 },
-  palm: { windUp: 0.41, speed: 10 },
+  seismic: { windUp: 0.35, followThrough: 0.15, speed: 11 },
+  palm: { windUp: 0.41, followThrough: 0.15, speed: 10 },
 };
 
 export const PRESS: Command = { type: 'attackNearest' };

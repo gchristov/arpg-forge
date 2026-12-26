@@ -7,7 +7,7 @@ import { beginStep, updateWorld, type Step } from './rules/step';
 import { arenaCommand, arenaSwitch, holdMachines } from './extensions/arena-switches';
 import { markCarriers } from './extensions/carriers';
 import { basicAttackCommand, updateBasicAttack } from './extensions/basic-attack';
-import { fireEmp, updateEmp } from './extensions/emp-cannon';
+import { castingEmp, fireEmp, updateEmp } from './extensions/emp-cannon';
 import { choosePart, PART_SLOTS, updateParts, type PartRules } from './extensions/parts';
 import { unrecalled } from './extensions/unrecalled-state';
 
@@ -42,8 +42,8 @@ export function unrecalledStepWith(partRules: PartRules): Step {
 export const unrecalledStep = unrecalledStepWith(PART_RULES);
 
 /**
- * The rules' `updateHero`, with the arena's commands, the choice of a part offered, the EMP cannon fired, and U-7's
- * basic attack taking attack presses and walking's place while it swings, and U-7 facing the way it walks at once.
+ * The rules' `updateHero`, with the arena's commands, the choice of a part offered, the EMP fired, U-7 standing while
+ * it swings its basic attack or casts the EMP, and U-7 facing the way it walks at once.
  */
 function updateU7(state: GameState, partRules: PartRules, input: StepInput, dt: number, events: SimEvent[]): void {
   updateHeroTimers(state, dt, events);
@@ -64,7 +64,7 @@ function updateU7(state: GameState, partRules: PartRules, input: StepInput, dt: 
     applyCommand(state, command, events);
   }
   const footing = updateBasicAttack(state, dt, events, steer !== null || input.held !== null);
-  if (footing !== 'stand') {
+  if (footing !== 'stand' && !castingEmp(state)) {
     const { x, y } = hero;
     // A press of attack walking U-7 into reach goes the way it aimed, along the steering, rather than steering letting go.
     steerHero(state, footing === 'closeIn' ? null : steer);
