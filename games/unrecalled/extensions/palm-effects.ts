@@ -16,9 +16,10 @@ import { chargeGlowColour } from './swing-effects';
  * How the EMP's palm blast looks (`emp-cannon.ts`), for the look only, in tiles and seconds, in its `colour`:
  *
  * - `clip`: U-7's clip for the cast, played whole as it fires; `hand` and `elbow`, the bones of the casting arm.
- * - `drawIn`: while the palm charges, bolts of lightning reaching into it from the air round it, `reach` tiles off
- *   (from the near to the far end), one every `every` seconds (from the start of the charge to its end), each lasting
- *   `seconds`, `width` thick: the energy being drawn in.
+ * - `drawIn`: while the palm charges, bolts of lightning reaching into it from the air round it, on the side away from
+ *   U-7's body and within `spread` degrees of it, so the body never hides them, `reach` tiles off: few, thin and brief as
+ *   the charge starts and more, thicker and longer as the bolt is about to leave, from the first to the second of
+ *   `every` (seconds between bolts), `seconds` and `width`. The energy being drawn in.
  * - `release`: as the bolt leaves, a flash `flash` across at the palm itself, white-hot and fading over `seconds`, with `arcs` short arcs
  *   crawling `crawl` round it.
  * - `bolt`: the bolt, a glow `size` across flying from the palm down to `height` over where it bursts, trailing a
@@ -29,7 +30,7 @@ export interface PalmLook {
   clip: string;
   hand: string;
   elbow: string;
-  drawIn: { reach: [number, number]; every: [number, number]; seconds: number; width: number };
+  drawIn: { reach: [number, number]; spread: number; every: [number, number]; seconds: [number, number]; width: [number, number] };
   release: { flash: number; seconds: number; crawl: number; arcs: number };
   bolt: { size: number; height: number; trail: number; light: { radius: number; intensity: number } };
 }
@@ -200,12 +201,17 @@ export class PalmEffects {
     this.untilDrawIn -= frameSeconds;
     if (this.untilDrawIn > 0) return;
     const { drawIn, colour } = this.look;
-    this.untilDrawIn = lerp(drawIn.every[0], drawIn.every[1], k);
-    const angle = next(this.random) * Math.PI * 2;
+    const build = k * k;
+    this.untilDrawIn = lerp(drawIn.every[0], drawIn.every[1], build);
+    const { hand } = this;
+    const { hero } = this.game.state;
+    // Out from the body through the hand, turned up to `spread` either way.
+    const away = Math.atan2(hand.y - hero.y, hand.x - hero.x);
+    const angle = away + (next(this.random) * 2 - 1) * (drawIn.spread * Math.PI) / 180;
     const reach = lerp(drawIn.reach[0], drawIn.reach[1], next(this.random));
-    const rise = (next(this.random) - 0.3) * reach;
-    const from = { x: this.hand.x + Math.cos(angle) * reach, y: this.hand.y + Math.sin(angle) * reach, h: this.hand.h + rise };
-    this.lightning.bolt(from, this.hand, colour, drawIn.seconds, drawIn.width);
+    const rise = next(this.random) * 0.8 * reach;
+    const from = { x: hand.x + Math.cos(angle) * reach, y: hand.y + Math.sin(angle) * reach, h: hand.h + rise };
+    this.lightning.bolt(from, hand, colour, lerp(drawIn.seconds[0], drawIn.seconds[1], build), lerp(drawIn.width[0], drawIn.width[1], build));
   }
 
   /** Link's little current crawling over the palm while it charges, in U-7's core colour. */
