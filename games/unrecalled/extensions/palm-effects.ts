@@ -16,6 +16,9 @@ import { chargeGlowColour } from './swing-effects';
  * How the EMP's palm blast looks (`emp-cannon.ts`), for the look only, in tiles and seconds, in its `colour`:
  *
  * - `clip`: U-7's clip for the cast, played whole as it fires; `hand` and `elbow`, the bones of the casting arm.
+ * - `drawIn`: while the palm charges, bolts of lightning reaching into it from the air round it, `reach` tiles off
+ *   (from the near to the far end), one every `every` seconds (from the start of the charge to its end), each lasting
+ *   `seconds`, `width` thick: the energy being drawn in.
  * - `release`: as the bolt leaves, a flash `flash` across at the palm lasting `seconds`, with `arcs` short arcs
  *   crawling `crawl` round it.
  * - `bolt`: the bolt, a glow `size` across flying from the palm down to `height` over where it bursts, trailing a
@@ -26,6 +29,7 @@ export interface PalmLook {
   clip: string;
   hand: string;
   elbow: string;
+  drawIn: { reach: [number, number]; every: [number, number]; seconds: number; width: number };
   release: { flash: number; seconds: number; crawl: number; arcs: number };
   bolt: { size: number; height: number; trail: number; light: { radius: number; intensity: number } };
 }
@@ -73,6 +77,8 @@ export class PalmEffects {
   private readonly glowColour: number;
   private readonly glow: FistGlowAt = { size: 0, brightness: 0, reach: 0, light: 0, white: 0 };
   private untilCurrent = 0;
+  private untilDrawIn = 0;
+  private readonly random = createRng(CHARGE_SEED + 1);
   private readonly heads: GlowPoints;
   private readonly lightning: ForkedLightning;
   private readonly hand: ArmPoint = { x: 0, y: 0, h: 0 };
@@ -164,9 +170,23 @@ export class PalmEffects {
     const k = casting.age / casting.seconds;
     charge.crackle(frameSeconds, k, hand, elbow);
     this.crawlCurrent(frameSeconds);
+    this.drawIn(frameSeconds, k);
     const flicker = charge.flicker(frameSeconds);
     const glow = fistGlowAt(this.charging.hit, k, this.charging.look.fistGlow * flicker, flicker, this.glow);
     this.fistGlow.show(hand, elbow, glow.size, glow.brightness, this.glowColour, glow.white, glow.reach, glow.light);
+  }
+
+  /** Lightning reaching into the palm from the air round it, more and more often as the charge builds. */
+  private drawIn(frameSeconds: number, k: number): void {
+    this.untilDrawIn -= frameSeconds;
+    if (this.untilDrawIn > 0) return;
+    const { drawIn, colour } = this.look;
+    this.untilDrawIn = lerp(drawIn.every[0], drawIn.every[1], k);
+    const angle = next(this.random) * Math.PI * 2;
+    const reach = lerp(drawIn.reach[0], drawIn.reach[1], next(this.random));
+    const rise = (next(this.random) - 0.3) * reach;
+    const from = { x: this.hand.x + Math.cos(angle) * reach, y: this.hand.y + Math.sin(angle) * reach, h: this.hand.h + rise };
+    this.lightning.bolt(from, this.hand, colour, drawIn.seconds, drawIn.width);
   }
 
   /** Link's little current crawling over the palm while it charges, in U-7's core colour. */
