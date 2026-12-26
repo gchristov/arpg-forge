@@ -46,6 +46,8 @@ const ANIMATIONS = {
   // and the planting's reach forward and down, the right hand furthest down about three quarters through.
   NinjaJump_Land: { from: 'second/NinjaJump_Land', start: 0, end: 0.6 },
   Farm_PlantSeed: { from: 'second/Farm_PlantSeed', start: 0.5, end: 1.8 },
+  // The same two whole, as their library has them, to compare on the look bench.
+  NinjaJump_Land_Full: 'second/NinjaJump_Land', Farm_PlantSeed_Full: 'second/Farm_PlantSeed',
 };
 
 /** Linear in-between of two keyframes' values, `t` of the way, quaternions kept whole. */

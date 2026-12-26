@@ -41,7 +41,9 @@
         "Melee_Hook",
         "Melee_Hook_Rec",
         "NinjaJump_Land",
-        "Farm_PlantSeed"
+        "Farm_PlantSeed",
+        "NinjaJump_Land_Full",
+        "Farm_PlantSeed_Full"
       ],
       "keepMaterials": [
         "MI_Superhero_Male",
