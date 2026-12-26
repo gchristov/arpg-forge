@@ -60,10 +60,13 @@ const SHED_SECONDS = 0.05;
 const SHED_WIDTH = 0.5;
 /** The most bolts drawn at once. */
 const BOLTS = 4;
-/** The charge's bolts drawn at once, at most, in strokes, with a little to spare over its fiercest. */
+/** The charge's bolts drawn at once, at most, in strokes (a bolt and maybe a branch), with room to spare at its fiercest. */
 const DRAW_IN_STROKES = 192;
-/** The charge's bolts thin less towards their tips than other lightning, so a bolt of several strokes reads as one. */
-const DRAW_IN_TAPER = 0.25;
+/** The charge's bolts thin all the way to nothing at their far end, so they trail off in the air. */
+const DRAW_IN_TAPER = 1;
+/** How often a charge bolt throws a thinner branch off its middle, and how far off its heading, in radians. */
+const BRANCH_CHANCE = 0.5;
+const BRANCH_TURN = 0.7;
 
 /**
  * How the palm charges until the bolt leaves it, as a jab's fist charges as it winds up: by the jab's hit look (`hit`),
@@ -111,7 +114,7 @@ export class PalmEffects {
   private readonly arcTo: Point = { x: 0, y: 0, h: 0 };
   private readonly lightning: ForkedLightning;
   /** The charge's own bolts, apart from the game's other lightning, so they're never cut short for room. */
-  private readonly drawnIn: ForkedLightning;
+  private readonly drawnIn: Lightning;
   private readonly hand: ArmPoint = { x: 0, y: 0, h: 0 };
   private readonly elbow: ArmPoint = { x: 0, y: 0, h: 0 };
   private readonly launches = new Map<number, Launch>();
@@ -146,7 +149,7 @@ export class PalmEffects {
     this.lightning = new ForkedLightning(stroke);
     const drawnIn = new Lightning(renderer, { capacity: DRAW_IN_STROKES, taper: DRAW_IN_TAPER, onTop: true });
     renderer.animate({ update: (_, frameSeconds) => drawnIn.update(frameSeconds) });
-    this.drawnIn = new ForkedLightning(drawnIn.strike.bind(drawnIn));
+    this.drawnIn = drawnIn;
   }
 
   react(events: SimEvent[]): void {
@@ -263,7 +266,18 @@ export class PalmEffects {
     const rise = next(this.random) * 0.8 * reach;
     const from = { x: hand.x + Math.cos(angle) * reach, y: hand.y + Math.sin(angle) * reach, h: hand.h + rise };
     const shade = dimmed(colour, lerp(drawIn.brightness[0], drawIn.brightness[1], build));
-    this.drawnIn.bolt(from, hand, shade, seconds, lerp(drawIn.width[0], drawIn.width[1], build));
+    const width = lerp(drawIn.width[0], drawIn.width[1], build);
+    // Laid from the palm out, so each bolt is thickest at the palm and thins to nothing in the air rather than starting
+    // there abruptly, in one stroke rather than a chain, so it never breaks at a joint; a thinner branch off its middle.
+    this.drawnIn.strike(hand.x, hand.y, hand.h, from.x, from.y, from.h, shade, seconds, 0, width);
+    if (next(this.random) < BRANCH_CHANCE) {
+      const t = 0.4 + next(this.random) * 0.3;
+      const mid = { x: lerp(hand.x, from.x, t), y: lerp(hand.y, from.y, t), h: lerp(hand.h, from.h, t) };
+      const turn = angle + (next(this.random) * 2 - 1) * BRANCH_TURN;
+      const length = reach * (1 - t) * 0.8;
+      this.drawnIn.strike(mid.x, mid.y, mid.h, mid.x + Math.cos(turn) * length, mid.y + Math.sin(turn) * length,
+        mid.h + (next(this.random) - 0.3) * length, shade, seconds, 0, width * 0.55);
+    }
   }
 
   /** Link's little current crawling over the palm while it charges, in U-7's core colour, rarely as it starts. */
