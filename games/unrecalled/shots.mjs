@@ -195,6 +195,20 @@ export default {
       ],
     },
     {
+      name: 'emp-palm-charge',
+      steps: [
+        ...closeUp({ pitch: 45, closeness: 2.2 }), { send: { type: 'empDelivery', delivery: 'palm' } }, ...face(SIDEWAYS),
+        { send: { type: 'fireEmp' } }, { wait: 0.08 },
+      ],
+    },
+    {
+      name: 'emp-palm-bolt',
+      steps: [
+        ...closeUp({ pitch: 45, closeness: 2.2 }), { send: { type: 'empDelivery', delivery: 'palm' } }, ...face(SIDEWAYS),
+        { send: { type: 'fireEmp' } }, { wait: 0.25 },
+      ],
+    },
+    {
       name: 'emp-stunned',
       steps: [
         ...closeUp({ pitch: 45, closeness: 2.2 }), ...wear('empCannon', SIDEWAYS),
