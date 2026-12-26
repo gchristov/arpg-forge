@@ -93,6 +93,15 @@ describe('the EMP cannon', () => {
     expect(far!.hp).toBe(far!.maxHp);
   });
 
+  it('reaches no machine behind a wall from where it bursts', () => {
+    const rows = OPEN_ROOM.map((row, y) => (y === 6 ? `${row.slice(0, 6)}###${row.slice(9)}` : row));
+    const state = wearing(partsArena([{ kind: 'dummy', x: 7.5, y: 5.5 }, { kind: 'dummy', x: 7.5, y: 7.5 }], rows), 'empCannon');
+    const [aimed, behind] = currentLevel(state).enemies;
+    const damaged = ofType(play(state, 1, [FIRE]), 'EnemyDamaged');
+    expect(damaged.map((d) => d.enemyId)).toEqual([aimed!.id]);
+    expect(behind!.stunnedFor).toBe(0);
+  });
+
   it('never hurts U-7', () => {
     const state = cannonArena([{ kind: 'dummy', x: 6.5, y: 5.5 }]);
     const events = play(state, 1, [FIRE]);

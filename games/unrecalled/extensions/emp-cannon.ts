@@ -1,5 +1,6 @@
 import { dist } from '../../../engine/core/math';
 import { range } from '../../../engine/core/rng';
+import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 import { isSolidAt } from '../../../engine/world/tile-map';
 import { damageEnemy } from '../rules/combat';
 import type { HeroRules } from '../rules/content';
@@ -159,14 +160,16 @@ export function resetEmp(state: GameState): void {
 }
 
 /**
- * The EMP bursting at (`x`, `y`): every standing machine on U-7's level whose body is within the burst's `radius`
- * is stunned for `stun` seconds, or longer if it already was, and takes `power` times U-7's damage. U-7 never is.
+ * The EMP bursting at (`x`, `y`): every standing machine on U-7's level whose body is within the burst's `radius`,
+ * with no wall between it and the burst, is stunned for `stun` seconds, or longer if it already was, and takes `power` times U-7's damage. U-7 never is.
  */
 export function burst(state: GameState, settings: EmpCannonSettings, x: number, y: number, events: SimEvent[]): void {
   events.push({ type: 'Signal', name: EMP_SIGNALS.burst, x, y, radius: settings.radius });
   const { hero } = state;
-  for (const e of currentLevel(state).enemies) {
+  const level = currentLevel(state);
+  for (const e of level.enemies) {
     if (e.dead || dist(x, y, e.x, e.y) - e.r > settings.radius) continue;
+    if (!hasLineOfSight(level.level.map, x, y, e.x, e.y)) continue;
     e.stunnedFor = Math.max(e.stunnedFor, settings.stun);
     const amount = Math.max(1, Math.round(range(state.rng, hero.damage[0], hero.damage[1]) * settings.power));
     const d = dist(x, y, e.x, e.y);
