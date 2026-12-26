@@ -13,8 +13,8 @@ import { currentLevel } from './rules/state';
 import { PART_RULES } from './step';
 
 /**
- * Unrecalled's look bench (`tools/bench/`): U-7 with its plating, worn thrusters and blade, each machine, the thrusters
- * as their model, and each part lying on the floor, in the arena as the game lights it, dressed and drawn by the
+ * Unrecalled's look bench (`tools/bench/`): U-7 with its plating, worn thrusters, blade and EMP cannon, each machine,
+ * the thrusters and the EMP cannon as their models, and each part lying on the floor, in the arena as the game lights it, dressed and drawn by the
  * game's own look code. The game's state is only there for that code to read: U-7's id, and the parts on the floor.
  */
 const state = createGameState(unrecalledContent(), 1);
@@ -25,10 +25,11 @@ const ON_THE_FLOOR: Record<string, PartId> = {
   'Floor: plasma blade': 'plasmaBlade',
   'Floor: thrusters': 'thrusters',
   'Floor: plating': 'plating',
+  'Floor: EMP cannon': 'empCannon',
 };
 
-/** U-7's thrusters, by their name in its look. */
-const WORN_THRUSTERS = [WORN_MODELS.thrusters!];
+/** The parts U-7 wears by the bench's toggles: each toggle's id, and the part's name in U-7's look. */
+const WORN_BY_TOGGLE: Array<[string, string]> = [['thrusters', WORN_MODELS.thrusters!], ['cannon', WORN_MODELS.empCannon!]];
 
 /**
  * What the game draws round its subjects each frame: U-7's plating easing on and wearing, its core's glow and the light
@@ -79,7 +80,7 @@ const bench: BenchConfig = {
   models: MODEL_URLS,
   level: () => currentLevel(state).level,
   subjects: [
-    { name: 'U-7', actor: 'hero', actorId: HERO_ID, wearing: (toggles) => (toggles.thrusters === 1 ? WORN_THRUSTERS : []) },
+    { name: 'U-7', actor: 'hero', actorId: HERO_ID, wearing: (toggles) => WORN_BY_TOGGLE.filter(([id]) => toggles[id] === 1).map(([, worn]) => worn) },
     { name: 'Crawler', actor: 'crawler' },
     { name: 'Loader', actor: 'loader' },
     { name: 'Sentry', actor: 'sentry' },
@@ -88,6 +89,7 @@ const bench: BenchConfig = {
     { name: 'Floor: plasma blade', height: 1.1 },
     { name: 'Floor: thrusters', height: 0.8 },
     { name: 'Floor: plating', height: 0.9 },
+    { name: 'Floor: EMP cannon', height: 0.8 },
   ],
   toggles: [
     { id: 'plating', label: 'Plating', kind: 'switch', initial: 0 },
@@ -95,6 +97,7 @@ const bench: BenchConfig = {
     { id: 'thrusters', label: 'Thrusters worn', kind: 'switch', initial: 0 },
     { id: 'dashing', label: 'Thrusters burning', kind: 'switch', initial: 0 },
     { id: 'blade', label: 'Blade out', kind: 'switch', initial: 0 },
+    { id: 'cannon', label: 'EMP cannon worn', kind: 'switch', initial: 0 },
   ],
   start,
 };

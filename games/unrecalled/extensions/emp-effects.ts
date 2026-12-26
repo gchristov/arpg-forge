@@ -1,20 +1,17 @@
 import { dist, lerp } from '../../../engine/core/math';
 import type { Game } from '../../../engine/game/game';
-import { CannonShapes, type CannonLook } from '../effects/cannon-shapes';
-import type { ArmPoint } from '../effects/fist-glow';
 import { GlowPoints } from '../effects/glow-points';
 import { Sparks } from '../effects/sparks';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
 import type { WorldView } from '../play/world-view';
 import { currentLevel, type SimEvent } from '../rules/state';
-import { cannonOnShoulder, type CannonMount, type CannonPose } from './cannon-pose';
+import type { Muzzle } from './cannon-muzzle';
 import { EMP_SIGNALS, empMissiles } from './emp-cannon';
 import { wears } from './parts';
 
 /**
  * How the EMP looks, for the look only, in tiles and seconds, all in its `colour`:
  *
- * - `cannon` and `mount`: the cannon itself (`effects/cannon-shapes.ts`), worn on U-7's left shoulder as `mount` says.
  * - `muzzle`: as it fires, a glow `size` across at the muzzle and `sparks` thrown out along its aim, lasting `seconds`,
  *   lighting the floor `light` round.
  * - `missile`: a glowing round `size` across, flying from the muzzle down to `height` over where it bursts, with a
@@ -29,17 +26,12 @@ import { wears } from './parts';
  */
 export interface EmpLook {
   colour: number;
-  cannon: CannonLook;
-  mount: CannonMount;
   muzzle: { size: number; seconds: number; sparks: number; light: number };
   missile: { size: number; height: number; trail: number; spacing: number; light: { radius: number; intensity: number } };
   dome: { seconds: number; brightness: number; light: number; bolts: [number, number]; sparks: [number, number] };
   stun: { flicker: number; hz: number; arcs: number; arcLength: number };
 }
 
-/** The shoulders the cannon sits on and across, by their bones' names: the left, away from the blade's right arm. */
-const SHOULDER = 'upperarm_l';
-const OTHER_SHOULDER = 'upperarm_r';
 /** The burst's bolts start this high, and strike a machine's body this high for its size. */
 const BURST_HEIGHT = 0.6;
 const BODY_HEIGHT = 0.5;
@@ -57,19 +49,15 @@ interface Launch {
 }
 
 /**
- * The EMP cannon's look (`emp-cannon.ts`): the cannon on U-7's left shoulder while it's worn; as it fires, a flash and
- * sparks at its muzzle; its missile, a glowing round with a short trail, flying from the muzzle down onto where it
+ * The EMP cannon's look (`emp-cannon.ts`), the cannon itself worn as a model on U-7's shoulder (`worn` in its look): as
+ * it fires, a flash and sparks at its muzzle; its missile, a glowing round with a short trail, flying from the muzzle down onto where it
  * bursts; the burst, the dome of energy and lightning of the EMP; and each machine it stunned flickering and crackling
  * while the stun lasts. Its light goes through the light map.
  */
 export class EmpEffects {
-  private readonly worn: CannonShapes;
   private readonly glows: GlowPoints;
   private readonly sparks: Sparks;
-  private readonly shoulder: ArmPoint = { x: 0, y: 0, h: 0 };
-  private readonly other: ArmPoint = { x: 0, y: 0, h: 0 };
-  private readonly pose: CannonPose = { x: 0, y: 0, h: 0, dirX: 0, dirY: 0 };
-  private readonly muzzleAt: ArmPoint = { x: 0, y: 0, h: 0 };
+  private readonly muzzleAt: Muzzle = { x: 0, y: 0, h: 0, dirX: 0, dirY: 0 };
   private cannonShown = false;
   private muzzleLeft = 0;
   private readonly launches = new Map<number, Launch>();
@@ -83,15 +71,12 @@ export class EmpEffects {
       play: { view: Pick<WorldView, 'lightning' | 'branching' | 'domes' | 'flash' | 'scaleOf'> };
     },
     private readonly look: EmpLook,
+    private readonly muzzle: (out: Muzzle) => boolean,
   ) {
     const { renderer } = game;
-    this.worn = new CannonShapes(renderer, 1, look.cannon);
     this.glows = new GlowPoints(renderer, look.colour, GLOWS);
     this.sparks = new Sparks(renderer);
-    renderer.animate({
-      update: (_, frameSeconds) => this.sparks.update(frameSeconds),
-      setAllVisible: (visible) => this.worn.setAllVisible(visible),
-    });
+    renderer.animate({ update: (_, frameSeconds) => this.sparks.update(frameSeconds) });
   }
 
   react(events: SimEvent[]): void {
@@ -114,23 +99,9 @@ export class EmpEffects {
     this.glows.end();
   }
 
+  /** Where the worn cannon's muzzle is, as of the last frame drawn, so its shot leaves from there. */
   private drawCannon(): void {
-    const { state, renderer } = this.game;
-    const { hero } = state;
-    const id = String(hero.id);
-    const { look, pose } = this;
-    this.cannonShown = wears(state, 'empCannon')
-      && renderer.actorBone(id, SHOULDER, this.shoulder) && renderer.actorBone(id, OTHER_SHOULDER, this.other);
-    if (!this.cannonShown) {
-      this.worn.hideFrom(0);
-      return;
-    }
-    cannonOnShoulder(this.shoulder, this.other, hero.facingX, hero.facingY, look.mount, pose);
-    const flare = 1 + (this.muzzleLeft > 0 ? (this.muzzleLeft / look.muzzle.seconds) * 3 : 0);
-    this.worn.show(0, pose.x, pose.y, pose.h, pose.dirX, pose.dirY, 0, 1, look.cannon, flare);
-    this.muzzleAt.x = pose.x + pose.dirX * look.cannon.length;
-    this.muzzleAt.y = pose.y + pose.dirY * look.cannon.length;
-    this.muzzleAt.h = pose.h;
+    this.cannonShown = wears(this.game.state, 'empCannon') && this.muzzle(this.muzzleAt);
   }
 
   private fired(dirX: number, dirY: number): void {
