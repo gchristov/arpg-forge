@@ -1,5 +1,5 @@
-// A game's shot list for tools/browser/shots.sh, and the plain parts of taking it: checking a list, the address each
-// shot loads, which shots share a page load, and where a crop falls. Runs in Node as it is (its types are stripped),
+// A game's shot list for tools/browser/shots.sh, and the plain parts of taking it: checking a list, the address its
+// page loads at, and where a crop falls. Runs in Node as it is (its types are stripped),
 // so it uses no TypeScript that needs compiling.
 
 export interface Viewport {
@@ -34,8 +34,6 @@ export type Crop =
 export interface Shot {
   name: string;
   viewport?: Viewport;
-  /** Added to the list's query, such as camera flags: `pitch=40&fov=20`. */
-  query?: string;
   steps?: Step[];
   crop?: Crop;
   /** How many times larger the saved picture is than the crop, smoothed, for small crops. */
@@ -45,8 +43,6 @@ export interface Shot {
 export interface ShotList {
   /** The page's path from the base address, such as `/unrecalled/arena/`. */
   page: string;
-  /** The query every shot's page is loaded with, such as `debug`; a shot's own query is added to it. */
-  query?: string;
   viewport: Viewport;
   /** Waited for, in the page, after each load: the game's ready to start once it returns true. */
   ready?: PageFunction;
@@ -111,20 +107,12 @@ function cropProblems(where: string, crop: Crop): string[] {
 
 const isPositive = (value: unknown): value is number => typeof value === 'number' && value > 0;
 
-/** The address a shot loads: the base, the list's page, and the list's query with the shot's own. */
-export function shotUrl(base: string, list: ShotList, shot: Shot): string {
-  const query = [list.query, shot.query].filter(Boolean).join('&');
-  return `${base.replace(/\/+$/, '')}${list.page}${query ? `?${query}` : ''}`;
-}
-
-/** The shots in the list's order, kept together by the address they load, so each address loads once. */
-export function byPage(base: string, list: ShotList): { url: string; shots: Shot[] }[] {
-  const pages = new Map<string, Shot[]>();
-  for (const shot of list.shots) {
-    const url = shotUrl(base, list, shot);
-    pages.set(url, [...(pages.get(url) ?? []), shot]);
-  }
-  return [...pages].map(([url, shots]) => ({ url, shots }));
+/**
+ * The address the list's page loads at, once for all its shots: with `?debug`, for `window.game`, and nothing else, since
+ * every shot sets what it needs up through `window.game` and the page's own code.
+ */
+export function pageUrl(base: string, list: ShotList): string {
+  return `${base.replace(/\/+$/, '')}${list.page}?debug`;
 }
 
 /** The rectangle `width` by `height` centred on `point`, moved inside the page where it would run off it, in whole pixels. */

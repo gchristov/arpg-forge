@@ -1,6 +1,6 @@
 import type { BenchToggle, BodyPart } from './config';
 import type { QuickTurn } from './framing';
-import { BENCH_SPEEDS, type BenchLight } from './view-state';
+import type { BenchLight } from './view-state';
 
 /** What the panel's controls ask the bench to do. */
 export interface PanelActions {
@@ -9,7 +9,6 @@ export interface PanelActions {
   closeUp(part: BodyPart): void;
   pickClip(clip: string): void;
   playOrPause(): void;
-  pickSpeed(speed: number): void;
   scrub(seconds: number): void;
   pickLight(light: BenchLight): void;
   dress(on: boolean): void;
@@ -21,7 +20,7 @@ const CLOSE_UPS: Array<[BodyPart, string]> = [['feet', 'Feet'], ['hands', 'Hands
 
 /**
  * The bench's controls, a column over the left of the view that folds away on a small screen: the subject, quick
- * views, its clip with play, pause and a scrub bar, how fast it plays, the light, the game's dressing, the game's toggles, and what the
+ * views, its clip with play, pause and a scrub bar, the light, the game's dressing, the game's toggles, and what the
  * subject costs to draw.
  */
 export class BenchPanel {
@@ -30,7 +29,6 @@ export class BenchPanel {
   private readonly play: HTMLButtonElement;
   private readonly scrubBar: HTMLInputElement;
   private readonly time: HTMLElement;
-  private readonly speed: HTMLSelectElement;
   private readonly light: HTMLSelectElement;
   private readonly dressed: HTMLInputElement;
   private readonly toggles = new Map<string, HTMLInputElement | HTMLSelectElement>();
@@ -62,8 +60,6 @@ export class BenchPanel {
     this.scrubBar.addEventListener('input', () => actions.scrub(Number(this.scrubBar.value)));
     this.time = element('span', 'time', '0.00 s');
     row('', this.play, this.scrubBar, this.time);
-    this.speed = select(BENCH_SPEEDS.map((speed) => [String(speed), `${speed}×`]), (value) => actions.pickSpeed(Number(value)));
-    row('Speed', this.speed);
 
     this.light = select([['game', 'Game light'], ['plain', 'Plain light']], (value) => actions.pickLight(value as BenchLight));
     this.dressed = checkbox((on) => actions.dress(on));
@@ -115,8 +111,7 @@ export class BenchPanel {
     this.time.textContent = `${time.toFixed(2)} s`;
   }
 
-  showSettings(speed: number, light: BenchLight, dressed: boolean, toggles: Readonly<Record<string, number>>): void {
-    this.speed.value = String(speed);
+  showSettings(light: BenchLight, dressed: boolean, toggles: Readonly<Record<string, number>>): void {
     this.light.value = light;
     this.dressed.checked = dressed;
     for (const [id, input] of this.toggles) {

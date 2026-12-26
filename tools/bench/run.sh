@@ -14,7 +14,7 @@ if [ $# -ne 1 ] || [ ! -f "games/$1/bench.ts" ]; then
   exit 1
 fi
 
-PAGE="bench/?game=$1"
+PAGE="bench/"
 PORT=5174
 # This machine's address on its network, through whichever interface reaches it.
 INTERFACE=$(route -n get default 2> /dev/null | awk '/interface:/ { print $2 }' || true)

@@ -6,8 +6,8 @@ set -e
 #        ./tools/browser/shots.sh games/unrecalled/shots.mjs http://localhost:4173 hero-front hero-mid-punch
 #
 # Takes a game's shot list (tools/browser/shot-list.ts) of the real game on this Mac's GPU, as gpu.sh measures it: a
-# separate headless Chrome with its own throwaway profile, driven from the browser tool's Docker image, loads each
-# page once, poses every shot through `?debug`'s `window.game` on game time and saves it to
+# separate headless Chrome with its own throwaway profile, driven from the browser tool's Docker image, loads the
+# list's page once, poses every shot through `?debug`'s `window.game` on game time and saves it to
 # tools/browser/out/shots/<game>/<name>.png. The base URL is a local `npm run preview` (the default) or a PR preview;
 # shot names after it take only those. Only the Chrome this script starts is stopped afterwards.
 

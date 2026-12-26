@@ -89,7 +89,6 @@ const attack = { send: { type: 'attackNearest' } };
 
 export default {
   page: '/unrecalled/arena/',
-  query: 'debug',
   viewport: CLOSE_VIEW,
   ready: () => document.querySelector('#title .go')?.textContent !== 'Loading…',
   start: [

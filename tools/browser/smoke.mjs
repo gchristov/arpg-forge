@@ -11,8 +11,8 @@ const PAGES = [
   // For now the game opens into the practice arena, as the arena's own address does, with `?debug`'s Tools panel.
   { path: '/unrecalled/?debug', name: 'unrecalled', game: true, stick: true },
   { path: '/unrecalled/arena/?debug', name: 'unrecalled-arena', game: true, stick: true },
-  // The look bench, at its short address, showing a game's models.
-  { path: '/bench/?game=unrecalled', name: 'bench-unrecalled', bench: true },
+  // The look bench, at its short address, which opens straight into a game's bench while only one game has one.
+  { path: '/bench/', name: 'bench', bench: true },
 ];
 const SIZES = [
   { width: 1280, height: 800, label: 'desktop' },
