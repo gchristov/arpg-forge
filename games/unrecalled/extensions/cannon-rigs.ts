@@ -169,3 +169,41 @@ export function turretRig(materials: RigMaterials, pod: PodSize): CannonRig {
     },
   };
 }
+
+/** Where the fold-out's hinge sits, high on the upper back by the left shoulder. */
+const FOLDOUT_HINGE: Vec = [0.11, 0.13, -0.06];
+/**
+ * The pod's pitch about its hinge: at rest lying down along the back, its breech at the hinge; raised a full flip up
+ * over the shoulder, past pointing back and up, to point ahead. It turns over about its barrels on the way, so it
+ * lies with its top outwards at rest and upright raised.
+ */
+const FOLDOUT_PITCH = { rest: 1.92, raised: 2 * Math.PI - 0.04 };
+const FOLDOUT_RECOIL = { pitch: -0.1, back: 0.03 };
+
+/** A fold-out cannon: the pod lying along the upper back on a hinge at its breech, flipping up over the shoulder. */
+export function foldoutRig(materials: RigMaterials, pod: PodSize): CannonRig {
+  const { frame, joint } = materials;
+  const root = group(FOLDOUT_HINGE,
+    box(frame, [0.05, 0.035, 0.01], [0, -0.012, -0.002], [-0.35, 0, 0]),
+    pin(joint, 0.01, 0.054),
+  );
+  const turn = group();
+  const hinge = group();
+  const roll = group([0, 0, 0], box(frame, [0.036, 0.006, 0.04], [0, 0.006, 0.018]));
+  const seat: Vec = [0, pod.height / 2 + 0.01, pod.length / 2 + 0.004];
+  const holder = group(seat);
+  roll.add(holder);
+  hinge.add(roll);
+  turn.add(hinge);
+  root.add(turn);
+  return {
+    root,
+    holder,
+    pose(raised, yaw, recoil) {
+      turn.rotation.y = yaw;
+      hinge.rotation.x = lerp(FOLDOUT_PITCH.rest, FOLDOUT_PITCH.raised, raised) + FOLDOUT_RECOIL.pitch * recoil;
+      roll.rotation.z = Math.PI * (1 - raised);
+      holder.position.z = seat[2] - FOLDOUT_RECOIL.back * recoil;
+    },
+  };
+}

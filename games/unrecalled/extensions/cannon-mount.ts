@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import type { SimEvent } from '../rules/state';
 import type { cannonMuzzle } from './cannon-muzzle';
-import { armRig, fixedRig, turretRig, type CannonRig, type PodSize, type RigMaterials } from './cannon-rigs';
+import { armRig, fixedRig, foldoutRig, turretRig, type CannonRig, type PodSize, type RigMaterials } from './cannon-rigs';
 import { EMP_SIGNALS } from './emp-cannon';
 
 /** The ways the EMP cannon can be mounted on U-7, being tried side by side; `fixed` is the pod held still. */
-export const EMP_MOUNTS = ['arm', 'turret', 'fixed'] as const;
+export const EMP_MOUNTS = ['arm', 'turret', 'foldout', 'fixed'] as const;
 export type EmpMount = (typeof EMP_MOUNTS)[number];
 
 /**
@@ -64,7 +64,12 @@ export function cannonMount(look: CannonMountLook, muzzle: ReturnType<typeof can
       levelled.rotation.x = look.level;
       const materials = materialsFor(bone, look.materials, keep);
       const podSize: PodSize = { length: size.z, width: size.x, height: size.y };
-      rigs = { arm: armRig(materials, podSize), turret: turretRig(materials, podSize), fixed: fixedRig(fixedAt, fixedTurn) };
+      rigs = {
+        arm: armRig(materials, podSize),
+        turret: turretRig(materials, podSize),
+        foldout: foldoutRig(materials, podSize),
+        fixed: fixedRig(fixedAt, fixedTurn),
+      };
       for (const [name, rig] of Object.entries(rigs)) {
         (name === 'fixed' ? prop : levelled).add(rig.root);
         rig.pose(0, 0, 0);
