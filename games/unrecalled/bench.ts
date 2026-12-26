@@ -1,7 +1,7 @@
 import type { BenchConfig, BenchFrame, BenchStage } from '../../tools/bench/config';
-import { BLADE_HIT, PLASMA_BLADE } from './art/combo-look';
+import { BLADE_HIT, HIT_LOOKS, PLASMA_BLADE } from './art/combo-look';
 import {
-  CHARGE_COLOUR, CORE_COLOUR, CRACK_COLOUR, empCannon, FLOOR_EMP_CANNON, FLOOR_PART, heroArmour, heroGlow, MODEL_URLS, PALM_LOOK, PUNCH_DUST_COLOUR,
+  CHARGE_COLOUR, CORE_COLOUR, CRACK_COLOUR, empCannon, FLOOR_EMP_CANNON, FLOOR_PART, heroArmour, heroGlow, MODEL_URLS, PALM_LOOK, PUNCH_CHARGE, PUNCH_DUST_COLOUR,
   SEISMIC_LOOK, thrusters, unrecalledLook, WORN_MODELS,
 } from './art/look';
 import { U7_FIGHTING } from './content/hero';
@@ -76,7 +76,9 @@ function start(stage: BenchStage): (frame: BenchFrame) => void {
   const seismic = new SeismicEffects(world, view.lightning.strike.bind(view.lightning), SEISMIC_LOOK, {
     glow: CORE_COLOUR, charge: CHARGE_COLOUR, cracks: CRACK_COLOUR, dust: PUNCH_DUST_COLOUR,
   });
-  const palm = new PalmEffects(world, view.lightning.strike.bind(view.lightning), PALM_LOOK);
+  const palm = new PalmEffects(world, view.lightning.strike.bind(view.lightning), PALM_LOOK, {
+    hit: HIT_LOOKS.punch, look: PUNCH_CHARGE, colour: CHARGE_COLOUR,
+  });
 
   return ({ subject, toggles, x, y, frameSeconds, wallSeconds }) => {
     const isHero = subject.actor === 'hero';

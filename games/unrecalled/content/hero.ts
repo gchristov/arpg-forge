@@ -23,8 +23,8 @@ import type { LinkSettings } from '../extensions/link';
  * - `emp` (`extensions/emp-cannon.ts`): while U-7 wears the EMP cannon, with no cooldown for now, so every press fires, aiming as far as a sentry
  *   notices U-7 from, and dealing every machine in the burst half as much again as the jab (1.8 times U-7's damage to
  *   the jab's 1.2). Delivered by a seismic strike instead, the fist strikes the floor 0.35 s after the press and the
- *   shock runs underground a little slower than the missile flies. As a palm blast, the bolt leaves the hand 0.12 s
- *   after the press, as U-7's arm comes out.
+ *   shock runs underground a little slower than the missile flies. As a palm blast, the bolt leaves the hand 0.41 s
+ *   after the press, as U-7's arm thrusts out after lifting and charging.
  */
 export const U7_FIGHTING = {
   basicAttack: {
@@ -60,7 +60,7 @@ export const U7_FIGHTING = {
   emp: {
     cooldown: 0, range: 8, cone: 120, near: 1.5, speed: 14, ahead: 5, radius: 2.5, stun: 2, power: 1.8,
     seismic: { windUp: 0.35, speed: 11 },
-    palm: { windUp: 0.12 },
+    palm: { windUp: 0.41 },
   } satisfies EmpCannonSettings,
 };
 

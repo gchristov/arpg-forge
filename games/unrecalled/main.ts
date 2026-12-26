@@ -157,7 +157,9 @@ empCannon.playClip = (clip, seconds) => game.renderer.playActor(String(state.her
 const seismicEffects = new SeismicEffects(game, view.lightning.strike.bind(view.lightning), SEISMIC_LOOK, {
   glow: CORE_COLOUR, charge: CHARGE_COLOUR, cracks: CRACK_COLOUR, dust: PUNCH_DUST_COLOUR,
 });
-const palmEffects = new PalmEffects(game, view.lightning.strike.bind(view.lightning), PALM_LOOK);
+const palmEffects = new PalmEffects(game, view.lightning.strike.bind(view.lightning), PALM_LOOK, {
+  hit: HIT_LOOKS.punch, look: PUNCH_CHARGE, colour: CHARGE_COLOUR,
+});
 const glowOnFloor = game.renderer.glow.bind(game.renderer);
 
 /** Unrecalled's sounds for the rules' events. */

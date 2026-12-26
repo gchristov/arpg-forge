@@ -98,7 +98,7 @@ const BODY_PARTS: Record<BodyPart, { at: number; span: number }> = {
   feet: { at: 0.06, span: 0.4 },
   hands: { at: 0.5, span: 0.55 },
   // Room for the hand raised to the shoulder and thrust out, as in a cast.
-  leftArm: { at: 0.62, span: 0.7 },
+  leftArm: { at: 0.62, span: 0.9 },
   head: { at: 0.9, span: 0.35 },
 };
 

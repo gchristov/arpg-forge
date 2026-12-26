@@ -91,17 +91,16 @@ export const SEISMIC_LOOK: SeismicLook = {
   eruption: { cracks: 1, crackSeconds: 2.5, dust: 1.1, dustSeconds: 0.8 },
 };
 /**
- * How the EMP looks delivered as a palm blast (`extensions/palm-effects.ts`), in U-7's core colour: the left palm
- * glowing brighter as U-7 thrusts it out in the first library's `Spell_Simple_Shoot` (cast with the left hand, the arm
- * out from the start, so the thrust is the quick blend into it), a flash and arcs at the palm as the bolt leaves, and
- * the bolt flying with a crackling streak behind it, its flash, arcs and streak those of U-7's old hand blaster.
+ * How the EMP looks delivered as a palm blast (`extensions/palm-effects.ts`), in U-7's core colour: U-7 lifting its open
+ * left hand and thrusting it out in `PalmBlast` (joined by `people/u7.mjs`, the thrust at 0.41 s), the palm charging
+ * as the jab's fist does, a flash and arcs at the palm as the bolt leaves, and the bolt flying with a crackling streak
+ * behind it, its flash, arcs and streak those of U-7's old hand blaster.
  */
 export const PALM_LOOK: PalmLook = {
   colour: CORE_COLOUR,
-  clip: 'Spell_Simple_Shoot',
+  clip: 'PalmBlast',
   hand: 'hand_l',
   elbow: 'lowerarm_l',
-  charge: { size: [0.12, 0.32], brightness: [0.6, 2], whiteness: 0.5, light: 1 },
   release: { flash: 0.32, seconds: 0.07, crawl: 0.18, arcs: 2 },
   bolt: { size: 0.2, height: 0.6, trail: 0.55, light: { radius: 1.2, intensity: 1.2 } },
 };

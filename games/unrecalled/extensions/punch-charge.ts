@@ -132,11 +132,7 @@ export class PunchCharge {
       if (fist || (e.name === SWING_SIGNALS.swung && e.actorId === this.heroId)) {
         discharging = null;
         grounded = false;
-        if (!fist) continue;
-        this.charged = fist;
-        this.sparksOwed = 0;
-        this.lastCharge = 0;
-        this.sinceArcs = Infinity;
+        if (fist) this.begin(fist);
       } else if (fistStruck(e.name)) {
         discharging = this.charged ?? discharging;
         this.charged = null;
@@ -147,6 +143,19 @@ export class PunchCharge {
         } else if (at && !grounded) this.discharge(at, e.x, e.y, e.dirX ?? 0, e.dirY ?? 0);
       } else if (e.name === SWING_SIGNALS.missed && this.charged) this.cancel(locate(this.charged));
     }
+  }
+
+  /** `fist` starts charging, such as for a blow of the game's own outside the swing's signals, like the palm blast. */
+  begin(fist: Fist): void {
+    this.charged = fist;
+    this.sparksOwed = 0;
+    this.lastCharge = 0;
+    this.sinceArcs = Infinity;
+  }
+
+  /** The charge is let go of without a discharge or a fizzle, such as into a palm blast's bolt. */
+  end(): void {
+    this.charged = null;
   }
 
   /** The swing ended before its blow: the charge fizzles out. */

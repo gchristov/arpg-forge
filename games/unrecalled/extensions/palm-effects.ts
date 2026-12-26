@@ -1,17 +1,21 @@
 import { dist, lerp } from '../../../engine/core/math';
+import { createRng, next } from '../../../engine/core/rng';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { FistGlow, type ArmPoint } from '../effects/fist-glow';
 import { GlowPoints } from '../effects/glow-points';
+import { Sparks } from '../effects/sparks';
 import type { GameState, SimEvent } from '../rules/state';
 import { EMP_SIGNALS, empMissiles } from './emp-cannon';
 import { ForkedLightning, type Stroke } from './forked-lightning';
+import { fistGlowAt, type FistGlowAt, type HitLook } from './hit-looks';
+import { HAND_CURRENT } from './link-effects';
+import { PunchCharge, type PunchChargeLook } from './punch-charge';
+import { chargeGlowColour } from './swing-effects';
 
 /**
  * How the EMP's palm blast looks (`emp-cannon.ts`), for the look only, in tiles and seconds, in its `colour`:
  *
  * - `clip`: U-7's clip for the cast, played whole as it fires; `hand` and `elbow`, the bones of the casting arm.
- * - `charge`: until the bolt leaves, the palm glows from `size[0]` to `size[1]` across and `brightness[0]` to
- *   `brightness[1]`, turning `whiteness` of the way to white, lighting the floor `light` round.
  * - `release`: as the bolt leaves, a flash `flash` across at the palm lasting `seconds`, with `arcs` short arcs
  *   crawling `crawl` round it.
  * - `bolt`: the bolt, a glow `size` across flying from the palm down to `height` over where it bursts, trailing a
@@ -22,7 +26,6 @@ export interface PalmLook {
   clip: string;
   hand: string;
   elbow: string;
-  charge: { size: [number, number]; brightness: [number, number]; whiteness: number; light: number };
   release: { flash: number; seconds: number; crawl: number; arcs: number };
   bolt: { size: number; height: number; trail: number; light: { radius: number; intensity: number } };
 }
@@ -35,6 +38,19 @@ const STREAK_WIDTH = 0.6;
 /** The most bolts drawn at once. */
 const BOLTS = 4;
 
+/**
+ * How the palm charges until the bolt leaves it, as a jab's fist charges as it winds up: by the jab's hit look (`hit`),
+ * U-7's charge look (`look`), crackling in the charge's `colour`.
+ */
+export interface PalmCharge {
+  hit: HitLook;
+  look: PunchChargeLook;
+  colour: number;
+}
+
+/** Seeds the charge's own random numbers, apart from the rules' and the fists'. */
+const CHARGE_SEED = 531;
+
 /** Where a bolt's look starts, against where the rules start it, and how far it had to fly. */
 interface Launch {
   x: number;
@@ -44,13 +60,19 @@ interface Launch {
 }
 
 /**
- * The EMP delivered as a palm blast: U-7 thrusts its palm out (`clip`), the palm glowing brighter until the bolt leaves
- * it, timed to the rules' wind-up; as it leaves, a flash and arcs at the palm; and the bolt flying from the palm down
- * onto where it bursts, trailing a crackling streak, its light on the floor. The burst is the EMP's own
- * (`emp-effects.ts`). Its light goes through the light map.
+ * The EMP delivered as a palm blast: U-7 lifts its open hand and thrusts it out (`clip`), the palm charging until the
+ * bolt leaves it, timed to the rules' wind-up, as a jab's fist charges (`punch-wind-up.ts`): glowing bigger, brighter
+ * and whiter with a flicker, crackling with arcs and spitting sparks (`punch-charge.ts`), Link's current crawling over
+ * it; as it leaves, a flash and arcs at the palm; and the bolt flying from the palm down onto where it bursts, trailing
+ * a crackling streak, its light on the floor. The burst is the EMP's own (`emp-effects.ts`). Its light goes through
+ * the light map.
  */
 export class PalmEffects {
   private readonly fistGlow: FistGlow;
+  private readonly charge: PunchCharge;
+  private readonly glowColour: number;
+  private readonly glow: FistGlowAt = { size: 0, brightness: 0, reach: 0, light: 0, white: 0 };
+  private untilCurrent = 0;
   private readonly heads: GlowPoints;
   private readonly lightning: ForkedLightning;
   private readonly hand: ArmPoint = { x: 0, y: 0, h: 0 };
@@ -63,9 +85,22 @@ export class PalmEffects {
     private readonly game: { renderer: SceneRenderer; state: GameState },
     private readonly stroke: Stroke,
     private readonly look: PalmLook,
+    private readonly charging: PalmCharge,
   ) {
     const { renderer } = game;
     this.fistGlow = new FistGlow(renderer);
+    const sparks = new Sparks(renderer);
+    renderer.animate({ update: (_, frameSeconds) => sparks.update(frameSeconds) });
+    const random = createRng(CHARGE_SEED);
+    const { colour } = charging;
+    this.charge = new PunchCharge(game.state.hero.id, charging.look, {
+      arc: (from, to, seconds, width) => stroke(from.x, from.y, from.h, to.x, to.y, to.h, colour, seconds, 0, width),
+      sparks: (at, count) => sparks.burst(at.x, at.y, at.h, 1, 0, count, colour, Math.PI),
+      // The charge goes into the bolt, so it never discharges or fizzles.
+      bolt: () => {},
+      fizzled: () => {},
+    }, () => next(random));
+    this.glowColour = chargeGlowColour(look.colour, colour);
     this.heads = new GlowPoints(renderer, look.colour, BOLTS);
     this.lightning = new ForkedLightning(stroke);
   }
@@ -76,10 +111,12 @@ export class PalmEffects {
     }
   }
 
-  /** U-7 thrusting its palm out, the bolt leaving it in `seconds`. */
+  /** U-7 lifting its palm and thrusting it out, the bolt leaving it in `seconds`. */
   cast(seconds: number): void {
-    this.game.renderer.playActor(this.heroId(), 'attack', undefined, { clip: this.look.clip });
+    const { look } = this;
+    this.game.renderer.playActor(this.heroId(), 'attack', undefined, { clip: look.clip });
     this.casting = { seconds, age: 0 };
+    this.charge.begin({ hand: look.hand, elbow: look.elbow, hit: 'punch' });
   }
 
   /** Each frame, `alpha` of the way from the previous step to the latest. */
@@ -106,9 +143,9 @@ export class PalmEffects {
     return false;
   }
 
-  /** The palm glowing brighter as the cast winds up, and flashing as the bolt leaves it. */
+  /** The palm charging as the cast winds up, and flashing as the bolt leaves it. */
   private drawCharge(frameSeconds: number, found: boolean): void {
-    const { casting, hand, look } = this;
+    const { casting, hand, elbow, look, charge } = this;
     if (!casting) {
       this.fistGlow.hide();
       return;
@@ -116,6 +153,7 @@ export class PalmEffects {
     casting.age += frameSeconds;
     if (casting.age >= casting.seconds) {
       this.casting = null;
+      charge.end();
       this.fistGlow.hide();
       const { release } = look;
       this.game.renderer.effects.flash(hand.x, hand.y, release.flash, look.colour, release.seconds);
@@ -123,12 +161,20 @@ export class PalmEffects {
       return;
     }
     if (!found) return;
-    const { charge } = look;
     const k = casting.age / casting.seconds;
-    this.fistGlow.show(
-      hand, this.elbow, lerp(charge.size[0], charge.size[1], k), lerp(charge.brightness[0], charge.brightness[1], k),
-      look.colour, k * k * charge.whiteness, charge.light, charge.light * k,
-    );
+    charge.crackle(frameSeconds, k, hand, elbow);
+    this.crawlCurrent(frameSeconds);
+    const flicker = charge.flicker(frameSeconds);
+    const glow = fistGlowAt(this.charging.hit, k, this.charging.look.fistGlow * flicker, flicker, this.glow);
+    this.fistGlow.show(hand, elbow, glow.size, glow.brightness, this.glowColour, glow.white, glow.reach, glow.light);
+  }
+
+  /** Link's little current crawling over the palm while it charges, in U-7's core colour. */
+  private crawlCurrent(frameSeconds: number): void {
+    this.untilCurrent -= frameSeconds;
+    if (this.untilCurrent > 0) return;
+    this.untilCurrent = HAND_CURRENT.seconds;
+    this.lightning.crawl(this.hand, HAND_CURRENT.radius, this.look.colour, HAND_CURRENT.seconds * 1.4, HAND_CURRENT.strokes);
   }
 
   /**
