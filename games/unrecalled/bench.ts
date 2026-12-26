@@ -64,8 +64,9 @@ function start(stage: BenchStage): (frame: BenchFrame) => void {
   const { renderer } = stage;
   const world = { renderer, state, labels: stage.labels, project: stage.project };
   const parts = new PartEffects(world, FLOOR_PART, PLASMA_BLADE, PART_NAMES, PART_RULES);
-  // Nothing is cut on the bench, so a blade blow's lightning and flashes are never asked for.
+  // Nothing is cut on the bench, so a blade blow's flashes are never asked for; its lightning is the palm blast's too.
   const view = { lightning: new Lightning(renderer), flash: () => {} };
+  renderer.animate({ update: (_, frameSeconds) => view.lightning.update(frameSeconds) });
   const blade = new BladeEffects({ ...world, play: { view } }, PLASMA_BLADE, BLADE_HIT, CORE_COLOUR, CHARGE_COLOUR);
   const glow = renderer.glow.bind(renderer);
   let bladeOut = false;
