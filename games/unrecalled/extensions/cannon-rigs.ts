@@ -1,0 +1,131 @@
+import * as THREE from 'three';
+
+/**
+ * The mounts the EMP cannon can be carried on (`cannon-mount.ts`), each built of simple shapes in U-7's frame metal,
+ * in tiles, in a frame on `spine_03` levelled as U-7 stands: x to its left, y up and z ahead.
+ */
+
+/** U-7's own materials the mounts are built in: its frame, the frame's joints and its pistons' rods. */
+export interface RigMaterials {
+  frame: THREE.Material;
+  joint: THREE.Material;
+  rod: THREE.Material;
+}
+
+/** The pod's size, in tiles: its length along its barrels, its width and its height. */
+export interface PodSize {
+  length: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * A mount: its pieces under `root`, and `holder`, where the pod's middle goes, its barrels along the holder's +z.
+ * `pose` moves it `raised` of the way from rest to raised and aimed, turned `yaw` about the up axis towards the target,
+ * kicked back `recoil` of the way.
+ */
+export interface CannonRig {
+  root: THREE.Object3D;
+  holder: THREE.Object3D;
+  pose(raised: number, yaw: number, recoil: number): void;
+}
+
+const BOX = new THREE.BoxGeometry(1, 1, 1);
+const CYLINDER = new THREE.CylinderGeometry(1, 1, 1, 14);
+const RING = new THREE.TorusGeometry(1, 0.22, 6, 20);
+
+type Vec = [number, number, number];
+
+function shape(geometry: THREE.BufferGeometry, material: THREE.Material, size: Vec, at: Vec = [0, 0, 0], turn: Vec = [0, 0, 0]): THREE.Mesh {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.scale.set(...size);
+  mesh.position.set(...at);
+  mesh.rotation.set(...turn);
+  mesh.castShadow = true;
+  return mesh;
+}
+
+const box = (material: THREE.Material, size: Vec, at?: Vec, turn?: Vec) => shape(BOX, material, size, at, turn);
+/** A round bar `radius` thick and `length` long, along y unless turned. */
+const bar = (material: THREE.Material, radius: number, length: number, at?: Vec, turn?: Vec) =>
+  shape(CYLINDER, material, [radius, length, radius], at, turn);
+/** A pin across, along x. */
+const pin = (material: THREE.Material, radius: number, length: number, at?: Vec) => bar(material, radius, length, at, [0, 0, Math.PI / 2]);
+
+const group = (at: Vec = [0, 0, 0], ...children: THREE.Object3D[]): THREE.Group => {
+  const made = new THREE.Group();
+  made.position.set(...at);
+  if (children.length) made.add(...children);
+  return made;
+};
+
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+/** The pod as worn before it had a mount: fixed where `at` and `turn` put it, in the bone's own frame. */
+export function fixedRig(at: THREE.Vector3, turn: THREE.Euler): CannonRig {
+  const holder = new THREE.Group();
+  holder.position.copy(at);
+  holder.rotation.copy(turn);
+  return { root: holder, holder, pose: () => {} };
+}
+
+/** Where the arm's pivot ring sits on the upper back, just inside the left shoulder blade. */
+const ARM_PIVOT: Vec = [0.085, 0.06, -0.085];
+/** How far the arm leans out towards the shoulder, about its pivot. */
+const ARM_LEAN = -0.32;
+const ARM_LENGTHS = [0.12, 0.1];
+/**
+ * The arm's angles about its hinges, each from the last, and the pod's pitch, level forward at 0 and nose up below it:
+ * at rest folded low behind the shoulder, the pod lying back; raised above and beside the shoulder, aimed ahead, the pod
+ * swinging up over the top on the way.
+ */
+const ARM_REST = { shoulder: -2.3, elbow: 2.7, pitch: -3.4 };
+const ARM_RAISED = { shoulder: 1.2, elbow: -1.8, pitch: -0.04 };
+const ARM_RECOIL = { elbow: -0.12, pitch: -0.12, back: 0.035 };
+
+/**
+ * An articulated arm from the upper back: a ring pivot, two arm segments with a hinge between, a piston along the
+ * first, and the pod on a knuckle at its end, held level and turned to aim whatever the arm's angles.
+ */
+export function armRig(materials: RigMaterials, pod: PodSize): CannonRig {
+  const { frame, joint, rod } = materials;
+  const [upper, lower] = ARM_LENGTHS as [number, number];
+  const root = group(ARM_PIVOT);
+  root.rotation.z = ARM_LEAN;
+  root.add(
+    shape(RING, joint, [0.032, 0.032, 0.032]),
+    bar(frame, 0.024, 0.012, [0, 0, -0.004], [Math.PI / 2, 0, 0]),
+  );
+  const shoulder = group([0, 0, 0],
+    pin(joint, 0.016, 0.036),
+    box(frame, [0.022, upper, 0.018], [0, upper / 2, 0]),
+    bar(rod, 0.005, upper * 0.75, [0.016, upper * 0.45, 0]),
+  );
+  const elbow = group([0, upper, 0],
+    pin(joint, 0.014, 0.032),
+    box(frame, [0.018, lower, 0.016], [0, lower / 2, 0]),
+  );
+  const wrist = group([0, lower, 0], bar(joint, 0.012, 0.022));
+  const holder = group([0, pod.height / 2 + 0.01, pod.length * 0.15]);
+  wrist.add(holder);
+  elbow.add(wrist);
+  shoulder.add(elbow);
+  root.add(shoulder);
+
+  const chain = new THREE.Quaternion();
+  const aim = new THREE.Quaternion();
+  const facing = new THREE.Euler(0, 0, 0, 'YXZ');
+  return {
+    root,
+    holder,
+    pose(raised, yaw, recoil) {
+      shoulder.rotation.x = lerp(ARM_REST.shoulder, ARM_RAISED.shoulder, raised);
+      elbow.rotation.x = lerp(ARM_REST.elbow, ARM_RAISED.elbow, raised) + ARM_RECOIL.elbow * recoil;
+      // The pod keeps its own heading, whatever the arm's angles: the chain's turn undone, then the aim.
+      chain.copy(root.quaternion).multiply(shoulder.quaternion).multiply(elbow.quaternion).invert();
+      facing.set(lerp(ARM_REST.pitch, ARM_RAISED.pitch, raised) + ARM_RECOIL.pitch * recoil, yaw, 0);
+      wrist.quaternion.copy(chain).multiply(aim.setFromEuler(facing));
+      holder.position.z = pod.length * 0.15 - ARM_RECOIL.back * recoil;
+    },
+  };
+}

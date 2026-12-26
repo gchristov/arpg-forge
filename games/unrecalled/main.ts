@@ -69,7 +69,7 @@ function debugTools(): ToolsPanel {
   let tuning: TuningPanel | null = null;
   const camera = new CameraTools(game.renderer);
   const panel = new ToolsPanel(
-    state, (command) => game.send(command), knobs, camera, (on) => game.showDebugOverlay(on), () => tuning?.close(),
+    state, (command) => game.send(command), knobs, camera, (on) => game.showDebugOverlay(on), () => tuning?.close(), empCannon,
   );
   const holder = document.createElement('div');
   holder.className = 'tuning-panels';
@@ -227,6 +227,7 @@ function react(events: SimEvent[]): void {
   partEffects.react(events);
   platingEffects.react(events);
   empEffects.react(events);
+  empCannon.react(events);
   for (const e of events) {
     switch (e.type) {
       case 'EnemyDamaged': {
@@ -280,6 +281,7 @@ game.run({
     platingEffects.draw(frameSeconds);
     linkEffects.draw(frameSeconds);
     carrierMarks.draw(alpha, frameSeconds);
+    empCannon.draw(frameSeconds);
     empEffects.draw(alpha, frameSeconds);
     thrusters.draw(state.hero.move?.name === DASH_MOVE, frameSeconds, glowOnFloor);
     // U-7's light is its core's, so it goes out with the core when U-7 falls.

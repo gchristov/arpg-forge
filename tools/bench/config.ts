@@ -24,10 +24,15 @@ export interface BenchSubject {
   bones?: Partial<Record<BodyPart, readonly string[]>>;
 }
 
-/** A switch (0 off, 1 on) or a slider of the game's own, such as a part worn or how worn it is. */
+/**
+ * A switch (0 off, 1 on), a slider, a choice (its value the index of the option picked) or a button (its value counting
+ * the presses, so the game sees a press as a change) of the game's own, such as a part worn or how worn it is.
+ */
 export type BenchToggle =
   | { id: string; label: string; kind: 'switch'; initial: 0 | 1 }
-  | { id: string; label: string; kind: 'slider'; initial: number; min: number; max: number; step: number };
+  | { id: string; label: string; kind: 'slider'; initial: number; min: number; max: number; step: number }
+  | { id: string; label: string; kind: 'choice'; options: readonly string[]; initial: number }
+  | { id: string; label: string; kind: 'button' };
 
 export type ToggleValues = Readonly<Record<string, number>>;
 
@@ -91,6 +96,10 @@ export function configProblems(config: {
   }
   for (const id of repeated(config.toggles.map((t) => t.id))) problems.push(`Two toggles have the id "${id}".`);
   for (const toggle of config.toggles) {
+    if (toggle.kind === 'choice' && !Number.isInteger(toggle.initial)) problems.push(`"${toggle.label}" starts between its options.`);
+    if (toggle.kind === 'choice' && !(toggle.initial >= 0 && toggle.initial < toggle.options.length)) {
+      problems.push(`"${toggle.label}" starts outside its options.`);
+    }
     if (toggle.kind !== 'slider') continue;
     if (!(toggle.min < toggle.max)) problems.push(`"${toggle.label}" goes from ${toggle.min} to ${toggle.max}.`);
     else if (toggle.initial < toggle.min || toggle.initial > toggle.max) problems.push(`"${toggle.label}" starts outside its range.`);
@@ -101,7 +110,7 @@ export function configProblems(config: {
 
 /** The toggles as they start. */
 export function initialToggles(toggles: readonly BenchToggle[]): Record<string, number> {
-  return Object.fromEntries(toggles.map((t) => [t.id, t.initial]));
+  return Object.fromEntries(toggles.map((t) => [t.id, t.kind === 'button' ? 0 : t.initial]));
 }
 
 function repeated(names: readonly string[]): string[] {

@@ -20,6 +20,7 @@ import type { PunchImpactLook } from '../extensions/punch-impact';
 import { thrusterFans, type ThrusterLook } from '../extensions/thruster-fans';
 import type { EmpLook } from '../extensions/emp-effects';
 import { cannonMuzzle } from '../extensions/cannon-muzzle';
+import { cannonMount } from '../extensions/cannon-mount';
 
 /**
  * Unrecalled's look, for now its base: every model drawn as its kit made it, under plain light. The game's own look
@@ -155,9 +156,16 @@ export const thrusters = thrusterFans(THRUSTER_LOOK);
 
 /**
  * The EMP cannon U-7 wears, one of the loader's gun pods (`emp-cannon` in `models.json`), whose muzzle its shot leaves
- * from: the model is centred, 0.59 of its own units long, its barrels along its +z.
+ * from (the model is centred, 0.59 of its own units long, its barrels along its +z), on a mount built of U-7's frame
+ * metal that swings it up as it fires (`extensions/cannon-mount.ts`): up in 0.15 s, so the shot leaves as it rises,
+ * kicked back, held up a moment and settling back to rest over most of a second.
  */
-export const empCannon = cannonMuzzle(0.295);
+export const empCannon = cannonMount({
+  raise: 0.15, holdUntil: 0.5, settle: 0.8, kick: 0.04, kickFade: 0.25, mostYaw: 1.3,
+  // The turn that lays the pod level on `spine_03` as U-7 stands.
+  level: -0.245,
+  materials: { frame: 'Frame', joint: 'FrameJoint', rod: 'PistonRod' },
+}, cannonMuzzle(0.295));
 
 /** U-7's body is drawn in its own material, painted as glass by its model build. */
 const glass = glassShine({ material: 'MI_Superhero_Male', strength: 1.1 });
@@ -234,9 +242,10 @@ const ACTORS: Record<string, PlayActorLook> = {
       animations: { idle: 'Idle', move: 'Run', attack: 'Punch', hit: 'RecieveHit', death: 'Death' },
       // The parts it wears that show on its body (`extensions/parts.ts`), by their ids; the plasma blade is drawn out of
       // its arm only while it's out (`extensions/blade-effects.ts`).
-      // The thrusters' faces flush with its back, blowing back and a little down. The EMP cannon on its left shoulder,
-      // away from the blade's right arm, lying along the top of it with its barrels forward, held by the upper spine
-      // rather than the collarbone, which shrugs it skywards as the left fist jabs.
+      // The thrusters' faces flush with its back, blowing back and a little down. The EMP cannon by its left shoulder,
+      // away from the blade's right arm, held by the upper spine rather than the collarbone, which shrugs it skywards as
+      // the left fist jabs; its size, turn and offset are where its `fixed` mount holds it, lying along the top of the
+      // shoulder with its barrels forward.
       worn: {
         thrusters: {
           name: 'thrusters', bone: 'spine_03', length: 0.19, turn: [-0.45, Math.PI, 0], offset: [0, 0.03, -0.076],

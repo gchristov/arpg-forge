@@ -1,10 +1,11 @@
 import type { BenchConfig, BenchFrame, BenchStage } from '../../tools/bench/config';
 import { BLADE_HIT, PLASMA_BLADE } from './art/combo-look';
-import { CHARGE_COLOUR, CORE_COLOUR, FLOOR_EMP_CANNON, FLOOR_PART, heroArmour, heroGlow, MODEL_URLS, thrusters, unrecalledLook, WORN_MODELS } from './art/look';
+import { CHARGE_COLOUR, CORE_COLOUR, empCannon, FLOOR_EMP_CANNON, FLOOR_PART, heroArmour, heroGlow, MODEL_URLS, thrusters, unrecalledLook, WORN_MODELS } from './art/look';
 import { PART_NAMES } from './content/parts';
 import { unrecalledContent } from './content/world';
 import { Lightning } from './effects/lightning';
 import { BladeEffects } from './extensions/blade-effects';
+import { EMP_MOUNTS } from './extensions/cannon-mount';
 import { COMBO_SIGNALS } from './extensions/combo';
 import { PartEffects } from './extensions/part-effects';
 import { clearFloorParts, dropPart, type PartId } from './extensions/parts';
@@ -33,7 +34,9 @@ const WORN_BY_TOGGLE: Array<[string, string]> = [['thrusters', WORN_MODELS.thrus
 
 /**
  * What the game draws round its subjects each frame: U-7's plating easing on and wearing, its core's glow and the light
- * it carries, its thrusters turning (burning as it dashes), its blade out, and a part lying on the floor.
+ * it carries, its thrusters turning (burning as it dashes), its blade out, its EMP cannon on the mount picked, held as
+ * far up as the pose slider says or swinging through its firing motion as Fire is pressed, and a part lying on the
+ * floor.
  */
 function start(stage: BenchStage): (frame: BenchFrame) => void {
   const { renderer } = stage;
@@ -46,6 +49,7 @@ function start(stage: BenchStage): (frame: BenchFrame) => void {
   let bladeOut = false;
   let lying: PartId | null = null;
   let landed = 0;
+  let fired: number | null = null;
 
   return ({ subject, toggles, x, y, frameSeconds, wallSeconds }) => {
     const isHero = subject.actor === 'hero';
@@ -62,6 +66,11 @@ function start(stage: BenchStage): (frame: BenchFrame) => void {
       blade.react([{ type: 'Signal', name, x, y, actorId: state.hero.id }]);
     }
     blade.draw(wallSeconds);
+
+    empCannon.mount = EMP_MOUNTS[toggles.mount!] ?? EMP_MOUNTS[0];
+    if (fired !== null && toggles.fire !== fired) empCannon.fire();
+    fired = toggles.fire!;
+    empCannon.draw(wallSeconds, toggles.cannonPose);
 
     const part = ON_THE_FLOOR[subject.name] ?? null;
     if (part !== lying) {
@@ -98,6 +107,9 @@ const bench: BenchConfig = {
     { id: 'dashing', label: 'Thrusters burning', kind: 'switch', initial: 0 },
     { id: 'blade', label: 'Blade out', kind: 'switch', initial: 0 },
     { id: 'cannon', label: 'EMP cannon worn', kind: 'switch', initial: 0 },
+    { id: 'mount', label: 'Cannon mount', kind: 'choice', options: EMP_MOUNTS, initial: 0 },
+    { id: 'cannonPose', label: 'Cannon pose', kind: 'slider', initial: 0, min: 0, max: 1, step: 0.01 },
+    { id: 'fire', label: 'Fire', kind: 'button' },
   ],
   start,
 };
