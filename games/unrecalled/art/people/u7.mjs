@@ -32,15 +32,49 @@ for (const [library, path] of Object.entries(LIBRARIES)) {
   for (const animation of root.listAnimations()) if (!before.has(animation)) sources.set(`${library}/${animation.getName()}`, { animation, pelvisScale });
 }
 
-/** The game's name for each animation, and the library and name it has there. */
+/**
+ * The game's name for each animation, and the library and name it has there; or that and the seconds to keep of it
+ * (`start` to `end`), for a clip the game plays only a part of.
+ */
 const ANIMATIONS = {
   Idle: 'first/Idle_Loop', Run: 'first/Sprint_Loop', Punch: 'first/Punch_Jab', RecieveHit: 'first/Hit_Chest',
   Death: 'first/Death01', AimOneHanded: 'first/Spell_Simple_Idle_Loop',
   Sword_Regular_A: 'second/Sword_Regular_A', Sword_Regular_A_Rec: 'second/Sword_Regular_A_Rec',
   Sword_Regular_B: 'second/Sword_Regular_B', Sword_Regular_B_Rec: 'second/Sword_Regular_B_Rec',
   Sword_Regular_C: 'second/Sword_Regular_C', Melee_Hook: 'second/Melee_Hook', Melee_Hook_Rec: 'second/Melee_Hook_Rec',
+  // Ground punches, cut down to the strike: the landing's crouch, the left hand furthest down a little before halfway;
+  // and the planting's reach forward and down, the right hand furthest down about three quarters through.
+  NinjaJump_Land: { from: 'second/NinjaJump_Land', start: 0, end: 0.6 },
+  Farm_PlantSeed: { from: 'second/Farm_PlantSeed', start: 0.5, end: 1.8 },
 };
-for (const [name, from] of Object.entries(ANIMATIONS)) {
+
+/** Linear in-between of two keyframes' values, `t` of the way, quaternions kept whole. */
+function between(a, b, t, quaternion) {
+  const sign = quaternion && a.reduce((sum, v, i) => sum + v * b[i], 0) < 0 ? -1 : 1;
+  const v = a.map((x, i) => x + (sign * b[i] - x) * t);
+  if (!quaternion) return v;
+  const length = Math.hypot(...v) || 1;
+  return v.map((x) => x / length);
+}
+
+/** Keyframes from `start` to `end` seconds, starting at 0, their ends in between keyframes as needed. */
+function trimmed(times, values, start, end, quaternion) {
+  const size = values.length / times.length;
+  const at = (k) => Array.from(values.slice(k * size, (k + 1) * size));
+  const valueAt = (t) => {
+    let k = 0;
+    while (k < times.length - 1 && times[k + 1] <= t) k++;
+    if (k === times.length - 1 || t <= times[k]) return at(k);
+    return between(at(k), at(k + 1), (t - times[k]) / (times[k + 1] - times[k]), quaternion);
+  };
+  const kept = [[0, valueAt(start)]];
+  times.forEach((t, k) => { if (t > start && t < end) kept.push([t - start, at(k)]); });
+  kept.push([end - start, valueAt(end)]);
+  return { times: new Float32Array(kept.map(([t]) => t)), values: new Float32Array(kept.flatMap(([, v]) => v)) };
+}
+
+for (const [name, kept] of Object.entries(ANIMATIONS)) {
+  const { from, start, end } = typeof kept === 'string' ? { from: kept } : kept;
   if (!sources.has(from)) throw new Error(`the animation libraries have no ${from}`);
   const { animation: source, pelvisScale } = sources.get(from);
   const animation = doc.createAnimation(name);
@@ -55,7 +89,14 @@ for (const [name, from] of Object.entries(ANIMATIONS)) {
       // Its third value is the pelvis's height above the ground.
       output = output.clone().setArray(output.getArray().map((v, i) => v * pelvisScale + (i % 3 === 2 ? TOE_CLEARANCE : 0)));
     }
-    const sampler = doc.createAnimationSampler().setInput(s.getInput()).setOutput(output).setInterpolation(s.getInterpolation());
+    let input = s.getInput();
+    if (start !== undefined) {
+      if (s.getInterpolation() === 'CUBICSPLINE') throw new Error(`${from} can't be trimmed: its keyframes are cubic splines`);
+      const part = trimmed(s.getInput().getArray(), output.getArray(), start, end, path === 'rotation');
+      input = doc.createAccessor().setType('SCALAR').setArray(part.times).setBuffer(s.getInput().getBuffer());
+      output = doc.createAccessor().setType(output.getType()).setArray(part.values).setBuffer(output.getBuffer());
+    }
+    const sampler = doc.createAnimationSampler().setInput(input).setOutput(output).setInterpolation(s.getInterpolation());
     animation.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(target).setTargetPath(path).setSampler(sampler));
   }
 }

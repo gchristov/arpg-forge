@@ -1,12 +1,18 @@
 import type { BenchConfig, BenchFrame, BenchStage } from '../../tools/bench/config';
 import { BLADE_HIT, PLASMA_BLADE } from './art/combo-look';
-import { CHARGE_COLOUR, CORE_COLOUR, empCannon, FLOOR_EMP_CANNON, FLOOR_PART, heroArmour, heroGlow, MODEL_URLS, thrusters, unrecalledLook, WORN_MODELS } from './art/look';
+import {
+  CHARGE_COLOUR, CORE_COLOUR, CRACK_COLOUR, empCannon, FLOOR_EMP_CANNON, FLOOR_PART, heroArmour, heroGlow, MODEL_URLS, PUNCH_DUST_COLOUR,
+  SEISMIC_LOOK, thrusters, unrecalledLook, WORN_MODELS,
+} from './art/look';
+import { U7_FIGHTING } from './content/hero';
 import { PART_NAMES } from './content/parts';
 import { unrecalledContent } from './content/world';
 import { Lightning } from './effects/lightning';
 import { BladeEffects } from './extensions/blade-effects';
 import { EMP_MOUNTS } from './extensions/cannon-mount';
 import { COMBO_SIGNALS } from './extensions/combo';
+import { EMP_DELIVERIES } from './extensions/emp-cannon';
+import { GROUND_PUNCHES, SeismicEffects } from './extensions/seismic-effects';
 import { PartEffects } from './extensions/part-effects';
 import { clearFloorParts, dropPart, type PartId } from './extensions/parts';
 import { createGameState } from './rules/setup';
@@ -20,6 +26,8 @@ import { PART_RULES } from './step';
  */
 const state = createGameState(unrecalledContent(), 1);
 const HERO_ID = String(state.hero.id);
+/** How long the fist takes to strike the floor, as U-7's rules have it. */
+const SEISMIC_WIND_UP = U7_FIGHTING.emp.seismic.windUp;
 
 /** The subjects showing a part lying on the floor, by the part. */
 const ON_THE_FLOOR: Record<string, PartId> = {
@@ -32,11 +40,15 @@ const ON_THE_FLOOR: Record<string, PartId> = {
 /** The parts U-7 wears by the bench's toggles: each toggle's id, and the part's name in U-7's look. */
 const WORN_BY_TOGGLE: Array<[string, string]> = [['thrusters', WORN_MODELS.thrusters!], ['cannon', WORN_MODELS.empCannon!]];
 
+/** Whether the bench's EMP delivery is the seismic strike, which shows no cannon. */
+const seismicOn = (toggles: Readonly<Record<string, number>>): boolean => EMP_DELIVERIES[toggles.delivery!] === 'seismic';
+
 /**
  * What the game draws round its subjects each frame: U-7's plating easing on and wearing, its core's glow and the light
  * it carries, its thrusters turning (burning as it dashes), its blade out, its EMP cannon on the mount picked, held as
- * far up as the pose slider says or swinging through its firing motion as Fire is pressed, and a part lying on the
- * floor.
+ * far up as the pose slider says or swinging through its firing motion as Fire is pressed, or, with the EMP delivered
+ * by a seismic strike, no cannon and U-7 driving its fist into the floor as Fire is pressed, with the ground punch
+ * picked; and a part lying on the floor.
  */
 function start(stage: BenchStage): (frame: BenchFrame) => void {
   const { renderer } = stage;
@@ -51,6 +63,9 @@ function start(stage: BenchStage): (frame: BenchFrame) => void {
   let landed = 0;
   let fired: number | null = null;
   empCannon.playClip = (clip, seconds) => renderer.playActor(HERO_ID, 'attack', seconds, { clip });
+  const seismic = new SeismicEffects(world, view.lightning.strike.bind(view.lightning), SEISMIC_LOOK, {
+    glow: CORE_COLOUR, charge: CHARGE_COLOUR, cracks: CRACK_COLOUR, dust: PUNCH_DUST_COLOUR,
+  });
 
   return ({ subject, toggles, x, y, frameSeconds, wallSeconds }) => {
     const isHero = subject.actor === 'hero';
@@ -69,9 +84,14 @@ function start(stage: BenchStage): (frame: BenchFrame) => void {
     blade.draw(wallSeconds);
 
     empCannon.mount = EMP_MOUNTS[toggles.mount!] ?? EMP_MOUNTS[0];
-    if (fired !== null && toggles.fire !== fired) empCannon.fire();
+    SEISMIC_LOOK.punch = GROUND_PUNCHES[toggles.punch!] ?? GROUND_PUNCHES[0];
+    if (fired !== null && toggles.fire !== fired) {
+      if (seismicOn(toggles)) seismic.strike(SEISMIC_WIND_UP);
+      else empCannon.fire();
+    }
     fired = toggles.fire!;
     empCannon.draw(wallSeconds, toggles.cannonPose);
+    seismic.draw(1, frameSeconds);
 
     const part = ON_THE_FLOOR[subject.name] ?? null;
     if (part !== lying) {
@@ -90,7 +110,10 @@ const bench: BenchConfig = {
   models: MODEL_URLS,
   level: () => currentLevel(state).level,
   subjects: [
-    { name: 'U-7', actor: 'hero', actorId: HERO_ID, wearing: (toggles) => WORN_BY_TOGGLE.filter(([id]) => toggles[id] === 1).map(([, worn]) => worn) },
+    {
+      name: 'U-7', actor: 'hero', actorId: HERO_ID,
+      wearing: (toggles) => WORN_BY_TOGGLE.filter(([id]) => toggles[id] === 1 && !(id === 'cannon' && seismicOn(toggles))).map(([, worn]) => worn),
+    },
     { name: 'Crawler', actor: 'crawler' },
     { name: 'Loader', actor: 'loader' },
     { name: 'Sentry', actor: 'sentry' },
@@ -110,6 +133,8 @@ const bench: BenchConfig = {
     { id: 'cannon', label: 'EMP cannon worn', kind: 'switch', initial: 0 },
     { id: 'mount', label: 'Cannon mount', kind: 'choice', options: EMP_MOUNTS, initial: 0 },
     { id: 'cannonPose', label: 'Cannon pose', kind: 'slider', initial: 0, min: 0, max: 1, step: 0.01 },
+    { id: 'delivery', label: 'EMP delivery', kind: 'choice', options: EMP_DELIVERIES, initial: 0 },
+    { id: 'punch', label: 'Ground punch', kind: 'choice', options: GROUND_PUNCHES, initial: 0 },
     { id: 'fire', label: 'Fire', kind: 'button' },
   ],
   start,

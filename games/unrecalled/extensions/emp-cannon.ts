@@ -23,6 +23,8 @@ import { steeredWay, unrecalled } from './unrecalled-state';
  * - `radius`: the burst reaches every machine whose body is within this of where it bursts.
  * - `stun`: each machine it reaches can't move, turn or attack for this long.
  * - `power`: and takes this many times U-7's damage.
+ * - `seismic`: delivered as a seismic strike instead (`EMP_DELIVERIES`), U-7's fist strikes the floor `windUp` seconds
+ *   after the press, and the shock runs underground from there at `speed` to where the missile would burst.
  */
 export interface EmpCannonSettings {
   cooldown: number;
@@ -34,18 +36,30 @@ export interface EmpCannonSettings {
   radius: number;
   stun: number;
   power: number;
+  seismic: { windUp: number; speed: number };
 }
+
+/**
+ * How the EMP is delivered, being tried side by side: `cannon`, a missile from the cannon U-7 wears, or `seismic`, a
+ * fist driven into the floor sending the shock underground, which needs no cannon.
+ */
+export const EMP_DELIVERIES = ['cannon', 'seismic'] as const;
+export type EmpDelivery = (typeof EMP_DELIVERIES)[number];
 
 /** The cannon's name in U-7's rules' `parts`. */
 export const EMP_CANNON = 'empCannon';
 
 /**
- * The signals the cannon sends: as it fires, from U-7, the way it fires (`dirX`, `dirY`), at the machine it aims at
- * (`enemyId`) if any; and as its shot bursts, where, `radius` round.
+ * The signals the EMP sends, each with its delivery (`kind`): as it fires, from U-7, the way it fires (`dirX`, `dirY`),
+ * at the machine it aims at (`enemyId`) if any, and for a seismic strike the `seconds` until the fist strikes; as the
+ * fist strikes the floor (`struck`), from U-7; and as its shot bursts, where, `radius` round.
  */
-export const EMP_SIGNALS = { fired: 'empFired', burst: 'empBurst' } as const;
+export const EMP_SIGNALS = { fired: 'empFired', struck: 'empStruck', burst: 'empBurst' } as const;
 
-/** A missile in flight, by its own id, flying to (`toX`, `toY`), or to the machine `targetId` while it stands. */
+/**
+ * A missile in flight, or a seismic shock running `underground`, by its own id, flying to (`toX`, `toY`), or to the
+ * machine `targetId` while it stands, once it sets off in `waitFor` seconds.
+ */
 export interface EmpMissile {
   id: number;
   levelId: string;
@@ -56,16 +70,19 @@ export interface EmpMissile {
   toX: number;
   toY: number;
   targetId: number | null;
+  underground: boolean;
+  waitFor: number;
 }
 
-/** The game time the cannon can fire again, and its missiles in flight. */
+/** The game time the EMP can fire again, its missiles in flight, and how it's delivered. */
 export interface EmpCannon {
   readyAt: number;
   missiles: EmpMissile[];
   nextId: number;
+  delivery: EmpDelivery;
 }
 
-export const newEmpCannon = (): EmpCannon => ({ readyAt: 0, missiles: [], nextId: 1 });
+export const newEmpCannon = (): EmpCannon => ({ readyAt: 0, missiles: [], nextId: 1, delivery: 'cannon' });
 
 const cannonOf = (state: GameState): EmpCannon => unrecalled(state).emp;
 
@@ -76,8 +93,17 @@ export const empSettingsOf = (hero: HeroRules): EmpCannonSettings | null =>
 /** The cannon's settings in U-7's rules, if it has any. */
 export const empSettings = (state: GameState): EmpCannonSettings | null => empSettingsOf(state.rules.hero);
 
-/** Whether U-7 can fire the EMP at all: it wears the cannon. */
-export const canFireEmp = (state: GameState): boolean => wears(state, 'empCannon') && empSettings(state) !== null;
+/** How the EMP is delivered now. */
+export const empDelivery = (state: GameState): EmpDelivery => cannonOf(state).delivery;
+
+/** Sets how the EMP is delivered, as the arena's switch does. */
+export function setEmpDelivery(state: GameState, delivery: EmpDelivery): void {
+  cannonOf(state).delivery = delivery;
+}
+
+/** Whether U-7 can fire the EMP at all: it wears the cannon, or strikes the floor, which needs none. */
+export const canFireEmp = (state: GameState): boolean =>
+  (wears(state, 'empCannon') || empDelivery(state) === 'seismic') && empSettings(state) !== null;
 
 /** Seconds until the cannon can fire again; 0 when it can. */
 export const empCooldownLeft = (state: GameState): number => Math.max(0, cannonOf(state).readyAt - state.time);
@@ -86,9 +112,11 @@ export const empCooldownLeft = (state: GameState): number => Math.max(0, cannonO
 export const empMissiles = (state: GameState): readonly EmpMissile[] => cannonOf(state).missiles;
 
 /**
- * Fires the cannon, if U-7 wears it, is up and its cooldown is over: at the machine it aims at, bursting round it at
- * once if it's `near`, or else sending a missile after it; with none in range, a missile straight ahead, to burst
- * `ahead` tiles off. U-7 carries on as it was: firing doesn't turn it or stop a swing. Whether it fired.
+ * Fires the EMP, if U-7 can, is up and its cooldown is over: at the machine it aims at, bursting round it at once if
+ * it's `near`, or else sending a missile after it; with none in range, a missile straight ahead, to burst `ahead` tiles
+ * off. A seismic strike does the same once the fist strikes the floor, `windUp` seconds on, its shock running
+ * underground in place of the missile, or erupting under a machine that's near. U-7 carries on as it was: firing
+ * doesn't turn it or stop a swing. Whether it fired.
  */
 export function fireEmp(state: GameState, events: SimEvent[]): boolean {
   const settings = empSettings(state);
@@ -101,25 +129,32 @@ export function fireEmp(state: GameState, events: SimEvent[]): boolean {
   const toX = target ? target.x : hero.x + ahead.x * settings.ahead;
   const toY = target ? target.y : hero.y + ahead.y * settings.ahead;
   const d = dist(hero.x, hero.y, toX, toY);
+  const seismic = cannon.delivery === 'seismic';
   events.push({
-    type: 'Signal', name: EMP_SIGNALS.fired, x: hero.x, y: hero.y, actorId: hero.id,
+    type: 'Signal', name: EMP_SIGNALS.fired, x: hero.x, y: hero.y, actorId: hero.id, kind: cannon.delivery,
     dirX: d > 0 ? (toX - hero.x) / d : ahead.x, dirY: d > 0 ? (toY - hero.y) / d : ahead.y,
     ...(target ? { enemyId: target.id } : {}),
+    ...(seismic ? { seconds: settings.seismic.windUp } : {}),
   });
-  if (target && edgeGap(hero, target) <= settings.near) {
-    burst(state, settings, target.x, target.y, events);
+  const near = target !== null && edgeGap(hero, target) <= settings.near;
+  if (near && !seismic) {
+    burst(state, settings, target.x, target.y, cannon.delivery, events);
     return true;
   }
+  // A shock for a machine that's near starts under it, so it erupts there as the fist strikes.
+  const fromX = near ? target.x : hero.x;
+  const fromY = near ? target.y : hero.y;
   cannon.missiles.push({
-    id: cannon.nextId++, levelId: state.levelId, x: hero.x, y: hero.y, prevX: hero.x, prevY: hero.y, toX, toY,
-    targetId: target?.id ?? null,
+    id: cannon.nextId++, levelId: state.levelId, x: fromX, y: fromY, prevX: fromX, prevY: fromY, toX, toY,
+    targetId: target?.id ?? null, underground: seismic, waitFor: seismic ? settings.seismic.windUp : 0,
   });
   return true;
 }
 
 /**
  * Each step, the missiles in flight on U-7's level fly on, each following its machine while it stands and then to where
- * it was last, and burst on reaching where they fly to, or a wall, where they meet it.
+ * it was last, and burst on reaching where they fly to, or a wall, where they meet it; a seismic shock waits for the
+ * fist to strike, then runs on underground as a missile flies.
  */
 export function updateEmp(state: GameState, dt: number, events: SimEvent[]): void {
   const settings = empSettings(state);
@@ -131,13 +166,19 @@ export function updateEmp(state: GameState, dt: number, events: SimEvent[]): voi
     if (m.levelId !== state.levelId) continue;
     m.prevX = m.x;
     m.prevY = m.y;
+    if (m.waitFor > 0) {
+      m.waitFor -= dt;
+      if (m.waitFor > 1e-9) continue;
+      m.waitFor = 0;
+      events.push({ type: 'Signal', name: EMP_SIGNALS.struck, x: state.hero.x, y: state.hero.y, actorId: state.hero.id, kind: 'seismic' });
+    }
     const target = standing(state, m.targetId);
     if (target) {
       m.toX = target.x;
       m.toY = target.y;
     } else m.targetId = null;
     const left = dist(m.x, m.y, m.toX, m.toY);
-    const stride = settings.speed * dt;
+    const stride = (m.underground ? settings.seismic.speed : settings.speed) * dt;
     const there = left <= stride;
     const x = there ? m.toX : m.x + ((m.toX - m.x) / left) * stride;
     const y = there ? m.toY : m.y + ((m.toY - m.y) / left) * stride;
@@ -148,7 +189,7 @@ export function updateEmp(state: GameState, dt: number, events: SimEvent[]): voi
     }
     if (!there && !wall) continue;
     missiles.splice(k, 1);
-    burst(state, settings, m.x, m.y, events);
+    burst(state, settings, m.x, m.y, m.underground ? 'seismic' : 'cannon', events);
   }
 }
 
@@ -160,11 +201,13 @@ export function resetEmp(state: GameState): void {
 }
 
 /**
- * The EMP bursting at (`x`, `y`): every standing machine on U-7's level whose body is within the burst's `radius`,
+ * The EMP bursting at (`x`, `y`), delivered by `delivery`: every standing machine on U-7's level whose body is within the burst's `radius`,
  * with no wall between it and the burst, is stunned for `stun` seconds, or longer if it already was, and takes `power` times U-7's damage. U-7 never is.
  */
-export function burst(state: GameState, settings: EmpCannonSettings, x: number, y: number, events: SimEvent[]): void {
-  events.push({ type: 'Signal', name: EMP_SIGNALS.burst, x, y, radius: settings.radius });
+export function burst(
+  state: GameState, settings: EmpCannonSettings, x: number, y: number, delivery: EmpDelivery, events: SimEvent[],
+): void {
+  events.push({ type: 'Signal', name: EMP_SIGNALS.burst, x, y, radius: settings.radius, kind: delivery });
   const { hero } = state;
   const level = currentLevel(state);
   for (const e of level.enemies) {

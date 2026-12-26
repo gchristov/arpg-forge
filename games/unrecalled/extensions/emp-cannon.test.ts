@@ -155,3 +155,46 @@ describe('the EMP cannon', () => {
     expect([empMissiles(state), empCooldownLeft(state)]).toEqual([[], 0]);
   });
 });
+
+describe('the EMP delivered by a seismic strike', () => {
+  type Machines = Array<{ kind: string; x: number; y: number }>;
+
+  /** Where the EMP bursts, fired by `delivery` among `machines` in `rows`: the cannon worn, or a strike with nothing worn. */
+  function burstsOf(delivery: 'cannon' | 'seismic', machines: Machines, rows = OPEN_ROOM): number[][] {
+    const state = partsArena(machines, rows);
+    if (delivery === 'cannon') wearing(state, 'empCannon');
+    else arenaCommand(state, { type: 'empDelivery', delivery }, []);
+    return signals(play(state, 2, [FIRE]), EMP_SIGNALS.burst).map((b) => [b.x, b.y]);
+  }
+
+  it('needs no cannon, and bursts only once the fist strikes the floor', () => {
+    const state = partsArena([{ kind: 'dummy', x: 6.5, y: 5.5 }]);
+    arenaCommand(state, { type: 'empDelivery', delivery: 'seismic' }, []);
+    const before = play(state, EMP_SETTINGS.seismic.windUp - 2 * DT, [FIRE]);
+    expect(signals(before, EMP_SIGNALS.fired)).toHaveLength(1);
+    expect(signals(before, EMP_SIGNALS.burst)).toEqual([]);
+    const after = play(state, 3 * DT);
+    expect(signals(after, EMP_SIGNALS.struck)).toHaveLength(1);
+    expect(signals(after, EMP_SIGNALS.burst)).toHaveLength(1);
+  });
+
+  it('bursts where the missile does: round a machine close by, one further off, and ahead with none', () => {
+    const cases: Machines[] = [[{ kind: 'dummy', x: 6.5, y: 5.5 }], [{ kind: 'dummy', x: 11.5, y: 7.5 }], [{ kind: 'dummy', x: 5.5, y: 18.5 }]];
+    for (const machines of cases) {
+      const missile = burstsOf('cannon', machines);
+      const shock = burstsOf('seismic', machines);
+      expect(missile).toHaveLength(1);
+      expect(shock).toHaveLength(1);
+      expect(shock[0]![0]).toBeCloseTo(missile[0]![0]!, 5);
+      expect(shock[0]![1]).toBeCloseTo(missile[0]![1]!, 5);
+    }
+  });
+
+  it('erupts where it meets a wall, as the missile bursts', () => {
+    const rows = OPEN_ROOM.map((row, y) => (y === 5 ? `${row.slice(0, 8)}#${row.slice(9)}` : row));
+    const [[x, y]] = burstsOf('seismic', [], rows) as [[number, number]];
+    expect(x).toBeGreaterThan(7.5);
+    expect(x).toBeLessThan(8);
+    expect(y).toBeCloseTo(5.5, 5);
+  });
+});

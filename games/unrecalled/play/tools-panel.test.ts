@@ -50,11 +50,11 @@ describe('the Tools panel', () => {
     expect(Object.keys(ADDS).filter((kind) => !enemies[kind])).toEqual([]);
   });
 
-  it('sends every switch as it shows it, and the carriers, as play starts', () => {
+  it('sends every switch as it shows it, the carriers and the EMP delivery, as play starts', () => {
     const { tools, sent, action } = panel();
     tools.start();
     expect(sent.map((c) => (c.type === 'arenaSwitch' ? c.name : c.type))).toEqual([
-      'machinesFight', 'heroDeathless', 'machinesDeathless', 'arenaCarriers',
+      'machinesFight', 'heroDeathless', 'machinesDeathless', 'arenaCarriers', 'empDelivery',
     ]);
     expect(sent.slice(0, 3).map((c) => c.type === 'arenaSwitch' && c.on)).toEqual(SWITCHES.map((label) => action(label).pressed!()));
   });

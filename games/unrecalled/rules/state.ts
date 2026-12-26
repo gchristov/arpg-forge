@@ -180,6 +180,8 @@ export type Command =
   | { type: 'clearMachines' }
   /** Fires the EMP cannon the hero wears on its shoulders. */
   | { type: 'fireEmp' }
+  /** Sets how the hero's EMP is delivered, by the game's name for the way. */
+  | { type: 'empDelivery'; delivery: string }
   /** Swaps the part offered in for what the hero wears in its slot (`swap`), or keeps what's worn. */
   | { type: 'choosePart'; swap: boolean }
   /** Drops a part, by the game's id for it, on the floor in front of the hero. */

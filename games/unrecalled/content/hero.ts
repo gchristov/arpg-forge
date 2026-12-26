@@ -22,7 +22,8 @@ import type { LinkSettings } from '../extensions/link';
  * - `dash` (`extensions/dash.ts`): while U-7 wears its thrusters; it cancels a swing.
  * - `emp` (`extensions/emp-cannon.ts`): while U-7 wears the EMP cannon, on a long cooldown, aiming as far as a sentry
  *   notices U-7 from, and dealing every machine in the burst half as much again as the jab (1.8 times U-7's damage to
- *   the jab's 1.2).
+ *   the jab's 1.2). Delivered by a seismic strike instead, the fist strikes the floor 0.35 s after the press and the
+ *   shock runs underground a little slower than the missile flies.
  */
 export const U7_FIGHTING = {
   basicAttack: {
@@ -57,6 +58,7 @@ export const U7_FIGHTING = {
   dash: { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 } satisfies DashSettings,
   emp: {
     cooldown: 12, range: 8, cone: 120, near: 1.5, speed: 14, ahead: 5, radius: 2.5, stun: 2, power: 1.8,
+    seismic: { windUp: 0.35, speed: 11 },
   } satisfies EmpCannonSettings,
 };
 

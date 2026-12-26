@@ -96,7 +96,7 @@ export function cannonMount(look: CannonMountLook, muzzle: ReturnType<typeof can
 
     react(events: SimEvent[]): void {
       for (const e of events) {
-        if (e.type === 'Signal' && e.name === EMP_SIGNALS.fired) mounting.fire(e.dirX ?? 0, e.dirY ?? 0);
+        if (e.type === 'Signal' && e.name === EMP_SIGNALS.fired && e.kind !== 'seismic') mounting.fire(e.dirX ?? 0, e.dirY ?? 0);
       }
     },
 

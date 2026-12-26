@@ -1,6 +1,8 @@
 import type { Tunable, TuningAction } from '../../../engine/ui/tuning-panel';
 import { arenaSwitch } from '../extensions/arena-switches';
 import { EMP_MOUNTS, type EmpMount } from '../extensions/cannon-mount';
+import { EMP_DELIVERIES, type EmpDelivery } from '../extensions/emp-cannon';
+import { GROUND_PUNCHES, type GroundPunch } from '../extensions/seismic-effects';
 import type { ArenaSwitch, Command, GameState } from '../rules/state';
 import type { CameraTools } from './camera-tools';
 import type { FeelKnobs } from './tuning';
@@ -37,7 +39,8 @@ const FIRST_CARRIER_RATE = 1;
  * (`extensions/arena-switches.ts`): under Machines, adding a group of a kind in front of U-7, closing the panel so the
  * fight is in view, the group's size, breaking the nearest and clearing them away; under U-7, its level up and down;
  * under Parts, the plasma blade, the thrusters, plating or the EMP cannon dropped on the floor in front of U-7, the plating it wears
- * broken, every part it wears taken off, and the EMP cannon's mount cycled through (`EMP_MOUNTS`); under Switches, how many added machines carry parts and the arena's
+ * broken, every part it wears taken off, the EMP cannon's mount cycled through (`EMP_MOUNTS`), how the EMP is
+ * delivered (`EMP_DELIVERIES`) and the seismic strike's ground punch (`GROUND_PUNCHES`); under Switches, how many added machines carry parts and the arena's
  * switches; under Feel, the feel presets, then the feel knobs and the camera's sliders (`CameraTools`); and at its
  * foot, Frame stats, which shows or hides `?debug`'s overlay of frame timings, Reset camera, and Reset all, which puts
  * everything back as the page started: the switches, carriers, group size and frame stats, every feel knob and Details
@@ -57,6 +60,9 @@ export class ToolsPanel {
   private readonly ownKnobs: number[];
   private readonly ownDetails: number[];
   private readonly ownMount: EmpMount;
+  private readonly ownPunch: GroundPunch;
+  /** How the EMP was last asked to be delivered: the command takes effect on the next step. */
+  private delivery: EmpDelivery = EMP_DELIVERIES[0];
 
   constructor(
     private readonly state: GameState,
@@ -67,8 +73,11 @@ export class ToolsPanel {
     private readonly close: () => void = () => {},
     /** The EMP cannon's mount, cycled through by the Cannon mount button. */
     private readonly cannon: { mount: EmpMount } = { mount: EMP_MOUNTS[0] },
+    /** The seismic strike's ground punch, cycled through by the Ground punch button. */
+    private readonly seismic: { punch: GroundPunch } = { punch: GROUND_PUNCHES[0] },
   ) {
     this.ownMount = cannon.mount;
+    this.ownPunch = seismic.punch;
     this.ownSwitches = Object.fromEntries(SWITCHES.map((name) => [name, arenaSwitch(state, name)])) as Record<ArenaSwitch, boolean>;
     this.ownKnobs = knobs.tunables().map((t) => t.get());
     this.ownDetails = knobs.details.map((t) => t.get());
@@ -80,12 +89,13 @@ export class ToolsPanel {
   }
 
   /**
-   * Sends every switch and the carriers as last asked to be, for play starting: the panel can be used on the title
-   * screen, and commands sent before play starts aren't played.
+   * Sends every switch, the carriers and the EMP's delivery as last asked to be, for play starting: the panel can be
+   * used on the title screen, and commands sent before play starts aren't played.
    */
   start(): void {
     for (const name of SWITCHES) this.send({ type: 'arenaSwitch', name, on: this.on[name] });
     this.sendCarriers();
+    this.sendDelivery();
   }
 
   /** The panel's buttons above the feel knobs, in order, each under its group's heading. */
@@ -93,6 +103,8 @@ export class ToolsPanel {
     const groupSize = () => this.group;
     const carriers = () => CARRIER_RATES[this.carriers]!.label;
     const mount = () => this.cannon.mount;
+    const delivery = () => this.delivery;
+    const punch = () => this.seismic.punch;
     return [
       ...Object.entries(ADDS).map(([kind, label]) => ({
         label, group: 'Machines', run: () => {
@@ -124,6 +136,20 @@ export class ToolsPanel {
         },
         group: 'Parts',
         run: () => this.nextMount(),
+      },
+      {
+        get label() {
+          return `EMP delivery: ${delivery()}`;
+        },
+        group: 'Parts',
+        run: () => this.nextDelivery(),
+      },
+      {
+        get label() {
+          return `Ground punch: ${punch()}`;
+        },
+        group: 'Parts',
+        run: () => this.nextPunch(),
       },
       {
         get label() {
@@ -173,6 +199,9 @@ export class ToolsPanel {
     this.carriers = FIRST_CARRIER_RATE;
     this.sendCarriers();
     this.cannon.mount = this.ownMount;
+    this.seismic.punch = this.ownPunch;
+    this.delivery = EMP_DELIVERIES[0];
+    this.sendDelivery();
     if (this.stats) this.flipStats();
     // The knobs first, as each moves its detail settings, then every detail setting, those no knob moves among them.
     this.knobs.tunables().forEach((t, i) => t.set(this.ownKnobs[i]!));
@@ -192,6 +221,19 @@ export class ToolsPanel {
 
   private nextMount(): void {
     this.cannon.mount = EMP_MOUNTS[(EMP_MOUNTS.indexOf(this.cannon.mount) + 1) % EMP_MOUNTS.length]!;
+  }
+
+  private nextDelivery(): void {
+    this.delivery = EMP_DELIVERIES[(EMP_DELIVERIES.indexOf(this.delivery) + 1) % EMP_DELIVERIES.length]!;
+    this.sendDelivery();
+  }
+
+  private sendDelivery(): void {
+    this.send({ type: 'empDelivery', delivery: this.delivery });
+  }
+
+  private nextPunch(): void {
+    this.seismic.punch = GROUND_PUNCHES[(GROUND_PUNCHES.indexOf(this.seismic.punch) + 1) % GROUND_PUNCHES.length]!;
   }
 
   private nextCarriers(): void {

@@ -7,6 +7,7 @@ import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { currentLevel, type Actor, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { CARRIES } from '../extensions/carriers';
 import { PART_IDS, wears } from '../extensions/parts';
+import { empDelivery } from '../extensions/emp-cannon';
 import { inBounds, tileIndex } from '../../../engine/world/tile-map';
 import type { Project, WorldLabels } from '../../../engine/ui/world-labels';
 import { BranchingLightning } from '../effects/branching-lightning';
@@ -209,13 +210,14 @@ export class WorldView {
     this.twists.twist(id, radians, seconds);
   }
 
-  /** The models of the parts U-7 wears that show on its body. */
+  /** The models of the parts U-7 wears that show on its body; not the EMP cannon while a seismic strike delivers it. */
   private wornModels(): readonly string[] {
     const { wearing } = this;
     wearing.length = 0;
+    const seismic = empDelivery(this.state) === 'seismic';
     for (const part of PART_IDS) {
       const model = WORN_MODELS[part];
-      if (model && wears(this.state, part)) wearing.push(model);
+      if (model && wears(this.state, part) && !(part === 'empCannon' && seismic)) wearing.push(model);
     }
     return wearing;
   }

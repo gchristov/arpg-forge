@@ -21,6 +21,7 @@ import { thrusterFans, type ThrusterLook } from '../extensions/thruster-fans';
 import type { EmpLook } from '../extensions/emp-effects';
 import { cannonMuzzle } from '../extensions/cannon-muzzle';
 import { cannonMount } from '../extensions/cannon-mount';
+import type { SeismicLook } from '../extensions/seismic-effects';
 
 /**
  * Unrecalled's look, for now its base: every model drawn as its kit made it, under plain light. The game's own look
@@ -70,6 +71,25 @@ export const EMP_LOOK: EmpLook = {
   dome: { seconds: 0.6, brightness: 1, light: 2.2, bolts: [3, 5], sparks: [2, 4] },
   stun: { flicker: 0.4, hz: 10, arcs: 18, arcLength: 0.3 },
 };
+/**
+ * How the EMP looks delivered as a seismic strike (`extensions/seismic-effects.ts`), in U-7's core colour: the fist
+ * glowing and crackling as it winds up, the shock tearing a line of glowing cracks through the floor with dust kicking
+ * up, its head pulsing, and wider cracks where it erupts. `punch` is the ground-punch clip it's played with, switched by
+ * the Tools panel and the bench; each clip's hand and where in it the hand is furthest down were measured by sampling
+ * the clip headless for the lowest hand.
+ */
+export const SEISMIC_LOOK: SeismicLook = {
+  punch: 'NinjaJump_Land',
+  clips: {
+    NinjaJump_Land: { hand: 'hand_l', elbow: 'lowerarm_l', impact: 0.27 / 0.6 },
+    Farm_PlantSeed: { hand: 'hand_r', elbow: 'lowerarm_r', impact: 0.95 / 1.3 },
+  },
+  charge: { size: [0.15, 0.4], brightness: [0.5, 2.2], whiteness: 0.6, flicker: 0.6, arcs: 6, arcLength: 0.3, light: 1.2 },
+  impact: { cracks: 1.4, crackSeconds: 2, dust: 1.6, dustSeconds: 0.6, shake: 0.15 },
+  trail: { spacing: 0.35, cracks: 0.9, crackSeconds: 1.6, dust: 0.9, dustSeconds: 0.6, dustEvery: 2, head: 0.5, pulseHz: 9, light: 1.4 },
+  eruption: { cracks: 1, crackSeconds: 2.5, dust: 1.1, dustSeconds: 0.8 },
+};
+
 /**
  * How far into U-7's `Punch` clip its fist is out furthest, as a share of the clip: 0.24 s of its 0.9 s. Measured by
  * playing the clip from `hero.glb` headless and sampling it 120 times, for the moment `hand_l` (the clip jabs with the
