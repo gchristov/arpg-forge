@@ -4,10 +4,11 @@ import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { FistGlow, type ArmPoint } from '../effects/fist-glow';
 import { GlowPoints } from '../effects/glow-points';
 import { Lightning } from '../effects/lightning';
+import { LightningBalls } from '../effects/lightning-balls';
 import { Sparks } from '../effects/sparks';
 import type { GameState, SimEvent } from '../rules/state';
 import { EMP_SIGNALS, empMissiles } from './emp-cannon';
-import { ForkedLightning, type Stroke } from './forked-lightning';
+import { ForkedLightning, type Point, type Stroke } from './forked-lightning';
 import { fistGlowAt, type FistGlowAt, type HitLook } from './hit-looks';
 import { HAND_CURRENT } from './link-effects';
 import { PunchCharge, type PunchChargeLook } from './punch-charge';
@@ -25,8 +26,12 @@ import { chargeGlowColour } from './swing-effects';
  * - `glow`: the palm's glow, its size and brightness scaled by these along the same build, swelling as it fires.
  * - `release`: as the bolt leaves, a flash `flash` across at the palm itself, white-hot and fading over `seconds`, with `arcs` short arcs
  *   crawling `crawl` round it.
- * - `bolt`: the bolt, a glow `size` across flying from the palm down to `height` over where it bursts, trailing a
- *   crackling streak `trail` long, lighting the floor `light.radius` round at `light.intensity`.
+ * - `bolt`: the bolt, a ball of lightning `size` across round a glow `core` across, its shell `shell` times as bright
+ *   as the EMP's dome, flying from the palm down to `height` over where it bursts: `arcs.strokes` arcs crawling over
+ *   it and one reaching out from it every `arcs.every` seconds, each lasting `arcs.seconds`; shedding `shed.sparks`
+ *   sparks a second behind it and crackling arcs up to `shed.reach` long; lighting the floor `light.radius` round at
+ *   `light.intensity`.
+ * - `burst`: as it bursts, the view shaken `shake` hard.
  */
 export interface PalmLook {
   colour: number;
@@ -39,14 +44,20 @@ export interface PalmLook {
   };
   glow: { size: [number, number]; brightness: [number, number] };
   release: { flash: number; seconds: number; crawl: number; arcs: number };
-  bolt: { size: number; height: number; trail: number; light: { radius: number; intensity: number } };
+  bolt: {
+    size: number; core: number; shell: number; height: number;
+    arcs: { every: number; strokes: number; seconds: number };
+    shed: { sparks: number; reach: number };
+    light: { radius: number; intensity: number };
+  };
+  burst: { shake: number };
 }
 
 /** Where the palm is taken to be until U-7's model has loaded, in tiles up. */
 const HAND_HEIGHT = 0.75;
-/** The streak is laid afresh each frame, each stroke lasting this long, so it crackles. */
-const STREAK_SECONDS = 0.03;
-const STREAK_WIDTH = 0.6;
+/** The arcs a bolt sheds are laid afresh each frame, each lasting this long, so they crackle. */
+const SHED_SECONDS = 0.05;
+const SHED_WIDTH = 0.5;
 /** The most bolts drawn at once. */
 const BOLTS = 4;
 /** The charge's bolts drawn at once, at most, in strokes, with a little to spare over its fiercest. */
@@ -92,6 +103,12 @@ export class PalmEffects {
   private untilDrawIn = 0;
   private readonly random = createRng(CHARGE_SEED + 1);
   private readonly heads: GlowPoints;
+  private readonly balls: LightningBalls;
+  private readonly sparks: Sparks;
+  private untilBallArcs = 0;
+  private sparksOwed = 0;
+  private readonly ballAt: Point = { x: 0, y: 0, h: 0 };
+  private readonly arcTo: Point = { x: 0, y: 0, h: 0 };
   private readonly lightning: ForkedLightning;
   /** The charge's own bolts, apart from the game's other lightning, so they're never cut short for room. */
   private readonly drawnIn: ForkedLightning;
@@ -112,6 +129,7 @@ export class PalmEffects {
     const { renderer } = game;
     this.fistGlow = new FistGlow(renderer);
     const sparks = new Sparks(renderer);
+    this.sparks = sparks;
     renderer.animate({ update: (_, frameSeconds) => sparks.update(frameSeconds) });
     const random = createRng(CHARGE_SEED);
     const { colour } = charging;
@@ -124,6 +142,7 @@ export class PalmEffects {
     }, () => next(random));
     this.glowColour = chargeGlowColour(look.colour, colour);
     this.heads = new GlowPoints(renderer, look.colour, BOLTS);
+    this.balls = new LightningBalls(renderer, look.colour, BOLTS);
     this.lightning = new ForkedLightning(stroke);
     const drawnIn = new Lightning(renderer, { capacity: DRAW_IN_STROKES, taper: DRAW_IN_TAPER, onTop: true });
     renderer.animate({ update: (_, frameSeconds) => drawnIn.update(frameSeconds) });
@@ -132,7 +151,9 @@ export class PalmEffects {
 
   react(events: SimEvent[]): void {
     for (const e of events) {
-      if (e.type === 'Signal' && e.name === EMP_SIGNALS.fired && e.kind === 'palm') this.cast(e.seconds ?? 0);
+      if (e.type !== 'Signal' || e.kind !== 'palm') continue;
+      if (e.name === EMP_SIGNALS.fired) this.cast(e.seconds ?? 0);
+      if (e.name === EMP_SIGNALS.burst) this.game.renderer.shake(this.look.burst.shake);
     }
   }
 
@@ -149,7 +170,9 @@ export class PalmEffects {
     const found = this.findHand();
     this.drawCharge(frameSeconds, found);
     this.heads.begin();
-    this.drawBolts(alpha, found);
+    this.balls.begin(frameSeconds);
+    this.drawBolts(alpha, frameSeconds, found);
+    this.balls.end();
     this.heads.end();
   }
 
@@ -254,9 +277,9 @@ export class PalmEffects {
 
   /**
    * Each bolt from where it left the palm down onto where it bursts: the rules fly it from U-7's middle, so its look
-   * starts at the palm and closes in on the rules' path as it flies, trailing its streak.
+   * starts at the palm and closes in on the rules' path as it flies, a ball of lightning shedding sparks and arcs.
    */
-  private drawBolts(alpha: number, found: boolean): void {
+  private drawBolts(alpha: number, frameSeconds: number, found: boolean): void {
     const { state, renderer } = this.game;
     const { look, launches, hand } = this;
     const { bolt } = look;
@@ -276,12 +299,45 @@ export class PalmEffects {
       const drawnY = y + launch.y * left;
       const h = bolt.height + (launch.h - bolt.height) * left;
       const way = dist(m.x, m.y, m.toX, m.toY) || 1;
-      const tailX = drawnX - ((m.toX - m.x) / way) * bolt.trail;
-      const tailY = drawnY - ((m.toY - m.y) / way) * bolt.trail;
-      this.heads.add(drawnX, drawnY, h, bolt.size, 1.6);
-      this.stroke(drawnX, drawnY, h, tailX, tailY, h, look.colour, STREAK_SECONDS, 0, STREAK_WIDTH);
-      renderer.glow(drawnX, drawnY, bolt.light.radius, look.colour, bolt.light.intensity);
+      this.drawBall(drawnX, drawnY, h, (m.x - m.toX) / way, (m.y - m.toY) / way, frameSeconds);
+      renderer.glow(drawnX, drawnY, bolt.light.radius, look.colour, bolt.light.intensity * (0.8 + 0.4 * next(this.random)));
     }
+  }
+
+  /** The ball of lightning at (`x`, `y`), `h` up, flying away from (`backX`, `backY`): arcs over it, sparks and arcs behind. */
+  private drawBall(x: number, y: number, h: number, backX: number, backY: number, frameSeconds: number): void {
+    const { bolt, colour } = this.look;
+    const flicker = 0.8 + 0.4 * next(this.random);
+    this.heads.add(x, y, h, bolt.core, 1.6 * flicker);
+    this.balls.add(x, y, h, bolt.size, bolt.shell * flicker);
+    const at = this.ballAt;
+    at.x = x;
+    at.y = y;
+    at.h = h;
+    this.untilBallArcs -= frameSeconds;
+    if (this.untilBallArcs <= 0) {
+      this.untilBallArcs = bolt.arcs.every;
+      this.lightning.crawl(at, bolt.size * 0.6, colour, bolt.arcs.seconds, bolt.arcs.strokes);
+      const a = next(this.random) * Math.PI * 2;
+      const reach = bolt.size * (0.8 + 0.6 * next(this.random));
+      this.arcTo.x = x + Math.cos(a) * reach;
+      this.arcTo.y = y + Math.sin(a) * reach;
+      this.arcTo.h = h + (next(this.random) - 0.5) * reach;
+      this.lightning.bolt(at, this.arcTo, colour, bolt.arcs.seconds, 0.6);
+    }
+    const radius = bolt.size / 2;
+    for (let k = 0; k < 2; k++) {
+      const side = (next(this.random) - 0.5) * bolt.size;
+      const reach = bolt.shed.reach * (0.4 + 0.6 * next(this.random));
+      const fromX = x + backX * radius - backY * side * 0.5;
+      const fromY = y + backY * radius + backX * side * 0.5;
+      this.stroke(fromX, fromY, h + side * 0.5, fromX + backX * reach - backY * side, fromY + backY * reach + backX * side, h + side,
+        colour, SHED_SECONDS, 0, SHED_WIDTH);
+    }
+    this.sparksOwed += bolt.shed.sparks * frameSeconds;
+    const count = Math.floor(this.sparksOwed);
+    this.sparksOwed -= count;
+    this.sparks.burst(x + backX * radius, y + backY * radius, h, backX, backY, count, colour, 0.7);
   }
 }
 

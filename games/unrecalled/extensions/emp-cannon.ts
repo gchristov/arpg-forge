@@ -26,7 +26,7 @@ import { steeredWay, unrecalled } from './unrecalled-state';
  * - `seismic`: delivered as a seismic strike instead (`EMP_DELIVERIES`), U-7's fist strikes the floor `windUp` seconds
  *   after the press, and the shock runs underground from there at `speed` to where the missile would burst.
  * - `palm`: delivered as a palm blast instead, U-7 turns to where it fires and its bolt leaves the hand `windUp` seconds
- *   after the press, flying as the missile does.
+ *   after the press, flying as the missile does but at its own `speed`.
  */
 export interface EmpCannonSettings {
   cooldown: number;
@@ -39,7 +39,7 @@ export interface EmpCannonSettings {
   stun: number;
   power: number;
   seismic: { windUp: number; speed: number };
-  palm: { windUp: number };
+  palm: { windUp: number; speed: number };
 }
 
 /**
@@ -192,7 +192,7 @@ export function updateEmp(state: GameState, dt: number, events: SimEvent[]): voi
       m.toY = target.y;
     } else m.targetId = null;
     const left = dist(m.x, m.y, m.toX, m.toY);
-    const stride = (m.delivery === 'seismic' ? settings.seismic.speed : settings.speed) * dt;
+    const stride = (m.delivery === 'cannon' ? settings.speed : settings[m.delivery].speed) * dt;
     const there = left <= stride;
     const x = there ? m.toX : m.x + ((m.toX - m.x) / left) * stride;
     const y = there ? m.toY : m.y + ((m.toY - m.y) / left) * stride;

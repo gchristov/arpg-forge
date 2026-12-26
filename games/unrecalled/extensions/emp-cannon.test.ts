@@ -210,6 +210,14 @@ describe('the EMP delivered by a seismic strike or a palm blast', () => {
     }
   });
 
+  it('as a palm blast, flies its bolt at its own speed once it leaves the hand', () => {
+    const state = partsArena([{ kind: 'dummy', x: 11.5, y: 7.5 }]);
+    arenaCommand(state, { type: 'empDelivery', delivery: 'palm' }, []);
+    const flight = EMP_SETTINGS.palm.windUp + Math.hypot(11.5 - 5.5, 7.5 - 5.5) / EMP_SETTINGS.palm.speed;
+    expect(signals(play(state, flight - 2 * DT, [FIRE]), EMP_SIGNALS.burst)).toEqual([]);
+    expect(signals(play(state, 4 * DT), EMP_SIGNALS.burst)).toHaveLength(1);
+  });
+
   it('as a palm blast, needs no cannon and turns U-7 to face the machine it fires at', () => {
     const state = partsArena([{ kind: 'dummy', x: 5.5, y: 9.5 }]);
     arenaCommand(state, { type: 'empDelivery', delivery: 'palm' }, []);

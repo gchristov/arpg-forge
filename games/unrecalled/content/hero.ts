@@ -60,7 +60,7 @@ export const U7_FIGHTING = {
   emp: {
     cooldown: 0, range: 8, cone: 120, near: 1.5, speed: 14, ahead: 5, radius: 2.5, stun: 2, power: 1.8,
     seismic: { windUp: 0.35, speed: 11 },
-    palm: { windUp: 0.41 },
+    palm: { windUp: 0.41, speed: 10 },
   } satisfies EmpCannonSettings,
 };
 

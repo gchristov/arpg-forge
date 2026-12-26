@@ -107,7 +107,13 @@ export const PALM_LOOK: PalmLook = {
   },
   glow: { size: [0.35, 1.8], brightness: [0.3, 1.8] },
   release: { flash: 0.32, seconds: 0.15, crawl: 0.18, arcs: 2 },
-  bolt: { size: 0.2, height: 0.6, trail: 0.55, light: { radius: 1.2, intensity: 1.2 } },
+  bolt: {
+    size: 0.4, core: 0.32, shell: 1.6, height: 0.6,
+    arcs: { every: 0.03, strokes: 3, seconds: 0.07 },
+    shed: { sparks: 70, reach: 0.45 },
+    light: { radius: 1.6, intensity: 1.8 },
+  },
+  burst: { shake: 0.6 },
 };
 
 /**
