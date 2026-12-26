@@ -3,6 +3,7 @@ import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-atta
 import type { ComboSettings, FistHit, HitKind } from '../extensions/combo';
 import type { ArmourCoatLook } from '../extensions/armour-coat';
 import type { DashSettings } from '../extensions/dash';
+import { empSettingsOf } from '../extensions/emp-cannon';
 import type { HitLook, HitLooks } from '../extensions/hit-looks';
 import type { LinkSettings } from '../extensions/link';
 import type { LinkLook } from '../extensions/link-effects';
@@ -18,7 +19,8 @@ const TUNED_MACHINE = 'loader';
 
 /**
  * The numbers of how fighting feels that `?debug`'s tuning panel changes live, in the state's own rules, so a change
- * takes effect from the next step: U-7's basic attack, its walking and dash, and the loader. U-7's walk speed is its
+ * takes effect from the next step: U-7's basic attack, its walking and dash, its EMP cannon (under EMP: its cooldown,
+ * range, missile speed, burst radius, stun and damage), and the loader. U-7's walk speed is its
  * own, set from its rules as it starts. Under Charge, how the fist glows and crackles as it winds up (`charge`), from
  * the next swing. Under Impact, how hard a blow lands: its look (`impact`), from the dome of energy where it strikes
  * to the machine's flash, from the next swing, and in its rules U-7's step into the blow and recoil, and the machine's
@@ -45,6 +47,7 @@ export function feelTunables(
   const attack = rules.hero.melee.attack?.[BASIC_ATTACK] as BasicAttackSettings | undefined;
   const linking = rules.hero.moves?.link as LinkSettings | undefined;
   const dash = rules.hero.moves?.dash as DashSettings | undefined;
+  const emp = empSettingsOf(rules.hero);
   const machine = rules.enemies[TUNED_MACHINE];
   return [
     ...(attack
@@ -69,6 +72,16 @@ export function feelTunables(
           tunable('dash distance', dash, 'distance', { min: 0.5, max: 6, step: 0.1 }),
           tunable('dash speed', dash, 'speed', { min: 4, max: 40, step: 0.5 }),
           tunable('dash cooldown', dash, 'cooldown', { min: 0, max: 3, step: 0.05 }),
+        ])
+      : []),
+    ...(emp
+      ? inGroup('EMP', [
+          tunable('EMP cooldown', emp, 'cooldown', { min: 0, max: 30, step: 0.5 }),
+          tunable('EMP range', emp, 'range', { min: 1, max: 14, step: 0.1 }),
+          tunable('EMP missile speed', emp, 'speed', { min: 2, max: 40, step: 0.5 }),
+          tunable('EMP burst radius', emp, 'radius', { min: 0.5, max: 6, step: 0.05 }),
+          tunable('EMP stun seconds', emp, 'stun', { min: 0, max: 5, step: 0.05 }),
+          tunable('EMP damage x', emp, 'power', { min: 0, max: 8, step: 0.1 }),
         ])
       : []),
     ...(machine

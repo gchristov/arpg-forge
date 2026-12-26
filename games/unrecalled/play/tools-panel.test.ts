@@ -125,7 +125,7 @@ describe('the Tools panel', () => {
     const { sent, action } = panel();
     const labels = [
       'Add crawler', 'Add loader', 'Add sentry', 'Break nearest', 'Clear machines', 'Level up', 'Level down',
-      'Drop blade', 'Drop thrusters', 'Drop plating', 'Break plating', 'Unequip all',
+      'Drop blade', 'Drop thrusters', 'Drop plating', 'Drop EMP cannon', 'Break plating', 'Unequip all',
     ];
     for (const label of labels) action(label).run();
     expect(sent).toEqual([
@@ -139,6 +139,7 @@ describe('the Tools panel', () => {
       { type: 'dropPart', part: 'plasmaBlade' },
       { type: 'dropPart', part: 'thrusters' },
       { type: 'dropPart', part: 'plating' },
+      { type: 'dropPart', part: 'empCannon' },
       { type: 'breakPlating' },
       { type: 'takePartsOff' },
     ]);

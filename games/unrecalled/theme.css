@@ -39,6 +39,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #bPatch.off{opacity:.45}
 #bDash.off{opacity:.45}
 #bDash{border-color:#8ae8ff}
+/* The EMP: a bar along its foot of what's left of its cooldown, and the seconds left beside its name. */
+#bEmp{position:relative;overflow:hidden;border-color:#5ac8ff}
+#bEmp.off{opacity:.55}
+#bEmp b{color:var(--signal)}
+#bEmp b:empty{display:none}
+#bEmp .cooldown{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--signal);transform-origin:left;transform:scaleX(0)}
 #bSwap,#bKeep{font-weight:700}
 #bSwap{border-color:#ffb24a;color:#ffd9a0}
 /* The slots U-7 wears parts in, over its health: dim while empty, lit in its core's blue while a part is worn. */
@@ -77,7 +83,8 @@ body[data-controls=pc] .buttons kbd{display:inline-block}
 
 /*
  * Touch: a stick under the left thumb, drawn where it lands (resting faintly above the bars), and the buttons ringed
- * round a big attack button under the right thumb: the dash right above attack, the patch kits further out, and,
+ * round a big attack button under the right thumb: the dash right above attack, the EMP above and to its left, the
+ * patch kits further out, and,
  * while a part is offered, Swap beside attack to its left and Keep above the patch kits, both bigger than the rest.
  * Sizes go by the screen's shorter side, so on a tablet they're bigger and
  * further in from the edges. --stick-r matches the stick's radius in play/controls.ts.
@@ -103,6 +110,7 @@ body[data-controls=touch] .buttons button{
 }
 body[data-controls=touch] #bAttack{right:var(--edge);bottom:calc(env(safe-area-inset-bottom,0px) + var(--edge));width:var(--attack);height:var(--attack);font-size:clamp(16px,4.2vmin,22px);border-width:2px;border-color:#6a7a88;background:rgba(20,28,36,.9)}
 body[data-controls=touch] #bDash{--r:var(--ring);--a:90deg}
+body[data-controls=touch] #bEmp{--r:var(--ring);--a:135deg}
 body[data-controls=touch] #bSwap,body[data-controls=touch] #bKeep{width:var(--choice);height:var(--choice);font-size:clamp(14px,3.6vmin,18px);right:calc(var(--cx) - var(--r) * cos(var(--a)) - var(--choice) / 2);bottom:calc(var(--cy) + var(--r) * sin(var(--a)) - var(--choice) / 2)}
 body[data-controls=touch] #bSwap{--r:calc(var(--ring) + var(--gap));--a:180deg;background:rgba(40,28,14,.92)}
 body[data-controls=touch] #bKeep{--r:calc(var(--outer) + var(--gap) * 2);--a:120deg}

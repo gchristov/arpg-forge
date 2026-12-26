@@ -1,0 +1,157 @@
+import { describe, expect, it } from 'vitest';
+import { currentLevel, type Command, type SimEvent } from '../rules/state';
+import { DT, ofType, OPEN_ROOM } from '../rules/testing';
+import { arenaCommand } from './arena-switches';
+import { empCooldownLeft, EMP_SIGNALS, empMissiles } from './emp-cannon';
+import { takeAllOff } from './parts';
+import { EMP_SETTINGS, partsArena, play, wearing } from './parts-testing';
+
+const FIRE: Command = { type: 'fireEmp' };
+
+/** U-7 wearing the EMP cannon among these machines, which keep still unless told otherwise. */
+const cannonArena = (enemies: Array<{ kind: string; x: number; y: number }>) => wearing(partsArena(enemies), 'empCannon');
+
+const signals = (events: SimEvent[], name: string) => ofType(events, 'Signal').filter((s) => s.name === name);
+
+describe('the EMP cannon', () => {
+  it('fires only while U-7 wears it', () => {
+    const state = cannonArena([{ kind: 'dummy', x: 7.5, y: 5.5 }]);
+    takeAllOff(state);
+    const events = play(state, 1, [FIRE]);
+    expect(signals(events, EMP_SIGNALS.fired)).toEqual([]);
+    expect(ofType(events, 'EnemyDamaged')).toEqual([]);
+  });
+
+  it('bursts round a machine close by at once, with no missile', () => {
+    const state = cannonArena([{ kind: 'dummy', x: 6.5, y: 5.5 }]);
+    const [burst] = signals(play(state, DT, [FIRE]), EMP_SIGNALS.burst);
+    expect([burst!.x, burst!.y]).toEqual([6.5, 5.5]);
+    expect(empMissiles(state)).toEqual([]);
+  });
+
+  it('sends a missile after a machine further off, bursting round it once it gets there', () => {
+    const state = cannonArena([{ kind: 'dummy', x: 11.5, y: 7.5 }]);
+    const flight = Math.hypot(11.5 - 5.5, 7.5 - 5.5) / EMP_SETTINGS.speed;
+    expect(signals(play(state, flight - 2 * DT, [FIRE]), EMP_SIGNALS.burst)).toEqual([]);
+    expect(empMissiles(state)).toHaveLength(1);
+    const bursts = signals(play(state, 4 * DT), EMP_SIGNALS.burst);
+    expect(bursts).toHaveLength(1);
+    expect(bursts[0]!.x).toBeCloseTo(11.5, 5);
+    expect(bursts[0]!.y).toBeCloseTo(7.5, 5);
+    expect(empMissiles(state)).toEqual([]);
+  });
+
+  it('follows the machine it was fired at as it moves', () => {
+    const state = cannonArena([{ kind: 'dummy', x: 12.5, y: 5.5 }]);
+    const [machine] = currentLevel(state).enemies;
+    play(state, DT, [FIRE]);
+    machine!.x = 12.5;
+    machine!.y = 9.5;
+    const [burst] = signals(play(state, 1), EMP_SIGNALS.burst);
+    expect(burst!.x).toBeCloseTo(12.5, 5);
+    expect(burst!.y).toBeCloseTo(9.5, 5);
+  });
+
+  it('with no machine in range, sends the missile straight ahead to burst at its set distance', () => {
+    const state = cannonArena([{ kind: 'dummy', x: 5.5, y: 18.5 }]);
+    expect(signals(play(state, DT, [FIRE]), EMP_SIGNALS.burst)).toEqual([]);
+    const bursts = signals(play(state, 1), EMP_SIGNALS.burst);
+    expect(bursts).toHaveLength(1);
+    expect(bursts[0]!.x).toBeCloseTo(5.5 + EMP_SETTINGS.ahead, 5);
+    expect(bursts[0]!.y).toBeCloseTo(5.5, 5);
+  });
+
+  it('bursts where the missile meets a wall in its way', () => {
+    const rows = OPEN_ROOM.map((row, y) => (y === 5 ? `${row.slice(0, 8)}#${row.slice(9)}` : row));
+    const state = wearing(partsArena([], rows), 'empCannon');
+    const [burst] = signals(play(state, 1, [FIRE]), EMP_SIGNALS.burst);
+    expect(burst!.x).toBeGreaterThan(7.5);
+    expect(burst!.x).toBeLessThan(8);
+    expect(burst!.y).toBeCloseTo(5.5, 5);
+  });
+
+  it('waits out its cooldown before firing again', () => {
+    const state = cannonArena([]);
+    expect(signals(play(state, DT, [FIRE]), EMP_SIGNALS.fired)).toHaveLength(1);
+    expect(signals(play(state, DT, [FIRE]), EMP_SIGNALS.fired)).toEqual([]);
+    play(state, EMP_SETTINGS.cooldown - 3 * DT);
+    expect(signals(play(state, DT, [FIRE]), EMP_SIGNALS.fired)).toEqual([]);
+    play(state, 2 * DT);
+    expect(signals(play(state, DT, [FIRE]), EMP_SIGNALS.fired)).toHaveLength(1);
+  });
+
+  it('damages every machine within the burst, and none outside it, by its power', () => {
+    const state = cannonArena([
+      { kind: 'dummy', x: 7.5, y: 5.5 },
+      { kind: 'dummy', x: 7.5, y: 7.5 },
+      { kind: 'dummy', x: 7.5, y: 11.5 },
+    ]);
+    const [aimed, beside, far] = currentLevel(state).enemies;
+    const damaged = ofType(play(state, 1, [FIRE]), 'EnemyDamaged');
+    // U-7's damage is always 10.
+    expect(damaged.map((d) => [d.enemyId, d.amount])).toEqual([[aimed!.id, 10 * EMP_SETTINGS.power], [beside!.id, 10 * EMP_SETTINGS.power]]);
+    expect(far!.hp).toBe(far!.maxHp);
+  });
+
+  it('reaches no machine behind a wall from where it bursts', () => {
+    const rows = OPEN_ROOM.map((row, y) => (y === 6 ? `${row.slice(0, 6)}###${row.slice(9)}` : row));
+    const state = wearing(partsArena([{ kind: 'dummy', x: 7.5, y: 5.5 }, { kind: 'dummy', x: 7.5, y: 7.5 }], rows), 'empCannon');
+    const [aimed, behind] = currentLevel(state).enemies;
+    const damaged = ofType(play(state, 1, [FIRE]), 'EnemyDamaged');
+    expect(damaged.map((d) => d.enemyId)).toEqual([aimed!.id]);
+    expect(behind!.stunnedFor).toBe(0);
+  });
+
+  it('never hurts U-7', () => {
+    const state = cannonArena([{ kind: 'dummy', x: 6.5, y: 5.5 }]);
+    const events = play(state, 1, [FIRE]);
+    expect(ofType(events, 'HeroHurt')).toEqual([]);
+    expect(state.hero.hp).toBe(state.hero.maxHp);
+  });
+
+  it('stuns the machines in the burst, which neither move, turn nor attack until it wears off, and not those outside it', () => {
+    const state = cannonArena([
+      { kind: 'brute', x: 6.3, y: 5.5 },
+      { kind: 'brute', x: 7.5, y: 6.7 },
+      { kind: 'brute', x: 5.5, y: 12.5 },
+    ]);
+    const machines = currentLevel(state).enemies;
+    for (const e of machines) {
+      e.hunting = true;
+      e.facingX = 0;
+      e.facingY = -1;
+    }
+    state.rules.enemies.brute = { ...state.rules.enemies.brute!, speed: 2.4 };
+    const [close, near, far] = machines;
+    play(state, DT, [FIRE]);
+    const where = (e: typeof close) => [e!.x, e!.y, e!.facingX, e!.facingY];
+    const stood = [where(close), where(near)];
+    const farFrom = where(far);
+    const stunned = play(state, EMP_SETTINGS.stun - 2 * DT);
+    expect([where(close), where(near)]).toEqual(stood);
+    expect(ofType(stunned, 'HeroHurt')).toEqual([]);
+    expect(where(far)).not.toEqual(farFrom);
+    const after = play(state, 2);
+    expect(where(near)).not.toEqual(stood[1]);
+    expect(ofType(after, 'HeroHurt').length).toBeGreaterThan(0);
+  });
+
+  it('stuns nothing outside the burst, and never U-7', () => {
+    const state = cannonArena([{ kind: 'brute', x: 6.5, y: 5.5 }, { kind: 'brute', x: 6.5, y: 12.5 }]);
+    const [, far] = currentLevel(state).enemies;
+    play(state, DT, [FIRE]);
+    expect(far!.stunnedFor).toBe(0);
+    expect(state.hero.move).toBe(null);
+    const y = state.hero.y;
+    play(state, 0.2, [{ type: 'walk', x: 3.5, y: 9.5 }]);
+    expect(state.hero.y).toBeGreaterThan(y);
+  });
+
+  it('is readied again, its missiles taken out of the air, as the arena takes every part off', () => {
+    const state = cannonArena([]);
+    play(state, DT, [FIRE]);
+    expect(empMissiles(state)).toHaveLength(1);
+    arenaCommand(state, { type: 'takePartsOff' }, []);
+    expect([empMissiles(state), empCooldownLeft(state)]).toEqual([[], 0]);
+  });
+});

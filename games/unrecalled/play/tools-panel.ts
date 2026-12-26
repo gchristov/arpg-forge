@@ -1,5 +1,6 @@
 import type { Tunable, TuningAction } from '../../../engine/ui/tuning-panel';
 import { arenaSwitch } from '../extensions/arena-switches';
+import { EMP_MOUNTS, type EmpMount } from '../extensions/cannon-mount';
 import type { ArenaSwitch, Command, GameState } from '../rules/state';
 import type { CameraTools } from './camera-tools';
 import type { FeelKnobs } from './tuning';
@@ -35,8 +36,8 @@ const FIRST_CARRIER_RATE = 1;
  * `?debug`'s Tools panel for setting the arena up to try a fight out, its buttons sending the arena's own commands
  * (`extensions/arena-switches.ts`): under Machines, adding a group of a kind in front of U-7, closing the panel so the
  * fight is in view, the group's size, breaking the nearest and clearing them away; under U-7, its level up and down;
- * under Parts, the plasma blade, the thrusters or plating dropped on the floor in front of U-7, the plating it wears
- * broken, and every part it wears taken off; under Switches, how many added machines carry parts and the arena's
+ * under Parts, the plasma blade, the thrusters, plating or the EMP cannon dropped on the floor in front of U-7, the plating it wears
+ * broken, every part it wears taken off, and the EMP cannon's mount cycled through (`EMP_MOUNTS`); under Switches, how many added machines carry parts and the arena's
  * switches; under Feel, the feel presets, then the feel knobs and the camera's sliders (`CameraTools`); and at its
  * foot, Frame stats, which shows or hides `?debug`'s overlay of frame timings, Reset camera, and Reset all, which puts
  * everything back as the page started: the switches, carriers, group size and frame stats, every feel knob and Details
@@ -55,6 +56,7 @@ export class ToolsPanel {
   private readonly ownSwitches: Record<ArenaSwitch, boolean>;
   private readonly ownKnobs: number[];
   private readonly ownDetails: number[];
+  private readonly ownMount: EmpMount;
 
   constructor(
     private readonly state: GameState,
@@ -63,7 +65,10 @@ export class ToolsPanel {
     private readonly camera: CameraTools,
     private readonly showStats: (on: boolean) => void = () => {},
     private readonly close: () => void = () => {},
+    /** The EMP cannon's mount, cycled through by the Cannon mount button. */
+    private readonly cannon: { mount: EmpMount } = { mount: EMP_MOUNTS[0] },
   ) {
+    this.ownMount = cannon.mount;
     this.ownSwitches = Object.fromEntries(SWITCHES.map((name) => [name, arenaSwitch(state, name)])) as Record<ArenaSwitch, boolean>;
     this.ownKnobs = knobs.tunables().map((t) => t.get());
     this.ownDetails = knobs.details.map((t) => t.get());
@@ -87,6 +92,7 @@ export class ToolsPanel {
   actions(): TuningAction[] {
     const groupSize = () => this.group;
     const carriers = () => CARRIER_RATES[this.carriers]!.label;
+    const mount = () => this.cannon.mount;
     return [
       ...Object.entries(ADDS).map(([kind, label]) => ({
         label, group: 'Machines', run: () => {
@@ -109,8 +115,16 @@ export class ToolsPanel {
       { label: 'Drop blade', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'plasmaBlade' }) },
       { label: 'Drop thrusters', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'thrusters' }) },
       { label: 'Drop plating', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'plating' }) },
+      { label: 'Drop EMP cannon', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'empCannon' }) },
       { label: 'Break plating', group: 'Parts', run: () => this.send({ type: 'breakPlating' }) },
       { label: 'Unequip all', group: 'Parts', run: () => this.send({ type: 'takePartsOff' }) },
+      {
+        get label() {
+          return `Cannon mount: ${mount()}`;
+        },
+        group: 'Parts',
+        run: () => this.nextMount(),
+      },
       {
         get label() {
           return `Carriers: ${carriers()}`;
@@ -158,6 +172,7 @@ export class ToolsPanel {
     this.group = GROUP_SIZES[0]!;
     this.carriers = FIRST_CARRIER_RATE;
     this.sendCarriers();
+    this.cannon.mount = this.ownMount;
     if (this.stats) this.flipStats();
     // The knobs first, as each moves its detail settings, then every detail setting, those no knob moves among them.
     this.knobs.tunables().forEach((t, i) => t.set(this.ownKnobs[i]!));
@@ -173,6 +188,10 @@ export class ToolsPanel {
 
   private nextGroup(): void {
     this.group = GROUP_SIZES[(GROUP_SIZES.indexOf(this.group) + 1) % GROUP_SIZES.length]!;
+  }
+
+  private nextMount(): void {
+    this.cannon.mount = EMP_MOUNTS[(EMP_MOUNTS.indexOf(this.cannon.mount) + 1) % EMP_MOUNTS.length]!;
   }
 
   private nextCarriers(): void {

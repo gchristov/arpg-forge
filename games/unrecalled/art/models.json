@@ -1121,6 +1121,17 @@
       ]
     },
     {
+      "name": "emp-cannon",
+      "pack": "essentials",
+      "path": "glTF/Enemy_QuadShell.gltf",
+      "piece": {
+        "bone": "Gun.L"
+      },
+      "textures": {
+        "maxSize": 1024
+      }
+    },
+    {
       "name": "hanging-cables",
       "pack": "megakit",
       "path": "Modular SciFi MegaKit[Standard]/glTF/Walls/TopCables_Straight_Hanging.gltf",

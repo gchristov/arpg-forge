@@ -25,7 +25,7 @@ import { PLATING_SIGNALS } from './plating';
  *   of it, leant `tilt` radians off upright, at `brightness` of its own when out.
  * - `pickup`: as it's picked up, or used up making worn plating whole, a flash `flash` round for `seconds` where it
  *   was, and `sparks` thrown off.
- * - `models`: the actor look each part drawn as a model floats as, such as the thrusters.
+ * - `models`: the actor look each part drawn as a model floats as, such as the thrusters and the EMP cannon.
  * - `plating`: plating drawn as a plate of armour (`floor-plating.ts`).
  */
 export interface FloorPartLook extends FloorPartMotion {
@@ -46,9 +46,9 @@ const LANDING_FLASH = { radius: 0.5, seconds: 0.2 };
 /**
  * Draws the parts lying on the floor (`parts.ts`) as items to pick up, Diablo's way: each part itself, hovering, bobbing
  * and slowly spinning over a glowing ring with a beam of light rising from it in its colour, its name over it and a soft
- * light under it; the plasma blade as a weapon, its glowing blade coming out of a hilt, the thrusters as their model,
- * and plating as a plate of armour. Each falls in as it's thrown, flashes as it lands, bursts as it's picked up, and
- * fades out at the end of its time on the floor.
+ * light under it; the plasma blade as a weapon, its glowing blade coming out of a hilt, the thrusters and the EMP cannon
+ * as their models, and plating as a plate of armour. Each falls in as it's thrown, flashes as it lands,
+ * bursts as it's picked up, and fades out at the end of its time on the floor.
  */
 export class PartEffects {
   private readonly beams: LootBeam[];

@@ -2,6 +2,7 @@ import type { HeroRules } from '../rules/content';
 import type { BasicAttackSettings } from '../extensions/basic-attack';
 import type { ComboSettings } from '../extensions/combo';
 import type { DashSettings } from '../extensions/dash';
+import type { EmpCannonSettings } from '../extensions/emp-cannon';
 import type { LinkSettings } from '../extensions/link';
 
 /**
@@ -19,6 +20,9 @@ import type { LinkSettings } from '../extensions/link';
  *   numbers are as the punch's, with `radius` for the slam. Each fist's hit lands harder than the last: the jab doesn't
  *   move a machine, the hook shoves it and the slam throws it back.
  * - `dash` (`extensions/dash.ts`): while U-7 wears its thrusters; it cancels a swing.
+ * - `emp` (`extensions/emp-cannon.ts`): while U-7 wears the EMP cannon, on a long cooldown, aiming as far as a sentry
+ *   notices U-7 from, and dealing every machine in the burst half as much again as the jab (1.8 times U-7's damage to
+ *   the jab's 1.2).
  */
 export const U7_FIGHTING = {
   basicAttack: {
@@ -51,6 +55,9 @@ export const U7_FIGHTING = {
     },
   } satisfies ComboSettings as ComboSettings,
   dash: { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 } satisfies DashSettings,
+  emp: {
+    cooldown: 12, range: 8, cone: 120, near: 1.5, speed: 14, ahead: 5, radius: 2.5, stun: 2, power: 1.8,
+  } satisfies EmpCannonSettings,
 };
 
 /** U-7's numbers. It fights with its fists and the parts it wears, and healing items are patch kits. */
@@ -86,4 +93,5 @@ export const HERO: HeroRules = {
     } satisfies LinkSettings,
     dash: U7_FIGHTING.dash,
   },
+  parts: { empCannon: U7_FIGHTING.emp },
 };

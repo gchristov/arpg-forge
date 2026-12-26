@@ -1,6 +1,6 @@
 // Unrecalled's look shots, taken with `./tools/browser/shots.sh games/unrecalled/shots.mjs`: U-7 close up from each
-// side, its feet, its legs, its torso, arms and head, mid-move, wearing each part, the parts on the floor, and the
-// arena as played on a phone and a desktop.
+// side, its feet, its legs, its torso, arms and head, mid-move, wearing each part, the EMP cannon's missile, burst and
+// the machines it stuns, the parts on the floor, and the arena as played on a phone and a desktop.
 // The format is tools/browser/shot-list.ts's. Page functions run in the page, so each uses only what it's given.
 
 /** Ways U-7 can face, in tiles across the floor: the camera looks down from +x and +y. */
@@ -176,6 +176,32 @@ export default {
       ],
       crop: closeCrop,
     },
+    { name: 'hero-emp-cannon', steps: [...closeUp(), ...wear('empCannon', SIDEWAYS)], crop: closeCrop },
+    { name: 'hero-emp-cannon-front', steps: [...closeUp(TORSO_CAMERA), ...wear('empCannon', TOWARDS_CAMERA), ...frameAt(TORSO_HEIGHT)], crop: torsoCrop, upscale: 2 },
+    {
+      name: 'emp-missile',
+      steps: [
+        ...closeUp({ pitch: 45, closeness: 2.2 }), ...wear('empCannon', SIDEWAYS),
+        { send: { type: 'fireEmp' } }, { wait: 0.15 },
+      ],
+    },
+    {
+      name: 'emp-burst',
+      steps: [
+        ...closeUp({ pitch: 45, closeness: 2.2 }), ...wear('empCannon', SIDEWAYS),
+        { send: { type: 'arenaSwitch', name: 'machinesFight', on: false } },
+        { send: { type: 'addMachine', kind: 'crawler', count: 3 } }, { wait: 0.3 },
+        { send: { type: 'fireEmp' } }, { wait: 0.35 },
+      ],
+    },
+    {
+      name: 'emp-stunned',
+      steps: [
+        ...closeUp({ pitch: 45, closeness: 2.2 }), ...wear('empCannon', SIDEWAYS),
+        { send: { type: 'addMachine', kind: 'loader', count: 1 } }, { wait: 0.3 },
+        { send: { type: 'fireEmp' } }, { wait: 0.8 },
+      ],
+    },
     {
       name: 'floor-parts',
       steps: [
@@ -183,6 +209,7 @@ export default {
         ...face(AWAY), { send: { type: 'dropPart', part: 'plating' } },
         ...face(SIDEWAYS), { send: { type: 'dropPart', part: 'thrusters' } },
         ...face([-1, 1]), { send: { type: 'dropPart', part: 'plasmaBlade' } },
+        ...face([1, 0]), { send: { type: 'dropPart', part: 'empCannon' } },
         ...face(TOWARDS_CAMERA),
       ],
     },

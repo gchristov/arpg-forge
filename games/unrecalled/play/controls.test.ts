@@ -7,7 +7,7 @@ import { arena, OPEN_ROOM } from '../rules/testing';
 import { attackAgain, groundDirection, keyCommand, keyOf, keysPush, schemeOf } from './controls';
 
 describe('keys', () => {
-  it('attack on space, patch on Q, dash on Shift, and swap or keep a part on F and G, in either case, and do nothing for other keys', () => {
+  it('attack on space, patch on Q, dash on Shift, the EMP on E, and swap or keep a part on F and G, in either case, and do nothing for other keys', () => {
     expect(keyCommand(' ')).toEqual({ type: 'attackNearest' });
     expect(keyCommand('q')).toEqual({ type: 'heal' });
     expect(keyCommand('Q')).toEqual({ type: 'heal' });
@@ -15,7 +15,8 @@ describe('keys', () => {
     expect(keyCommand('f')).toEqual({ type: 'choosePart', swap: true });
     expect(keyCommand('G')).toEqual({ type: 'choosePart', swap: false });
     expect(keyCommand('2')).toBe(null);
-    expect(keyCommand('e')).toBe(null);
+    expect(keyCommand('e')).toEqual({ type: 'fireEmp' });
+    expect(keyCommand('E')).toEqual({ type: 'fireEmp' });
     expect(keyCommand('x')).toBe(null);
     expect(keyCommand('r')).toBe(null);
     expect(keyCommand('1')).toBe(null);

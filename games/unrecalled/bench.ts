@@ -1,10 +1,11 @@
 import type { BenchConfig, BenchFrame, BenchStage } from '../../tools/bench/config';
 import { BLADE_HIT, PLASMA_BLADE } from './art/combo-look';
-import { CHARGE_COLOUR, CORE_COLOUR, FLOOR_PART, heroArmour, heroGlow, MODEL_URLS, thrusters, unrecalledLook, WORN_MODELS } from './art/look';
+import { CHARGE_COLOUR, CORE_COLOUR, empCannon, FLOOR_EMP_CANNON, FLOOR_PART, heroArmour, heroGlow, MODEL_URLS, thrusters, unrecalledLook, WORN_MODELS } from './art/look';
 import { PART_NAMES } from './content/parts';
 import { unrecalledContent } from './content/world';
 import { Lightning } from './effects/lightning';
 import { BladeEffects } from './extensions/blade-effects';
+import { EMP_MOUNTS } from './extensions/cannon-mount';
 import { COMBO_SIGNALS } from './extensions/combo';
 import { PartEffects } from './extensions/part-effects';
 import { clearFloorParts, dropPart, type PartId } from './extensions/parts';
@@ -13,8 +14,8 @@ import { currentLevel } from './rules/state';
 import { PART_RULES } from './step';
 
 /**
- * Unrecalled's look bench (`tools/bench/`): U-7 with its plating, worn thrusters and blade, each machine, the thrusters
- * as their model, and each part lying on the floor, in the arena as the game lights it, dressed and drawn by the
+ * Unrecalled's look bench (`tools/bench/`): U-7 with its plating, worn thrusters, blade and EMP cannon, each machine,
+ * the thrusters and the EMP cannon as their models, and each part lying on the floor, in the arena as the game lights it, dressed and drawn by the
  * game's own look code. The game's state is only there for that code to read: U-7's id, and the parts on the floor.
  */
 const state = createGameState(unrecalledContent(), 1);
@@ -25,14 +26,17 @@ const ON_THE_FLOOR: Record<string, PartId> = {
   'Floor: plasma blade': 'plasmaBlade',
   'Floor: thrusters': 'thrusters',
   'Floor: plating': 'plating',
+  'Floor: EMP cannon': 'empCannon',
 };
 
-/** U-7's thrusters, by their name in its look. */
-const WORN_THRUSTERS = [WORN_MODELS.thrusters!];
+/** The parts U-7 wears by the bench's toggles: each toggle's id, and the part's name in U-7's look. */
+const WORN_BY_TOGGLE: Array<[string, string]> = [['thrusters', WORN_MODELS.thrusters!], ['cannon', WORN_MODELS.empCannon!]];
 
 /**
  * What the game draws round its subjects each frame: U-7's plating easing on and wearing, its core's glow and the light
- * it carries, its thrusters turning (burning as it dashes), its blade out, and a part lying on the floor.
+ * it carries, its thrusters turning (burning as it dashes), its blade out, its EMP cannon on the mount picked, held as
+ * far up as the pose slider says or swinging through its firing motion as Fire is pressed, and a part lying on the
+ * floor.
  */
 function start(stage: BenchStage): (frame: BenchFrame) => void {
   const { renderer } = stage;
@@ -45,6 +49,7 @@ function start(stage: BenchStage): (frame: BenchFrame) => void {
   let bladeOut = false;
   let lying: PartId | null = null;
   let landed = 0;
+  let fired: number | null = null;
 
   return ({ subject, toggles, x, y, frameSeconds, wallSeconds }) => {
     const isHero = subject.actor === 'hero';
@@ -61,6 +66,11 @@ function start(stage: BenchStage): (frame: BenchFrame) => void {
       blade.react([{ type: 'Signal', name, x, y, actorId: state.hero.id }]);
     }
     blade.draw(wallSeconds);
+
+    empCannon.mount = EMP_MOUNTS[toggles.mount!] ?? EMP_MOUNTS[0];
+    if (fired !== null && toggles.fire !== fired) empCannon.fire();
+    fired = toggles.fire!;
+    empCannon.draw(wallSeconds, toggles.cannonPose);
 
     const part = ON_THE_FLOOR[subject.name] ?? null;
     if (part !== lying) {
@@ -79,14 +89,16 @@ const bench: BenchConfig = {
   models: MODEL_URLS,
   level: () => currentLevel(state).level,
   subjects: [
-    { name: 'U-7', actor: 'hero', actorId: HERO_ID, wearing: (toggles) => (toggles.thrusters === 1 ? WORN_THRUSTERS : []) },
+    { name: 'U-7', actor: 'hero', actorId: HERO_ID, wearing: (toggles) => WORN_BY_TOGGLE.filter(([id]) => toggles[id] === 1).map(([, worn]) => worn) },
     { name: 'Crawler', actor: 'crawler' },
     { name: 'Loader', actor: 'loader' },
     { name: 'Sentry', actor: 'sentry' },
     { name: 'Thrusters', actor: FLOOR_PART.models.thrusters! },
+    { name: 'EMP cannon', actor: FLOOR_EMP_CANNON },
     { name: 'Floor: plasma blade', height: 1.1 },
     { name: 'Floor: thrusters', height: 0.8 },
     { name: 'Floor: plating', height: 0.9 },
+    { name: 'Floor: EMP cannon', height: 0.8 },
   ],
   toggles: [
     { id: 'plating', label: 'Plating', kind: 'switch', initial: 0 },
@@ -94,6 +106,10 @@ const bench: BenchConfig = {
     { id: 'thrusters', label: 'Thrusters worn', kind: 'switch', initial: 0 },
     { id: 'dashing', label: 'Thrusters burning', kind: 'switch', initial: 0 },
     { id: 'blade', label: 'Blade out', kind: 'switch', initial: 0 },
+    { id: 'cannon', label: 'EMP cannon worn', kind: 'switch', initial: 0 },
+    { id: 'mount', label: 'Cannon mount', kind: 'choice', options: EMP_MOUNTS, initial: 0 },
+    { id: 'cannonPose', label: 'Cannon pose', kind: 'slider', initial: 0, min: 0, max: 1, step: 0.01 },
+    { id: 'fire', label: 'Fire', kind: 'button' },
   ],
   start,
 };

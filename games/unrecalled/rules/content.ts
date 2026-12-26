@@ -111,6 +111,8 @@ export interface HeroRules {
   deathGoldLoss: number;
   /** Settings for the moves the hero can commit to, by the names of the moves a game hands over in its content's `heroMoves`. */
   moves?: Record<string, unknown>;
+  /** Settings for what the parts the hero can wear do, by the names a game's extensions read them under. */
+  parts?: Record<string, unknown>;
 }
 
 /** What a game hands the rules: its levels, where play starts, and the numbers the rules need. */
