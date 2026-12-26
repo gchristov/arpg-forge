@@ -19,7 +19,7 @@ import { chargeGlowColour } from './swing-effects';
  * - `drawIn`: while the palm charges, bolts of lightning reaching into it from the air round it, `reach` tiles off
  *   (from the near to the far end), one every `every` seconds (from the start of the charge to its end), each lasting
  *   `seconds`, `width` thick: the energy being drawn in.
- * - `release`: as the bolt leaves, a flash `flash` across at the palm lasting `seconds`, with `arcs` short arcs
+ * - `release`: as the bolt leaves, a flash `flash` across at the palm itself, white-hot and fading over `seconds`, with `arcs` short arcs
  *   crawling `crawl` round it.
  * - `bolt`: the bolt, a glow `size` across flying from the palm down to `height` over where it bursts, trailing a
  *   crackling streak `trail` long, lighting the floor `light.radius` round at `light.intensity`.
@@ -84,6 +84,8 @@ export class PalmEffects {
   private readonly hand: ArmPoint = { x: 0, y: 0, h: 0 };
   private readonly elbow: ArmPoint = { x: 0, y: 0, h: 0 };
   private readonly launches = new Map<number, Launch>();
+  /** How long since the bolt left the palm, while its flash there still shows. */
+  private released: number | null = null;
   /** The cast winding up: how long until the bolt leaves, and how long it has wound up. */
   private casting: { seconds: number; age: number } | null = null;
 
@@ -153,17 +155,17 @@ export class PalmEffects {
   private drawCharge(frameSeconds: number, found: boolean): void {
     const { casting, hand, elbow, look, charge } = this;
     if (!casting) {
-      this.fistGlow.hide();
+      this.drawRelease(frameSeconds);
       return;
     }
     casting.age += frameSeconds;
     if (casting.age >= casting.seconds) {
       this.casting = null;
       charge.end();
-      this.fistGlow.hide();
+      this.released = 0;
       const { release } = look;
-      this.game.renderer.effects.flash(hand.x, hand.y, release.flash, look.colour, release.seconds);
       this.lightning.crawl(hand, release.crawl, look.colour, release.seconds * 1.5, release.arcs);
+      this.drawRelease(0);
       return;
     }
     if (!found) return;
@@ -174,6 +176,23 @@ export class PalmEffects {
     const flicker = charge.flicker(frameSeconds);
     const glow = fistGlowAt(this.charging.hit, k, this.charging.look.fistGlow * flicker, flicker, this.glow);
     this.fistGlow.show(hand, elbow, glow.size, glow.brightness, this.glowColour, glow.white, glow.reach, glow.light);
+  }
+
+  /** The flash at the palm as the bolt leaves it, white-hot and fading. */
+  private drawRelease(frameSeconds: number): void {
+    if (this.released === null) {
+      this.fistGlow.hide();
+      return;
+    }
+    this.released += frameSeconds;
+    const { release, colour } = this.look;
+    const left = 1 - this.released / release.seconds;
+    if (left <= 0) {
+      this.released = null;
+      this.fistGlow.hide();
+      return;
+    }
+    this.fistGlow.show(this.hand, this.elbow, release.flash * left, 2 * left, colour, 0.7, release.flash * 3, 2 * left);
   }
 
   /** Lightning reaching into the palm from the air round it, more and more often as the charge builds. */
