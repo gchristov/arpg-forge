@@ -12,7 +12,7 @@ import {
 import { modelStats } from './model-stats';
 import { BenchPanel } from './panel';
 import { TurntableInput } from './turntable-input';
-import { decodeView, encodeView, type BenchLight, type BenchView } from './view-state';
+import type { BenchLight, BenchView } from './view-state';
 
 /** The bench shows no floating text; the labels it gives a game are for tags over things, such as a part's name. */
 const NO_FLOATING_TEXT = { seconds: 0, rise: 0, fade: { from: 0, perSecond: 1 } };
@@ -23,15 +23,14 @@ const WHOLE_ROOM = 1.3;
 /** How fast a drag turns the subject, in radians a pixel, and tilts the camera, in degrees a pixel. */
 const TURN_PER_PIXEL = 0.01;
 const TILT_PER_PIXEL = 0.25;
-/** How often the address is brought up to date with what's shown, and the readout with what it costs, in seconds. */
-const SAVE_SECONDS = 0.3;
+/** How often the readout is brought up to date with what the subject costs, in frames. */
 const READOUT_FRAMES = 15;
 
 /**
  * The look bench: one subject at a time, drawn by the engine's renderer with the game's own look, models, level and
  * drawing, as the game draws it, under the game's camera, which the bench turns, tilts, zooms and pans. Its clip can be
- * played, held and scrubbed, and played slower, with everything the game draws on the bench; the light switched to a plain one; the game's dressing and toggles changed; and a model
- * reloaded in place when it's rebuilt.
+ * played, held and scrubbed; the light switched to a plain one; the game's dressing and toggles changed; and a model
+ * reloaded in place when it's rebuilt. Every load starts from its defaults.
  */
 export class Bench {
   private readonly models = new ModelLibrary();
@@ -48,21 +47,17 @@ export class Bench {
   /** What a frame costs without the subject, measured once a level is shown. */
   private baseline: { calls: number; triangles: number } | null = null;
   private last = 0;
-  /** Seconds on the bench's clock, which runs at its speed, for what flickers or pulses by the time. */
-  private clock = 0;
   private frames = 0;
-  private saveTimer = 0;
   private readonly bone: WorldPoint = { x: 0, y: 0, h: 0 };
   ready = false;
 
   constructor(canvas: HTMLCanvasElement, root: HTMLElement, private readonly config: BenchConfig) {
     const toggles = initialToggles(config.toggles);
     const first = config.subjects[0]!;
-    this.view = decodeView(location.hash, {
-      subject: first.name, clip: '', time: 0, playing: true, speed: 1, turn: QUICK_TURNS.front, pitch: config.look.camera.pitch,
+    this.view = {
+      subject: first.name, clip: '', time: 0, playing: true, turn: QUICK_TURNS.front, pitch: config.look.camera.pitch,
       closeness: config.look.camera.closeness ?? 1, focus: { x: 0, y: 0, h: 0 }, light: 'game', dressed: true, toggles,
-    });
-    if (!this.subjectNamed(this.view.subject)) this.view.subject = first.name;
+    };
     this.settings = { light: this.view.light, dressed: this.view.dressed, clips: new Map() };
     this.look = benchLook(config.look, this.settings);
     this.renderer = new SceneRenderer(canvas, this.look, this.models, {
@@ -75,7 +70,6 @@ export class Bench {
       closeUp: (part) => this.closeUp(part),
       pickClip: (clip) => this.pickClip(clip),
       playOrPause: () => this.change({ playing: !this.view.playing }),
-      pickSpeed: (speed) => this.change({ speed }),
       scrub: (seconds) => this.scrub(seconds),
       pickLight: (light) => this.pickLight(light),
       dress: (on) => this.dress(on),
@@ -106,8 +100,7 @@ export class Bench {
       renderer: this.renderer, models: this.models, labels: this.labels,
       project: (x, y, height, out) => this.renderer.screenPosition(x, y, height, out),
     }) ?? null;
-    const framed = location.hash.includes('z=');
-    this.pickSubject(this.view.subject, !framed, this.view.clip, this.view.time);
+    this.pickSubject(this.view.subject, true);
     this.showAll();
     requestAnimationFrame((now) => this.frame(now));
     this.ready = true;
@@ -130,9 +123,8 @@ export class Bench {
   }
 
   private frame(now: number): void {
-    const wallSeconds = (this.last ? Math.min(0.1, (now - this.last) / 1000) : 0) * this.view.speed;
+    const wallSeconds = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
     this.last = now;
-    this.clock += wallSeconds;
     const subject = this.subjectNamed(this.view.subject)!;
     const duration = this.clipSeconds(subject);
     let frameSeconds = this.advance;
@@ -150,7 +142,7 @@ export class Bench {
     this.placeCamera();
     this.renderer.follow(ground.x, ground.y, 0, true);
     this.renderer.lightViewer(at.x, at.y);
-    this.renderer.render(this.clock, frameSeconds);
+    this.renderer.render(now / 1000, frameSeconds);
     if (measuring) {
       this.baseline = this.renderer.stats();
       // The subject's figure went with that frame: it's made afresh at the pose it had.
@@ -187,7 +179,6 @@ export class Bench {
     this.advance = this.view.time;
     this.panel.showSubject(name, clips, chosen);
     if (frame) this.frameWhole();
-    this.save();
   }
 
   private pickClip(clip: string): void {
@@ -197,7 +188,6 @@ export class Bench {
     this.view.clip = clip;
     this.view.time = 0;
     this.renderer.clearActors();
-    this.save();
   }
 
   /** Moves the clip to `seconds` in: on from where it is, or from the start of a figure made afresh to go back. */
@@ -257,7 +247,6 @@ export class Bench {
   private change(changes: Partial<BenchView>): void {
     Object.assign(this.view, changes);
     this.showAll();
-    this.save();
   }
 
   /** The game's camera as the bench has it now. */
@@ -273,16 +262,7 @@ export class Bench {
   }
 
   private showAll(): void {
-    this.panel.showSettings(this.view.speed, this.view.light, this.view.dressed, this.view.toggles);
-  }
-
-  /** Keeps the address up to date with what's shown, now and then, so a reload or a link comes back to it. */
-  private save(): void {
-    if (this.saveTimer) return;
-    this.saveTimer = window.setTimeout(() => {
-      this.saveTimer = 0;
-      history.replaceState(null, '', `#${encodeView(this.view)}`);
-    }, SAVE_SECONDS * 1000);
+    this.panel.showSettings(this.view.light, this.view.dressed, this.view.toggles);
   }
 
   private subjectNamed(name: string): BenchSubject | undefined {

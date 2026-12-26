@@ -46,9 +46,8 @@ export interface BenchStage {
 
 /**
  * Each frame, what's shown and where: the subject at (`x`, `y`), drawn under `actorId`, the game's toggles, and how
- * long the frame is on the subject's clock (`frameSeconds`, 0 while its animation is held still) and on the bench's
- * (`wallSeconds`, for things that ease to a toggle even while it's held). Both are slowed by the bench's speed, so
- * whatever the game draws by them plays in slow motion with the clip.
+ * long the frame is on the subject's clock (`frameSeconds`, 0 while its animation is held still) and in real time
+ * (`wallSeconds`, for things that ease to a toggle even while it's held).
  */
 export interface BenchFrame {
   subject: BenchSubject;

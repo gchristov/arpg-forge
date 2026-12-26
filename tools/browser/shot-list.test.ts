@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { byPage, cropAround, cropWithin, framesFor, pickShots, shotListProblems, shotUrl, type ShotList } from './shot-list';
+import { cropAround, cropWithin, framesFor, pageUrl, pickShots, shotListProblems, type ShotList } from './shot-list';
 
 const list = (changes: Partial<ShotList> = {}): ShotList => ({
   page: '/game/',
-  query: 'debug',
   viewport: { width: 800, height: 600 },
-  shots: [{ name: 'front' }, { name: 'side', query: 'pitch=30' }, { name: 'back' }],
+  shots: [{ name: 'front' }, { name: 'side' }, { name: 'back' }],
   ...changes,
 });
 
@@ -43,18 +42,10 @@ describe('shotListProblems', () => {
   });
 });
 
-describe('shotUrl and byPage', () => {
-  it('joins the base, the page and both queries', () => {
-    expect(shotUrl('http://localhost:4173/', list(), { name: 'side', query: 'pitch=30' }))
-      .toBe('http://localhost:4173/game/?debug&pitch=30');
-    expect(shotUrl('https://x.io/pr-1', list({ query: undefined }), { name: 'front' })).toBe('https://x.io/pr-1/game/');
-  });
-
-  it('loads each address once, keeping the shots’ order within it', () => {
-    expect(byPage('http://h', list()).map((p) => [p.url, p.shots.map((s) => s.name)])).toEqual([
-      ['http://h/game/?debug', ['front', 'back']],
-      ['http://h/game/?debug&pitch=30', ['side']],
-    ]);
+describe('pageUrl', () => {
+  it('joins the base and the page, with only `?debug`', () => {
+    expect(pageUrl('http://localhost:4173/', list())).toBe('http://localhost:4173/game/?debug');
+    expect(pageUrl('https://x.io/pr-1', list())).toBe('https://x.io/pr-1/game/?debug');
   });
 });
 
