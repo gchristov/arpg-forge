@@ -1,11 +1,9 @@
-import { hasLineOfSight } from '../../engine/world/line-of-sight';
 import { describe, expect, it } from 'vitest';
 import { dist } from '../../engine/core/math';
 import { gainXp } from './rules/combat';
 import { enemyDamage } from './rules/enemy-strength';
 import { createGameState } from './rules/setup';
 import { makeEnemy } from './rules/spawning';
-import { isBlocked } from '../../engine/world/collision';
 import { currentLevel, type ArenaSwitch, type Command, type GameState, type SimEvent } from './rules/state';
 import { unrecalledContent } from './content/world';
 import { ARENA } from './levels/arena';
@@ -35,12 +33,26 @@ function untouchable(state: GameState): GameState {
 
 const switched = (name: ArenaSwitch, on: boolean): Command => ({ type: 'arenaSwitch', name, on });
 
-/** The practice arena, U-7 facing east, and the machines added to it by the panel's commands, all carrying parts. */
+/** Puts machines of `kinds` in a row three tiles east of U-7, side by side, coming for it. */
+function place(state: GameState, kinds: string[]): void {
+  const ls = currentLevel(state);
+  kinds.forEach((kind, i) => {
+    const machine = makeEnemy(state, kind, state.hero.x + 3, state.hero.y + i, ls.enemyStrength);
+    machine.mode = 'chase';
+    ls.enemies.push(machine);
+  });
+}
+
+/** The practice arena without its crowds, U-7 facing east, and machines of `kinds` placed in front of it, all carrying parts. */
 function arenaWith(kinds: string[], seed = 1): GameState {
   const state = createGameState(content, seed);
+  const ls = currentLevel(state);
+  ls.enemies.length = 0;
+  ls.crowds.length = 0;
   state.hero.facingX = 1;
   state.hero.facingY = 0;
-  play(state, DT, [{ type: 'arenaCarriers', every: 1 }, ...kinds.map((kind): Command => ({ type: 'addMachine', kind }))]);
+  place(state, kinds);
+  play(state, DT, [{ type: 'arenaCarriers', every: 1 }]);
   return state;
 }
 
@@ -109,18 +121,21 @@ describe('Unrecalled scenarios', () => {
     expect([state.levelId, state.hero.dead, state.hero.x, state.hero.y]).toEqual([ARENA, false, start.x, start.y]);
   });
 
-  it('opens in the practice arena on an empty floor, where no machine ever comes on its own', () => {
+  it('opens in the practice arena with its crowds of machines, U-7 standing where none of them notices it', () => {
     const state = untouchable(createGameState(content, 1));
     expect(state.levelId).toBe(ARENA);
-    const events = play(state, 120);
-    expect(state.time).toBeCloseTo(120);
-    expect([currentLevel(state).enemies, events.filter((e) => e.type === 'HeroHurt')]).toEqual([[], []]);
+    const ls = currentLevel(state);
+    expect(ls.crowds.map((c) => [c.id, c.members.length])).toEqual([['nest', 3], ['pack', 9], ['mixed', 5], ['pair', 2]]);
+    expect(ls.enemies.length).toBe(19);
+    const events = play(state, 60);
+    expect(events.filter((e) => e.type === 'EnemyAlerted' || e.type === 'HeroHurt')).toEqual([]);
   });
 
   it('adds machines stronger for each level U-7 has gained, U-7 itself growing a little more', () => {
     const loaderAt = (level: number) => {
       const state = arenaWith([]);
-      play(state, DT, [{ type: 'shiftHeroLevel', by: level - 1 }, { type: 'addMachine', kind: 'loader' }]);
+      play(state, DT, [{ type: 'shiftHeroLevel', by: level - 1 }]);
+      place(state, ['loader']);
       const [loader] = standing(state);
       return { hero: state.hero, loader: loader!, hits: [enemyDamage(state, loader!, 12), enemyDamage(state, loader!, 18)] };
     };
@@ -218,60 +233,16 @@ describe('the arena\'s switches', () => {
     expect(loader!.dead).toBe(true);
   });
 
-  it('add a machine of each kind in front of U-7, side by side, carrying its part, coming for U-7', () => {
-    const state = arenaWith(['crawler', 'loader', 'sentry']);
-    const added = standing(state);
-    expect(added.map((e) => e.kind)).toEqual(['crawler', 'loader', 'sentry']);
-    for (const e of added) {
-      expect(e.x - state.hero.x, e.kind).toBeGreaterThan(0);
-      expect([e.kind, isCarrier(e), e.mode]).toEqual([e.kind, true, 'chase']);
-    }
-    for (const a of added) for (const b of added) if (a !== b) expect(dist(a.x, a.y, b.x, b.y)).toBeGreaterThanOrEqual(a.r + b.r);
-    expect(play(state, 6).some((e) => e.type === 'HeroHurt')).toBe(true);
-  });
-
-  it('add a group of 1, 3 or 5 of each kind in front of U-7, each in its sight and none overlapping', () => {
-    for (const count of [1, 3, 5]) {
-      for (const kind of ['crawler', 'loader', 'sentry']) {
-        const state = arenaWith([]);
-        play(state, DT, [{ type: 'addMachine', kind, count }]);
-        const added = standing(state);
-        const { hero } = state;
-        const { map } = currentLevel(state).level;
-        expect(added.length, `${count} ${kind}`).toBe(count);
-        for (const e of added) {
-          expect(e.x - hero.x, kind).toBeGreaterThan(0);
-          expect(hasLineOfSight(map, hero.x, hero.y, e.x, e.y, e.r), kind).toBe(true);
-        }
-        for (const a of [hero, ...added]) {
-          for (const b of added) if (a !== b) expect(dist(a.x, a.y, b.x, b.y), kind).toBeGreaterThanOrEqual(a.r + b.r);
-        }
-      }
-    }
-  });
-
-  it('add a machine nearer when a wall stands in the way, and none of a kind there is no such machine', () => {
+  it('decide which of 15 machines carry their part by count: None, 1 in 5, 1 in 3 and All', () => {
     const state = arenaWith([]);
-    const { map } = currentLevel(state).level;
-    let x = state.hero.x;
-    while (!isBlocked(map, x + 1, state.hero.y, 0)) x += 1;
-    state.hero.x = state.hero.prevX = x - 2;
-    play(state, DT, [{ type: 'addMachine', kind: 'crawler' }, { type: 'addMachine', kind: 'dragon' }]);
-    const [crawler, ...others] = standing(state);
-    expect(others).toEqual([]);
-    expect(isBlocked(map, crawler!.x, crawler!.y, crawler!.r)).toBe(false);
-    expect(dist(state.hero.x, state.hero.y, crawler!.x, crawler!.y)).toBeLessThan(3);
-  });
-
-  it('decide which of 15 added machines carry their part by count: None, 1 in 5, 1 in 3 and All', () => {
-    const state = createGameState(content, 1);
     const carriersAmong15 = (every: number) => {
-      play(state, DT, [{ type: 'clearMachines' }, { type: 'arenaCarriers', every }]);
+      play(state, DT, [{ type: 'arenaCarriers', every }]);
       let carried = 0;
       for (let i = 0; i < 15; i++) {
-        play(state, DT, [{ type: 'addMachine', kind: 'crawler' }]);
+        place(state, ['crawler']);
+        play(state, DT);
         carried += standing(state).filter((e) => isCarrier(e)).length;
-        play(state, DT, [{ type: 'clearMachines' }]);
+        currentLevel(state).enemies.length = 0;
       }
       return carried;
     };
@@ -279,9 +250,11 @@ describe('the arena\'s switches', () => {
   });
 
   it('count afresh once the carriers are set again, leaving the machines already standing as they were', () => {
-    const state = createGameState(content, 1);
-    play(state, DT, [{ type: 'arenaCarriers', every: 3 }, { type: 'addMachine', kind: 'crawler', count: 2 }]);
-    play(state, DT, [{ type: 'arenaCarriers', every: 3 }, { type: 'addMachine', kind: 'crawler', count: 3 }]);
+    const state = arenaWith([]);
+    place(state, ['crawler', 'crawler']);
+    play(state, DT, [{ type: 'arenaCarriers', every: 3 }]);
+    place(state, ['crawler', 'crawler', 'crawler']);
+    play(state, DT, [{ type: 'arenaCarriers', every: 3 }]);
     expect(standing(state).map((e) => isCarrier(e))).toEqual([false, false, false, false, true]);
     play(state, DT, [{ type: 'arenaCarriers', every: 0 }]);
     expect(standing(state).map((e) => isCarrier(e))).toEqual([false, false, false, false, true]);
@@ -289,8 +262,9 @@ describe('the arena\'s switches', () => {
 
   it('make every standing machine a carrier once the carriers are set to All, or while machines can\'t die', () => {
     for (const command of [{ type: 'arenaCarriers', every: 1 }, switched('machinesDeathless', true)] satisfies Command[]) {
-      const state = createGameState(content, 1);
-      play(state, DT, [{ type: 'arenaCarriers', every: 0 }, { type: 'addMachine', kind: 'crawler', count: 3 }]);
+      const state = arenaWith([]);
+      place(state, ['crawler', 'crawler', 'crawler']);
+      play(state, DT, [{ type: 'arenaCarriers', every: 0 }]);
       expect(standing(state).some((e) => isCarrier(e))).toBe(false);
       play(state, DT, [command]);
       expect(standing(state).map((e) => isCarrier(e))).toEqual([true, true, true]);
@@ -300,7 +274,8 @@ describe('the arena\'s switches', () => {
   it('break the machine nearest U-7 to just under broken, so the next press Links it', () => {
     const state = untouchable(arenaWith(['loader']));
     const [loader] = standing(state);
-    play(state, DT, [switched('machinesFight', false), { type: 'addMachine', kind: 'loader' }]);
+    place(state, ['loader']);
+    play(state, DT, [switched('machinesFight', false)]);
     const far = standing(state).find((e) => e !== loader)!;
     far.x = far.prevX = state.hero.x - 8;
     play(state, DT, [{ type: 'breakNearest' }]);
@@ -311,13 +286,19 @@ describe('the arena\'s switches', () => {
     expect(loader!.dead).toBe(true);
   });
 
-  it('clear every machine off the arena, standing or fallen, and let go of the one U-7 was going for', () => {
-    const state = arenaWith(['crawler', 'loader']);
-    const [crawler, loader] = standing(state);
-    crawler!.dead = true;
-    state.hero.targetId = loader!.id;
-    play(state, DT, [{ type: 'clearMachines' }]);
-    expect([currentLevel(state).enemies, state.hero.targetId]).toEqual([[], null]);
+  it('bring every crowd back as it started, the machines fallen, strayed or placed among them gone, and let go of the one U-7 was going for', () => {
+    const state = untouchable(createGameState(content, 1));
+    const ls = currentLevel(state);
+    const start = ls.enemies.map((e) => [e.kind, e.x, e.y]);
+    const [first, second] = ls.enemies;
+    first!.dead = true;
+    second!.x += 4;
+    place(state, ['loader']);
+    state.hero.targetId = second!.id;
+    play(state, DT, [{ type: 'resetCrowds' }]);
+    expect(ls.enemies.map((e) => [e.kind, e.x, e.y])).toEqual(start);
+    expect(ls.enemies.every((e) => !e.dead && e.hp === e.maxHp && ls.crowds.some((c) => c.members.includes(e.id)))).toBe(true);
+    expect(state.hero.targetId).toBeNull();
   });
 
   it('break nearest leaves a machine already below broken as it is, rather than healing it', () => {
@@ -328,23 +309,12 @@ describe('the arena\'s switches', () => {
     expect(loader!.hp).toBe(3);
   });
 
-  it('clear the machines\' shots out of the air with them', () => {
+  it('clear the machines\' shots out of the air as the crowds come back', () => {
     const state = untouchable(arenaWith(['sentry']));
     for (let t = 0; t < 8 && state.projectiles.length === 0; t += DT) play(state, DT);
     expect(state.projectiles.length).toBeGreaterThan(0);
-    play(state, DT, [{ type: 'clearMachines' }]);
+    play(state, DT, [{ type: 'resetCrowds' }]);
     expect(state.projectiles).toEqual([]);
-  });
-
-  it('add a machine where U-7 can see it, never behind the cache', () => {
-    const state = createGameState(content, 1);
-    state.hero.x = state.hero.prevX = 19.5;
-    state.hero.y = state.hero.prevY = 10.5;
-    state.hero.facingX = 0;
-    state.hero.facingY = -1;
-    play(state, DT, [switched('machinesFight', false), { type: 'addMachine', kind: 'loader' }]);
-    const [loader] = standing(state);
-    expect(hasLineOfSight(currentLevel(state).level.map, state.hero.x, state.hero.y, loader!.x, loader!.y, loader!.r)).toBe(true);
   });
 
   it('leave held machines ready to swing but no more, so they don\'t all swing at once when they fight again', () => {

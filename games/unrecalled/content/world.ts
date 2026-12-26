@@ -9,7 +9,7 @@ import { newUnrecalledData } from '../extensions/unrecalled-state';
 import { ENEMIES } from './enemies';
 import { HERO } from './hero';
 
-/** Unrecalled as the rules see it: the practice arena, where machines are added from `?debug`'s Tools panel. */
+/** Unrecalled as the rules see it: the practice arena, with its crowds of machines. */
 export function unrecalledContent(): GameContent {
   return {
     levels: [buildArena()],

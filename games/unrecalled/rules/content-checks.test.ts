@@ -92,4 +92,41 @@ describe('checkContent', () => {
       'enemy "brute"\'s call brings in unknown kind "ghost"',
     ]));
   });
+
+  describe('crowds', () => {
+    /** A long open hall, the hero at its west end, brutes noticing from 6 tiles and shooters from 8. */
+    function hall(): GameContent {
+      const level: Level = {
+        id: 'hall', name: 'hall', subtitle: '', map: mapFromRows(['#'.repeat(60), ...Array.from({ length: 4 }, () => '.'.repeat(60))]),
+        start: { x: 1.5, y: 2.5 }, portals: [], lights: [], structures: [],
+      };
+      return { levels: [{ level, spawns: [] }], startLevel: 'hall', hero: TEST_HERO, enemies: TEST_ENEMIES };
+    }
+    const crowd = (id: string, x: number, kind = 'brute') => ({ id, spawns: [{ kind, x, y: 2.5 }, { kind, x: x + 1, y: 2.5 }] });
+
+    it('passes crowds far enough apart, away from where the hero starts', () => {
+      const c = hall();
+      c.levels[0]!.crowds = [crowd('near', 10.5), crowd('far', 25), crowd('farther', 42, 'shooter')];
+      expect(checkContent(c)).toEqual([]);
+    });
+
+    it('finds crowds close enough to notice the hero at once, a crowd that notices where it starts, and ids shared', () => {
+      const c = hall();
+      c.levels[0]!.crowds = [crowd('start', 5.5), crowd('one', 20.5), crowd('two', 32.5), crowd('two', 50.5, 'shooter')];
+      expect(checkContent(c)).toEqual([
+        'hall: two crowds share an id',
+        'hall: crowd "start" notices the hero where it starts',
+        'hall: crowds "one" and "two" stand close enough to notice the hero at once',
+      ]);
+    });
+
+    it('finds a crowd\'s spawns inside walls or of unknown kinds', () => {
+      const c = hall();
+      c.levels[0]!.crowds = [{ id: 'lost', spawns: [{ kind: 'brute', x: 30.5, y: 0.5 }, { kind: 'dragon', x: 30.5, y: 2.5 }] }];
+      expect(checkContent(c)).toEqual([
+        'hall: the brute spawn at (30, 0) is inside something solid',
+        'hall: a spawn uses unknown enemy kind "dragon"',
+      ]);
+    });
+  });
 });

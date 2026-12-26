@@ -13,14 +13,8 @@ const SWITCH_LABELS: Record<ArenaSwitch, string> = {
 
 const SWITCHES = Object.keys(SWITCH_LABELS) as ArenaSwitch[];
 
-/** The machines the panel adds, by kind, with what their buttons say. */
-export const ADDS: Record<string, string> = { crawler: 'Add crawler', loader: 'Add loader', sentry: 'Add sentry' };
-
-/** How many machines of a kind one press adds, cycled through by the Group button. */
-export const GROUP_SIZES = [1, 3, 5];
-
 /**
- * How many added machines carry a part, cycled through by the Carriers button, each as every how manyth machine does
+ * How many machines carry a part, cycled through by the Carriers button, each as every how manyth machine does
  * (`arenaCarriers`) and what the button says: 1 in 5 to start with.
  */
 export const CARRIER_RATES: ReadonlyArray<{ every: number; label: string }> = [
@@ -33,21 +27,20 @@ const FIRST_CARRIER_RATE = 1;
 
 /**
  * `?debug`'s Tools panel for setting the arena up to try a fight out, its buttons sending the arena's own commands
- * (`extensions/arena-switches.ts`): under Machines, adding a group of a kind in front of U-7, closing the panel so the
- * fight is in view, the group's size, breaking the nearest and clearing them away; under U-7, its level up and down;
+ * (`extensions/arena-switches.ts`): under Machines, breaking the nearest and bringing every crowd back as it started;
+ * under U-7, its level up and down;
  * under Parts, the plasma blade, the thrusters, plating or the palm blast dropped on the floor in front of U-7, the
- * plating it wears broken, and every part it wears taken off; under Switches, how many added machines carry parts and
+ * plating it wears broken, and every part it wears taken off; under Switches, how many machines carry parts and
  * the arena's switches; under Feel, the feel presets, then the feel knobs and the camera's sliders (`CameraTools`); and at its
  * foot, Frame stats, which shows or hides `?debug`'s overlay of frame timings, Reset camera, and Reset all, which puts
- * everything back as the page started: the switches, carriers, group size and frame stats, every feel knob and Details
- * slider with the Default preset, the camera, U-7 at level 1 wearing nothing, no machines and no parts on the floor.
+ * everything back as the page started: the switches, carriers and frame stats, every feel knob and Details slider with
+ * the Default preset, the camera, U-7 at level 1 wearing nothing, the crowds as they started and no parts on the floor.
  * Nothing is kept on the device: every load starts from the game's defaults, the switches and the carriers as the arena
- * starts, a group of 1 and frame stats hidden.
+ * starts and frame stats hidden.
  */
 export class ToolsPanel {
   /** What each switch was last asked to be, shown as pressed or not: the command takes effect on the next step. */
   private readonly on: Record<ArenaSwitch, boolean>;
-  private group: number;
   /** Which of `CARRIER_RATES` it's set to. */
   private carriers: number;
   private stats: boolean;
@@ -62,13 +55,11 @@ export class ToolsPanel {
     private readonly knobs: FeelKnobs,
     private readonly camera: CameraTools,
     private readonly showStats: (on: boolean) => void = () => {},
-    private readonly close: () => void = () => {},
   ) {
     this.ownSwitches = Object.fromEntries(SWITCHES.map((name) => [name, arenaSwitch(state, name)])) as Record<ArenaSwitch, boolean>;
     this.ownKnobs = knobs.tunables().map((t) => t.get());
     this.ownDetails = knobs.details.map((t) => t.get());
     this.on = { ...this.ownSwitches };
-    this.group = GROUP_SIZES[0]!;
     this.carriers = FIRST_CARRIER_RATE;
     this.stats = false;
     showStats(this.stats);
@@ -85,25 +76,10 @@ export class ToolsPanel {
 
   /** The panel's buttons above the feel knobs, in order, each under its group's heading. */
   actions(): TuningAction[] {
-    const groupSize = () => this.group;
     const carriers = () => CARRIER_RATES[this.carriers]!.label;
     return [
-      ...Object.entries(ADDS).map(([kind, label]) => ({
-        label, group: 'Machines', run: () => {
-          this.send({ type: 'addMachine', kind, count: this.group });
-          this.close();
-        },
-      })),
-      {
-        // Read afresh as the panel shows itself, so the button shows the size it's set to.
-        get label() {
-          return `Group: ${groupSize()}`;
-        },
-        group: 'Machines',
-        run: () => this.nextGroup(),
-      },
       { label: 'Break nearest', group: 'Machines', run: () => this.send({ type: 'breakNearest' }) },
-      { label: 'Clear machines', group: 'Machines', run: () => this.send({ type: 'clearMachines' }) },
+      { label: 'Reset crowds', group: 'Machines', run: () => this.send({ type: 'resetCrowds' }) },
       { label: 'Level up', group: 'U-7', run: () => this.send({ type: 'shiftHeroLevel', by: 1 }) },
       { label: 'Level down', group: 'U-7', run: () => this.send({ type: 'shiftHeroLevel', by: -1 }) },
       { label: 'Drop blade', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'plasmaBlade' }) },
@@ -113,6 +89,7 @@ export class ToolsPanel {
       { label: 'Break plating', group: 'Parts', run: () => this.send({ type: 'breakPlating' }) },
       { label: 'Unequip all', group: 'Parts', run: () => this.send({ type: 'takePartsOff' }) },
       {
+        // Read afresh as the panel shows itself, so the button shows the rate it's set to.
         get label() {
           return `Carriers: ${carriers()}`;
         },
@@ -140,23 +117,21 @@ export class ToolsPanel {
     ];
   }
 
-  /** The arena's switches, carriers and group size, the feel knobs and every setting, and the camera, as JSON. */
+  /** The arena's switches and carriers, the feel knobs and every setting, and the camera, as JSON. */
   json(): string {
-    const arena = { ...this.on, carriers: CARRIER_RATES[this.carriers]!.label, group: this.group };
+    const arena = { ...this.on, carriers: CARRIER_RATES[this.carriers]!.label };
     return JSON.stringify({ arena, feel: JSON.parse(this.knobs.json()), camera: this.camera.values() }, null, 2);
   }
 
   /**
-   * Puts everything back as the page started: the switches, carriers, group size and frame stats, every feel knob and
-   * detail setting with the Default preset, the camera, U-7's level and the parts it wears, the machines and the parts
-   * on the floor.
+   * Puts everything back as the page started: the switches, carriers and frame stats, every feel knob and detail setting
+   * with the Default preset, the camera, U-7's level and the parts it wears, the crowds and the parts on the floor.
    */
   private resetAll(): void {
     for (const name of SWITCHES) {
       this.on[name] = this.ownSwitches[name];
       this.send({ type: 'arenaSwitch', name, on: this.on[name] });
     }
-    this.group = GROUP_SIZES[0]!;
     this.carriers = FIRST_CARRIER_RATE;
     this.sendCarriers();
     if (this.stats) this.flipStats();
@@ -167,13 +142,9 @@ export class ToolsPanel {
     this.camera.reset().run();
     const level = this.state.hero.level;
     if (level > 1) this.send({ type: 'shiftHeroLevel', by: 1 - level });
-    this.send({ type: 'clearMachines' });
+    this.send({ type: 'resetCrowds' });
     this.send({ type: 'takePartsOff' });
     this.send({ type: 'clearFloorParts' });
-  }
-
-  private nextGroup(): void {
-    this.group = GROUP_SIZES[(GROUP_SIZES.indexOf(this.group) + 1) % GROUP_SIZES.length]!;
   }
 
   private nextCarriers(): void {

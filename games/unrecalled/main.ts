@@ -67,15 +67,12 @@ function debugTools(): ToolsPanel {
     floor: FLOOR_PART, thrusters: THRUSTER_LOOK, coat: PLATING_ARMOUR,
   });
   const knobs = new FeelKnobs(details);
-  let tuning: TuningPanel | null = null;
   const camera = new CameraTools(game.renderer);
-  const panel = new ToolsPanel(
-    state, (command) => game.send(command), knobs, camera, (on) => game.showDebugOverlay(on), () => tuning?.close(),
-  );
+  const panel = new ToolsPanel(state, (command) => game.send(command), knobs, camera, (on) => game.showDebugOverlay(on));
   const holder = document.createElement('div');
   holder.className = 'tuning-panels';
   document.body.append(holder);
-  tuning = new TuningPanel(holder, 'Tools', panel.tunables(), {
+  new TuningPanel(holder, 'Tools', panel.tunables(), {
     className: 'tuning',
     actions: panel.actions(),
     details: { label: 'Details', tunables: details },

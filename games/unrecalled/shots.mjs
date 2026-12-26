@@ -70,6 +70,30 @@ const face = (direction) => [
   { wait: 1 },
 ];
 
+/**
+ * Brings `count` standing machines of `kind` from their crowds to stand in a row in front of U-7, held where they are,
+ * as the arena has no button that adds machines.
+ */
+const bring = (kind, count) => [
+  { send: { type: 'arenaSwitch', name: 'machinesFight', on: false } },
+  { wait: 0.1 },
+  {
+    run: (game, [k, n]) => {
+      const { hero, levels, levelId } = game.state;
+      const length = Math.hypot(hero.facingX, hero.facingY) || 1;
+      const [fx, fy] = [hero.facingX / length, hero.facingY / length];
+      const machines = levels[levelId].enemies.filter((e) => !e.dead && e.kind === k).slice(0, n);
+      machines.forEach((e, i) => {
+        const side = (i - (n - 1) / 2) * 0.9;
+        e.x = e.prevX = hero.x + fx * 2 - fy * side;
+        e.y = e.prevY = hero.y + fy * 2 + fx * side;
+      });
+    },
+    arg: [kind, count],
+  },
+  { wait: 0.3 },
+];
+
 /** Drops a part two tiles ahead of U-7 and walks over it, putting it on, then turns to `direction`. */
 const wear = (part, direction) => [
   { send: { type: 'dropPart', part } },
@@ -107,7 +131,8 @@ export default {
   before: [
     { send: { type: 'takePartsOff' } },
     { send: { type: 'clearFloorParts' } },
-    { send: { type: 'clearMachines' } },
+    { send: { type: 'resetCrowds' } },
+    { send: { type: 'arenaSwitch', name: 'machinesFight', on: true } },
     { run: (game) => game.setCamera(window.shotCamera) },
     hud(true),
   ],
@@ -187,8 +212,7 @@ export default {
       name: 'emp-burst',
       steps: [
         ...closeUp({ pitch: 45, closeness: 2.2 }), ...wear('palmBlast', SIDEWAYS),
-        { send: { type: 'arenaSwitch', name: 'machinesFight', on: false } },
-        { send: { type: 'addMachine', kind: 'crawler', count: 3 } }, { wait: 0.3 },
+        ...bring('crawler', 3),
         { send: { type: 'palmBlast' } }, { wait: 0.75 },
       ],
     },
@@ -196,7 +220,7 @@ export default {
       name: 'emp-stunned',
       steps: [
         ...closeUp({ pitch: 45, closeness: 2.2 }), ...wear('palmBlast', SIDEWAYS),
-        { send: { type: 'addMachine', kind: 'loader', count: 1 } }, { wait: 0.3 },
+        ...bring('loader', 1),
         { send: { type: 'palmBlast' } }, { wait: 1.3 },
       ],
     },

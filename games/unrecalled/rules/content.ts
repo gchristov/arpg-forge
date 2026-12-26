@@ -17,6 +17,12 @@ export interface EnemySpawn extends SpawnPoint {
   strength?: number;
 }
 
+/** Enemies placed together on a level, as a group a game can bring back together. */
+export interface Crowd {
+  id: string;
+  spawns: EnemySpawn[];
+}
+
 /** Something on a tile that opens once and spills its contents, such as a chest. */
 export interface Container {
   tx: number;
@@ -28,6 +34,8 @@ export interface Container {
 export interface LevelContent {
   level: Level;
   spawns: EnemySpawn[];
+  /** Enemies placed in crowds, each spawned with the level like `spawns`. */
+  crowds?: Crowd[];
   containers?: Container[];
   /**
    * How much tougher than their kind the level's enemies are: their health and damage are multiplied by it. 1 if not

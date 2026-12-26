@@ -1,6 +1,7 @@
 import { behavioursOf } from './behaviours';
 import { createRng } from '../../../engine/core/rng';
 import type { GameContent, HeroRules } from './content';
+import { newCrowd, spawnCrowd } from './crowds';
 import { spawnEnemy } from './spawning';
 import type { GameState, Hero, LevelState } from './state';
 
@@ -29,11 +30,12 @@ export function createGameState(content: GameContent, seed: number, startLevel =
   };
   for (const lc of content.levels) {
     const ls: LevelState = {
-      level: lc.level, enemies: [], items: [],
+      level: lc.level, enemies: [], crowds: (lc.crowds ?? []).map(newCrowd), items: [],
       containers: (lc.containers ?? []).map((c) => ({ ...c, opened: false })),
       enemyStrength: lc.enemyStrength ?? 1,
     };
     for (const s of lc.spawns) spawnEnemy(state, ls, s);
+    for (const crowd of ls.crowds) spawnCrowd(state, ls, crowd);
     state.levels[lc.level.id] = ls;
   }
   const start = state.levels[startLevel]?.level.start;

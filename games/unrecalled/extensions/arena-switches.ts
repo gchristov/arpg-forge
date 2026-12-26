@@ -1,9 +1,6 @@
 import { dist, lerp } from '../../../engine/core/math';
-import { isBlocked } from '../../../engine/world/collision';
-import { hasLineOfSight } from '../../../engine/world/line-of-sight';
-import { isSolidAt } from '../../../engine/world/tile-map';
 import { keepTime, sense, type EnemyTurn } from '../rules/enemy-brain';
-import { makeEnemy } from '../rules/spawning';
+import { resetCrowds } from '../rules/crowds';
 import { currentLevel, type ArenaSwitch, type Command, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { countCarriers } from './carriers';
 import { breakMachine } from './link';
@@ -16,22 +13,13 @@ import { unrecalled } from './unrecalled-state';
 /**
  * The practice arena's switches and buttons, for trying fights out from `?debug`'s panel, each a command so it plays
  * out in the rules like any other: whether the machines fight back, how many carry parts, and whether U-7 and the
- * machines can't die; machines added in front of U-7, broken or cleared away; U-7's level set up or down; parts
- * dropped in front of U-7, taken off it (readying the palm blast again) or cleared off the floor; and its plating
- * broken. A new game has machines fighting back, and anything can die. See EXTENSIONS.md.
+ * machines can't die; the machine nearest U-7 broken, and the crowds brought back as they started; U-7's level set up
+ * or down; parts dropped in front of U-7, taken off it (readying the palm blast again) or cleared off the floor; and its
+ * plating broken. A new game has machines fighting back, and anything can die. See EXTENSIONS.md.
  */
 
-/**
- * How far in front of U-7 an added machine is dropped, in tiles, how close it may come if a wall is in the way, and how
- * far to either side it may go, in tiles, nearest first, if another machine is.
- */
-const ADD_AHEAD = 3;
 /** How far in front of U-7 a part is dropped, in tiles: out of its reach, so it's walked up to and picked up. */
 const DROP_AHEAD = 2;
-const ADD_NEAREST = 1;
-const SIDEWAYS = [0, 1, -1, 2, -2];
-/** How far clear of walls an added machine stands, past its own size, so it doesn't start stuck in one. */
-const WALL_CLEARANCE = 0.5;
 /** How quickly a machine that doesn't fight back turns to face U-7, as a share of the way each step. */
 const FACING_RATE = 0.2;
 
@@ -70,9 +58,6 @@ export function arenaCommand(state: GameState, command: Command, events: SimEven
     case 'arenaCarriers':
       countCarriers(state, state.levelId, command.every);
       return true;
-    case 'addMachine':
-      for (let i = 0; i < (command.count ?? 1); i++) addMachine(state, command.kind);
-      return true;
     case 'shiftHeroLevel':
       shiftHeroLevel(state, command.by, events);
       return true;
@@ -81,8 +66,8 @@ export function arenaCommand(state: GameState, command: Command, events: SimEven
       if (nearest) breakMachine(state, nearest);
       return true;
     }
-    case 'clearMachines':
-      clearMachines(state);
+    case 'resetCrowds':
+      resetArenaCrowds(state);
       return true;
     case 'dropPart': {
       if (!Object.hasOwn(PART_SLOTS, command.part)) return true;
@@ -108,53 +93,6 @@ export function arenaCommand(state: GameState, command: Command, events: SimEven
   }
 }
 
-/**
- * Drops a machine of `kind` about `ADD_AHEAD` tiles in front of U-7, beside or nearer if a wall or another machine is
- * in the way, facing U-7 and hunting U-7 down wherever it is; whether it carries its part is decided as for any machine
- * (`carriers.ts`), which the arena does by count. Nothing if there's no such kind or no room.
- */
-function addMachine(state: GameState, kind: string): void {
-  const type = state.rules.enemies[kind];
-  if (!type) return;
-  const level = currentLevel(state);
-  const at = roomFor(state, type.radius);
-  if (!at) return;
-  const machine = makeEnemy(state, kind, at.x, at.y, level.enemyStrength);
-  const { hero } = state;
-  const d = dist(at.x, at.y, hero.x, hero.y) || 1;
-  machine.facingX = (hero.x - at.x) / d;
-  machine.facingY = (hero.y - at.y) / d;
-  machine.hunting = true;
-  machine.mode = 'chase';
-  level.enemies.push(machine);
-}
-
-/**
- * Where a machine `radius` tiles round can stand in front of U-7: `ADD_AHEAD` tiles ahead, or else a tile or two to
- * either side, or else nearer, the first spot clear of walls by `WALL_CLEARANCE` and of every other body, with nothing
- * in the way from U-7. Null if there's none.
- */
-function roomFor(state: GameState, radius: number): { x: number; y: number } | null {
-  const { hero } = state;
-  const level = currentLevel(state);
-  const { map } = level.level;
-  const length = Math.hypot(hero.facingX, hero.facingY) || 1;
-  const fx = hero.facingX / length;
-  const fy = hero.facingY / length;
-  const bodies = [hero, ...level.enemies.filter((e) => !e.dead)];
-  for (let d = ADD_AHEAD; d >= ADD_NEAREST; d -= 0.5) {
-    for (const side of SIDEWAYS) {
-      const x = hero.x + fx * d - fy * side;
-      const y = hero.y + fy * d + fx * side;
-      if (isSolidAt(map, x, y) || isBlocked(map, x, y, radius + WALL_CLEARANCE)) continue;
-      if (!hasLineOfSight(map, hero.x, hero.y, x, y, radius)) continue;
-      if (bodies.some((b) => dist(b.x, b.y, x, y) < b.r + radius)) continue;
-      return { x, y };
-    }
-  }
-  return null;
-}
-
 /** The standing machine nearest U-7, if any. */
 function nearestMachine(state: GameState): Enemy | null {
   const { hero } = state;
@@ -168,10 +106,9 @@ function nearestMachine(state: GameState): Enemy | null {
   return best;
 }
 
-/** Takes every machine off the level, standing or fallen, with their shots in the air, and lets go of any U-7 was going for. */
-function clearMachines(state: GameState): void {
-  currentLevel(state).enemies.length = 0;
-  state.projectiles.length = 0;
+/** Takes every machine off the level and brings every crowd back as it started, letting go of any U-7 was going for. */
+function resetArenaCrowds(state: GameState): void {
+  resetCrowds(state);
   const { hero } = state;
   hero.targetId = null;
   if (hero.move && hero.move.targetId !== null) hero.move = null;

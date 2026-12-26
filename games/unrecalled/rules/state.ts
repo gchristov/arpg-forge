@@ -2,7 +2,7 @@ import type { Vec2 } from '../../../engine/core/math';
 import type { Rng } from '../../../engine/core/rng';
 import type { Level } from './level';
 import type { Behaviours } from './behaviours';
-import type { Container, EnemyType, HeroRules } from './content';
+import type { Container, Crowd, EnemyType, HeroRules } from './content';
 import type { Walker } from './walking';
 
 export interface Actor extends Walker {
@@ -108,9 +108,15 @@ export interface ContainerState extends Container {
   opened: boolean;
 }
 
+/** A crowd on a level as play stands: its enemies now, by id. */
+export interface CrowdState extends Crowd {
+  members: number[];
+}
+
 export interface LevelState {
   level: Level;
   enemies: Enemy[];
+  crowds: CrowdState[];
   items: GroundItem[];
   containers: ContainerState[];
   /** The strength of enemies that turn up here later, such as machines added in the arena. */
@@ -170,14 +176,12 @@ export type Command =
   | { type: 'arenaSwitch'; name: ArenaSwitch; on: boolean }
   /** Has every `every`th machine added to the level carry its part, counting afresh: 0 for none, 1 for all. */
   | { type: 'arenaCarriers'; every: number }
-  /** Drops `count` machines of `kind`, one by default, in front of the hero. */
-  | { type: 'addMachine'; kind: string; count?: number }
   /** Sets the hero's level `by` levels up or down, never below 1, as levelling would leave it. */
   | { type: 'shiftHeroLevel'; by: number }
   /** Brings the standing machine nearest the hero down to just under broken, for trying Link on it. */
   | { type: 'breakNearest' }
-  /** Takes every machine, standing or fallen, off the level. */
-  | { type: 'clearMachines' }
+  /** Takes every machine, standing or fallen, off the level and brings every crowd back as it started. */
+  | { type: 'resetCrowds' }
   /** Casts the palm blast the hero wears, its EMP. */
   | { type: 'palmBlast' }
   /** Swaps the part offered in for what the hero wears in its slot (`swap`), or keeps what's worn. */
