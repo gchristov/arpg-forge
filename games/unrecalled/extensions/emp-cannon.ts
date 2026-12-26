@@ -2,6 +2,7 @@ import { dist } from '../../../engine/core/math';
 import { range } from '../../../engine/core/rng';
 import { isSolidAt } from '../../../engine/world/tile-map';
 import { damageEnemy } from '../rules/combat';
+import type { HeroRules } from '../rules/content';
 import { currentLevel, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { softLock } from './basic-attack';
 import { edgeGap } from './combo-blows';
@@ -67,9 +68,12 @@ export const newEmpCannon = (): EmpCannon => ({ readyAt: 0, missiles: [], nextId
 
 const cannonOf = (state: GameState): EmpCannon => unrecalled(state).emp;
 
+/** The cannon's settings in a hero's rules, if it has any. */
+export const empSettingsOf = (hero: HeroRules): EmpCannonSettings | null =>
+  (hero.parts?.[EMP_CANNON] as EmpCannonSettings | undefined) ?? null;
+
 /** The cannon's settings in U-7's rules, if it has any. */
-export const empSettings = (state: GameState): EmpCannonSettings | null =>
-  (state.rules.hero.parts?.[EMP_CANNON] as EmpCannonSettings | undefined) ?? null;
+export const empSettings = (state: GameState): EmpCannonSettings | null => empSettingsOf(state.rules.hero);
 
 /** Whether U-7 can fire the EMP at all: it wears the cannon. */
 export const canFireEmp = (state: GameState): boolean => wears(state, 'empCannon') && empSettings(state) !== null;
@@ -81,7 +85,7 @@ export const empCooldownLeft = (state: GameState): number => Math.max(0, cannonO
 export const empMissiles = (state: GameState): readonly EmpMissile[] => cannonOf(state).missiles;
 
 /**
- * Fires the cannon, if U-7 wears it, stands and its cooldown is over: at the machine it aims at, bursting round it at
+ * Fires the cannon, if U-7 wears it, is up and its cooldown is over: at the machine it aims at, bursting round it at
  * once if it's `near`, or else sending a missile after it; with none in range, a missile straight ahead, to burst
  * `ahead` tiles off. U-7 carries on as it was: firing doesn't turn it or stop a swing. Whether it fired.
  */

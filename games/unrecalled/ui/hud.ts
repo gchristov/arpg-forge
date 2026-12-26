@@ -10,15 +10,17 @@ import { platingLeft } from '../extensions/plating';
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
 /** Each slot's icon on the page, by its element's id. */
-const SLOT_ICONS: Record<Slot, string> = { back: 'slotBack', rightArm: 'slotArm', chest: 'slotChest', shoulders: 'slotShoulders' };
+const SLOT_ICONS: Record<Slot, string> = {
+  back: 'slotBack', rightArm: 'slotArm', chest: 'slotChest', shoulders: 'slotShoulders',
+};
 
 /**
  * Unrecalled's HUD: scrap, level and sound at the top right; health and XP at the bottom left, with an icon over them
  * for each slot U-7 wears a part in, dim while it's empty, and a bar of what's left of its plating on top of its
  * health while it wears some; the buttons (attack, the dash while U-7 wears its thrusters, the EMP while it wears the
- * cannon, a bar along its foot and the seconds left on it while it cools down, Swap and Keep while a part on the floor is offered for a slot that holds another, and patch kits); and a banner. On
- * touch the buttons ring a big attack button under the right thumb; with a mouse they run along the bottom, each with
- * its key (`theme.css`, by `body[data-controls]`).
+ * cannon, with a bar along its foot and the seconds left on it while it cools down, Swap and Keep while a part on the
+ * floor is offered for a slot that holds another, and patch kits); and a banner. On touch the buttons ring a big attack
+ * button under the right thumb; with a mouse they run along the bottom, each with its key (`theme.css`, by `body[data-controls]`).
  */
 export class Hud {
   private readonly shown = new ShownValues();

@@ -20,4 +20,6 @@ export const PART_GAINS: Record<PartId, string> = {
 export const PLATING_RESTORED = 'Plating restored';
 
 /** What each slot is called on the HUD. */
-export const SLOT_NAMES: Record<Slot, string> = { back: 'Back', rightArm: 'Right arm', chest: 'Chest', shoulders: 'Shoulders' };
+export const SLOT_NAMES: Record<Slot, string> = {
+  back: 'Back', rightArm: 'Right arm', chest: 'Chest', shoulders: 'Shoulders',
+};

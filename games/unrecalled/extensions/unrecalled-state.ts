@@ -10,9 +10,10 @@ import type { ArenaSwitch, GameState } from '../rules/state';
 /**
  * What Unrecalled keeps of its own, as plain data: U-7's basic attack (`extensions/basic-attack.ts`) and where its combo
  * is (`extensions/combo.ts`), the game time its dash is ready again (`extensions/dash.ts`), the parts it wears and those
- * lying on the floor (`extensions/parts.ts`), its EMP cannon's cooldown and missiles in flight (`extensions/emp-cannon.ts`), the ground direction the player steers it this step, (0, 0) when not,
- * whether the arena's machines fight back (`extensions/arena-switches.ts`), and the levels that decide their carriers by
- * count rather than by chance, by level id (`extensions/carriers.ts`): the arena, one in five to start with.
+ * lying on the floor (`extensions/parts.ts`), when its EMP cannon is ready again and its missiles in flight
+ * (`extensions/emp-cannon.ts`), the ground direction the player steers it this step, (0, 0) when not, whether the
+ * arena's machines fight back (`extensions/arena-switches.ts`), and the levels that decide their carriers by count
+ * rather than by chance, by level id (`extensions/carriers.ts`): the arena, one in five to start with.
  */
 export interface UnrecalledData {
   basicAttack: BasicAttack;

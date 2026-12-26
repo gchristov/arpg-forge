@@ -4,6 +4,7 @@ import { HIT_LOOKS, SLAM } from '../art/combo-look';
 import { FLOOR_PART, LINK_LOOK, PLATING_ARMOUR, PUNCH_CHARGE, PUNCH_IMPACT, THRUSTER_LOOK } from '../art/look';
 import { unrecalledContent } from '../content/world';
 import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-attack';
+import { empSettings } from '../extensions/emp-cannon';
 import { LINK_MOVE, type LinkSettings } from '../extensions/link';
 import type { LinkLook } from '../extensions/link-effects';
 import type { PunchChargeLook } from '../extensions/punch-charge';
@@ -50,6 +51,25 @@ describe('the tuning panel', () => {
       Object.assign(attack.combo!, before.combo);
       Object.assign(attack, before.attack);
       Object.assign(link, before.link);
+    }
+  });
+
+  it('changes the EMP cannon in U-7\'s rules in place', () => {
+    const state = createGameState(unrecalledContent(), 1);
+    const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK });
+    const set = (label: string, value: number) => tunables.find((t) => t.label === label)!.set(value);
+    const emp = empSettings(state)!;
+    const before = { ...emp };
+    try {
+      set('EMP cooldown', 5);
+      set('EMP range', 6);
+      set('EMP missile speed', 20);
+      set('EMP burst radius', 3);
+      set('EMP stun seconds', 2);
+      set('EMP damage x', 3);
+      expect([emp.cooldown, emp.range, emp.speed, emp.radius, emp.stun, emp.power]).toEqual([5, 6, 20, 3, 2, 3]);
+    } finally {
+      Object.assign(emp, before);
     }
   });
 

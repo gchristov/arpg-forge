@@ -51,8 +51,8 @@ const LANDING_FLASH = { radius: 0.5, seconds: 0.2 };
  * Draws the parts lying on the floor (`parts.ts`) as items to pick up, Diablo's way: each part itself, hovering, bobbing
  * and slowly spinning over a glowing ring with a beam of light rising from it in its colour, its name over it and a soft
  * light under it; the plasma blade as a weapon, its glowing blade coming out of a hilt, the thrusters as their model,
- * plating as a plate of armour, and the EMP cannon as a cannon. Each falls in as it's thrown, flashes as it lands, bursts as it's picked up, and
- * fades out at the end of its time on the floor.
+ * plating as a plate of armour, and the EMP cannon as a cannon. Each falls in as it's thrown, flashes as it lands,
+ * bursts as it's picked up, and fades out at the end of its time on the floor.
  */
 export class PartEffects {
   private readonly beams: LootBeam[];

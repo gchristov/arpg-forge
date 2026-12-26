@@ -20,9 +20,9 @@ export const PART_RULES: PartRules = { slots: PART_SLOTS, reach: 1, settleSecond
 
 /**
  * Unrecalled's rules each step: the rules' own, with U-7 swinging its basic attack and the arena's switches and
- * buttons; the EMP cannon's missiles flying on and bursting; the machines fighting, or standing where they are while they don't fight back; then which machines carry
- * a part, the fallen dropping theirs, and the parts on the floor by `partRules`, before the dead whose fade is over
- * are cleared away.
+ * buttons; the EMP cannon's missiles flying on and bursting; the machines fighting, or standing where they are while
+ * they don't fight back; then which machines carry a part, the fallen dropping theirs, and the parts on the floor by
+ * `partRules`, before the dead whose fade is over are cleared away.
  */
 export function unrecalledStepWith(partRules: PartRules): Step {
   return (state, input, dt) => {
@@ -42,8 +42,8 @@ export function unrecalledStepWith(partRules: PartRules): Step {
 export const unrecalledStep = unrecalledStepWith(PART_RULES);
 
 /**
- * The rules' `updateHero`, with the arena's commands, the choice of a part offered, the EMP cannon fired, and U-7's basic attack taking
- * attack presses and walking's place while it swings, and U-7 facing the way it walks at once.
+ * The rules' `updateHero`, with the arena's commands, the choice of a part offered, the EMP cannon fired, and U-7's
+ * basic attack taking attack presses and walking's place while it swings, and U-7 facing the way it walks at once.
  */
 function updateU7(state: GameState, partRules: PartRules, input: StepInput, dt: number, events: SimEvent[]): void {
   updateHeroTimers(state, dt, events);
