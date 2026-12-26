@@ -135,8 +135,9 @@ const robot = (
   model: { name, animator: ANIMATOR, animations, matchPace: 'move' },
 });
 
-/** The look the thrusters lie on the floor with, as an actor of their own. */
+/** The looks the thrusters and the EMP cannon lie on the floor with, as actors of their own. */
 const FLOOR_THRUSTERS = 'part.thrusters';
+export const FLOOR_EMP_CANNON = 'part.empCannon';
 
 /**
  * U-7's thrusters, a pair of the kit's small ducted fans (`thrusters` in `models.json`), sunk into its upper back
@@ -243,6 +244,12 @@ const ACTORS: Record<string, PlayActorLook> = {
   [FLOOR_THRUSTERS]: {
     height: 0.28, radius: 0.15,
     model: { name: 'thrusters', animator: ANIMATOR, animations: {}, dress: thrusters.dressLying },
+  },
+  // The EMP cannon lying on the floor, one of the loader's gun pods (`emp-cannon` in `models.json`), level, its barrels
+  // ahead, about 0.4 tiles long.
+  [FLOOR_EMP_CANNON]: {
+    height: 0.065, radius: 0.2,
+    model: { name: 'emp-cannon', animator: ANIMATOR, animations: {} },
   },
   crawler: robot('crawler', 0.6, { idle: 'Idle', move: 'Run', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 0.8),
   loader: { ...robot('loader', 1.0, { idle: 'Idle', move: 'Walk', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 1.3) },

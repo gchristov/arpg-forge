@@ -1,6 +1,6 @@
 import type { BenchConfig, BenchFrame, BenchStage } from '../../tools/bench/config';
 import { BLADE_HIT, PLASMA_BLADE } from './art/combo-look';
-import { CHARGE_COLOUR, CORE_COLOUR, FLOOR_PART, heroArmour, heroGlow, MODEL_URLS, thrusters, unrecalledLook, WORN_MODELS } from './art/look';
+import { CHARGE_COLOUR, CORE_COLOUR, FLOOR_EMP_CANNON, FLOOR_PART, heroArmour, heroGlow, MODEL_URLS, thrusters, unrecalledLook, WORN_MODELS } from './art/look';
 import { PART_NAMES } from './content/parts';
 import { unrecalledContent } from './content/world';
 import { Lightning } from './effects/lightning';
@@ -84,6 +84,7 @@ const bench: BenchConfig = {
     { name: 'Loader', actor: 'loader' },
     { name: 'Sentry', actor: 'sentry' },
     { name: 'Thrusters', actor: FLOOR_PART.models.thrusters! },
+    { name: 'EMP cannon', actor: FLOOR_EMP_CANNON },
     { name: 'Floor: plasma blade', height: 1.1 },
     { name: 'Floor: thrusters', height: 0.8 },
     { name: 'Floor: plating', height: 0.9 },

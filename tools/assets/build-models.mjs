@@ -17,7 +17,8 @@
 // matches the model's rest pose, and `bones` maps the model's bones to the source's (see tools/blender/retarget.py).
 //
 // A model's `keepMeshes` keeps only the meshes of the named nodes, and `keepMaterials` only the parts drawn in the
-// named materials.
+// named materials. `piece: { bone }` keeps only the faces a skinned model's bone carries alone, as a still model of
+// their own centred on their middle, such as one gun pod off a machine (tools/assets/model-piece.mjs).
 //
 // A character's parts can be changed by material (tools/assets/model-parts.mjs): `split` moves part of one material
 // into a copy of it, such as a faceplate off a body, and `paint` repaints parts, making them see-through or glow.
@@ -50,6 +51,7 @@ import { addFrame } from './model-frame.mjs';
 import { addMachinery } from './model-machinery.mjs';
 import { addReactor } from './model-reactor.mjs';
 import { addSeams } from './model-seams.mjs';
+import { cutPiece } from './model-piece.mjs';
 import { slimModel } from './model-slim.mjs';
 import { addRaisedCopy, paintParts, splitPart } from './model-parts.mjs';
 
@@ -215,6 +217,7 @@ for (const model of manifest.models) {
       animation.dispose();
     }
   }
+  if (model.piece) cutPiece(doc, model.piece);
   if (model.copies) arrangeCopies(doc, model.copies);
   if (model.slim) slimModel(doc, model.slim);
   for (const rule of model.split ?? []) splitPart(doc, rule);
