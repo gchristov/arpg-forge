@@ -19,7 +19,7 @@ const TUNED_MACHINE = 'loader';
 
 /**
  * The numbers of how fighting feels that `?debug`'s tuning panel changes live, in the state's own rules, so a change
- * takes effect from the next step: U-7's basic attack, its walking and dash, its palm blast (under Palm blast: its
+ * takes effect from the next step: U-7's basic attack, its walking and dash, its palm blast (under EMP: its
  * cooldown, range, bolt speed, burst radius, stun and damage), and the loader. U-7's walk speed is its
  * own, set from its rules as it starts. Under Charge, how the fist glows and crackles as it winds up (`charge`), from
  * the next swing. Under Impact, how hard a blow lands: its look (`impact`), from the dome of energy where it strikes
@@ -75,7 +75,7 @@ export function feelTunables(
         ])
       : []),
     ...(palmBlast
-      ? inGroup('Palm blast', [
+      ? inGroup('EMP', [
           tunable('EMP cooldown', palmBlast, 'cooldown', { min: 0, max: 30, step: 0.5 }),
           tunable('EMP range', palmBlast, 'range', { min: 1, max: 14, step: 0.1 }),
           tunable('EMP bolt speed', palmBlast, 'speed', { min: 2, max: 40, step: 0.5 }),

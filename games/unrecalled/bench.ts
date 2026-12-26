@@ -33,7 +33,7 @@ const ON_THE_FLOOR: Record<string, PartId> = {
   'Floor: plasma blade': 'plasmaBlade',
   'Floor: thrusters': 'thrusters',
   'Floor: plating': 'plating',
-  'Floor: palm blast': 'palmBlast',
+  'Floor: EMP': 'palmBlast',
 };
 
 /** U-7's thrusters, by their name in its look. */
@@ -108,7 +108,7 @@ const bench: BenchConfig = {
     { name: 'Floor: plasma blade', height: 1.1 },
     { name: 'Floor: thrusters', height: 0.8 },
     { name: 'Floor: plating', height: 0.9 },
-    { name: 'Floor: palm blast', height: 0.8 },
+    { name: 'Floor: EMP', height: 0.8 },
   ],
   toggles: [
     { id: 'plating', label: 'Plating', kind: 'switch', initial: 0 },
@@ -116,7 +116,7 @@ const bench: BenchConfig = {
     { id: 'thrusters', label: 'Thrusters worn', kind: 'switch', initial: 0 },
     { id: 'dashing', label: 'Thrusters burning', kind: 'switch', initial: 0 },
     { id: 'blade', label: 'Blade out', kind: 'switch', initial: 0 },
-    { id: 'palmBlast', label: 'Palm blast', kind: 'switch', initial: 0 },
+    { id: 'palmBlast', label: 'EMP', kind: 'switch', initial: 0 },
     { id: 'fire', label: 'Fire', kind: 'button' },
   ],
   start,

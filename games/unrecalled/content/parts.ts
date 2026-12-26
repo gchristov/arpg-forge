@@ -5,7 +5,7 @@ export const PART_NAMES: Record<PartId, string> = {
   thrusters: 'Thrusters',
   plasmaBlade: 'Plasma blade',
   plating: 'Plating',
-  palmBlast: 'Palm blast',
+  palmBlast: 'EMP',
 };
 
 /** What putting a part on gives U-7, shown under its name as it's worn. */

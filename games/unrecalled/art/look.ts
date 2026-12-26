@@ -303,7 +303,7 @@ export const FLOOR_PART: FloorPartLook = {
       ...PLATING_COAT, colour: 0x16181c, metalness: 0.3, roughness: 0.85, rim: { ...PLATING_COAT.rim, strength: 0.2, power: 5 },
     },
   },
-  orb: { size: 0.5, core: 0.36, shell: 1.6, arcs: { every: 0.06, strokes: 2, seconds: 0.08 } },
+  orb: { size: 0.32, core: 0.36, shell: 1.6, arcs: { every: 0.06, strokes: 2, seconds: 0.08 } },
 };
 
 /** The soft warm tint a machine that carries a part is drawn in, over its own colours. */

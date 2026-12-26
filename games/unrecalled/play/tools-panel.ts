@@ -109,7 +109,7 @@ export class ToolsPanel {
       { label: 'Drop blade', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'plasmaBlade' }) },
       { label: 'Drop thrusters', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'thrusters' }) },
       { label: 'Drop plating', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'plating' }) },
-      { label: 'Drop palm blast', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'palmBlast' }) },
+      { label: 'Drop EMP', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'palmBlast' }) },
       { label: 'Break plating', group: 'Parts', run: () => this.send({ type: 'breakPlating' }) },
       { label: 'Unequip all', group: 'Parts', run: () => this.send({ type: 'takePartsOff' }) },
       {
