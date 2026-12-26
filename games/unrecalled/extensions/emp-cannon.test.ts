@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { currentLevel, type Command, type SimEvent } from '../rules/state';
 import { DT, ofType, OPEN_ROOM } from '../rules/testing';
-import { EMP_SIGNALS, empMissiles } from './emp-cannon';
+import { arenaCommand } from './arena-switches';
+import { empCooldownLeft, EMP_SIGNALS, empMissiles } from './emp-cannon';
 import { takeAllOff } from './parts';
 import { EMP_SETTINGS, partsArena, play, wearing } from './parts-testing';
 
@@ -135,5 +136,13 @@ describe('the EMP cannon', () => {
     const y = state.hero.y;
     play(state, 0.2, [{ type: 'walk', x: 3.5, y: 9.5 }]);
     expect(state.hero.y).toBeGreaterThan(y);
+  });
+
+  it('is readied again, its missiles taken out of the air, as the arena takes every part off', () => {
+    const state = cannonArena([]);
+    play(state, DT, [FIRE]);
+    expect(empMissiles(state)).toHaveLength(1);
+    arenaCommand(state, { type: 'takePartsOff' }, []);
+    expect([empMissiles(state), empCooldownLeft(state)]).toEqual([[], 0]);
   });
 });

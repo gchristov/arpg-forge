@@ -280,7 +280,7 @@ game.run({
     platingEffects.draw(frameSeconds);
     linkEffects.draw(frameSeconds);
     carrierMarks.draw(alpha, frameSeconds);
-    empEffects.draw(alpha);
+    empEffects.draw(alpha, frameSeconds);
     thrusters.draw(state.hero.move?.name === DASH_MOVE, frameSeconds, glowOnFloor);
     // U-7's light is its core's, so it goes out with the core when U-7 falls.
     game.renderer.dimViewerLight(heroGlow.draw(state.hero.dead, frameSeconds));

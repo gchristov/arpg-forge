@@ -147,6 +147,13 @@ export function updateEmp(state: GameState, dt: number, events: SimEvent[]): voi
   }
 }
 
+/** Readies the cannon at once and takes its missiles out of the air, as U-7 started. */
+export function resetEmp(state: GameState): void {
+  const cannon = cannonOf(state);
+  cannon.readyAt = state.time;
+  cannon.missiles.length = 0;
+}
+
 /**
  * The EMP bursting at (`x`, `y`): every standing machine on U-7's level whose body is within the burst's `radius`
  * is stunned for `stun` seconds, or longer if it already was, and takes `power` times U-7's damage. U-7 never is.
