@@ -101,7 +101,11 @@ export const PALM_LOOK: PalmLook = {
   clip: 'PalmBlast',
   hand: 'hand_l',
   elbow: 'lowerarm_l',
-  drawIn: { reach: [0.45, 0.9], spread: 70, every: [0.12, 0.015], seconds: [0.05, 0.14], width: [0.4, 1.6] },
+  drawIn: {
+    reach: [0.45, 1], spread: 70, ramp: 2.5, every: [0.22, 0.012], bolts: [1, 3], seconds: [0.04, 0.16], width: [0.2, 2.2],
+    brightness: [0.3, 1], volley: { lead: 0.06, bolts: 7 },
+  },
+  glow: { size: [0.35, 1.8], brightness: [0.3, 1.8] },
   release: { flash: 0.32, seconds: 0.15, crawl: 0.18, arcs: 2 },
   bolt: { size: 0.2, height: 0.6, trail: 0.55, light: { radius: 1.2, intensity: 1.2 } },
 };

@@ -3,6 +3,7 @@ import { createRng, next } from '../../../engine/core/rng';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { FistGlow, type ArmPoint } from '../effects/fist-glow';
 import { GlowPoints } from '../effects/glow-points';
+import { Lightning } from '../effects/lightning';
 import { Sparks } from '../effects/sparks';
 import type { GameState, SimEvent } from '../rules/state';
 import { EMP_SIGNALS, empMissiles } from './emp-cannon';
@@ -17,9 +18,11 @@ import { chargeGlowColour } from './swing-effects';
  *
  * - `clip`: U-7's clip for the cast, played whole as it fires; `hand` and `elbow`, the bones of the casting arm.
  * - `drawIn`: while the palm charges, bolts of lightning reaching into it from the air round it, on the side away from
- *   U-7's body and within `spread` degrees of it, so the body never hides them, `reach` tiles off: few, thin and brief as
- *   the charge starts and more, thicker and longer as the bolt is about to leave, from the first to the second of
- *   `every` (seconds between bolts), `seconds` and `width`. The energy being drawn in.
+ *   U-7's body and within `spread` degrees of it, `reach` tiles off, drawn over everything so nothing hides them. They
+ *   build along the charge raised to `ramp`, so it starts barely there and ends at its fiercest: each of `every`
+ *   (seconds between strikes), `bolts` (at once), `seconds`, `width` and `brightness` goes from its first to its
+ *   second. `volley` bolts strike at once `lead` seconds before the bolt leaves.
+ * - `glow`: the palm's glow, its size and brightness scaled by these along the same build, swelling as it fires.
  * - `release`: as the bolt leaves, a flash `flash` across at the palm itself, white-hot and fading over `seconds`, with `arcs` short arcs
  *   crawling `crawl` round it.
  * - `bolt`: the bolt, a glow `size` across flying from the palm down to `height` over where it bursts, trailing a
@@ -30,7 +33,11 @@ export interface PalmLook {
   clip: string;
   hand: string;
   elbow: string;
-  drawIn: { reach: [number, number]; spread: number; every: [number, number]; seconds: [number, number]; width: [number, number] };
+  drawIn: {
+    reach: [number, number]; spread: number; ramp: number; every: [number, number]; bolts: [number, number];
+    seconds: [number, number]; width: [number, number]; brightness: [number, number]; volley: { lead: number; bolts: number };
+  };
+  glow: { size: [number, number]; brightness: [number, number] };
   release: { flash: number; seconds: number; crawl: number; arcs: number };
   bolt: { size: number; height: number; trail: number; light: { radius: number; intensity: number } };
 }
@@ -42,6 +49,10 @@ const STREAK_SECONDS = 0.03;
 const STREAK_WIDTH = 0.6;
 /** The most bolts drawn at once. */
 const BOLTS = 4;
+/** The charge's bolts drawn at once, at most, in strokes, with a little to spare over its fiercest. */
+const DRAW_IN_STROKES = 192;
+/** The charge's bolts thin less towards their tips than other lightning, so a bolt of several strokes reads as one. */
+const DRAW_IN_TAPER = 0.25;
 
 /**
  * How the palm charges until the bolt leaves it, as a jab's fist charges as it winds up: by the jab's hit look (`hit`),
@@ -68,7 +79,7 @@ interface Launch {
  * The EMP delivered as a palm blast: U-7 lifts its open hand and thrusts it out (`clip`), the palm charging until the
  * bolt leaves it, timed to the rules' wind-up, as a jab's fist charges (`punch-wind-up.ts`): glowing bigger, brighter
  * and whiter with a flicker, crackling with arcs and spitting sparks (`punch-charge.ts`), Link's current crawling over
- * it; as it leaves, a flash and arcs at the palm; and the bolt flying from the palm down onto where it bursts, trailing
+ * it and lightning reaching into it, faint and rare as it starts and fierce as it fires; as it leaves, a flash and arcs at the palm; and the bolt flying from the palm down onto where it bursts, trailing
  * a crackling streak, its light on the floor. The burst is the EMP's own (`emp-effects.ts`). Its light goes through
  * the light map.
  */
@@ -82,13 +93,15 @@ export class PalmEffects {
   private readonly random = createRng(CHARGE_SEED + 1);
   private readonly heads: GlowPoints;
   private readonly lightning: ForkedLightning;
+  /** The charge's own bolts, apart from the game's other lightning, so they're never cut short for room. */
+  private readonly drawnIn: ForkedLightning;
   private readonly hand: ArmPoint = { x: 0, y: 0, h: 0 };
   private readonly elbow: ArmPoint = { x: 0, y: 0, h: 0 };
   private readonly launches = new Map<number, Launch>();
   /** How long since the bolt left the palm, while its flash there still shows. */
   private released: number | null = null;
   /** The cast winding up: how long until the bolt leaves, and how long it has wound up. */
-  private casting: { seconds: number; age: number } | null = null;
+  private casting: { seconds: number; age: number; volleyed: boolean } | null = null;
 
   constructor(
     private readonly game: { renderer: SceneRenderer; state: GameState },
@@ -112,6 +125,9 @@ export class PalmEffects {
     this.glowColour = chargeGlowColour(look.colour, colour);
     this.heads = new GlowPoints(renderer, look.colour, BOLTS);
     this.lightning = new ForkedLightning(stroke);
+    const drawnIn = new Lightning(renderer, { capacity: DRAW_IN_STROKES, taper: DRAW_IN_TAPER, onTop: true });
+    renderer.animate({ update: (_, frameSeconds) => drawnIn.update(frameSeconds) });
+    this.drawnIn = new ForkedLightning(drawnIn.strike.bind(drawnIn));
   }
 
   react(events: SimEvent[]): void {
@@ -124,7 +140,7 @@ export class PalmEffects {
   cast(seconds: number): void {
     const { look } = this;
     this.game.renderer.playActor(this.heroId(), 'attack', undefined, { clip: look.clip });
-    this.casting = { seconds, age: 0 };
+    this.casting = { seconds, age: 0, volleyed: false };
     this.charge.begin({ hand: look.hand, elbow: look.elbow, hit: 'punch' });
   }
 
@@ -170,13 +186,19 @@ export class PalmEffects {
       return;
     }
     if (!found) return;
-    const k = casting.age / casting.seconds;
-    charge.crackle(frameSeconds, k, hand, elbow);
-    this.crawlCurrent(frameSeconds);
-    this.drawIn(frameSeconds, k);
+    const build = (casting.age / casting.seconds) ** look.drawIn.ramp;
+    charge.crackle(frameSeconds, build, hand, elbow);
+    this.crawlCurrent(frameSeconds, build);
+    this.drawIn(frameSeconds, build);
+    if (!casting.volleyed && casting.seconds - casting.age <= look.drawIn.volley.lead) {
+      casting.volleyed = true;
+      for (let k = 0; k < look.drawIn.volley.bolts; k++) this.boltIn(1, look.drawIn.volley.lead + look.drawIn.seconds[1]);
+    }
     const flicker = charge.flicker(frameSeconds);
-    const glow = fistGlowAt(this.charging.hit, k, this.charging.look.fistGlow * flicker, flicker, this.glow);
-    this.fistGlow.show(hand, elbow, glow.size, glow.brightness, this.glowColour, glow.white, glow.reach, glow.light);
+    const glow = fistGlowAt(this.charging.hit, build, this.charging.look.fistGlow * flicker, flicker, this.glow);
+    const size = lerp(look.glow.size[0], look.glow.size[1], build);
+    const brightness = lerp(look.glow.brightness[0], look.glow.brightness[1], build);
+    this.fistGlow.show(hand, elbow, glow.size * size, glow.brightness * brightness, this.glowColour, glow.white, glow.reach * size, glow.light * brightness);
   }
 
   /** The flash at the palm as the bolt leaves it, white-hot and fading. */
@@ -196,13 +218,19 @@ export class PalmEffects {
     this.fistGlow.show(this.hand, this.elbow, release.flash * left, 2 * left, colour, 0.7, release.flash * 3, 2 * left);
   }
 
-  /** Lightning reaching into the palm from the air round it, more and more often as the charge builds. */
-  private drawIn(frameSeconds: number, k: number): void {
+  /** Lightning reaching into the palm from the air round it, more, thicker and brighter as the charge `build`s. */
+  private drawIn(frameSeconds: number, build: number): void {
     this.untilDrawIn -= frameSeconds;
     if (this.untilDrawIn > 0) return;
-    const { drawIn, colour } = this.look;
-    const build = k * k;
+    const { drawIn } = this.look;
     this.untilDrawIn = lerp(drawIn.every[0], drawIn.every[1], build);
+    const bolts = Math.round(lerp(drawIn.bolts[0], drawIn.bolts[1], build));
+    for (let k = 0; k < bolts; k++) this.boltIn(build, lerp(drawIn.seconds[0], drawIn.seconds[1], build));
+  }
+
+  /** One bolt into the palm, as the charge looks `build` of the way to its fiercest, lasting `seconds`. */
+  private boltIn(build: number, seconds: number): void {
+    const { drawIn, colour } = this.look;
     const { hand } = this;
     const { hero } = this.game.state;
     // Out from the body through the hand, turned up to `spread` either way.
@@ -211,14 +239,16 @@ export class PalmEffects {
     const reach = lerp(drawIn.reach[0], drawIn.reach[1], next(this.random));
     const rise = next(this.random) * 0.8 * reach;
     const from = { x: hand.x + Math.cos(angle) * reach, y: hand.y + Math.sin(angle) * reach, h: hand.h + rise };
-    this.lightning.bolt(from, hand, colour, lerp(drawIn.seconds[0], drawIn.seconds[1], build), lerp(drawIn.width[0], drawIn.width[1], build));
+    const shade = dimmed(colour, lerp(drawIn.brightness[0], drawIn.brightness[1], build));
+    this.drawnIn.bolt(from, hand, shade, seconds, lerp(drawIn.width[0], drawIn.width[1], build));
   }
 
-  /** Link's little current crawling over the palm while it charges, in U-7's core colour. */
-  private crawlCurrent(frameSeconds: number): void {
+  /** Link's little current crawling over the palm while it charges, in U-7's core colour, rarely as it starts. */
+  private crawlCurrent(frameSeconds: number, build: number): void {
     this.untilCurrent -= frameSeconds;
     if (this.untilCurrent > 0) return;
     this.untilCurrent = HAND_CURRENT.seconds;
+    if (next(this.random) >= build) return;
     this.lightning.crawl(this.hand, HAND_CURRENT.radius, this.look.colour, HAND_CURRENT.seconds * 1.4, HAND_CURRENT.strokes);
   }
 
@@ -253,4 +283,10 @@ export class PalmEffects {
       renderer.glow(drawnX, drawnY, bolt.light.radius, look.colour, bolt.light.intensity);
     }
   }
+}
+
+/** `colour` at `share` of its brightness: lightning adds its light, so a darker colour draws fainter. */
+function dimmed(colour: number, share: number): number {
+  const channel = (shift: number) => Math.round(((colour >> shift) & 0xff) * share) << shift;
+  return channel(16) | channel(8) | channel(0);
 }
