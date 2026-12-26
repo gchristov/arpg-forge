@@ -129,3 +129,43 @@ export function armRig(materials: RigMaterials, pod: PodSize): CannonRig {
     },
   };
 }
+
+/** Where the turret's turntable sits, on top of the left shoulder's plates. */
+const TURRET_AT: Vec = [0.15, 0.11, 0];
+/** The pod's pitch in its yoke, nose down a little at rest and up a little raised, and how its recoil moves it. */
+const TURRET_PITCH = { rest: 0.12, raised: -0.08 };
+const TURRET_RECOIL = { pitch: -0.1, back: 0.03 };
+
+/**
+ * A turret on the shoulder: a small turntable with a U-shaped yoke on it, the pod held in the yoke on trunnions,
+ * turning on the turntable and tilting in the yoke to aim.
+ */
+export function turretRig(materials: RigMaterials, pod: PodSize): CannonRig {
+  const { frame, joint } = materials;
+  const inside = pod.width / 2 + 0.006;
+  const arms = pod.height / 2 + 0.03;
+  const root = group(TURRET_AT,
+    bar(frame, 0.04, 0.012, [0, 0.006, 0]),
+    shape(RING, joint, [0.04, 0.04, 0.04], [0, 0.012, 0], [Math.PI / 2, 0, 0]),
+  );
+  const table = group([0, 0.012, 0],
+    bar(frame, 0.032, 0.01, [0, 0.005, 0]),
+    box(frame, [2 * inside + 0.016, 0.01, 0.024], [0, 0.015, 0]),
+    box(frame, [0.008, arms, 0.022], [inside + 0.004, 0.02 + arms / 2, 0]),
+    box(frame, [0.008, arms, 0.022], [-inside - 0.004, 0.02 + arms / 2, 0]),
+  );
+  const trunnions = group([0, 0.02 + arms - 0.012, 0], pin(joint, 0.009, 2 * inside + 0.026));
+  const holder = group([0, 0, pod.length * 0.08]);
+  trunnions.add(holder);
+  table.add(trunnions);
+  root.add(table);
+  return {
+    root,
+    holder,
+    pose(raised, yaw, recoil) {
+      table.rotation.y = yaw;
+      trunnions.rotation.x = lerp(TURRET_PITCH.rest, TURRET_PITCH.raised, raised) + TURRET_RECOIL.pitch * recoil;
+      holder.position.z = pod.length * 0.08 - TURRET_RECOIL.back * recoil;
+    },
+  };
+}
