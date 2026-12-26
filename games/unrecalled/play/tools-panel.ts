@@ -39,8 +39,8 @@ const FIRST_CARRIER_RATE = 1;
  * (`extensions/arena-switches.ts`): under Machines, adding a group of a kind in front of U-7, closing the panel so the
  * fight is in view, the group's size, breaking the nearest and clearing them away; under U-7, its level up and down;
  * under Parts, the plasma blade, the thrusters, plating or the EMP cannon dropped on the floor in front of U-7, the plating it wears
- * broken, every part it wears taken off, the EMP cannon's mount cycled through (`EMP_MOUNTS`), how the EMP is
- * delivered (`EMP_DELIVERIES`) and the seismic strike's ground punch (`GROUND_PUNCHES`); under Switches, how many added machines carry parts and the arena's
+ * broken, every part it wears taken off, and every way of firing the EMP cycled through: the cannon on each mount
+ * (`EMP_MOUNTS`), the seismic strike with each ground punch (`GROUND_PUNCHES`) and the palm blast; under Switches, how many added machines carry parts and the arena's
  * switches; under Feel, the feel presets, then the feel knobs and the camera's sliders (`CameraTools`); and at its
  * foot, Frame stats, which shows or hides `?debug`'s overlay of frame timings, Reset camera, and Reset all, which puts
  * everything back as the page started: the switches, carriers, group size and frame stats, every feel knob and Details
@@ -102,7 +102,10 @@ export class ToolsPanel {
   actions(): TuningAction[] {
     const groupSize = () => this.group;
     const carriers = () => CARRIER_RATES[this.carriers]!.label;
-    const emp = () => (this.delivery === 'seismic' ? `Seismic: ${this.seismic.punch}` : `Cannon: ${this.cannon.mount}`);
+    const emp = () => {
+      if (this.delivery === 'palm') return 'Palm blast';
+      return this.delivery === 'seismic' ? `Seismic: ${this.seismic.punch}` : `Cannon: ${this.cannon.mount}`;
+    };
     return [
       ...Object.entries(ADDS).map(([kind, label]) => ({
         label, group: 'Machines', run: () => {
@@ -203,7 +206,10 @@ export class ToolsPanel {
     this.group = GROUP_SIZES[(GROUP_SIZES.indexOf(this.group) + 1) % GROUP_SIZES.length]!;
   }
 
-  /** The next way of firing the EMP: the cannon on each of its mounts in turn, then the seismic strike with each ground punch. */
+  /**
+   * The next way of firing the EMP: the cannon on each of its mounts in turn, then the seismic strike with each ground
+   * punch, then the palm blast.
+   */
   private nextEmp(): void {
     if (this.delivery === 'cannon') {
       const next = EMP_MOUNTS.indexOf(this.cannon.mount) + 1;
@@ -216,9 +222,14 @@ export class ToolsPanel {
       this.sendDelivery();
       return;
     }
-    const next = GROUND_PUNCHES.indexOf(this.seismic.punch) + 1;
-    if (next < GROUND_PUNCHES.length) {
-      this.seismic.punch = GROUND_PUNCHES[next]!;
+    if (this.delivery === 'seismic') {
+      const next = GROUND_PUNCHES.indexOf(this.seismic.punch) + 1;
+      if (next < GROUND_PUNCHES.length) {
+        this.seismic.punch = GROUND_PUNCHES[next]!;
+        return;
+      }
+      this.delivery = 'palm';
+      this.sendDelivery();
       return;
     }
     this.delivery = 'cannon';

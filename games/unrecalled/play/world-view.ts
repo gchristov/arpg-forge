@@ -210,14 +210,14 @@ export class WorldView {
     this.twists.twist(id, radians, seconds);
   }
 
-  /** The models of the parts U-7 wears that show on its body; not the EMP cannon while a seismic strike delivers it. */
+  /** The models of the parts U-7 wears that show on its body; not the EMP cannon while it's delivered another way. */
   private wornModels(): readonly string[] {
     const { wearing } = this;
     wearing.length = 0;
-    const seismic = empDelivery(this.state) === 'seismic';
+    const cannonShown = empDelivery(this.state) === 'cannon';
     for (const part of PART_IDS) {
       const model = WORN_MODELS[part];
-      if (model && wears(this.state, part) && !(part === 'empCannon' && seismic)) wearing.push(model);
+      if (model && wears(this.state, part) && !(part === 'empCannon' && !cannonShown)) wearing.push(model);
     }
     return wearing;
   }

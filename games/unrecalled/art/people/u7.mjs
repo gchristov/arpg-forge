@@ -39,6 +39,8 @@ for (const [library, path] of Object.entries(LIBRARIES)) {
 const ANIMATIONS = {
   Idle: 'first/Idle_Loop', Run: 'first/Sprint_Loop', Punch: 'first/Punch_Jab', RecieveHit: 'first/Hit_Chest',
   Death: 'first/Death01', AimOneHanded: 'first/Spell_Simple_Idle_Loop',
+  // The palm blast's cast, whole: the left arm already out at the shot, kicking back a little and pushing out again.
+  Spell_Simple_Shoot: 'first/Spell_Simple_Shoot',
   Sword_Regular_A: 'second/Sword_Regular_A', Sword_Regular_A_Rec: 'second/Sword_Regular_A_Rec',
   Sword_Regular_B: 'second/Sword_Regular_B', Sword_Regular_B_Rec: 'second/Sword_Regular_B_Rec',
   Sword_Regular_C: 'second/Sword_Regular_C', Melee_Hook: 'second/Melee_Hook', Melee_Hook_Rec: 'second/Melee_Hook_Rec',

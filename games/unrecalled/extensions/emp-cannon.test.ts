@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { currentLevel, type Command, type SimEvent } from '../rules/state';
 import { DT, ofType, OPEN_ROOM } from '../rules/testing';
 import { arenaCommand } from './arena-switches';
-import { empCooldownLeft, EMP_SIGNALS, empMissiles } from './emp-cannon';
+import { empCooldownLeft, type EmpDelivery, EMP_SIGNALS, empMissiles } from './emp-cannon';
 import { takeAllOff } from './parts';
 import { EMP_SETTINGS, partsArena, play, wearing } from './parts-testing';
 
@@ -156,11 +156,11 @@ describe('the EMP cannon', () => {
   });
 });
 
-describe('the EMP delivered by a seismic strike', () => {
+describe('the EMP delivered by a seismic strike or a palm blast', () => {
   type Machines = Array<{ kind: string; x: number; y: number }>;
 
-  /** Where the EMP bursts, fired by `delivery` among `machines` in `rows`: the cannon worn, or a strike with nothing worn. */
-  function burstsOf(delivery: 'cannon' | 'seismic', machines: Machines, rows = OPEN_ROOM): number[][] {
+  /** Where the EMP bursts, fired by `delivery` among `machines` in `rows`: the cannon worn, or another way with nothing worn. */
+  function burstsOf(delivery: EmpDelivery, machines: Machines, rows = OPEN_ROOM): number[][] {
     const state = partsArena(machines, rows);
     if (delivery === 'cannon') wearing(state, 'empCannon');
     else arenaCommand(state, { type: 'empDelivery', delivery }, []);
@@ -182,19 +182,31 @@ describe('the EMP delivered by a seismic strike', () => {
     const cases: Machines[] = [[{ kind: 'dummy', x: 6.5, y: 5.5 }], [{ kind: 'dummy', x: 11.5, y: 7.5 }], [{ kind: 'dummy', x: 5.5, y: 18.5 }]];
     for (const machines of cases) {
       const missile = burstsOf('cannon', machines);
-      const shock = burstsOf('seismic', machines);
       expect(missile).toHaveLength(1);
-      expect(shock).toHaveLength(1);
-      expect(shock[0]![0]).toBeCloseTo(missile[0]![0]!, 5);
-      expect(shock[0]![1]).toBeCloseTo(missile[0]![1]!, 5);
+      for (const delivery of ['seismic', 'palm'] as const) {
+        const other = burstsOf(delivery, machines);
+        expect(other).toHaveLength(1);
+        expect(other[0]![0]).toBeCloseTo(missile[0]![0]!, 5);
+        expect(other[0]![1]).toBeCloseTo(missile[0]![1]!, 5);
+      }
     }
   });
 
-  it('erupts where it meets a wall, as the missile bursts', () => {
+  it('bursts where it meets a wall, as the missile does', () => {
     const rows = OPEN_ROOM.map((row, y) => (y === 5 ? `${row.slice(0, 8)}#${row.slice(9)}` : row));
-    const [[x, y]] = burstsOf('seismic', [], rows) as [[number, number]];
-    expect(x).toBeGreaterThan(7.5);
-    expect(x).toBeLessThan(8);
-    expect(y).toBeCloseTo(5.5, 5);
+    for (const delivery of ['seismic', 'palm'] as const) {
+      const [[x, y]] = burstsOf(delivery, [], rows) as [[number, number]];
+      expect(x).toBeGreaterThan(7.5);
+      expect(x).toBeLessThan(8);
+      expect(y).toBeCloseTo(5.5, 5);
+    }
+  });
+
+  it('as a palm blast, needs no cannon and turns U-7 to face the machine it fires at', () => {
+    const state = partsArena([{ kind: 'dummy', x: 5.5, y: 9.5 }]);
+    arenaCommand(state, { type: 'empDelivery', delivery: 'palm' }, []);
+    expect(signals(play(state, DT, [FIRE]), EMP_SIGNALS.fired)).toHaveLength(1);
+    expect(state.hero.facingX).toBeCloseTo(0, 5);
+    expect(state.hero.facingY).toBeCloseTo(1, 5);
   });
 });

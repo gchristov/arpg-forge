@@ -18,7 +18,7 @@ import { unrecalled } from './unrecalled-state';
  * out in the rules like any other: whether the machines fight back, how many carry parts, and whether U-7 and the
  * machines can't die; machines added in front of U-7, broken or cleared away; U-7's level set up or down; parts
  * dropped in front of U-7, taken off it (readying the EMP cannon again) or cleared off the floor; its plating
- * broken; and how its EMP is delivered, by the cannon or a seismic strike, which needs no cannon. A new game has machines fighting back, and anything can die. See EXTENSIONS.md.
+ * broken; and how its EMP is delivered, by the cannon, a seismic strike or a palm blast, the last two needing no cannon. A new game has machines fighting back, and anything can die. See EXTENSIONS.md.
  */
 
 /**

@@ -197,7 +197,7 @@ export class SeismicEffects {
     const { lines, colours } = this;
     for (const id of lines.keys()) if (!empMissiles(state).some((m) => m.id === id)) lines.delete(id);
     for (const m of empMissiles(state)) {
-      if (!m.underground || m.waitFor > 0 || m.levelId !== state.levelId) continue;
+      if (m.delivery !== 'seismic' || m.waitFor > 0 || m.levelId !== state.levelId) continue;
       const x = lerp(m.prevX, m.x, alpha);
       const y = lerp(m.prevY, m.y, alpha);
       let line = lines.get(m.id);

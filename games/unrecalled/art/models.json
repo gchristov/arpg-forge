@@ -43,7 +43,8 @@
         "NinjaJump_Land",
         "Farm_PlantSeed",
         "NinjaJump_Land_Full",
-        "Farm_PlantSeed_Full"
+        "Farm_PlantSeed_Full",
+        "Spell_Simple_Shoot"
       ],
       "keepMaterials": [
         "MI_Superhero_Male",

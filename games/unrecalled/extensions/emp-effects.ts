@@ -82,7 +82,7 @@ export class EmpEffects {
   react(events: SimEvent[]): void {
     for (const e of events) {
       if (e.type !== 'Signal') continue;
-      if (e.name === EMP_SIGNALS.fired && e.kind !== 'seismic') this.fired(e.dirX ?? 0, e.dirY ?? 0);
+      if (e.name === EMP_SIGNALS.fired && e.kind === 'cannon') this.fired(e.dirX ?? 0, e.dirY ?? 0);
       if (e.name === EMP_SIGNALS.burst) this.burst(e.x, e.y, e.radius ?? 1, events);
     }
   }
@@ -132,8 +132,8 @@ export class EmpEffects {
     const { missile } = look;
     for (const id of launches.keys()) if (!empMissiles(state).some((m) => m.id === id)) launches.delete(id);
     for (const m of empMissiles(state)) {
-      // A seismic shock runs underground, drawn by `SeismicEffects`.
-      if (m.underground || m.levelId !== state.levelId) continue;
+      // A seismic shock runs underground, drawn by `SeismicEffects`, and a palm blast's bolt by `PalmEffects`.
+      if (m.delivery !== 'cannon' || m.levelId !== state.levelId) continue;
       let launch = launches.get(m.id);
       if (!launch) {
         const from = this.cannonShown ? this.muzzleAt : { x: m.prevX, y: m.prevY, h: missile.height };

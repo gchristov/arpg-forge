@@ -22,6 +22,7 @@ import type { EmpLook } from '../extensions/emp-effects';
 import { cannonMuzzle } from '../extensions/cannon-muzzle';
 import { cannonMount } from '../extensions/cannon-mount';
 import type { SeismicLook } from '../extensions/seismic-effects';
+import type { PalmLook } from '../extensions/palm-effects';
 
 /**
  * Unrecalled's look, for now its base: every model drawn as its kit made it, under plain light. The game's own look
@@ -88,6 +89,21 @@ export const SEISMIC_LOOK: SeismicLook = {
   impact: { cracks: 1.4, crackSeconds: 2, dust: 1.6, dustSeconds: 0.6, shake: 0.15 },
   trail: { spacing: 0.35, cracks: 0.9, crackSeconds: 1.6, dust: 0.9, dustSeconds: 0.6, dustEvery: 2, head: 0.5, pulseHz: 9, light: 1.4 },
   eruption: { cracks: 1, crackSeconds: 2.5, dust: 1.1, dustSeconds: 0.8 },
+};
+/**
+ * How the EMP looks delivered as a palm blast (`extensions/palm-effects.ts`), in U-7's core colour: the left palm
+ * glowing brighter as U-7 thrusts it out in the first library's `Spell_Simple_Shoot` (cast with the left hand, the arm
+ * out from the start, so the thrust is the quick blend into it), a flash and arcs at the palm as the bolt leaves, and
+ * the bolt flying with a crackling streak behind it, its flash, arcs and streak those of U-7's old hand blaster.
+ */
+export const PALM_LOOK: PalmLook = {
+  colour: CORE_COLOUR,
+  clip: 'Spell_Simple_Shoot',
+  hand: 'hand_l',
+  elbow: 'lowerarm_l',
+  charge: { size: [0.12, 0.32], brightness: [0.6, 2], whiteness: 0.5, light: 1 },
+  release: { flash: 0.32, seconds: 0.07, crawl: 0.18, arcs: 2 },
+  bolt: { size: 0.2, height: 0.6, trail: 0.55, light: { radius: 1.2, intensity: 1.2 } },
 };
 
 /**
