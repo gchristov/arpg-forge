@@ -32,14 +32,18 @@ export class LightningBalls {
     this.count = 0;
   }
 
-  /** A ball `size` tiles across at (`x`, `y`), `h` tiles up, `intensity` times as bright as a dome. */
-  add(x: number, y: number, h: number, size: number, intensity: number): void {
+  /**
+   * A ball `size` tiles across at (`x`, `y`), `h` tiles up, `intensity` times as bright as a dome, its veins turned
+   * `turn` radians round upright.
+   */
+  add(x: number, y: number, h: number, size: number, intensity: number, turn = 0): void {
     const ball = this.balls[this.count];
     if (!ball) return;
     this.count++;
     const { mesh } = ball;
     mesh.position.set(x, h, y);
     mesh.scale.setScalar(size / 2);
+    mesh.rotation.y = turn;
     mesh.material.uniforms.time!.value = this.time;
     mesh.material.uniforms.seed!.value = ball.seed;
     mesh.material.uniforms.intensity!.value = intensity;

@@ -15,7 +15,7 @@ export const schemeOf = (kind: InputKind): ControlScheme => (kind === 'touch' ||
 const ACTIONS = {
   attack: (): Command => ({ type: 'attackNearest' }),
   dash: dashCommand,
-  emp: (): Command => ({ type: 'fireEmp' }),
+  emp: (): Command => ({ type: 'palmBlast' }),
   swap: (): Command => ({ type: 'choosePart', swap: true }),
   keep: (): Command => ({ type: 'choosePart', swap: false }),
   patch: (): Command => ({ type: 'heal' }),

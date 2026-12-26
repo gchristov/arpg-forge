@@ -21,10 +21,10 @@ interface Crack {
 export class GroundCracks {
   private readonly cracks: Crack[] = [];
 
-  /** `world` is what they're drawn in, such as the game's renderer; at most `pool` lie at once. */
-  constructor(world: { add(object: THREE.Object3D): void }, pool = POOL) {
+  /** `world` is what they're drawn in, such as the game's renderer. */
+  constructor(world: { add(object: THREE.Object3D): void }) {
     const plane = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-    for (let i = 0; i < pool; i++) {
+    for (let i = 0; i < POOL; i++) {
       const mesh = new THREE.Mesh(plane, new THREE.ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: FRAGMENT,

@@ -19,9 +19,6 @@ import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 import { thrusterFans, type ThrusterLook } from '../extensions/thruster-fans';
 import type { EmpLook } from '../extensions/emp-effects';
-import { cannonMuzzle } from '../extensions/cannon-muzzle';
-import { cannonMount } from '../extensions/cannon-mount';
-import type { SeismicLook } from '../extensions/seismic-effects';
 import type { PalmLook } from '../extensions/palm-effects';
 
 /**
@@ -59,42 +56,18 @@ export const PUNCH_CHARGE: PunchChargeLook = { fistGlow: 1, arcs: 6, arcLength: 
 export const PUNCH_DUST_COLOUR = 0x5a5650;
 /** The blue-white of electricity, that the charge's arcs crackle in and its glow is tinted towards. */
 export const CHARGE_COLOUR = 0xc4ecff;
-/** The EMP's blue, its dome and lightning, and the cannon's glow on the floor. */
+/** The EMP's blue, its dome and lightning, and the palm blast's on the floor. */
 export const EMP_COLOUR = 0x5ac8ff;
-/**
- * How the EMP cannon's shot looks (`extensions/emp-effects.ts`): a flash at the muzzle of the cannon on U-7's shoulder;
- * a glowing round with a short trail; and the EMP's dome and lightning where it bursts.
- */
+/** How the palm blast's EMP looks where it bursts (`extensions/emp-effects.ts`): its dome and lightning. */
 export const EMP_LOOK: EmpLook = {
   colour: EMP_COLOUR,
-  muzzle: { size: 0.4, seconds: 0.18, sparks: 10, light: 1.2 },
-  missile: { size: 0.24, height: 0.6, trail: 5, spacing: 0.07, light: { radius: 1.4, intensity: 1.2 } },
   dome: { seconds: 0.6, brightness: 1, light: 2.2, bolts: [3, 5], sparks: [2, 4] },
   stun: { flicker: 0.4, hz: 10, arcs: 18, arcLength: 0.3 },
 };
 /**
- * How the EMP looks delivered as a seismic strike (`extensions/seismic-effects.ts`), in U-7's core colour: the fist
- * glowing and crackling as it winds up, the shock tearing a line of glowing cracks through the floor with dust kicking
- * up, its head pulsing, and wider cracks where it erupts. `punch` is the ground-punch clip it's played with, switched by
- * the Tools panel and the bench; each clip's hand and where in it the hand is furthest down were measured by sampling
- * the clip headless for the lowest hand.
- */
-export const SEISMIC_LOOK: SeismicLook = {
-  punch: 'NinjaJump_Land',
-  clips: {
-    NinjaJump_Land: { hand: 'hand_l', elbow: 'lowerarm_l', impact: 0.27 / 0.6 },
-    Farm_PlantSeed: { hand: 'hand_r', elbow: 'lowerarm_r', impact: 0.95 / 1.3 },
-  },
-  charge: { size: [0.15, 0.4], brightness: [0.5, 2.2], whiteness: 0.6, flicker: 0.6, arcs: 6, arcLength: 0.3, light: 1.2 },
-  impact: { cracks: 1.4, crackSeconds: 2, dust: 1.6, dustSeconds: 0.6, shake: 0.15 },
-  trail: { spacing: 0.35, cracks: 0.9, crackSeconds: 1.6, dust: 0.9, dustSeconds: 0.6, dustEvery: 2, head: 0.5, pulseHz: 9, light: 1.4 },
-  eruption: { cracks: 1, crackSeconds: 2.5, dust: 1.1, dustSeconds: 0.8 },
-};
-/**
- * How the EMP looks delivered as a palm blast (`extensions/palm-effects.ts`), in U-7's core colour: U-7 lifting its open
- * left hand and thrusting it out in `PalmBlast` (joined by `people/u7.mjs`, the thrust at 0.41 s), the palm charging
- * as the jab's fist does, a flash and arcs at the palm as the bolt leaves, and the bolt flying with a crackling streak
- * behind it, its flash, arcs and streak those of U-7's old hand blaster.
+ * How the palm blast looks (`extensions/palm-effects.ts`), in U-7's core colour: U-7 lifting its open left hand and
+ * thrusting it out in `PalmBlast` (joined by `people/u7.mjs`, the thrust at 0.41 s), the palm charging as the jab's fist
+ * does, a flash and arcs at the palm as the bolt leaves, and the bolt, a ball of lightning shedding sparks and arcs.
  */
 export const PALM_LOOK: PalmLook = {
   colour: CORE_COLOUR,
@@ -181,9 +154,8 @@ const robot = (
   model: { name, animator: ANIMATOR, animations, matchPace: 'move' },
 });
 
-/** The looks the thrusters and the EMP cannon lie on the floor with, as actors of their own. */
+/** The look the thrusters lie on the floor with, as an actor of their own. */
 const FLOOR_THRUSTERS = 'part.thrusters';
-export const FLOOR_EMP_CANNON = 'part.empCannon';
 
 /**
  * U-7's thrusters, a pair of the kit's small ducted fans (`thrusters` in `models.json`), sunk into its upper back
@@ -199,22 +171,6 @@ export const THRUSTER_LOOK: ThrusterLook = {
   exhaust: { back: 0.35, radius: 0.7, brightness: 2.4 },
 };
 export const thrusters = thrusterFans(THRUSTER_LOOK);
-
-/**
- * The EMP cannon U-7 wears, one of the loader's gun pods (`emp-cannon` in `models.json`), whose muzzle its shot leaves
- * from (the model is centred, 0.59 of its own units long, its barrels along its +z), on a mount built of U-7's frame
- * metal that swings it up as it fires (`extensions/cannon-mount.ts`): up in 0.15 s, so the shot leaves as it rises,
- * kicked back, held up a moment and settling back to rest over most of a second; or strapped to the left forearm, fired
- * with a jab.
- */
-export const empCannon = cannonMount({
-  raise: 0.15, holdUntil: 0.5, settle: 0.8, kick: 0.04, kickFade: 0.25, mostYaw: 1.3,
-  // The turn that lays the pod level on `spine_03` as U-7 stands.
-  level: -0.245,
-  materials: { frame: 'Frame', joint: 'FrameJoint', rod: 'PistonRod' },
-  // On the forearm, a quick jab, the arm out a little over a tenth of a second in.
-  jab: { clip: 'Punch', seconds: 0.5 },
-}, cannonMuzzle(0.295));
 
 /** U-7's body is drawn in its own material, painted as glass by its model build. */
 const glass = glassShine({ material: 'MI_Superhero_Male', strength: 1.1 });
@@ -291,18 +247,11 @@ const ACTORS: Record<string, PlayActorLook> = {
       animations: { idle: 'Idle', move: 'Run', attack: 'Punch', hit: 'RecieveHit', death: 'Death' },
       // The parts it wears that show on its body (`extensions/parts.ts`), by their ids; the plasma blade is drawn out of
       // its arm only while it's out (`extensions/blade-effects.ts`).
-      // The thrusters' faces flush with its back, blowing back and a little down. The EMP cannon by its left shoulder,
-      // away from the blade's right arm, held by the upper spine rather than the collarbone, which shrugs it skywards as
-      // the left fist jabs; its size, turn and offset are where its `fixed` mount holds it, lying along the top of the
-      // shoulder with its barrels forward.
+      // The thrusters' faces flush with its back, blowing back and a little down.
       worn: {
         thrusters: {
           name: 'thrusters', bone: 'spine_03', length: 0.19, turn: [-0.45, Math.PI, 0], offset: [0, 0.03, -0.076],
           dress: thrusters.dressWorn,
-        },
-        empCannon: {
-          name: 'emp-cannon', bone: 'spine_03', length: 0.24, turn: [-0.245, 0.232, 0], offset: [0.153, 0.136, 0.007],
-          dress: empCannon.dressWorn,
         },
       },
       matchPace: 'move',
@@ -314,12 +263,6 @@ const ACTORS: Record<string, PlayActorLook> = {
     height: 0.28, radius: 0.15,
     model: { name: 'thrusters', animator: ANIMATOR, animations: {}, dress: thrusters.dressLying },
   },
-  // The EMP cannon lying on the floor, level, about 0.4 tiles long, half as long again as U-7 wears it, so it reads from
-  // the game's camera.
-  [FLOOR_EMP_CANNON]: {
-    height: 0.065, radius: 0.2,
-    model: { name: 'emp-cannon', animator: ANIMATOR, animations: {} },
-  },
   crawler: robot('crawler', 0.6, { idle: 'Idle', move: 'Run', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 0.8),
   loader: { ...robot('loader', 1.0, { idle: 'Idle', move: 'Walk', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 1.3) },
   sentry: {
@@ -329,36 +272,38 @@ const ACTORS: Record<string, PlayActorLook> = {
 };
 
 /** The parts U-7 wears that show on its body, by their ids in its look's `worn`. */
-export const WORN_MODELS: Partial<Record<PartId, string>> = { thrusters: 'thrusters', empCannon: 'empCannon' };
+export const WORN_MODELS: Partial<Record<PartId, string>> = { thrusters: 'thrusters' };
 
 /**
  * How a part lying on the floor looks (`extensions/part-effects.ts`), Diablo's way, so it reads as an item to pick up:
  * hovering a little off the floor, bobbing and slowly spinning, over a glowing ring with a soft beam rising from it and
  * a light pulsing gently under it, in its own colour (the blade's cyan, the thrusters' warm amber, plating's cool
- * steel blue, the EMP cannon's electric blue, not so pale that its beam washes the dark plate out), its name over it; falling in as it's thrown,
- * bursting as it's picked up and fading out over its last two seconds; the plasma blade as a weapon, its blade
- * coming out of a dark hilt and leant over, the thrusters and the EMP cannon as their models, and plating as a breastplate in a darker,
- * duller coat than U-7 wears, with a brighter rim so it reads under the overhead light, standing upright.
+ * steel blue, not so pale that its beam washes the dark plate out, and the palm blast's electric blue), its name over
+ * it; falling in as it's thrown, bursting as it's picked up and fading out over its last two seconds; the plasma blade
+ * as a weapon, its blade coming out of a dark hilt and leant over, the thrusters as their model, plating as a
+ * breastplate in a darker, duller coat than U-7 wears, with a brighter rim so it reads under the overhead light,
+ * standing upright, and the palm blast as a small ball of lightning like its bolt in flight, a little bigger.
  */
 export const FLOOR_PART: FloorPartLook = {
   hover: { height: 0.22, bob: 0.06, bobHz: 0.45 },
   spinHz: 0.2,
   fall: { height: 0.6 },
   fadeSeconds: 2,
-  colours: { plasmaBlade: CORE_COLOUR, thrusters: 0xffa040, plating: 0x7f98b4, empCannon: EMP_COLOUR },
+  colours: { plasmaBlade: CORE_COLOUR, thrusters: 0xffa040, plating: 0x7f98b4, palmBlast: EMP_COLOUR },
   label: { height: 1.25, colour: '#bfeeff', size: 13 },
   glow: { radius: 1, intensity: 1.4, pulse: 0.25, pulseHz: 0.8 },
   beam: { ring: 0.46, beam: { radius: 0.3, height: 1.8 }, brightness: 1 },
   blade: { length: 0.62, hilt: 0.17, tilt: 0.4, brightness: 1 },
   hiltLook: { radius: 0.035, colour: 0x2a2f36, roughness: 0.35, metalness: 0.8 },
   pickup: { flash: 0.45, seconds: 0.2, sparks: 18 },
-  models: { thrusters: FLOOR_THRUSTERS, empCannon: FLOOR_EMP_CANNON },
+  models: { thrusters: FLOOR_THRUSTERS },
   plating: {
     height: 0.45, glow: 0.04,
     coat: {
       ...PLATING_COAT, colour: 0x16181c, metalness: 0.3, roughness: 0.85, rim: { ...PLATING_COAT.rim, strength: 0.2, power: 5 },
     },
   },
+  orb: { size: 0.5, core: 0.36, shell: 1.6, arcs: { every: 0.06, strokes: 2, seconds: 0.08 } },
 };
 
 /** The soft warm tint a machine that carries a part is drawn in, over its own colours. */

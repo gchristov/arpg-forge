@@ -4,7 +4,7 @@ import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
 import { PX } from './art/pixel';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
-import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, CRACK_COLOUR, empCannon, EMP_LOOK, FLOOR_PART, heroGlow, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, SEISMIC_LOOK, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
+import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, CRACK_COLOUR, EMP_LOOK, FLOOR_PART, heroGlow, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
 import { BLADE_HIT, HIT_CLIPS, HIT_LOOKS, PLASMA_BLADE, SLAM } from './art/combo-look';
 import { unrecalledSounds } from './audio/sounds';
 import { PART_GAINS, PART_NAMES, PLATING_RESTORED } from './content/parts';
@@ -16,7 +16,6 @@ import { PlatingEffects } from './extensions/plating-effects';
 import { PLATING_SIGNALS } from './extensions/plating';
 import { BladeEffects } from './extensions/blade-effects';
 import { EmpEffects } from './extensions/emp-effects';
-import { SeismicEffects } from './extensions/seismic-effects';
 import { PalmEffects } from './extensions/palm-effects';
 import { DASH_MOVE, DASH_SIGNAL } from './extensions/dash';
 import { PART_RULES } from './step';
@@ -71,8 +70,7 @@ function debugTools(): ToolsPanel {
   let tuning: TuningPanel | null = null;
   const camera = new CameraTools(game.renderer);
   const panel = new ToolsPanel(
-    state, (command) => game.send(command), knobs, camera, (on) => game.showDebugOverlay(on), () => tuning?.close(), empCannon,
-    SEISMIC_LOOK,
+    state, (command) => game.send(command), knobs, camera, (on) => game.showDebugOverlay(on), () => tuning?.close(),
   );
   const holder = document.createElement('div');
   holder.className = 'tuning-panels';
@@ -148,16 +146,13 @@ const slamEffects = new SlamEffects(game, SLAM, PUNCH_IMPACT, HIT_LOOKS.slam, {
   dome: CORE_COLOUR, bolts: CHARGE_COLOUR, dust: PUNCH_DUST_COLOUR, cracks: CRACK_COLOUR, crackGlow: CORE_COLOUR,
 });
 const bladeEffects = new BladeEffects(game, PLASMA_BLADE, BLADE_HIT, CORE_COLOUR, CHARGE_COLOUR);
-const partEffects = new PartEffects(game, FLOOR_PART, PLASMA_BLADE, PART_NAMES, PART_RULES);
+const strike = view.lightning.strike.bind(view.lightning);
+const partEffects = new PartEffects(game, FLOOR_PART, PLASMA_BLADE, PART_NAMES, PART_RULES, strike);
 const platingEffects = new PlatingEffects(game, PLATING_EFFECTS, heroArmour, PART_RULES.plating);
 const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR, CARRIER_LOOK, LINK_LOOK, LINK_CLIPS);
 const carrierMarks = new CarrierMarks(game, CARRIER_LOOK);
-const empEffects = new EmpEffects(game, EMP_LOOK, empCannon.find);
-empCannon.playClip = (clip, seconds) => game.renderer.playActor(String(state.hero.id), 'attack', seconds, { clip });
-const seismicEffects = new SeismicEffects(game, view.lightning.strike.bind(view.lightning), SEISMIC_LOOK, {
-  glow: CORE_COLOUR, charge: CHARGE_COLOUR, cracks: CRACK_COLOUR, dust: PUNCH_DUST_COLOUR,
-});
-const palmEffects = new PalmEffects(game, view.lightning.strike.bind(view.lightning), PALM_LOOK, {
+const empEffects = new EmpEffects(game, EMP_LOOK);
+const palmEffects = new PalmEffects(game, strike, PALM_LOOK, {
   hit: HIT_LOOKS.punch, look: PUNCH_CHARGE, colour: CHARGE_COLOUR,
 });
 const glowOnFloor = game.renderer.glow.bind(game.renderer);
@@ -237,8 +232,6 @@ function react(events: SimEvent[]): void {
   partEffects.react(events);
   platingEffects.react(events);
   empEffects.react(events);
-  empCannon.react(events);
-  seismicEffects.react(events);
   palmEffects.react(events);
   for (const e of events) {
     switch (e.type) {
@@ -293,9 +286,7 @@ game.run({
     platingEffects.draw(frameSeconds);
     linkEffects.draw(frameSeconds);
     carrierMarks.draw(alpha, frameSeconds);
-    empCannon.draw(frameSeconds);
-    empEffects.draw(alpha, frameSeconds);
-    seismicEffects.draw(alpha, frameSeconds);
+    empEffects.draw(frameSeconds);
     palmEffects.draw(alpha, frameSeconds);
     thrusters.draw(state.hero.move?.name === DASH_MOVE, frameSeconds, glowOnFloor);
     // U-7's light is its core's, so it goes out with the core when U-7 falls.

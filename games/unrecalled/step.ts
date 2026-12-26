@@ -7,7 +7,7 @@ import { beginStep, updateWorld, type Step } from './rules/step';
 import { arenaCommand, arenaSwitch, holdMachines } from './extensions/arena-switches';
 import { markCarriers } from './extensions/carriers';
 import { basicAttackCommand, updateBasicAttack } from './extensions/basic-attack';
-import { castingEmp, fireEmp, updateEmp } from './extensions/emp-cannon';
+import { castingPalmBlast, castPalmBlast, updatePalmBlast } from './extensions/palm-blast';
 import { choosePart, PART_SLOTS, updateParts, type PartRules } from './extensions/parts';
 import { unrecalled } from './extensions/unrecalled-state';
 
@@ -20,7 +20,7 @@ export const PART_RULES: PartRules = { slots: PART_SLOTS, reach: 1, settleSecond
 
 /**
  * Unrecalled's rules each step: the rules' own, with U-7 swinging its basic attack and the arena's switches and
- * buttons; the EMP cannon's missiles flying on and bursting; the machines fighting, or standing where they are while
+ * buttons; the palm blast's bolts flying on and bursting; the machines fighting, or standing where they are while
  * they don't fight back; then which machines carry a part, the fallen dropping theirs, and the parts on the floor by
  * `partRules`, before the dead whose fade is over are cleared away.
  */
@@ -28,7 +28,7 @@ export function unrecalledStepWith(partRules: PartRules): Step {
   return (state, input, dt) => {
     const events = beginStep(state, dt);
     updateU7(state, partRules, input, dt, events);
-    updateEmp(state, dt, events);
+    updatePalmBlast(state, dt, events);
     if (arenaSwitch(state, 'machinesFight')) moveEnemies(state, dt, events);
     else holdMachines(state, dt, events);
     markCarriers(state, events);
@@ -42,8 +42,8 @@ export function unrecalledStepWith(partRules: PartRules): Step {
 export const unrecalledStep = unrecalledStepWith(PART_RULES);
 
 /**
- * The rules' `updateHero`, with the arena's commands, the choice of a part offered, the EMP fired, U-7 standing while
- * it swings its basic attack or casts the EMP, and U-7 facing the way it walks at once.
+ * The rules' `updateHero`, with the arena's commands, the choice of a part offered, the palm blast cast, U-7 standing
+ * while it swings its basic attack or casts the palm blast, and U-7 facing the way it walks at once.
  */
 function updateU7(state: GameState, partRules: PartRules, input: StepInput, dt: number, events: SimEvent[]): void {
   updateHeroTimers(state, dt, events);
@@ -56,15 +56,15 @@ function updateU7(state: GameState, partRules: PartRules, input: StepInput, dt: 
       choosePart(state, partRules, command.swap, events);
       continue;
     }
-    if (command.type === 'fireEmp') {
-      fireEmp(state, events);
+    if (command.type === 'palmBlast') {
+      castPalmBlast(state, events);
       continue;
     }
     if (basicAttackCommand(state, command, events)) continue;
     applyCommand(state, command, events);
   }
   const footing = updateBasicAttack(state, dt, events, steer !== null || input.held !== null);
-  if (footing !== 'stand' && !castingEmp(state)) {
+  if (footing !== 'stand' && !castingPalmBlast(state)) {
     const { x, y } = hero;
     // A press of attack walking U-7 into reach goes the way it aimed, along the steering, rather than steering letting go.
     steerHero(state, footing === 'closeIn' ? null : steer);

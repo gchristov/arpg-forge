@@ -1,22 +1,13 @@
-import { dist, lerp } from '../../../engine/core/math';
+import { dist } from '../../../engine/core/math';
 import type { Game } from '../../../engine/game/game';
-import { GlowPoints } from '../effects/glow-points';
-import { Sparks } from '../effects/sparks';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
 import type { WorldView } from '../play/world-view';
 import { currentLevel, type SimEvent } from '../rules/state';
-import type { Muzzle } from './cannon-muzzle';
-import { EMP_SIGNALS, empMissiles } from './emp-cannon';
-import { wears } from './parts';
+import { PALM_BLAST_SIGNALS } from './palm-blast';
 
 /**
- * How the EMP looks, for the look only, in tiles and seconds, all in its `colour`:
+ * How the palm blast's EMP looks as it bursts, for the look only, in tiles and seconds, all in its `colour`:
  *
- * - `muzzle`: as it fires, a glow `size` across at the muzzle and `sparks` thrown out along its aim, lasting `seconds`,
- *   lighting the floor `light` round.
- * - `missile`: a glowing round `size` across, flying from the muzzle down to `height` over where it bursts, with a
- *   trail of `trail` fading glows `spacing` apart behind it, lighting the floor `light.radius` round at
- *   `light.intensity`.
  * - `dome`: as it bursts, a dome of energy as wide as the burst reaches, lasting `seconds` at `brightness`, lit through
  *   the light map at `light`, with `bolts` branching bolts up and out from its middle and `sparks` arcs spitting out
  *   along the ground at its foot, each a whole number between its two, and each machine it reaches struck from the
@@ -26,8 +17,6 @@ import { wears } from './parts';
  */
 export interface EmpLook {
   colour: number;
-  muzzle: { size: number; seconds: number; sparks: number; light: number };
-  missile: { size: number; height: number; trail: number; spacing: number; light: { radius: number; intensity: number } };
   dome: { seconds: number; brightness: number; light: number; bolts: [number, number]; sparks: [number, number] };
   stun: { flicker: number; hz: number; arcs: number; arcLength: number };
 }
@@ -35,32 +24,15 @@ export interface EmpLook {
 /** The burst's bolts start this high, and strike a machine's body this high for its size. */
 const BURST_HEIGHT = 0.6;
 const BODY_HEIGHT = 0.5;
-/** The most glows drawn at once: each missile's and its trail's, and the muzzle's. */
-const GLOWS = 48;
 /** A machine's flicker flashes for this share of each beat. */
 const FLICKER_ON = 0.5;
 
-/** Where a missile's look starts, against where the rules start it, and how far it had to fly. */
-interface Launch {
-  x: number;
-  y: number;
-  h: number;
-  distance: number;
-}
-
 /**
- * The EMP cannon's look (`emp-cannon.ts`), the cannon itself worn as a model on U-7's shoulder (`worn` in its look): as
- * it fires, a flash and sparks at its muzzle; its missile, a glowing round with a short trail, flying from the muzzle down onto where it
- * bursts; the burst, the dome of energy and lightning of the EMP; and each machine it stunned flickering and crackling
- * while the stun lasts. Its light goes through the light map.
+ * The palm blast's EMP bursting (`palm-blast.ts`): its dome of energy and lightning, and each machine it stunned
+ * flickering and crackling while the stun lasts. Its light goes through the light map. The cast and the bolt are
+ * `PalmEffects`'.
  */
 export class EmpEffects {
-  private readonly glows: GlowPoints;
-  private readonly sparks: Sparks;
-  private readonly muzzleAt: Muzzle = { x: 0, y: 0, h: 0, dirX: 0, dirY: 0 };
-  private cannonShown = false;
-  private muzzleLeft = 0;
-  private readonly launches = new Map<number, Launch>();
   private readonly bursts: Array<{ x: number; y: number; radius: number; age: number }> = [];
   /** The machines the burst stunned, by id, kept while they're stunned. */
   private readonly stunned = new Set<number>();
@@ -71,91 +43,19 @@ export class EmpEffects {
       play: { view: Pick<WorldView, 'lightning' | 'branching' | 'domes' | 'flash' | 'scaleOf'> };
     },
     private readonly look: EmpLook,
-    private readonly muzzle: (out: Muzzle) => boolean,
-  ) {
-    const { renderer } = game;
-    this.glows = new GlowPoints(renderer, look.colour, GLOWS);
-    this.sparks = new Sparks(renderer);
-    renderer.animate({ update: (_, frameSeconds) => this.sparks.update(frameSeconds) });
-  }
+  ) {}
 
   react(events: SimEvent[]): void {
     for (const e of events) {
       if (e.type !== 'Signal') continue;
-      if (e.name === EMP_SIGNALS.fired && e.kind === 'cannon') this.fired(e.dirX ?? 0, e.dirY ?? 0);
-      if (e.name === EMP_SIGNALS.burst) this.burst(e.x, e.y, e.radius ?? 1, events);
+      if (e.name === PALM_BLAST_SIGNALS.burst) this.burst(e.x, e.y, e.radius ?? 1, events);
     }
   }
 
-  /** Each frame, `alpha` of the way from the previous step to the latest. */
-  draw(alpha: number, frameSeconds: number): void {
+  draw(frameSeconds: number): void {
     this.time += frameSeconds;
-    this.glows.begin();
-    this.drawCannon();
-    this.drawMuzzle(frameSeconds);
-    this.drawMissiles(alpha);
     this.drawBursts(frameSeconds);
     this.drawStunned(frameSeconds);
-    this.glows.end();
-  }
-
-  /** Where the worn cannon's muzzle is, as of the last frame drawn, so its shot leaves from there. */
-  private drawCannon(): void {
-    this.cannonShown = wears(this.game.state, 'empCannon') && this.muzzle(this.muzzleAt);
-  }
-
-  private fired(dirX: number, dirY: number): void {
-    const { look } = this;
-    this.muzzleLeft = look.muzzle.seconds;
-    if (!this.cannonShown) return;
-    const { x, y, h } = this.muzzleAt;
-    this.sparks.burst(x, y, h, dirX, dirY, look.muzzle.sparks, look.colour, 0.5);
-  }
-
-  private drawMuzzle(frameSeconds: number): void {
-    if (this.muzzleLeft <= 0) return;
-    this.muzzleLeft = Math.max(0, this.muzzleLeft - frameSeconds);
-    if (!this.cannonShown) return;
-    const { look, muzzleAt } = this;
-    const share = this.muzzleLeft / look.muzzle.seconds;
-    this.glows.add(muzzleAt.x, muzzleAt.y, muzzleAt.h, look.muzzle.size * (0.6 + 0.4 * share), 2 * share);
-    this.game.renderer.glow(muzzleAt.x, muzzleAt.y, look.muzzle.light, look.colour, 1.5 * share);
-  }
-
-  /**
-   * Each missile from where it left the muzzle down onto where it bursts: the rules fly it from U-7's middle, so its
-   * look starts at the muzzle and closes in on the rules' path as it flies.
-   */
-  private drawMissiles(alpha: number): void {
-    const { state, renderer } = this.game;
-    const { look, launches } = this;
-    const { missile } = look;
-    for (const id of launches.keys()) if (!empMissiles(state).some((m) => m.id === id)) launches.delete(id);
-    for (const m of empMissiles(state)) {
-      // A seismic shock runs underground, drawn by `SeismicEffects`, and a palm blast's bolt by `PalmEffects`.
-      if (m.delivery !== 'cannon' || m.levelId !== state.levelId) continue;
-      let launch = launches.get(m.id);
-      if (!launch) {
-        const from = this.cannonShown ? this.muzzleAt : { x: m.prevX, y: m.prevY, h: missile.height };
-        launch = { x: from.x - m.prevX, y: from.y - m.prevY, h: from.h, distance: dist(m.prevX, m.prevY, m.toX, m.toY) };
-        launches.set(m.id, launch);
-      }
-      const x = lerp(m.prevX, m.x, alpha);
-      const y = lerp(m.prevY, m.y, alpha);
-      const left = launch.distance > 0 ? Math.min(1, dist(x, y, m.toX, m.toY) / launch.distance) : 0;
-      const drawnX = x + launch.x * left;
-      const drawnY = y + launch.y * left;
-      const h = missile.height + (launch.h - missile.height) * left;
-      const way = dist(m.prevX, m.prevY, m.x, m.y) || 1;
-      const backX = (m.prevX - m.x) / way;
-      const backY = (m.prevY - m.y) / way;
-      this.glows.add(drawnX, drawnY, h, missile.size, 1.6);
-      for (let k = 1; k <= missile.trail; k++) {
-        const fade = 1 - k / (missile.trail + 1);
-        this.glows.add(drawnX + backX * missile.spacing * k, drawnY + backY * missile.spacing * k, h, missile.size * (0.4 + 0.5 * fade), fade);
-      }
-      renderer.glow(drawnX, drawnY, missile.light.radius, look.colour, missile.light.intensity);
-    }
   }
 
   /** The EMP going off: its dome, its bolts and the arcs at its foot, and each machine it reaches struck and stunned. */

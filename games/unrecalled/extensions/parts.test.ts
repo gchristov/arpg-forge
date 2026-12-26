@@ -145,12 +145,12 @@ describe('a part offered for a slot that holds another', () => {
 
 describe('the parts U-7 wears', () => {
   it('are lost when it goes down: it gets up wearing nothing', () => {
-    const state = wearing(partsArena([]), 'thrusters', 'plasmaBlade', 'empCannon');
+    const state = wearing(partsArena([]), 'thrusters', 'plasmaBlade', 'palmBlast');
     hurtHero(state, state.hero.hp + 100, []);
     play(state, DT);
-    expect([wears(state, 'thrusters'), wears(state, 'plasmaBlade'), wears(state, 'empCannon'), state.hero.dead]).toEqual([false, false, false, true]);
+    expect([wears(state, 'thrusters'), wears(state, 'plasmaBlade'), wears(state, 'palmBlast'), state.hero.dead]).toEqual([false, false, false, true]);
     play(state, DT, [{ type: 'respawn' }]);
-    expect([state.hero.dead, wornIn(state, 'back'), wornIn(state, 'rightArm'), wornIn(state, 'shoulders')]).toEqual([false, undefined, undefined, undefined]);
+    expect([state.hero.dead, wornIn(state, 'back'), wornIn(state, 'rightArm'), wornIn(state, 'core')]).toEqual([false, undefined, undefined, undefined]);
   });
 });
 

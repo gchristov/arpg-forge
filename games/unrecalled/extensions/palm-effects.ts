@@ -7,15 +7,15 @@ import { Lightning } from '../effects/lightning';
 import { LightningBalls } from '../effects/lightning-balls';
 import { Sparks } from '../effects/sparks';
 import type { GameState, SimEvent } from '../rules/state';
-import { EMP_SIGNALS, empMissiles } from './emp-cannon';
 import { ForkedLightning, type Point, type Stroke } from './forked-lightning';
 import { fistGlowAt, type FistGlowAt, type HitLook } from './hit-looks';
 import { HAND_CURRENT } from './link-effects';
+import { PALM_BLAST_SIGNALS, palmBolts } from './palm-blast';
 import { PunchCharge, type PunchChargeLook } from './punch-charge';
 import { chargeGlowColour } from './swing-effects';
 
 /**
- * How the EMP's palm blast looks (`emp-cannon.ts`), for the look only, in tiles and seconds, in its `colour`:
+ * How the palm blast looks (`palm-blast.ts`), for the look only, in tiles and seconds, in its `colour`:
  *
  * - `clip`: U-7's clip for the cast, played whole as it fires; `hand` and `elbow`, the bones of the casting arm.
  * - `drawIn`: while the palm charges, bolts of lightning reaching into it from the air round it, on the side away from
@@ -90,11 +90,12 @@ interface Launch {
 }
 
 /**
- * The EMP delivered as a palm blast: U-7 lifts its open hand and thrusts it out (`clip`), the palm charging until the
- * bolt leaves it, timed to the rules' wind-up, as a jab's fist charges (`punch-wind-up.ts`): glowing bigger, brighter
- * and whiter with a flicker, crackling with arcs and spitting sparks (`punch-charge.ts`), Link's current crawling over
- * it and lightning reaching into it, faint and rare as it starts and fierce as it fires; as it leaves, a flash and arcs at the palm; and the bolt flying from the palm down onto where it bursts, trailing
- * a crackling streak, its light on the floor. The burst is the EMP's own (`emp-effects.ts`). Its light goes through
+ * The palm blast: U-7 lifts its open hand and thrusts it out (`clip`), the palm charging until the bolt leaves it,
+ * timed to the rules' wind-up, as a jab's fist charges (`punch-wind-up.ts`): glowing bigger, brighter and whiter with a
+ * flicker, crackling with arcs and spitting sparks (`punch-charge.ts`), Link's current crawling over it and lightning
+ * reaching into it, faint and rare as it starts and fierce as it fires; as it leaves, a flash and arcs at the palm; and
+ * the bolt, a ball of lightning shedding sparks and arcs, flying from the palm down onto where it bursts, its light on
+ * the floor, the view shaken as it bursts. The burst itself is `EmpEffects`' (`emp-effects.ts`). Its light goes through
  * the light map.
  */
 export class PalmEffects {
@@ -154,9 +155,9 @@ export class PalmEffects {
 
   react(events: SimEvent[]): void {
     for (const e of events) {
-      if (e.type !== 'Signal' || e.kind !== 'palm') continue;
-      if (e.name === EMP_SIGNALS.fired) this.cast(e.seconds ?? 0);
-      if (e.name === EMP_SIGNALS.burst) this.game.renderer.shake(this.look.burst.shake);
+      if (e.type !== 'Signal') continue;
+      if (e.name === PALM_BLAST_SIGNALS.cast) this.cast(e.seconds ?? 0);
+      if (e.name === PALM_BLAST_SIGNALS.burst) this.game.renderer.shake(this.look.burst.shake);
     }
   }
 
@@ -297,9 +298,9 @@ export class PalmEffects {
     const { state, renderer } = this.game;
     const { look, launches, hand } = this;
     const { bolt } = look;
-    for (const id of launches.keys()) if (!empMissiles(state).some((m) => m.id === id)) launches.delete(id);
-    for (const m of empMissiles(state)) {
-      if (m.delivery !== 'palm' || m.waitFor > 0 || m.levelId !== state.levelId) continue;
+    for (const id of launches.keys()) if (!palmBolts(state).some((m) => m.id === id)) launches.delete(id);
+    for (const m of palmBolts(state)) {
+      if (m.waitFor > 0 || m.levelId !== state.levelId) continue;
       let launch = launches.get(m.id);
       if (!launch) {
         const from = found ? hand : { x: m.prevX, y: m.prevY, h: bolt.height };

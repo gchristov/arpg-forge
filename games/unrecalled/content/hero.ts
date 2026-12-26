@@ -2,8 +2,8 @@ import type { HeroRules } from '../rules/content';
 import type { BasicAttackSettings } from '../extensions/basic-attack';
 import type { ComboSettings } from '../extensions/combo';
 import type { DashSettings } from '../extensions/dash';
-import type { EmpCannonSettings } from '../extensions/emp-cannon';
 import type { LinkSettings } from '../extensions/link';
+import type { PalmBlastSettings } from '../extensions/palm-blast';
 
 /**
  * How U-7 fights with its fists and the parts it wears, every number in one place for tuning: seconds, and tiles from
@@ -20,12 +20,10 @@ import type { LinkSettings } from '../extensions/link';
  *   numbers are as the punch's, with `radius` for the slam. Each fist's hit lands harder than the last: the jab doesn't
  *   move a machine, the hook shoves it and the slam throws it back.
  * - `dash` (`extensions/dash.ts`): while U-7 wears its thrusters; it cancels a swing.
- * - `emp` (`extensions/emp-cannon.ts`): while U-7 wears the EMP cannon, with no cooldown for now, so every press fires, aiming as far as a sentry
- *   notices U-7 from, and dealing every machine in the burst half as much again as the jab (1.8 times U-7's damage to
- *   the jab's 1.2). Delivered by a seismic strike instead, the fist strikes the floor 0.35 s after the press and the
- *   shock runs underground a little slower than the missile flies. As a palm blast, the bolt leaves the hand 0.41 s
- *   after the press, as U-7's arm thrusts out after lifting and charging. Either stands U-7 still until 0.15 s after
- *   the fist strikes or the bolt leaves, so the cast plays whole, then it walks on if it's still steered.
+ * - `palmBlast` (`extensions/palm-blast.ts`): while U-7 wears the palm blast, every 12 seconds, aiming as far as a
+ *   sentry notices U-7 from, and dealing every machine in the burst half as much again as the jab (1.8 times U-7's
+ *   damage to the jab's 1.2). The bolt leaves the hand 0.41 s after the press, as U-7's arm thrusts out after lifting
+ *   and charging, and U-7 stands until 0.15 s after that, so the cast plays whole, then walks on if it's still steered.
  */
 export const U7_FIGHTING = {
   basicAttack: {
@@ -58,11 +56,10 @@ export const U7_FIGHTING = {
     },
   } satisfies ComboSettings as ComboSettings,
   dash: { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 } satisfies DashSettings,
-  emp: {
-    cooldown: 0, range: 8, cone: 120, near: 1.5, speed: 14, ahead: 5, radius: 2.5, stun: 2, power: 1.8,
-    seismic: { windUp: 0.35, followThrough: 0.15, speed: 11 },
-    palm: { windUp: 0.41, followThrough: 0.15, speed: 10 },
-  } satisfies EmpCannonSettings,
+  palmBlast: {
+    cooldown: 12, range: 8, cone: 120, windUp: 0.41, followThrough: 0.15, near: 1.5, speed: 10, ahead: 5, radius: 2.5,
+    stun: 2, power: 1.8,
+  } satisfies PalmBlastSettings,
 };
 
 /** U-7's numbers. It fights with its fists and the parts it wears, and healing items are patch kits. */
@@ -98,5 +95,5 @@ export const HERO: HeroRules = {
     } satisfies LinkSettings,
     dash: U7_FIGHTING.dash,
   },
-  parts: { empCannon: U7_FIGHTING.emp },
+  parts: { palmBlast: U7_FIGHTING.palmBlast },
 };

@@ -31,7 +31,7 @@ export class BenchPanel {
   private readonly time: HTMLElement;
   private readonly light: HTMLSelectElement;
   private readonly dressed: HTMLInputElement;
-  private readonly toggles = new Map<string, HTMLInputElement | HTMLSelectElement>();
+  private readonly toggles = new Map<string, HTMLInputElement>();
   private readonly readout: HTMLElement;
   private readonly note: HTMLElement;
   private noteTimer = 0;
@@ -70,10 +70,6 @@ export class BenchPanel {
         const box = checkbox((on) => actions.toggle(toggle.id, on ? 1 : 0));
         this.toggles.set(toggle.id, box);
         row('', labelled(box, toggle.label));
-      } else if (toggle.kind === 'choice') {
-        const picker = select(toggle.options.map((option, i) => [String(i), option]), (value) => actions.toggle(toggle.id, Number(value)));
-        this.toggles.set(toggle.id, picker);
-        row(toggle.label, picker);
       } else if (toggle.kind === 'button') {
         let presses = 0;
         // An action plays on the model, so the panel folds away to show it.
@@ -115,7 +111,7 @@ export class BenchPanel {
     this.light.value = light;
     this.dressed.checked = dressed;
     for (const [id, input] of this.toggles) {
-      if (input instanceof HTMLInputElement && input.type === 'checkbox') input.checked = toggles[id] === 1;
+      if (input.type === 'checkbox') input.checked = toggles[id] === 1;
       else input.value = String(toggles[id]);
     }
   }

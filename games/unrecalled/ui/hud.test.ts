@@ -47,13 +47,13 @@ describe('Hud', () => {
     expect(bar().hidden).toBe(true);
   });
 
-  it('shows the EMP button only while the cannon is worn', () => {
+  it('shows the EMP button only while the palm blast is worn', () => {
     const state = partsArena([]);
     const hud = new Hud(() => {}, () => {}, PART_RULES.plating);
     const button = () => page.get('bEmp')!;
     hud.update(state);
     expect(button().hidden).toBe(true);
-    wearing(state, 'empCannon');
+    wearing(state, 'palmBlast');
     hud.update(state);
     expect(button().hidden).toBe(false);
     takeAllOff(state);

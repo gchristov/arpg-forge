@@ -32,22 +32,13 @@ for (const [library, path] of Object.entries(LIBRARIES)) {
   for (const animation of root.listAnimations()) if (!before.has(animation)) sources.set(`${library}/${animation.getName()}`, { animation, pelvisScale });
 }
 
-/**
- * The game's name for each animation, and the library and name it has there; or that and the seconds to keep of it
- * (`start` to `end`), for a clip the game plays only a part of.
- */
+/** The game's name for each animation, and the library and name it has there. */
 const ANIMATIONS = {
   Idle: 'first/Idle_Loop', Run: 'first/Sprint_Loop', Punch: 'first/Punch_Jab', RecieveHit: 'first/Hit_Chest',
   Death: 'first/Death01', AimOneHanded: 'first/Spell_Simple_Idle_Loop',
   Sword_Regular_A: 'second/Sword_Regular_A', Sword_Regular_A_Rec: 'second/Sword_Regular_A_Rec',
   Sword_Regular_B: 'second/Sword_Regular_B', Sword_Regular_B_Rec: 'second/Sword_Regular_B_Rec',
   Sword_Regular_C: 'second/Sword_Regular_C', Melee_Hook: 'second/Melee_Hook', Melee_Hook_Rec: 'second/Melee_Hook_Rec',
-  // Ground punches, cut down to the strike: the landing's crouch, the left hand furthest down a little before halfway;
-  // and the planting's reach forward and down, the right hand furthest down about three quarters through.
-  NinjaJump_Land: { from: 'second/NinjaJump_Land', start: 0, end: 0.6 },
-  Farm_PlantSeed: { from: 'second/Farm_PlantSeed', start: 0.5, end: 1.8 },
-  // The same two whole, as their library has them, to compare on the look bench.
-  NinjaJump_Land_Full: 'second/NinjaJump_Land', Farm_PlantSeed_Full: 'second/Farm_PlantSeed',
 };
 
 /**
@@ -127,18 +118,9 @@ function addChannel(animation, target, path, type, interpolation, times, values)
   animation.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(target).setTargetPath(path).setSampler(sampler));
 }
 
-for (const [name, kept] of Object.entries(ANIMATIONS)) {
-  const { from, start, end } = typeof kept === 'string' ? { from: kept } : kept;
+for (const [name, from] of Object.entries(ANIMATIONS)) {
   const animation = doc.createAnimation(name);
-  for (const c of keptChannels(from)) {
-    if (start === undefined) {
-      addChannel(animation, c.target, c.path, c.type, c.interpolation, c.times, c.values);
-      continue;
-    }
-    if (c.interpolation === 'CUBICSPLINE') throw new Error(`${from} can't be trimmed: its keyframes are cubic splines`);
-    const part = trimmed(c.times, c.values, start, end, c.path === 'rotation');
-    addChannel(animation, c.target, c.path, c.type, c.interpolation, part.times, part.values);
-  }
+  for (const c of keptChannels(from)) addChannel(animation, c.target, c.path, c.type, c.interpolation, c.times, c.values);
 }
 
 for (const [name, { parts, hand }] of Object.entries(JOINED)) {

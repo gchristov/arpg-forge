@@ -50,11 +50,11 @@ describe('the Tools panel', () => {
     expect(Object.keys(ADDS).filter((kind) => !enemies[kind])).toEqual([]);
   });
 
-  it('sends every switch as it shows it, the carriers and the EMP delivery, as play starts', () => {
+  it('sends every switch as it shows it, and the carriers, as play starts', () => {
     const { tools, sent, action } = panel();
     tools.start();
     expect(sent.map((c) => (c.type === 'arenaSwitch' ? c.name : c.type))).toEqual([
-      'machinesFight', 'heroDeathless', 'machinesDeathless', 'arenaCarriers', 'empDelivery',
+      'machinesFight', 'heroDeathless', 'machinesDeathless', 'arenaCarriers',
     ]);
     expect(sent.slice(0, 3).map((c) => c.type === 'arenaSwitch' && c.on)).toEqual(SWITCHES.map((label) => action(label).pressed!()));
   });
@@ -125,7 +125,7 @@ describe('the Tools panel', () => {
     const { sent, action } = panel();
     const labels = [
       'Add crawler', 'Add loader', 'Add sentry', 'Break nearest', 'Clear machines', 'Level up', 'Level down',
-      'Drop blade', 'Drop thrusters', 'Drop plating', 'Drop EMP cannon', 'Break plating', 'Unequip all',
+      'Drop blade', 'Drop thrusters', 'Drop plating', 'Drop palm blast', 'Break plating', 'Unequip all',
     ];
     for (const label of labels) action(label).run();
     expect(sent).toEqual([
@@ -139,7 +139,7 @@ describe('the Tools panel', () => {
       { type: 'dropPart', part: 'plasmaBlade' },
       { type: 'dropPart', part: 'thrusters' },
       { type: 'dropPart', part: 'plating' },
-      { type: 'dropPart', part: 'empCannon' },
+      { type: 'dropPart', part: 'palmBlast' },
       { type: 'breakPlating' },
       { type: 'takePartsOff' },
     ]);
