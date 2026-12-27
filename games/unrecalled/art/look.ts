@@ -19,6 +19,7 @@ import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 import { thrusterFans, type ThrusterLook } from '../extensions/thruster-fans';
 import type { EmpLook } from '../extensions/emp-effects';
+import type { CrowdReturnLook } from '../extensions/crowd-effects';
 import type { PalmLook } from '../extensions/palm-effects';
 
 /**
@@ -58,6 +59,14 @@ export const PUNCH_DUST_COLOUR = 0x5a5650;
 export const CHARGE_COLOUR = 0xc4ecff;
 /** The EMP's blue, its dome and lightning, and the palm blast's on the floor. */
 export const EMP_COLOUR = 0x5ac8ff;
+/**
+ * A crowd coming back (`extensions/crowd-effects.ts`): a brief dome of charge-white energy over it, a little past its
+ * furthest machine, and each machine flashing as it appears.
+ */
+export const CROWD_RETURN_LOOK: CrowdReturnLook = {
+  colour: CHARGE_COLOUR, seconds: 0.7, brightness: 1.2, margin: 0.8, glow: 3, glowSeconds: 0.5,
+};
+
 /** How the palm blast's EMP looks where it bursts (`extensions/emp-effects.ts`): its dome and lightning. */
 export const EMP_LOOK: EmpLook = {
   colour: EMP_COLOUR,

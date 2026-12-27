@@ -1,11 +1,12 @@
 import { behavioursOf } from './behaviours';
-import type { Vec2 } from '../../../engine/core/math';
+import { dist, type Vec2 } from '../../../engine/core/math';
 import { inBounds, tileIndex, type TileMap } from '../../../engine/world/tile-map';
-import type { GameContent, LevelContent } from './content';
+import type { Crowd, GameContent, LevelContent } from './content';
 
 /**
  * Mistakes in a game's content that the rules would only show in play: a missing start level, an enemy kind with no
- * numbers, a spawn inside a wall or cut off from where the hero starts, a chest that can't be opened. Returns one
+ * numbers, a spawn inside a wall or cut off from where the hero starts, crowds close enough to notice the hero at once
+ * or that notice it where it starts, a chest that can't be opened. Returns one
  * message per problem, empty when the content is sound. Every game's tests should run it.
  */
 export function checkContent(content: GameContent): string[] {
@@ -64,16 +65,36 @@ function checkLevel(lc: LevelContent, content: GameContent): string[] {
   };
 
   mustReach('the start', ...tileOf(level.start));
-  for (const s of lc.spawns) {
+  for (const s of [...lc.spawns, ...(lc.crowds ?? []).flatMap((c) => c.spawns)]) {
     if (!content.enemies[s.kind]) problems.push(`a spawn uses unknown enemy kind "${s.kind}"`);
     mustReach(`the ${s.kind} spawn`, ...tileOf(s));
   }
+  problems.push(...checkCrowds(lc.crowds ?? [], level.start, content));
   // Containers are opened from the tile in front of them (below on the map), so it must be reachable.
   for (const c of lc.containers ?? []) {
     if (!inBounds(map, c.tx, c.ty + 1) || !reached[tileIndex(map, c.tx, c.ty + 1)]) {
       problems.push(`a container at ${where(c.tx, c.ty)} can't be opened: the tile in front of it can't be reached from the start`);
     }
   }
+  return problems;
+}
+
+/**
+ * Crowds that share an id, two crowds near enough that the hero could stand where both notice it (one's enemy within
+ * the sum of both enemies' notice ranges of the other's), and a crowd that notices the hero where it starts.
+ */
+function checkCrowds(crowds: Crowd[], start: Vec2, content: GameContent): string[] {
+  const problems: string[] = [];
+  const aggro = (kind: string) => content.enemies[kind]?.aggro ?? 0;
+  const ids = new Set(crowds.map((c) => c.id));
+  if (ids.size !== crowds.length) problems.push('two crowds share an id');
+  crowds.forEach((a, i) => {
+    if (a.spawns.some((s) => dist(s.x, s.y, start.x, start.y) <= aggro(s.kind))) problems.push(`crowd "${a.id}" notices the hero where it starts`);
+    for (const b of crowds.slice(i + 1)) {
+      const near = a.spawns.some((s) => b.spawns.some((t) => dist(s.x, s.y, t.x, t.y) <= aggro(s.kind) + aggro(t.kind)));
+      if (near) problems.push(`crowds "${a.id}" and "${b.id}" stand close enough to notice the hero at once`);
+    }
+  });
   return problems;
 }
 

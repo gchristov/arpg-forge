@@ -48,6 +48,16 @@ describe('roomFromRows', () => {
     expect(room.level.map.ground[tileIndex(room.level.map, 0, 0)]).toBe(7);
   });
 
+  it('places a crowd\'s spawns round its middle, on the tile marked for it', () => {
+    const rows = ['#######', '#.....#', '#..1..#', '#.....#', '#######'];
+    const key = { ...spec(rows).key, b: { spawn: 'brute' }, '1': { crowd: { id: 'pack', rows: ['s.b', '...', '.s.'] } } };
+    expect(roomFromRows({ ...spec(rows), key }).crowds).toEqual([{
+      id: 'pack', spawns: [{ kind: 'ghoul', x: 2.5, y: 1.5 }, { kind: 'brute', x: 4.5, y: 1.5 }, { kind: 'ghoul', x: 3.5, y: 3.5 }],
+    }]);
+    const stray = { ...key, '1': { crowd: { id: 'pack', rows: ['s?'] } } };
+    expect(() => roomFromRows({ ...spec(rows), key: stray })).toThrow('crowd "pack" has "?", which spawns nothing');
+  });
+
   it('refuses characters missing from the key and uneven rows', () => {
     expect(() => roomFromRows(spec(['#?#']))).toThrow('nothing in the key for "?" at (1, 0)');
     expect(() => roomFromRows(spec(['###', '##']))).toThrow('row 1 is 2 wide, not 3');

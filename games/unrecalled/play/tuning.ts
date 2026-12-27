@@ -20,7 +20,9 @@ const TUNED_MACHINE = 'loader';
 /**
  * The numbers of how fighting feels that `?debug`'s tuning panel changes live, in the state's own rules, so a change
  * takes effect from the next step: U-7's basic attack, its walking and dash, its palm blast (under EMP: its
- * cooldown, range, bolt speed, burst radius, stun and damage), and the loader. U-7's walk speed is its
+ * cooldown, range, bolt speed, burst radius, stun and damage), the loader, and under Crowds how far every machine
+ * chases (its leash) and for how long past it before giving up, how long a crowd wiped out waits to come back and how
+ * far U-7 must be from its spots. U-7's walk speed is its
  * own, set from its rules as it starts. Under Charge, how the fist glows and crackles as it winds up (`charge`), from
  * the next swing. Under Impact, how hard a blow lands: its look (`impact`), from the dome of energy where it strikes
  * to the machine's flash, from the next swing, and in its rules U-7's step into the blow and recoil, and the machine's
@@ -96,6 +98,16 @@ export function feelTunables(
           },
         ])
       : []),
+    ...inGroup('Crowds', [
+      tunable('leash distance', rules.leash, 'distance', { min: 3, max: 30, step: 0.5 }),
+      tunable('give-up grace seconds', rules.leash, 'graceSeconds', { min: 0, max: 5, step: 0.1 }),
+      ...(rules.crowdReturn
+        ? [
+            tunable('crowd return seconds', rules.crowdReturn, 'seconds', { min: 0, max: 60, step: 0.5 }),
+            tunable('return clearance', rules.crowdReturn, 'clearance', { min: 0, max: 12, step: 0.5 }),
+          ]
+        : []),
+    ]),
     ...inGroup('Charge', [
       tunable('fist glow', charge, 'fistGlow', { min: 0, max: 4, step: 0.05 }),
       tunable('charge arcs', charge, 'arcs', { min: 0, max: 20, step: 1 }),

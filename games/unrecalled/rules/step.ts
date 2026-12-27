@@ -1,4 +1,5 @@
 import { updateProjectiles } from './combat';
+import { updateCrowds } from './crowds';
 import { updateEnemies } from './enemies';
 import { applyCommand, updateHeroMovement, updateHeroTimers } from './hero';
 import { updateItems } from './loot';
@@ -13,13 +14,14 @@ import { currentLevel, type GameState, type SimEvent, type StepInput } from './s
 export type Step = (state: GameState, input: StepInput, dt: number) => SimEvent[];
 
 /**
- * The rules' own step, for a game to use as it is or to build its own from the same systems: the hero, enemies,
- * then the rest of the world.
+ * The rules' own step, for a game to use as it is or to build its own from the same systems: the hero, enemies, the
+ * crowds that come back, then the rest of the world.
  */
 export const step: Step = (state, input, dt) => {
   const events = beginStep(state, dt);
   updateHero(state, input, dt, events);
   updateEnemies(state, dt, events);
+  updateCrowds(state, dt, events);
   updateWorld(state, dt, events);
   return events;
 };

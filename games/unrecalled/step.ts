@@ -1,4 +1,5 @@
 import type { Vec2 } from '../../engine/core/math';
+import { updateCrowds } from './rules/crowds';
 import { moveEnemies, removeFadedEnemies } from './rules/enemies';
 import { applyCommand, updateHeroMovement, updateHeroTimers } from './rules/hero';
 import { steerHero } from './rules/steering';
@@ -21,8 +22,8 @@ export const PART_RULES: PartRules = { slots: PART_SLOTS, reach: 1, settleSecond
 /**
  * Unrecalled's rules each step: the rules' own, with U-7 swinging its basic attack and the arena's switches and
  * buttons; the palm blast's bolts flying on and bursting; the machines fighting, or standing where they are while
- * they don't fight back; then which machines carry a part, the fallen dropping theirs, and the parts on the floor by
- * `partRules`, before the dead whose fade is over are cleared away.
+ * they don't fight back; crowds wiped out coming back; then which machines carry a part, the fallen dropping theirs,
+ * and the parts on the floor by `partRules`, before the dead whose fade is over are cleared away.
  */
 export function unrecalledStepWith(partRules: PartRules): Step {
   return (state, input, dt) => {
@@ -31,6 +32,7 @@ export function unrecalledStepWith(partRules: PartRules): Step {
     updatePalmBlast(state, dt, events);
     if (arenaSwitch(state, 'machinesFight')) moveEnemies(state, dt, events);
     else holdMachines(state, dt, events);
+    updateCrowds(state, dt, events);
     markCarriers(state, events);
     updateParts(state, partRules, events);
     removeFadedEnemies(state);

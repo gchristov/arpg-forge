@@ -4,7 +4,7 @@ import { isBlocked } from '../../../engine/world/collision';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 import { planRoute } from '../../../engine/world/pathfinding';
 import { fightWithAbilities, type AbilityContext } from './abilities';
-import type { EnemyType, GameContent } from './content';
+import type { EnemyType, GameContent, LeashRules } from './content';
 import { hurtHero } from './combat';
 import { enemyDamage } from './enemy-strength';
 import { slide } from './knockback';
@@ -13,13 +13,10 @@ import { followPath, steerTowards } from './walking';
 
 const WANDER_RADIUS = 2.5;
 const WANDER_SPEED_SHARE = 0.35;
-/** Chasers give up beyond this multiple of their aggro range. */
-const GIVE_UP_AGGRO_MULTIPLE = 2.4;
-/** Enemies give up when lured this far from home. */
-const LEASH = 16;
-/** Returning enemies heal this share of their health a second, and chase again if they see the hero this close. */
+/** How far enemies chase when a game doesn't say: until lured 16 tiles from home, or the hero is that far from it. */
+export const DEFAULT_LEASH: LeashRules = { distance: 16, graceSeconds: 0 };
+/** Returning enemies heal this share of their health a second. */
 const RETURN_HEAL_SHARE = 0.25;
-const RETURN_REAGGRO_SHARE = 0.7;
 const RETURN_REPATH_SECONDS = 1.5;
 const CHASE_REPATH_SECONDS = 0.6;
 /** Ranged enemies back away when the hero is closer than this. */
@@ -70,7 +67,8 @@ export interface EnemyBrain<Settings = never> {
 
 /**
  * The engine's own brain: stunned, it does nothing; idle, it wanders near home until it sees the hero; chasing, it
- * comes for the hero and attacks, with its abilities, until it gives up; then it goes home and heals.
+ * comes for the hero and attacks, with its abilities, until it gives up; then it goes home, paying the hero no heed,
+ * and heals.
  */
 export const STANDARD_BRAIN: EnemyBrain<unknown> = {
   update(turn) {
@@ -150,15 +148,14 @@ export function wander(turn: EnemyTurn<unknown>): void {
   if (!turn.rooted && dist(e.x, e.y, e.wanderX, e.wanderY) > 0.15) steerTowards(map, e, e.wanderX, e.wanderY, type.speed * WANDER_SPEED_SHARE, dt);
 }
 
-/** Walks home, healing on the way, and chases again if it sees the hero close; idle once home. */
+/**
+ * Walks home, healing on the way, paying the hero no heed unless hit; once home, it's whole again and idle, noticing the
+ * hero afresh.
+ */
 export function goHome(turn: EnemyTurn<unknown>): void {
   const { enemy: e, type, dt } = turn;
   const { map } = turn.level.level;
   e.hp = Math.min(e.maxHp, e.hp + e.maxHp * RETURN_HEAL_SHARE * dt);
-  if (turn.sees && turn.distance < type.aggro * RETURN_REAGGRO_SHARE) {
-    e.mode = 'chase';
-    return;
-  }
   e.repathTimer -= dt;
   if (!e.path || e.repathTimer <= 0) {
     e.path = planRoute(map, e, { x: e.homeX, y: e.homeY });
@@ -166,6 +163,7 @@ export function goHome(turn: EnemyTurn<unknown>): void {
   }
   if ((!turn.rooted && followPath(map, e, type.speed, dt)) || dist(e.x, e.y, e.homeX, e.homeY) < 0.4) {
     e.mode = 'idle';
+    e.hp = e.maxHp;
     e.path = null;
     e.wanderX = e.x;
     e.wanderY = e.y;
@@ -173,17 +171,20 @@ export function goHome(turn: EnemyTurn<unknown>): void {
 }
 
 /**
- * Chasing: gives up if the hero is gone or too far, or it's lured too far from home; otherwise its abilities act, and
- * it winds up and attacks in range, backing off if it shoots, or comes on, straight while in sight, by a route if not.
+ * Chasing: gives up if the hero is gone, or has been past its leash for the leash's grace (`strayed`); otherwise its
+ * abilities act, and it winds up and attacks in range, backing off if it shoots, or comes on, straight while in sight,
+ * by a route if not.
  */
 export function fight(turn: EnemyTurn<unknown>): void {
   const { state, level, enemy: e, type, dt, events, distance: d } = turn;
   const { hero } = state;
   const { map } = level.level;
-  const leashed = dist(e.x, e.y, e.homeX, e.homeY) > LEASH;
-  if (hero.dead || (!e.hunting && (d > type.aggro * GIVE_UP_AGGRO_MULTIPLE || leashed))) {
+  e.strayedFor = !e.hunting && strayed(turn) ? e.strayedFor + dt : 0;
+  if (hero.dead || (e.strayedFor > 0 && e.strayedFor >= state.rules.leash.graceSeconds)) {
     e.mode = 'return';
     e.path = null;
+    e.windUp = -1;
+    e.strayedFor = 0;
     events.push({ type: 'EnemyGaveUp', enemyId: e.id });
     return;
   }
@@ -219,6 +220,13 @@ export function fight(turn: EnemyTurn<unknown>): void {
     }
     if (e.path) followPath(map, e, type.speed, dt);
   }
+}
+
+/** Whether a chase has gone past its leash: the hero more than the leash's distance from the enemy's home, or the enemy itself lured that far. */
+function strayed({ state, enemy: e }: EnemyTurn<unknown>): boolean {
+  const { hero, rules } = state;
+  const reach = rules.leash.distance;
+  return dist(hero.x, hero.y, e.homeX, e.homeY) > reach || dist(e.x, e.y, e.homeX, e.homeY) > reach;
 }
 
 function attack(state: GameState, e: Enemy, type: EnemyType, fx: number, fy: number, events: SimEvent[]): void {

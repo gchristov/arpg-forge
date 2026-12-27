@@ -2,7 +2,7 @@ import type { Vec2 } from '../../../engine/core/math';
 import type { LevelLight } from '../../../engine/world/level';
 import type { Level } from './level';
 import { createTileMap, setProp, tileIndex } from '../../../engine/world/tile-map';
-import type { Container, LevelContent } from './content';
+import type { Container, Crowd, LevelContent } from './content';
 
 /** What one character in a room's rows puts on its tile. Characters missing from the key are an error. */
 export interface RoomKey {
@@ -18,6 +18,11 @@ export interface RoomKey {
   heroStart?: boolean;
   /** An enemy of this kind spawns here. */
   spawn?: string;
+  /**
+   * A crowd of enemies centred here, drawn as its own rows of the key's spawn characters, `.` for none: the middle of
+   * its rows (rounded down) on this tile.
+   */
+  crowd?: { id: string; rows: readonly string[] };
   /** A container, such as a chest, holding this much. */
   container?: Pick<Container, 'gold' | 'healingItems'>;
 }
@@ -52,7 +57,7 @@ export function roomFromRows(spec: RoomSpec): LevelContent {
   const level: Level = {
     id: spec.id, name: spec.name, subtitle: spec.subtitle, map, start: { x: 0, y: 0 }, portals: [], lights: [], structures: [],
   };
-  const room: LevelContent = { level, spawns: [], containers: [] };
+  const room: LevelContent = { level, spawns: [], crowds: [], containers: [] };
 
   rows.forEach((row, y) => {
     if (row.length !== width) throw new Error(`${spec.id}: row ${y} is ${row.length} wide, not ${width}`);
@@ -77,7 +82,21 @@ export function roomFromRows(spec: RoomSpec): LevelContent {
       if (key.heroStart) level.start = { x: x + 0.5, y: y + 0.5 };
       if (key.spawn) room.spawns.push({ kind: key.spawn, x: x + 0.5, y: y + 0.5 });
       if (key.container) room.containers!.push({ tx: x, ty: y, ...key.container });
+      if (key.crowd) room.crowds!.push(crowdAt(spec, key.crowd, x, y));
     }
   });
   return room;
+}
+
+function crowdAt(spec: RoomSpec, crowd: NonNullable<RoomKey['crowd']>, x: number, y: number): Crowd {
+  const { rows } = crowd;
+  const left = x - Math.floor(rows[0]!.length / 2);
+  const top = y - Math.floor(rows.length / 2);
+  const spawns = rows.flatMap((row, dy) => [...row].flatMap((ch, dx) => {
+    if (ch === '.') return [];
+    const kind = spec.key[ch]?.spawn;
+    if (!kind) throw new Error(`${spec.id}: crowd "${crowd.id}" has "${ch}", which spawns nothing`);
+    return [{ kind, x: left + dx + 0.5, y: top + dy + 0.5 }];
+  }));
+  return { id: crowd.id, spawns };
 }

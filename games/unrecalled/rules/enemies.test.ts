@@ -42,6 +42,48 @@ describe('enemy behaviour', () => {
     expect(dist(brute.x, brute.y, 9.5, 2.5)).toBeLessThan(0.5);
   });
 
+  describe('on a leash of 9 tiles with a second\'s grace', () => {
+    const HALL = Array.from({ length: 6 }, () => '.'.repeat(40));
+    /** A brute at home at (9.5, 2.5), chasing the hero, who then stands at `heroX`. */
+    function chased(heroX: number) {
+      const state = arena(HALL, { x: 6.5, y: 2.5 }, [{ kind: 'brute', x: 9.5, y: 2.5 }]);
+      state.rules.leash = { distance: 9, graceSeconds: 1 };
+      state.hero.hp = state.hero.maxHp = 1e9;
+      const brute = enemiesOf(state)[0]!;
+      run(state, 0.2);
+      expect(brute.mode).toBe('chase');
+      brute.hp = 10;
+      state.hero.x = state.hero.prevX = heroX;
+      return { state, brute };
+    }
+
+    it('gives up once the hero has been past it for the grace, walks home paying the hero no heed, and is whole again there', () => {
+      const { state, brute } = chased(20.5);
+      expect(ofType(run(state, 0.9), 'EnemyGaveUp')).toEqual([]);
+      expect(ofType(run(state, 0.2), 'EnemyGaveUp')).toHaveLength(1);
+      expect(brute.mode).toBe('return');
+      state.hero.x = state.hero.prevX = brute.x + 1;
+      run(state, 0.3);
+      expect(brute.mode).toBe('return');
+      state.hero.x = state.hero.prevX = 30.5;
+      for (let i = 0; i < 600 && brute.mode !== 'idle'; i++) run(state, 1 / 60);
+      expect([brute.mode, brute.hp]).toEqual(['idle', brute.maxHp]);
+      expect(dist(brute.x, brute.y, 9.5, 2.5)).toBeLessThan(0.5);
+    });
+
+    it('keeps chasing while the hero stays within it, and comes back for the hero when hit on its way home', () => {
+      const { state, brute } = chased(17.5);
+      const events = run(state, 6);
+      expect(ofType(events, 'EnemyGaveUp')).toEqual([]);
+      expect(ofType(events, 'HeroHurt').length).toBeGreaterThan(0);
+      state.hero.x = state.hero.prevX = 25.5;
+      run(state, 1.1);
+      expect(brute.mode).toBe('return');
+      damageEnemy(state, brute, 1, false, 0, 0, 0, []);
+      expect(brute.mode).toBe('chase');
+    });
+  });
+
   it('hunts the hero down from out of sight when set to, and never gives up', () => {
     const state = arena(Array.from({ length: 6 }, () => '.'.repeat(40)), { x: 2.5, y: 2.5 }, [{ kind: 'brute', x: 37.5, y: 2.5 }]);
     state.hero.hp = state.hero.maxHp = 1e9;

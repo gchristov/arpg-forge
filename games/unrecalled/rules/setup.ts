@@ -1,6 +1,8 @@
 import { behavioursOf } from './behaviours';
 import { createRng } from '../../../engine/core/rng';
+import { DEFAULT_LEASH } from './enemy-brain';
 import type { GameContent, HeroRules } from './content';
+import { newCrowd, spawnCrowd } from './crowds';
 import { spawnEnemy } from './spawning';
 import type { GameState, Hero, LevelState } from './state';
 
@@ -16,6 +18,8 @@ export function createGameState(content: GameContent, seed: number, startLevel =
     rules: {
       hero: content.hero, enemies: content.enemies,
       ...(content.enemyGrowthPerHeroLevel === undefined ? {} : { enemyGrowthPerHeroLevel: content.enemyGrowthPerHeroLevel }),
+      leash: content.leash ?? { ...DEFAULT_LEASH },
+      ...(content.crowdReturn ? { crowdReturn: content.crowdReturn } : {}),
     },
     behaviours: behavioursOf(content),
     game: content.newGame?.() ?? null,
@@ -29,11 +33,12 @@ export function createGameState(content: GameContent, seed: number, startLevel =
   };
   for (const lc of content.levels) {
     const ls: LevelState = {
-      level: lc.level, enemies: [], items: [],
+      level: lc.level, enemies: [], crowds: (lc.crowds ?? []).map(newCrowd), items: [],
       containers: (lc.containers ?? []).map((c) => ({ ...c, opened: false })),
       enemyStrength: lc.enemyStrength ?? 1,
     };
     for (const s of lc.spawns) spawnEnemy(state, ls, s);
+    for (const crowd of ls.crowds) spawnCrowd(state, ls, crowd);
     state.levels[lc.level.id] = ls;
   }
   const start = state.levels[startLevel]?.level.start;

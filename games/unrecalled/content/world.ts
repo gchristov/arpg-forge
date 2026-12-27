@@ -9,7 +9,7 @@ import { newUnrecalledData } from '../extensions/unrecalled-state';
 import { ENEMIES } from './enemies';
 import { HERO } from './hero';
 
-/** Unrecalled as the rules see it: the practice arena, where machines are added from `?debug`'s Tools panel. */
+/** Unrecalled as the rules see it: the practice arena, with its crowds of machines. */
 export function unrecalledContent(): GameContent {
   return {
     levels: [buildArena()],
@@ -18,6 +18,10 @@ export function unrecalledContent(): GameContent {
     enemies: ENEMIES,
     // Machines grow a fifth stronger each level U-7 gains, a little less than U-7 itself, so it stays slightly ahead.
     enemyGrowthPerHeroLevel: 0.2,
+    // A machine gives up once U-7 has been 9 tiles from its home for a second, so running off, or dashing, gets away.
+    leash: { distance: 9, graceSeconds: 1 },
+    // A crowd wiped out comes back 10 seconds on, once U-7 is more than 4 tiles from every one of its spots.
+    crowdReturn: { seconds: 10, clearance: 4 },
     abilities: { carrier: CARRIER },
     newGame: newUnrecalledData,
     weaponAttacks: { [BASIC_ATTACK]: BASIC },
