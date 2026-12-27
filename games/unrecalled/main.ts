@@ -4,7 +4,7 @@ import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
 import { PX } from './art/pixel';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
-import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, CRACK_COLOUR, EMP_LOOK, FLOOR_PART, heroGlow, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
+import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, CROWD_RETURN_LOOK, CRACK_COLOUR, EMP_LOOK, FLOOR_PART, heroGlow, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
 import { BLADE_HIT, HIT_CLIPS, HIT_LOOKS, PLASMA_BLADE, SLAM } from './art/combo-look';
 import { unrecalledSounds } from './audio/sounds';
 import { PART_GAINS, PART_NAMES, PLATING_RESTORED } from './content/parts';
@@ -22,6 +22,7 @@ import { PART_RULES } from './step';
 import { windingFist } from './extensions/punch-wind-up';
 import { LinkEffects } from './extensions/link-effects';
 import { CarrierMarks } from './extensions/carrier-marks';
+import { CrowdEffects } from './extensions/crowd-effects';
 import { SwingEffects } from './extensions/swing-effects';
 import { SWING_SIGNALS } from './extensions/basic-attack';
 import { SlamEffects } from './extensions/slam-effects';
@@ -148,6 +149,7 @@ const partEffects = new PartEffects(game, FLOOR_PART, PLASMA_BLADE, PART_NAMES, 
 const platingEffects = new PlatingEffects(game, PLATING_EFFECTS, heroArmour, PART_RULES.plating);
 const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR, CARRIER_LOOK, LINK_LOOK, LINK_CLIPS);
 const carrierMarks = new CarrierMarks(game, CARRIER_LOOK);
+const crowdEffects = new CrowdEffects(view, CROWD_RETURN_LOOK);
 const empEffects = new EmpEffects(game, EMP_LOOK);
 const palmEffects = new PalmEffects(game, strike, PALM_LOOK, {
   hit: HIT_LOOKS.punch, look: PUNCH_CHARGE, colour: CHARGE_COLOUR,
@@ -230,6 +232,7 @@ function react(events: SimEvent[]): void {
   platingEffects.react(events);
   empEffects.react(events);
   palmEffects.react(events);
+  crowdEffects.react(events);
   for (const e of events) {
     switch (e.type) {
       case 'EnemyDamaged': {

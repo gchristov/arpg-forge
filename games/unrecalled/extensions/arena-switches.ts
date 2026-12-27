@@ -67,7 +67,7 @@ export function arenaCommand(state: GameState, command: Command, events: SimEven
       return true;
     }
     case 'resetCrowds':
-      resetArenaCrowds(state);
+      resetArenaCrowds(state, events);
       return true;
     case 'dropPart': {
       if (!Object.hasOwn(PART_SLOTS, command.part)) return true;
@@ -107,8 +107,8 @@ function nearestMachine(state: GameState): Enemy | null {
 }
 
 /** Takes every machine off the level and brings every crowd back as it started, letting go of any U-7 was going for. */
-function resetArenaCrowds(state: GameState): void {
-  resetCrowds(state);
+function resetArenaCrowds(state: GameState, events: SimEvent[]): void {
+  resetCrowds(state, events);
   const { hero } = state;
   hero.targetId = null;
   if (hero.move && hero.move.targetId !== null) hero.move = null;

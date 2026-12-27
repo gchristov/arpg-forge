@@ -20,6 +20,8 @@ export function unrecalledContent(): GameContent {
     enemyGrowthPerHeroLevel: 0.2,
     // A machine gives up once U-7 has been 9 tiles from its home for a second, so running off, or dashing, gets away.
     leash: { distance: 9, graceSeconds: 1 },
+    // A crowd wiped out comes back 10 seconds on, once U-7 is more than 4 tiles from every one of its spots.
+    crowdReturn: { seconds: 10, clearance: 4 },
     abilities: { carrier: CARRIER },
     newGame: newUnrecalledData,
     weaponAttacks: { [BASIC_ATTACK]: BASIC },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dist } from '../../engine/core/math';
-import { gainXp } from './rules/combat';
+import { damageEnemy, gainXp } from './rules/combat';
 import { enemyDamage } from './rules/enemy-strength';
 import { createGameState } from './rules/setup';
 import { makeEnemy } from './rules/spawning';
@@ -176,6 +176,24 @@ describe('the arena\'s crowds', () => {
       expect([e.mode, e.hp]).toEqual(['idle', e.maxHp]);
       expect(dist(e.x, e.y, e.homeX, e.homeY)).toBeLessThan(2.5 * Math.SQRT2 + 0.5);
     }
+  });
+
+  it('come back at their spots once wiped out, after the wait and once U-7 is off them, the other crowds left as they are', () => {
+    const { state, crawlers } = besideThePair();
+    const ls = currentLevel(state);
+    const others = ls.enemies.filter((e) => !crawlers.includes(e)).map((e) => e.id);
+    const pair = ls.crowds.find((c) => c.id === 'pair')!;
+    for (const e of crawlers) damageEnemy(state, e, 1e6, false, 0, 0, 0, []);
+    const { seconds, clearance } = state.rules.crowdReturn!;
+    const spot = pair.spawns[0]!;
+    state.hero.x = state.hero.prevX = spot.x + clearance - 1;
+    state.hero.y = state.hero.prevY = spot.y;
+    expect(play(state, seconds + 5).filter((e) => e.type === 'EnemySpawned')).toEqual([]);
+    play(state, DT, [{ type: 'walk', x: spot.x + clearance + 6, y: spot.y }]);
+    const back = play(state, 4).filter((e) => e.type === 'EnemySpawned');
+    expect(back.map((e) => e.type === 'EnemySpawned' && [e.x, e.y])).toEqual(pair.spawns.map((s) => [s.x, s.y]));
+    expect(pair.members.map((id) => standing(state).some((e) => e.id === id))).toEqual([true, true]);
+    expect(standing(state).filter((e) => others.includes(e.id)).length).toBe(others.length);
   });
 
   it('keep chasing U-7 while it stays within their leash', () => {

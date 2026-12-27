@@ -132,6 +132,15 @@ export interface LeashRules {
   graceSeconds: number;
 }
 
+/**
+ * How a crowd wiped out comes back: every one of its enemies spawning again at its spot `seconds` after the last of
+ * them fell, once the hero is more than `clearance` tiles from every spot.
+ */
+export interface CrowdReturnRules {
+  seconds: number;
+  clearance: number;
+}
+
 /** What a game hands the rules: its levels, where play starts, and the numbers the rules need. */
 export interface GameContent {
   levels: LevelContent[];
@@ -142,6 +151,8 @@ export interface GameContent {
   enemyGrowthPerHeroLevel?: number;
   /** How far enemies chase; `DEFAULT_LEASH` (`enemy-brain.ts`) if not given. */
   leash?: LeashRules;
+  /** How a level's crowds come back once wiped out; never, if not given. */
+  crowdReturn?: CrowdReturnRules;
   /** What the game keeps of its own at the start, as plain data a save can hold; its state's `game`. */
   newGame?: () => unknown;
   /** The game's own enemy abilities, by the names its enemies list them under. */

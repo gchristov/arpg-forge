@@ -19,6 +19,7 @@ export function createGameState(content: GameContent, seed: number, startLevel =
       hero: content.hero, enemies: content.enemies,
       ...(content.enemyGrowthPerHeroLevel === undefined ? {} : { enemyGrowthPerHeroLevel: content.enemyGrowthPerHeroLevel }),
       leash: content.leash ?? { ...DEFAULT_LEASH },
+      ...(content.crowdReturn ? { crowdReturn: content.crowdReturn } : {}),
     },
     behaviours: behavioursOf(content),
     game: content.newGame?.() ?? null,

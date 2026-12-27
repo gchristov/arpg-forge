@@ -2,7 +2,7 @@ import type { Vec2 } from '../../../engine/core/math';
 import type { Rng } from '../../../engine/core/rng';
 import type { Level } from './level';
 import type { Behaviours } from './behaviours';
-import type { Container, Crowd, EnemyType, HeroRules, LeashRules } from './content';
+import type { Container, Crowd, CrowdReturnRules, EnemyType, HeroRules, LeashRules } from './content';
 import type { Walker } from './walking';
 
 export interface Actor extends Walker {
@@ -110,9 +110,10 @@ export interface ContainerState extends Container {
   opened: boolean;
 }
 
-/** A crowd on a level as play stands: its enemies now, by id. */
+/** A crowd on a level as play stands: its enemies now, by id, and for how long every one of them has been down. */
 export interface CrowdState extends Crowd {
   members: number[];
+  goneFor: number;
 }
 
 export interface LevelState {
@@ -138,6 +139,7 @@ export interface GameState {
     enemies: Record<string, EnemyType>;
     enemyGrowthPerHeroLevel?: number;
     leash: LeashRules;
+    crowdReturn?: CrowdReturnRules;
   };
   behaviours: Behaviours;
   /** What the game keeps of its own, as plain data, such as whether the arena's machines fight back: its content's `newGame`. */
@@ -215,6 +217,8 @@ export type SimEvent =
   | { type: 'EnemyDamaged'; enemyId: number; amount: number; crit: boolean; x: number; y: number }
   | { type: 'EnemyKilled'; enemyId: number; kind: string; x: number; y: number }
   | { type: 'EnemyAlerted'; enemyId: number }
+  /** An enemy that comes into the world in play, such as one of a crowd (`crowd`, by id) coming back. */
+  | { type: 'EnemySpawned'; enemyId: number; kind: string; x: number; y: number; crowd?: string }
   /**
    * Something a game's extensions report, by name, for its sounds, look and labels, such as a blow landing; the way
    * it went (`dirX`, `dirY`, a unit vector) if it has one, such as a blow, the actor it's about (`actorId`) and how
