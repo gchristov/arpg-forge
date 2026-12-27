@@ -1,5 +1,5 @@
 /** A kind of input the player can use. */
-export type InputKind = 'touch' | 'pen' | 'mouse' | 'keyboard';
+export type InputKind = 'touch' | 'pen' | 'mouse' | 'keyboard' | 'gamepad';
 
 /** The kind of input a pointer event came from; events that don't say, such as some synthetic ones, count as the mouse. */
 export function pointerKind(pointerType: string): InputKind {
@@ -14,7 +14,7 @@ export function likelyInputKind(): InputKind {
 /**
  * Which kind of input the player used last, so a game can switch its controls and what it shows to match. It listens
  * to presses, pointer movement and keys on `target` before anything else sees them, including presses that never
- * reach the world, such as on buttons.
+ * reach the world, such as on buttons. Pads send no events, so whoever reads them tells it with `use`.
  */
 export class LastInput {
   private current: InputKind;
@@ -37,7 +37,8 @@ export class LastInput {
     this.listeners.push(listener);
   }
 
-  private use(kind: InputKind): void {
+  /** Notes that the player used `kind`, for input it can't hear itself, such as a pad. */
+  use(kind: InputKind): void {
     if (kind === this.current) return;
     this.current = kind;
     for (const listener of this.listeners) listener(kind);

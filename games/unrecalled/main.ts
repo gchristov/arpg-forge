@@ -32,6 +32,9 @@ import { UnrecalledPlay } from './play/unrecalled-play';
 import { FeelKnobs, feelTunables } from './play/tuning';
 import { ToolsPanel } from './play/tools-panel';
 import { CameraTools } from './play/camera-tools';
+import { PAD_RUMBLE, PadRumble } from './play/pad-rumble';
+import { padStartsPlay } from './play/controls';
+import { PAD_BUTTON } from '../../engine/input/gamepad';
 import { TuningPanel } from '../../engine/ui/tuning-panel';
 import type { CameraLook } from '../../engine/render/look';
 
@@ -118,6 +121,27 @@ $('title').addEventListener('pointerdown', (e) => {
   e.preventDefault();
   void game.start();
 });
+// The pad rumbles with every shake of the view while it's the input in use; its Create or View button turns that off
+// and on, kept for next time.
+const padRumble = new PadRumble(PAD_RUMBLE, () => (controls.scheme === 'pad' ? controls.pad.pad : null));
+padRumble.on = platform.load('rumble') !== 'false';
+game.renderer.onShake((amount) => padRumble.shake(amount, performance.now() / 1000));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) padRumble.stop();
+});
+
+/** The pad's buttons that aren't commands: starting from the title, and turning rumble off and on. */
+function padButtons(): void {
+  const { pad } = controls;
+  if (!$('title').hidden && padStartsPlay(pad)) void game.start();
+  if (pad.pressed(PAD_BUTTON.select)) {
+    padRumble.on = !padRumble.on;
+    if (!padRumble.on) padRumble.stop();
+    platform.save('rumble', String(padRumble.on));
+    hud.banner(padRumble.on ? 'Rumble on' : 'Rumble off', '', 1.2);
+  }
+}
+
 const goLabel = document.querySelector<HTMLElement>('#title .go')!;
 const ready = goLabel.textContent;
 goLabel.textContent = 'Loading…';
@@ -277,7 +301,10 @@ function react(events: SimEvent[]): void {
 
 game.run({
   react,
-  update: (s) => hud.update(s),
+  update: (s) => {
+    padButtons();
+    hud.update(s);
+  },
   draw: (alpha, frameSeconds) => {
     swingEffects.draw(frameSeconds);
     slamEffects.draw(frameSeconds);

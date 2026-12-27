@@ -69,8 +69,12 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
     this.hooks?.onStart?.();
   }
 
+  beforeFrame(): void {
+    this.controls.readPad(this.state.hero.dead);
+  }
+
   step(commands: Command[], held: Vec2 | null, dt: number): SimEvent[] {
-    if (this.controls.attackHeld && attackAgain(this.state)) commands.push({ type: 'attackNearest' });
+    if (this.controls.attacking && attackAgain(this.state)) commands.push({ type: 'attackNearest' });
     else if (this.holdAttacksOn !== null && this.state.hero.targetId === null && swingReady(this.state)) {
       commands.push({ type: 'attack', enemyId: this.holdAttacksOn });
     }
@@ -135,19 +139,19 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
   }
 
   /**
-   * The ground direction the stick, or else the movement keys, steer U-7, or null. Holding attack stands U-7 to fight,
-   * unless it swings its basic attack, which steering aims.
+   * The ground direction the on-screen stick, or else the pad's stick, or else the movement keys, steer U-7, or null.
+   * Holding attack stands U-7 to fight, unless it swings its basic attack, which steering aims.
    */
   private steered(): Vec2 | null {
     const { controls } = this;
     const { stick } = controls;
-    const push = stick.active ? this.push : controls.keysPushOf(this.push);
+    const push = stick.active ? this.push : (controls.padPushOf(this.push) ?? controls.keysPushOf(this.push));
     if (!push) return null;
     if (stick.active) {
       push.x = stick.x;
       push.y = stick.y;
     }
-    if (controls.attackHeld && basicAttackSettings(this.state) === null) return null;
+    if (controls.attacking && basicAttackSettings(this.state) === null) return null;
     const { renderer } = this.stage;
     const { hero } = this.state;
     const at = renderer.screenPosition(hero.x, hero.y, 0, this.at);

@@ -1,15 +1,17 @@
 import type { Vec2 } from '../../../engine/core/math';
 import type { Stage } from '../../../engine/game/game';
+import { GamepadReader, PAD_BUTTON, type PadButton } from '../../../engine/input/gamepad';
 import { LastInput, likelyInputKind, type InputKind } from '../../../engine/input/last-input';
 import { VirtualStick, type StickSettings } from '../../../engine/input/virtual-stick';
 import { basicAttackSettings } from '../extensions/basic-attack';
 import { dashCommand } from '../extensions/dash';
 import type { Command, GameState } from '../rules/state';
 
-/** Phones and tablets play by thumbs, on a stick and buttons; a computer by mouse and keys. */
-export type ControlScheme = 'touch' | 'pc';
+/** Phones and tablets play by thumbs, on a stick and buttons; a computer by mouse and keys, or by a pad. */
+export type ControlScheme = 'touch' | 'pc' | 'pad';
 
-export const schemeOf = (kind: InputKind): ControlScheme => (kind === 'touch' || kind === 'pen' ? 'touch' : 'pc');
+export const schemeOf = (kind: InputKind): ControlScheme =>
+  kind === 'touch' || kind === 'pen' ? 'touch' : kind === 'gamepad' ? 'pad' : 'pc';
 
 /** What the player can do besides walking, each sent as a command. */
 const ACTIONS = {
@@ -20,6 +22,38 @@ const ACTIONS = {
   keep: (): Command => ({ type: 'choosePart', swap: false }),
   patch: (): Command => ({ type: 'heal' }),
 } satisfies Record<string, () => Command>;
+
+/**
+ * The pad's buttons for actions, by where they sit, so every pad plays the same: Square or X dashes, Triangle or Y casts
+ * the EMP, Circle or B patches, and the bumpers choose a part offered. Cross or A, under the thumb, attacks, held to
+ * keep attacking (`PAD_ATTACK`), as in most action RPGs on a pad.
+ */
+export const PAD_ACTIONS: ReadonlyArray<[PadButton, keyof typeof ACTIONS]> = [
+  [PAD_BUTTON.left, 'dash'],
+  [PAD_BUTTON.top, 'emp'],
+  [PAD_BUTTON.right, 'patch'],
+  [PAD_BUTTON.rightBumper, 'swap'],
+  [PAD_BUTTON.leftBumper, 'keep'],
+];
+
+export const PAD_ATTACK: PadButton = PAD_BUTTON.bottom;
+
+/** The face buttons, any of which gets U-7 back up once it has fallen. */
+const PAD_FACE: readonly PadButton[] = [PAD_BUTTON.bottom, PAD_BUTTON.right, PAD_BUTTON.left, PAD_BUTTON.top];
+
+/** Whether the pad's last read pressed a button that starts play from the title: a face button or Options/Menu. */
+export function padStartsPlay(pad: Pick<GamepadReader, 'pressed'>): boolean {
+  return pad.pressed(PAD_BUTTON.start) || PAD_FACE.some((b) => pad.pressed(b));
+}
+
+/** The commands the pad's buttons pressed at its last read send, in order; once U-7 has fallen, only getting up. */
+export function padCommands(pad: Pick<GamepadReader, 'pressed'>, fallen: boolean): Command[] {
+  if (fallen) return PAD_FACE.some((b) => pad.pressed(b)) ? [{ type: 'respawn' }] : [];
+  const commands: Command[] = [];
+  if (pad.pressed(PAD_ATTACK)) commands.push(ACTIONS.attack());
+  for (const [button, action] of PAD_ACTIONS) if (pad.pressed(button)) commands.push(ACTIONS[action]());
+  return commands;
+}
 
 /** The keys for actions, as `KeyboardEvent.key` in lower case. */
 export const KEYS: Record<string, keyof typeof ACTIONS> = {
@@ -58,7 +92,6 @@ export function keysPush(held: ReadonlySet<string>, out: Vec2): Vec2 {
   return out;
 }
 
-/** The command a key sends, or null for a key that does nothing. */
 /**
  * A key as `KEYS` names it, from a keyboard event. Space is read by where it sits (`code`) as well as by what it types,
  * since some keyboards, such as an iPad's keyboard dock, report it under another name or none.
@@ -67,6 +100,7 @@ export function keyOf(e: { key: string; code: string }): string {
   return e.code === 'Space' || e.key === 'Spacebar' ? ' ' : e.key;
 }
 
+/** The command a key sends, or null for a key that does nothing. */
 export function keyCommand(key: string): Command | null {
   const action = KEYS[key.toLowerCase()];
   return action ? ACTIONS[action]() : null;
@@ -115,8 +149,8 @@ export function groundDirection(stickX: number, stickY: number, east: Vec2, sout
 /**
  * Unrecalled's controls besides taps on the world, by the scheme of the input used last: on touch, the stick (a press
  * in the left half, `#stick` drawn where it lands) walks U-7 and holding the attack button keeps attacking; on a
- * computer, `MOVE_KEYS` walk it, `KEYS` act, and holding Space keeps attacking like the button. Either way the HUD's
- * buttons work.
+ * computer, `MOVE_KEYS` walk it, `KEYS` act, and holding Space keeps attacking like the button; on a pad, its left
+ * stick walks it, `PAD_ACTIONS` act and holding `PAD_ATTACK` keeps attacking. Whichever is used, the HUD's buttons work.
  */
 export class Controls {
   readonly stick = new VirtualStick(STICK, {
@@ -124,15 +158,13 @@ export class Controls {
     knob: document.querySelector<HTMLElement>('#stick i')!,
   });
   private readonly lastInput = new LastInput(window, likelyInputKind());
-  /**
-   * Whether the attack button or Space is held down, which keeps attacking, and stands U-7 still to fight; with its
-   * fists, steering then only aims its swings.
-   */
+  readonly pad = new GamepadReader(() => navigator.getGamepads?.() ?? []);
+  /** Whether the attack button or Space is held down. */
   attackHeld = false;
   /** The movement keys held down, by `KeyboardEvent.code`. */
   private readonly moveKeys = new Set<string>();
 
-  constructor(stage: Stage<Command>) {
+  constructor(private readonly stage: Stage<Command>) {
     stage.claimPresses(this.stick);
     addEventListener('keydown', (e) => {
       // Leaves the browser's own shortcuts, such as reloading, alone.
@@ -160,6 +192,26 @@ export class Controls {
       this.moveKeys.clear();
       this.attackHeld = false;
     });
+  }
+
+  /**
+   * Whether the attack button, Space or the pad's attack is held down, which keeps attacking, and stands U-7 still to
+   * fight; with its fists, steering then only aims its swings.
+   */
+  get attacking(): boolean {
+    return this.attackHeld || this.pad.down(PAD_ATTACK);
+  }
+
+  /** Reads the pad, once a frame, sending the commands of its buttons just pressed; `fallen` while U-7 is down. */
+  readPad(fallen: boolean): void {
+    if (this.pad.read()) this.lastInput.use('gamepad');
+    for (const command of padCommands(this.pad, fallen)) this.stage.send(command);
+  }
+
+  /** The push on screen of the pad's left stick, or null while it rests. */
+  padPushOf(out: Vec2): Vec2 | null {
+    this.pad.leftStick(out);
+    return out.x === 0 && out.y === 0 ? null : out;
   }
 
   /** The push on screen of the movement keys held (see `keysPush`), or null while they push no way. */

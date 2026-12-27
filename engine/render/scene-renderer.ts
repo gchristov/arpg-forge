@@ -42,6 +42,7 @@ const NOTHING_WORN: readonly string[] = [];
 export class SceneRenderer {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
+  private readonly shakeListeners: Array<(amount: number) => void> = [];
   private camera: Lens;
   /** The camera look it frames with, its own copy, changed by `setCamera`. */
   private readonly cameraLook: CameraLook;
@@ -362,6 +363,12 @@ export class SceneRenderer {
   /** Shakes the view, 1 at full strength, as far as the camera look's `shake` allows. */
   shake(amount: number): void {
     this.rig.shake(amount);
+    for (const listener of this.shakeListeners) listener(amount);
+  }
+
+  /** Calls `listener` with each shake's amount, for a game to follow shakes with something of its own, such as rumble. */
+  onShake(listener: (amount: number) => void): void {
+    this.shakeListeners.push(listener);
   }
 
   /** Pushes the view `tiles` along (`dx`, `dy`) on the ground at once, easing back over `seconds` (`CameraRig.kick`). */

@@ -37,6 +37,8 @@ export interface Play<C, E extends { type: string }, H> {
   listen(hooks: H): void;
   /** Called when play starts, after the title screen. */
   start(): void;
+  /** Called at the start of every frame, before its steps, for example to read a pad. */
+  beforeFrame?(): void;
   /** Advances the rules one fixed step with the commands sent since the last, holding the ground point `held`. */
   step(commands: C[], held: Vec2 | null, dt: number): E[];
   /** Shows a step's events in the world. */
@@ -187,6 +189,7 @@ export class Game<P extends AnyPlay> {
 
   private frame(loop: ReturnType<typeof createFixedLoop>, now: number, frameSeconds: number): void {
     const { play, renderer, debug } = this;
+    play.beforeFrame?.();
     for (const tap of this.pointer.takeTaps()) {
       const command = play.tap(tap.x, tap.y);
       if (command) this.pending.push(command);
