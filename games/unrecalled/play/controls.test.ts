@@ -4,7 +4,8 @@ import { unrecalledContent } from '../content/world';
 import { createGameState } from '../rules/setup';
 import { currentLevel } from '../rules/state';
 import { arena, OPEN_ROOM } from '../rules/testing';
-import { attackAgain, groundDirection, keyCommand, keyOf, keysPush, schemeOf } from './controls';
+import { PAD_BUTTON, type PadButton } from '../../../engine/input/gamepad';
+import { attackAgain, groundDirection, keyCommand, keyOf, keysPush, padCommands, padStartsPlay, schemeOf } from './controls';
 
 describe('keys', () => {
   it('attack on space, patch on Q, dash on Shift, the palm blast on E, and swap or keep a part on F and G, in either case, and do nothing for other keys', () => {
@@ -97,9 +98,9 @@ describe('holding the attack button', () => {
 });
 
 describe('schemeOf', () => {
-  it('plays fingers and pens by touch, and the mouse and keys as on a computer', () => {
-    expect(['touch', 'pen', 'mouse', 'keyboard'].map((kind) => schemeOf(kind as Parameters<typeof schemeOf>[0])))
-      .toEqual(['touch', 'touch', 'pc', 'pc']);
+  it('plays fingers and pens by touch, the mouse and keys as on a computer, and a pad as a pad', () => {
+    expect(['touch', 'pen', 'mouse', 'keyboard', 'gamepad'].map((kind) => schemeOf(kind as Parameters<typeof schemeOf>[0])))
+      .toEqual(['touch', 'touch', 'pc', 'pc', 'pad']);
   });
 
   it('reads Space by where it sits as well as by what it types, as some keyboards name it otherwise or not at all', () => {
@@ -108,5 +109,31 @@ describe('schemeOf', () => {
     }
     expect(keyOf({ key: 'Spacebar', code: '' })).toBe(' ');
     expect(keyOf({ key: 'q', code: 'KeyQ' })).toBe('q');
+  });
+});
+
+describe('the pad', () => {
+  const pressing = (...buttons: PadButton[]) => ({ pressed: (b: PadButton) => buttons.includes(b) });
+
+  it('attacks on the left face button, dashes on the bottom, casts the EMP on the top, patches on the right, and chooses a part on the bumpers', () => {
+    const { left, bottom, top, right, rightBumper, leftBumper } = PAD_BUTTON;
+    expect(padCommands(pressing(left), false)).toEqual([{ type: 'attackNearest' }]);
+    expect(padCommands(pressing(bottom), false)).toEqual([{ type: 'move', name: DASH_MOVE }]);
+    expect(padCommands(pressing(top), false)).toEqual([{ type: 'palmBlast' }]);
+    expect(padCommands(pressing(right), false)).toEqual([{ type: 'heal' }]);
+    expect(padCommands(pressing(rightBumper), false)).toEqual([{ type: 'choosePart', swap: true }]);
+    expect(padCommands(pressing(leftBumper), false)).toEqual([{ type: 'choosePart', swap: false }]);
+    expect(padCommands(pressing(PAD_BUTTON.select, PAD_BUTTON.up), false)).toEqual([]);
+  });
+
+  it('only gets U-7 back up once it has fallen, from any face button', () => {
+    expect(padCommands(pressing(PAD_BUTTON.top), true)).toEqual([{ type: 'respawn' }]);
+    expect(padCommands(pressing(PAD_BUTTON.rightBumper), true)).toEqual([]);
+  });
+
+  it('starts play from the title on a face button or Options, not on the rumble button', () => {
+    expect(padStartsPlay(pressing(PAD_BUTTON.bottom))).toBe(true);
+    expect(padStartsPlay(pressing(PAD_BUTTON.start))).toBe(true);
+    expect(padStartsPlay(pressing(PAD_BUTTON.select))).toBe(false);
   });
 });

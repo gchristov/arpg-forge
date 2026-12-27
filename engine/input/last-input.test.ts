@@ -19,6 +19,17 @@ describe('LastInput', () => {
     expect(changes).toEqual(['mouse', 'keyboard', 'touch']);
     expect(input.kind).toBe('touch');
   });
+
+  it('hears of input it cannot listen to, such as a pad, from whoever reads it', () => {
+    const target = new EventTarget();
+    const input = new LastInput(target, 'mouse');
+    const changes: InputKind[] = [];
+    input.onChange((kind) => changes.push(kind));
+    input.use('gamepad');
+    input.use('gamepad');
+    target.dispatchEvent(pointer('pointermove', 'mouse'));
+    expect(changes).toEqual(['gamepad', 'mouse']);
+  });
 });
 
 describe('pointerKind', () => {
