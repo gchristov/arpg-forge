@@ -24,19 +24,19 @@ const ACTIONS = {
 } satisfies Record<string, () => Command>;
 
 /**
- * The pad's buttons for actions, by where they sit, so every pad plays the same: Cross or A dashes, Triangle or Y casts
- * the EMP, Circle or B patches, and the bumpers choose a part offered. Square or X attacks, held to keep attacking
- * (`PAD_ATTACK`).
+ * The pad's buttons for actions, by where they sit, so every pad plays the same: Square or X dashes, Triangle or Y casts
+ * the EMP, Circle or B patches, and the bumpers choose a part offered. Cross or A, under the thumb, attacks, held to
+ * keep attacking (`PAD_ATTACK`), as in most action RPGs on a pad.
  */
 export const PAD_ACTIONS: ReadonlyArray<[PadButton, keyof typeof ACTIONS]> = [
-  [PAD_BUTTON.bottom, 'dash'],
+  [PAD_BUTTON.left, 'dash'],
   [PAD_BUTTON.top, 'emp'],
   [PAD_BUTTON.right, 'patch'],
   [PAD_BUTTON.rightBumper, 'swap'],
   [PAD_BUTTON.leftBumper, 'keep'],
 ];
 
-export const PAD_ATTACK: PadButton = PAD_BUTTON.left;
+export const PAD_ATTACK: PadButton = PAD_BUTTON.bottom;
 
 /** The face buttons, any of which gets U-7 back up once it has fallen. */
 const PAD_FACE: readonly PadButton[] = [PAD_BUTTON.bottom, PAD_BUTTON.right, PAD_BUTTON.left, PAD_BUTTON.top];

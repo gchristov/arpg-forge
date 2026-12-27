@@ -115,10 +115,10 @@ describe('schemeOf', () => {
 describe('the pad', () => {
   const pressing = (...buttons: PadButton[]) => ({ pressed: (b: PadButton) => buttons.includes(b) });
 
-  it('attacks on the left face button, dashes on the bottom, casts the EMP on the top, patches on the right, and chooses a part on the bumpers', () => {
+  it('attacks on the bottom face button, dashes on the left, casts the EMP on the top, patches on the right, and chooses a part on the bumpers', () => {
     const { left, bottom, top, right, rightBumper, leftBumper } = PAD_BUTTON;
-    expect(padCommands(pressing(left), false)).toEqual([{ type: 'attackNearest' }]);
-    expect(padCommands(pressing(bottom), false)).toEqual([{ type: 'move', name: DASH_MOVE }]);
+    expect(padCommands(pressing(bottom), false)).toEqual([{ type: 'attackNearest' }]);
+    expect(padCommands(pressing(left), false)).toEqual([{ type: 'move', name: DASH_MOVE }]);
     expect(padCommands(pressing(top), false)).toEqual([{ type: 'palmBlast' }]);
     expect(padCommands(pressing(right), false)).toEqual([{ type: 'heal' }]);
     expect(padCommands(pressing(rightBumper), false)).toEqual([{ type: 'choosePart', swap: true }]);
