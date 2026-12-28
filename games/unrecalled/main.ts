@@ -4,7 +4,7 @@ import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
 import { PX } from './art/pixel';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
-import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, CROWD_RETURN_LOOK, CRACK_COLOUR, EMP_LOOK, HEAT_COLOURS, FLOOR_PART, heroGlow, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
+import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, CROWD_RETURN_LOOK, CRACK_COLOUR, EMP_LOOK, HEAT_COLOURS, FLOOR_PART, heroGlow, heroHeatGlow, VAPOUR_LOOK, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
 import { BLADE_HIT, HIT_CLIPS, HIT_LOOKS, PLASMA_BLADE, SLAM } from './art/combo-look';
 import { unrecalledSounds } from './audio/sounds';
 import { PART_GAINS, PART_NAMES, PLATING_RESTORED } from './content/parts';
@@ -16,6 +16,7 @@ import { PlatingEffects } from './extensions/plating-effects';
 import { PLATING_SIGNALS } from './extensions/plating';
 import { BladeEffects } from './extensions/blade-effects';
 import { EmpEffects } from './extensions/emp-effects';
+import { HeatEffects } from './extensions/heat-effects';
 import { PalmEffects } from './extensions/palm-effects';
 import { DASH_MOVE, DASH_SIGNAL } from './extensions/dash';
 import { ENERGY_SIGNALS } from './extensions/energy';
@@ -180,6 +181,7 @@ const empEffects = new EmpEffects(game, EMP_LOOK);
 const palmEffects = new PalmEffects(game, strike, PALM_LOOK, {
   hit: HIT_LOOKS.punch, look: PUNCH_CHARGE, colour: CHARGE_COLOUR,
 });
+const heatEffects = new HeatEffects(game, heroHeatGlow, VAPOUR_LOOK);
 const glowOnFloor = game.renderer.glow.bind(game.renderer);
 
 /** Unrecalled's sounds for the rules' events. */
@@ -319,8 +321,9 @@ game.run({
     empEffects.draw(frameSeconds);
     palmEffects.draw(alpha, frameSeconds);
     thrusters.draw(state.hero.move?.name === DASH_MOVE, frameSeconds, glowOnFloor);
-    // U-7's light is its core's, so it goes out with the core when U-7 falls.
-    game.renderer.dimViewerLight(heroGlow.draw(state.hero.dead, frameSeconds));
+    // U-7's light is its core's, so it goes out with the core when U-7 falls, and warms as the core heats.
+    const lit = heroGlow.draw(state.hero.dead, frameSeconds);
+    game.renderer.dimViewerLight(lit * heatEffects.draw(lit, frameSeconds));
   },
   onStart() {
     synth.unlock();

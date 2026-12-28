@@ -48,7 +48,8 @@ let halo: THREE.DataTexture | null = null;
  * one on the left and one on the right, such as round a pair of eyes.
  *
  * `dress` adds the glow to a model; `draw` each frame fades every glow it added out while the one wearing it is dead,
- * and back in when they get up, and says how bright it is now, from 0 to 1, for the light they carry to follow.
+ * and back in when they get up, and says how bright it is now, from 0 to 1, for the light they carry to follow; `tint`
+ * changes the colour every glow it added shows, its own-lit parts' too, in place of `colour`, keeping their strengths.
  */
 export function coreGlow({ materials, colour, strength, spill, lit: selfLit = [], halos = [] }: {
   materials: string[];
@@ -58,24 +59,36 @@ export function coreGlow({ materials, colour, strength, spill, lit: selfLit = []
   lit?: string[];
   halos?: { material: string; bone: string; size: number; strength: number }[];
 }) {
-  /** Each glow added, and its colour at full brightness, until the figure wearing it is gone and it's disposed. */
-  const glows = new Map<THREE.MeshBasicMaterial | THREE.SpriteMaterial, THREE.Color>();
+  /** Each glow added, and how strong its colour is at full brightness, until the figure wearing it is gone and it's disposed. */
+  const glows = new Map<THREE.MeshBasicMaterial | THREE.SpriteMaterial, number>();
   /** Each part glowing by its own light, and how strongly it glows at full brightness. */
   const ownGlows = new Map<THREE.MeshStandardMaterial, number>();
+  const shade = new THREE.Color(colour);
+  let shown = colour;
   let lit = 1;
-  const glowing = <M extends THREE.MeshBasicMaterial | THREE.SpriteMaterial>(material: M): M => {
-    glows.set(material, material.color.clone());
+  const show = (): void => {
+    for (const [material, full] of glows) material.color.copy(shade).multiplyScalar(full * lit);
+    for (const [material, full] of ownGlows) material.emissiveIntensity = full * lit;
+  };
+  const glowing = <M extends THREE.MeshBasicMaterial | THREE.SpriteMaterial>(material: M, full: number): M => {
+    glows.set(material, full);
     material.addEventListener('dispose', () => glows.delete(material));
-    material.color.multiplyScalar(lit);
+    material.color.copy(shade).multiplyScalar(full * lit);
     return material;
   };
   const draw = (dead: boolean, frameSeconds: number): number => {
     const level = glowAfter(lit, dead, frameSeconds);
     if (level === lit) return lit;
     lit = level;
-    for (const [material, full] of glows) material.color.copy(full).multiplyScalar(lit);
-    for (const [material, full] of ownGlows) material.emissiveIntensity = full * lit;
+    show();
     return lit;
+  };
+  const tint = (next: number): void => {
+    if (next === shown) return;
+    shown = next;
+    shade.setHex(next);
+    for (const material of ownGlows.keys()) material.emissive.copy(shade);
+    show();
   };
   const dressSelfLit = (model: THREE.Object3D): void => {
     for (const mesh of selfLit.flatMap((name) => partsIn(model, name))) {
@@ -85,6 +98,7 @@ export function coreGlow({ materials, colour, strength, spill, lit: selfLit = []
       ownGlows.set(material, material.emissiveIntensity);
       material.addEventListener('dispose', () => ownGlows.delete(material));
       material.emissiveIntensity *= lit;
+      if (shown !== colour) material.emissive.copy(shade);
     }
   };
   const dress = (model: THREE.Object3D, keep: (material: THREE.Material) => void): void => {
@@ -93,9 +107,8 @@ export function coreGlow({ materials, colour, strength, spill, lit: selfLit = []
     const meshes = materials.flatMap((name) => partsIn(model, name));
     if (meshes.length === 0) return;
     const glow = glowing(new THREE.MeshBasicMaterial({
-      color: new THREE.Color(colour).multiplyScalar(strength),
       transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
-    }));
+    }), strength);
     keep(glow);
     for (const mesh of meshes) {
       const twin = addTwin(mesh, glow);
@@ -105,9 +118,8 @@ export function coreGlow({ materials, colour, strength, spill, lit: selfLit = []
     if (!spill) return;
     halo ??= haloMap();
     const light = glowing(new THREE.SpriteMaterial({
-      map: halo, color: new THREE.Color(colour).multiplyScalar(spill.strength),
-      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
-    }));
+      map: halo, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    }), spill.strength);
     keep(light);
     model.updateMatrixWorld(true);
     const modelScale = model.getWorldScale(new THREE.Vector3()).x;
@@ -127,9 +139,8 @@ export function coreGlow({ materials, colour, strength, spill, lit: selfLit = []
   const haloSprite = (size: number, glowStrength: number, keep: (material: THREE.Material) => void) => {
     halo ??= haloMap();
     const material = glowing(new THREE.SpriteMaterial({
-      map: halo, color: new THREE.Color(colour).multiplyScalar(glowStrength),
-      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
-    }));
+      map: halo, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    }), glowStrength);
     keep(material);
     return (holder: THREE.Object3D, at: THREE.Vector3, modelScale: number): void => {
       const sprite = new THREE.Sprite(material);
@@ -150,7 +161,7 @@ export function coreGlow({ materials, colour, strength, spill, lit: selfLit = []
       }
     }
   };
-  return { dress, draw };
+  return { dress, draw, tint };
 }
 
 /**

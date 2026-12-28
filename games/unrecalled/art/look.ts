@@ -22,6 +22,8 @@ import type { EmpLook } from '../extensions/emp-effects';
 import type { CrowdReturnLook } from '../extensions/crowd-effects';
 import type { PalmLook } from '../extensions/palm-effects';
 import type { HeatColours } from '../extensions/heat-colour';
+import { heroHeat, type HeroHeatLook } from '../extensions/hero-heat';
+import type { VapourLook } from '../extensions/heat-effects';
 
 /**
  * Unrecalled's look, for now its base: every model drawn as its kit made it, under plain light. The game's own look
@@ -199,6 +201,29 @@ export const heroGlow = coreGlow({
 });
 
 /**
+ * U-7 heating as its energy drains (`extensions/hero-heat.ts`): its core, brain and eyes from blue through amber to
+ * red-orange, catching up over a fraction of a second; from a little under half drained, the joints of its frame and
+ * the seams along its shell glowing faintly in the same colour, brighter as it empties; and its light warming with it,
+ * a warm glow on the floor growing as its cool blue light dims.
+ */
+export const HERO_HEAT: HeroHeatLook = {
+  colours: HEAT_COLOURS,
+  ease: 0.4,
+  joints: { materials: ['FrameJoint', 'Seam'], from: 0.45, strength: 0.7 },
+  light: { radius: 1.6, strength: 0.6, coolDims: 0.7 },
+};
+export const heroHeatGlow = heroHeat(HERO_HEAT, heroGlow);
+
+/**
+ * While U-7 is overheated, steam venting from its back, shoulders and upper arms in turn, small pale puffs rising and
+ * swelling as they thin away (`extensions/heat-effects.ts`).
+ */
+export const VAPOUR_LOOK: VapourLook = {
+  bones: ['spine_03', 'clavicle_l', 'upperarm_r', 'spine_03', 'clavicle_r', 'upperarm_l'],
+  every: 0.08, size: 0.18, rise: 0.5, seconds: 0.8, colour: 0xe4eaf0, opacity: 0.55,
+};
+
+/**
  * U-7's plating, as a change of outfit: while it's worn, U-7's chrome (its `Metal` shell and the seams and studs along
  * its edges) turns a dark gunmetal, with a soft sheen and a faint cool rim at its edges, darker and duller than the
  * chrome, easing on in a fifth of a second and back to chrome faster once it breaks or comes off, its glass and insides
@@ -241,11 +266,12 @@ export const PLATING_EFFECTS: PlatingEffectsLook = {
 
 /**
  * What the game adds to U-7's model: a bright rim at the edges of its glass, its core and brain glowing through it, its
- * eyes' glow, and its plating.
+ * eyes' glow, its joints warming as it heats, and its plating.
  */
 const dressHero = (model: THREE.Object3D, keep: (material: THREE.Material) => void): void => {
   glass(model, keep);
   heroGlow.dress(model, keep);
+  heroHeatGlow.dress(model);
   heroArmour.dress(model);
 };
 
