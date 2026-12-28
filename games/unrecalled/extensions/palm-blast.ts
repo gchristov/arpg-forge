@@ -93,6 +93,9 @@ export const canPalmBlast = (state: GameState): boolean => wears(state, PALM_BLA
  * Whether U-7 stands casting the palm blast, until its follow-through is over: it doesn't walk, though the way it's
  * steered is kept for after. A move, such as a dash, or going down ends the cast's hold.
  */
+/** Seconds left of the cast under way, or 0 with none. */
+export const palmBlastCastLeft = (state: GameState): number => (castingPalmBlast(state) ? blastOf(state).castUntil - state.time : 0);
+
 export function castingPalmBlast(state: GameState): boolean {
   const blast = blastOf(state);
   if (state.hero.move !== null || state.hero.dead) blast.castUntil = 0;

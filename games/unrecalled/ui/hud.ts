@@ -8,6 +8,7 @@ import { offeredPart, SLOTS, wornIn, type Slot } from '../extensions/parts';
 import { platingLeft } from '../extensions/plating';
 import { affords, energyOf, energySettings, energyShare, overheated } from '../extensions/energy';
 import { heatCss, type HeatColours } from '../extensions/heat-colour';
+import { moveTimeLeft } from '../extensions/move-time';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
@@ -18,6 +19,8 @@ const SLOT_ICONS: Record<Slot, string> = {
 
 /** Below this share of its most, U-7's integrity bar flickers and sparks. */
 const LOW_INTEGRITY = 0.3;
+/** The shortest a spend drains over, in seconds, for one with no move to follow, such as a dash. */
+const MIN_DRAIN_SECONDS = 0.15;
 
 /**
  * Unrecalled's HUD: scrap, level and sound at the top right; U-7's integrity (its health), its energy and XP at the
@@ -33,6 +36,8 @@ const LOW_INTEGRITY = 0.3;
  */
 export class Hud {
   private readonly shown = new ShownValues();
+  /** The energy bar draining from `from` to `to`, from `start` to `end` in game seconds. */
+  private readonly drain = { from: 1, to: 1, start: 0, end: 0 };
   private readonly bannerBox = new Banner({ root: $('banner'), title: $('bannerT'), subtitle: $('bannerS') });
 
   /**
@@ -87,10 +92,20 @@ export class Hud {
     shown.set('fallen', hero.dead, (v) => ($('fallen').hidden = !v));
   }
 
-  /** The energy bar, in steps of a hundredth so it moves smoothly without being touched every frame. */
+  /**
+   * The energy bar, in steps of a hundredth so it moves smoothly without being touched every frame. What a move spends
+   * drains away over the move, so the bar reaches its new level as the move ends, rather than dropping at the press.
+   */
   private showEnergy(state: GameState): void {
-    const { shown } = this;
-    shown.set('energy', Math.round(energyShare(state) * 100), (v) => {
+    const { shown, drain } = this;
+    const share = energyShare(state);
+    if (share < drain.to - 1e-6) {
+      drain.from = this.drainedShare(state.time);
+      drain.start = state.time;
+      drain.end = state.time + Math.max(MIN_DRAIN_SECONDS, moveTimeLeft(state));
+    }
+    drain.to = share;
+    shown.set('energy', Math.round(this.drainedShare(state.time) * 100), (v) => {
       const fill = $('energyFill');
       fill.style.transform = `scaleX(${v / 100})`;
       fill.style.background = heatCss(this.heat, 1 - v / 100);
@@ -117,6 +132,13 @@ export class Hud {
     // In steps of a hundredth, so the bar moves smoothly without being touched every frame.
     const held = cost > 0 ? Math.min(1, energyOf(state).energy / cost) : 1;
     shown.set('empBar', Math.round(held * 100), (v) => ($('empBar').style.transform = `scaleX(${v / 100})`));
+  }
+
+  /** How full the energy bar shows at `time`: on its way down to what's left while a move spends it, else what's left. */
+  private drainedShare(time: number): number {
+    const { from, to, start, end } = this.drain;
+    if (time >= end || to >= from) return to;
+    return from + ((to - from) * (time - start)) / (end - start);
   }
 
   /** Shakes the button of a power, by its name, pressed without the energy for it. */

@@ -84,13 +84,40 @@ describe('Hud', () => {
     expect(fill()).toMatchObject({ transform: 'scaleX(1)', background: '#0000ff' });
     energy.energy = 50;
     hud.update(state);
+    state.time += 1;
+    hud.update(state);
     expect(fill()).toMatchObject({ transform: 'scaleX(0.5)', background: '#ffff00' });
     expect(page.get('energyBar')!.classes.has('hot')).toBe(false);
     energy.energy = 0;
     energy.overheated = true;
     hud.update(state);
+    state.time += 1;
+    hud.update(state);
     expect(fill()).toMatchObject({ transform: 'scaleX(0)', background: '#ff0000' });
     expect(page.get('energyBar')!.classes.has('hot')).toBe(true);
+  });
+
+  it('drains what a spend takes over a while, reaching what is left by its end, but fills at once', () => {
+    const state = partsArena([]);
+    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS);
+    const energy = energyOf(state);
+    const shown = () => Number(/scaleX\(([\d.]+)\)/.exec(page.get('energyFill')!.style.transform ?? '')![1]!);
+    energy.maxEnergy = 100;
+    energy.energy = 100;
+    hud.update(state);
+    energy.energy = 60;
+    hud.update(state);
+    expect(shown()).toBe(1);
+    state.time += 0.05;
+    hud.update(state);
+    expect(shown()).toBeLessThan(1);
+    expect(shown()).toBeGreaterThan(0.6);
+    state.time += 1;
+    hud.update(state);
+    expect(shown()).toBe(0.6);
+    energy.energy = 80;
+    hud.update(state);
+    expect(shown()).toBe(0.8);
   });
 
   it('flickers and sparks the integrity bar once it\'s low, and not while U-7 is down', () => {
