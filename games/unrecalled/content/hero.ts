@@ -5,6 +5,7 @@ import type { DashSettings } from '../extensions/dash';
 import type { EnergySettings } from '../extensions/energy';
 import type { LinkSettings } from '../extensions/link';
 import type { PalmBlastSettings } from '../extensions/palm-blast';
+import type { WreckSettings } from '../extensions/wrecks';
 
 /**
  * How U-7 fights with its fists and the parts it wears, every number in one place for tuning: seconds, and tiles from
@@ -32,6 +33,8 @@ import type { PalmBlastSettings } from '../extensions/palm-blast';
  *   steady 12 a second, so about six seconds fill it from empty. Drained empty, it's overheated until it's cooled back
  *   to a third, about two seconds; meanwhile every press is a spent jab, at half the jab's damage and a
  *   quarter slower, which costs nothing and doesn't keep the core from resting. A dash costs 4, a sliver.
+ * - `wrecks` (`extensions/wrecks.ts`): a machine that dies lies as a wreck for 9 s; walking over one, or pressing attack
+ *   by it, salvages it, giving back 15 energy, about a fifth of a full core at level 1, and a carrier's part.
  */
 export const U7_FIGHTING = {
   basicAttack: {
@@ -72,6 +75,7 @@ export const U7_FIGHTING = {
     most: 70, perLevel: 7, fistHits: { punch: 4, hook: 6, slam: 10 }, bladeHit: 12, palmBlast: 45, dash: 4,
     spentPower: 0.5, spentSlowdown: 1.25, fightingCooling: 0, restingCooling: 12, restAfter: 0.7, unlockAt: 0.33,
   } satisfies EnergySettings,
+  wrecks: { seconds: 9, settleSeconds: 0.5, salvageEnergy: 15, salvageReach: 0.6 } satisfies WreckSettings,
 };
 
 /** U-7's numbers. It fights with its fists and the parts it wears, and healing items are patch kits. */
@@ -108,5 +112,5 @@ export const HERO: HeroRules = {
     dash: U7_FIGHTING.dash,
   },
   parts: { palmBlast: U7_FIGHTING.palmBlast },
-  systems: { energy: U7_FIGHTING.energy },
+  systems: { energy: U7_FIGHTING.energy, wrecks: U7_FIGHTING.wrecks },
 };

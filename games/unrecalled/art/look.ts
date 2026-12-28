@@ -20,6 +20,7 @@ import type { PunchImpactLook } from '../extensions/punch-impact';
 import { thrusterFans, type ThrusterLook } from '../extensions/thruster-fans';
 import type { EmpLook } from '../extensions/emp-effects';
 import type { CrowdReturnLook } from '../extensions/crowd-effects';
+import type { WreckLook } from '../extensions/wreck-effects';
 import type { PalmLook } from '../extensions/palm-effects';
 import type { HeatColours } from '../extensions/heat-colour';
 import { heroHeat, type HeroHeatLook } from '../extensions/hero-heat';
@@ -40,7 +41,7 @@ export const BROKEN_SPARK_COLOUR = 0xffa040;
  * How a machine carrying a part is marked (`extensions/carrier-marks.ts`): a warm amber glow round where its part sits,
  * `height` tiles up by kind, pulsing bigger and brighter once it's broken and ready to Link.
  */
-// Carriers aren't marked for now, until how to show them is decided; they still carry parts and are Linked.
+// Carriers aren't marked: every machine looks the same, and what it carried shows only once it's Linked or salvaged.
 export const CARRIER_LOOK: CarrierLook = {
   shown: false, colour: 0xff9a1f, size: 0.6, strength: 0.5, light: 0.9, lightRadius: 1.1,
   pulseHz: 2.6, brokenSize: 1.6, brokenStrength: 2, brokenLight: 1.8,
@@ -60,6 +61,14 @@ export const CRACK_COLOUR = 0x0b0c0e;
 export const PUNCH_CHARGE: PunchChargeLook = { fistGlow: 1, arcs: 6, arcLength: 0.35, flicker: 0.6, windUpSparks: 8, discharge: 1 };
 /** The dust a blow kicks up off the floor round a machine's feet. */
 export const PUNCH_DUST_COLOUR = 0x5a5650;
+/**
+ * A wreck salvaged tears open in a quick white-blue flash and amber sparks flying to U-7; one left lying crumbles in a
+ * small puff of the floor's dust.
+ */
+export const WRECK_LOOK: WreckLook = {
+  flash: 0.7, flashColour: CORE_COLOUR, flashSeconds: 0.18, sparks: 16, sparkColour: BROKEN_SPARK_COLOUR, sparkHeight: 0.35,
+  dustSize: 1.4, dustColour: PUNCH_DUST_COLOUR, dustSeconds: 0.7,
+};
 /** The blue-white of electricity, that the charge's arcs crackle in and its glow is tinted towards. */
 export const CHARGE_COLOUR = 0xc4ecff;
 /** The EMP's blue, its dome and lightning, and the palm blast's on the floor. */
@@ -343,17 +352,6 @@ export const FLOOR_PART: FloorPartLook = {
   },
   orb: { size: 0.32, core: 0.36, shell: 1.6, arcs: { every: 0.06, strokes: 2, seconds: 0.08 } },
 };
-
-/** The soft warm tint a machine that carries a part is drawn in, over its own colours. */
-const CARRIER_TINT = 0xffe4b8;
-
-/** The look of a machine of `kind` that carries a part: its own, tinted gold. */
-export const carrierLookOf = (kind: string): string => `${kind}.carrier`;
-
-for (const kind of ['crawler', 'loader', 'sentry']) {
-  const own = ACTORS[kind]!;
-  ACTORS[carrierLookOf(kind)] = { ...own, model: { ...own.model!, tint: CARRIER_TINT } };
-}
 
 /** Liquid thrown off an actor: mostly a fine spray with now and then a fat drop, splatting where it lands and lying a while. */
 const SPATTER: SpatterLook = {

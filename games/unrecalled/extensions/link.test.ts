@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { damageEnemy, hurtEnemy, hurtHero } from '../rules/combat';
+import { hurtHero } from '../rules/combat';
 import { currentLevel, type Enemy, type SimEvent } from '../rules/state';
 import { DT, OPEN_ROOM, ofType } from '../rules/testing';
-import { CARRIES, isCarrier, partCarried } from './carriers';
+import { isCarrier, partCarried } from './carriers';
 import { COMBO_HITS } from './combo';
 import { SWING_SIGNALS } from './combo-blows';
 import { easeIn, isBroken, LINK_MOVE, LINK_SIGNALS, linkDrive, linkProgress, linkRushing, type LinkSettings } from './link';
@@ -240,9 +240,6 @@ describe('Link, on the attack button', () => {
 });
 
 describe('U-7\'s hits on a carrier', () => {
-  /** Just under broken for a brute in the parts arena: nine tenths of a quarter of its 30 health. */
-  const JUST_BROKEN = 30 * 0.25 * 0.9;
-
   /**
    * A carrier ahead of U-7, an ordinary machine beside it and another carrier at U-7's side, each a hit from dying,
    * before the combo's hit `kind`, U-7 wearing the plasma blade so the combo has every hit.
@@ -259,46 +256,13 @@ describe('U-7\'s hits on a carrier', () => {
     return { state, machines };
   }
 
-  it('leave it just under broken, never dead, with every hit of the combo and the slam\'s whole area, showing what they dealt', () => {
+  it('kill it as they kill an ordinary machine, with every hit of the combo', () => {
     for (const kind of COMBO_HITS) {
       const { state, machines } = aHitFromDying(kind);
-      const events = play(state, 0.35, [PRESS]);
-      const struck = ofType(events, 'EnemyDamaged');
-      expect(struck.length, kind).toBeGreaterThan(0);
-      for (const hit of struck) {
-        const e = machines.find((m) => m.id === hit.enemyId)!;
-        if (e.kind === 'dummy') continue;
-        expect([kind, e.dead, e.hp, isBroken(state, e), hit.amount]).toEqual([kind, false, JUST_BROKEN, true, 1]);
-      }
-      if (kind === 'slam') expect(struck.map((h) => h.enemyId)).toContain(machines[2].id);
-    }
-  });
-
-  it('kill an ordinary machine with the same hits', () => {
-    for (const kind of COMBO_HITS) {
-      const { state, machines } = aHitFromDying(kind);
-      machines[0].memory[CARRIES] = 0;
+      expect(isCarrier(machines[0])).toBe(true);
       play(state, 0.35, [PRESS]);
       expect([kind, machines[0].dead]).toEqual([kind, true]);
     }
-  });
-
-  it('take nothing off a carrier already as low as they take it, by any of U-7\'s damage', () => {
-    const { state, machines: [brute] } = aHitFromDying('punch');
-    brute.hp = JUST_BROKEN;
-    const events: SimEvent[] = [];
-    damageEnemy(state, brute, 50, false, 0, 0, 0, events);
-    hurtEnemy(state, brute, 50, 0, 0, 0, events);
-    expect([brute.dead, brute.hp]).toEqual([false, JUST_BROKEN]);
-    expect(ofType(events, 'EnemyDamaged').map((h) => h.amount)).toEqual([0]);
-  });
-
-  it('show a hit that takes less than a point off it as a point', () => {
-    const { state, machines: [brute] } = aHitFromDying('punch');
-    brute.hp = JUST_BROKEN + 0.25;
-    const events: SimEvent[] = [];
-    damageEnemy(state, brute, 10, false, 0, 0, 0, events);
-    expect([brute.hp, ofType(events, 'EnemyDamaged').map((h) => h.amount)]).toEqual([JUST_BROKEN, [1]]);
   });
 });
 

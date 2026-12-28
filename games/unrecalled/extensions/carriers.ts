@@ -55,14 +55,15 @@ export function countCarriers(state: GameState, levelId: string, every: number):
  * (`UnrecalledData.countedCarriers`) and otherwise by its kind's chance, and which part, any of `PART_IDS` alike, each
  * with the rules' random numbers. While machines can't die (`GameState.deathless`), or the level counts every machine
  * as a carrier, every one carries a part, and gets it back once it's taken, so Link can be tried on it again and again.
- * A machine that falls still carrying its part, killed by something other than Link, drops it where it falls.
+ * A machine that falls still carrying its part, killed by something other than Link, drops it where it falls, unless
+ * its body lies on as a wreck (`wrecks.ts`), which keeps the part for whoever salvages it.
  */
 export function markCarriers(state: GameState, events: SimEvent[]): void {
   const counted = unrecalled(state).countedCarriers[state.levelId];
   const every = state.deathless.enemies || counted?.every === 1;
   for (const e of currentLevel(state).enemies) {
     if (e.dead) {
-      if (e.memory[CARRIES] === 1) dropCarriedPart(state, e, e.x, e.y, events);
+      if (e.memory[CARRIES] === 1 && e.remainsFor <= 0) dropCarriedPart(state, e, e.x, e.y, events);
       continue;
     }
     const settings = carrierSettingsOf(state, e.kind);

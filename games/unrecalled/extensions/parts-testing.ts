@@ -11,6 +11,7 @@ import { ENERGY, type EnergySettings } from './energy';
 import { newUnrecalledData, unrecalled } from './unrecalled-state';
 import { PART_SLOTS, type PartId } from './parts';
 import { PLATING } from './plating';
+import { WRECKS, type WreckSettings } from './wrecks';
 
 const FIST: HitSettings = {
   swingSeconds: 0.3, windUp: 0.1, rooted: 0.1, reach: 0.4, arc: 120, power: 1, knockback: 0, stepIn: 0, recoil: 0,
@@ -77,6 +78,19 @@ export function partsArena(enemies: Array<{ kind: string; x: number; y: number }
 /** Gives U-7 energy (`ENERGY_SETTINGS`, or `changes` to them), which its powers then cost; full once a step is played. */
 export function withEnergy(state: GameState, changes: Partial<EnergySettings> = {}): GameState {
   state.rules.hero.systems = { [ENERGY]: { ...structuredClone(ENERGY_SETTINGS), ...changes } };
+  return state;
+}
+
+/**
+ * Wrecks in round numbers: a machine that dies lies 9 s, walking over salvages one that has lain half a second, and
+ * salvaging gives back 15 energy, from within 0.6 tiles.
+ */
+export const WRECK_SETTINGS: WreckSettings = { seconds: 9, settleSeconds: 0.5, salvageEnergy: 15, salvageReach: 0.6 };
+
+/** Has the machines that die leave wrecks (`WRECK_SETTINGS`, or `changes` to them), with U-7's energy to salvage into. */
+export function withWrecks(state: GameState, changes: Partial<WreckSettings> = {}): GameState {
+  withEnergy(state);
+  state.rules.hero.systems![WRECKS] = { ...WRECK_SETTINGS, ...changes };
   return state;
 }
 

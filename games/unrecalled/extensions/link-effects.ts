@@ -5,7 +5,6 @@ import { Sparks } from '../effects/sparks';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
 import { currentLevel, type Enemy, type SimEvent } from '../rules/state';
 import { partHeight, type CarrierLook } from './carrier-marks';
-import { isCarrier } from './carriers';
 import { ForkedLightning, type Point } from './forked-lightning';
 import {
   easeIn, isBroken, LINK_MOVE, LINK_SIGNALS, linkDrive, linking, linkProgress, linkSettings, type LinkDrive, type LinkProgress,
@@ -24,7 +23,7 @@ const DRAIN_PATH = [LINK_HAND, 'lowerarm_l', 'upperarm_l', 'clavicle_l', 'spine_
 /** Where the hand is until U-7's model has loaded: ahead of its middle and up, in tiles. */
 const HAND_AHEAD = 0.3;
 const HAND_HEIGHT = 0.75;
-/** A broken carrier throws a spark from its core about this often. */
+/** A broken machine throws a spark from its core about this often. */
 const BROKEN_SPARK_SECONDS = 0.22;
 /** While the hand is in a core, the arcs between them and up the arm are laid afresh this often. */
 const CURRENT_SECONDS = 0.05;
@@ -80,7 +79,7 @@ const TEAR_DOME = { radius: 0.8, seconds: 0.3 };
 const TEAR_SPARKS = 30;
 
 /**
- * Draws Link (`link.ts`): sparks off the cores of broken carriers; while U-7 Links, a ring round the machine lit from
+ * Draws Link (`link.ts`): sparks off the cores of broken machines; while U-7 Links, a ring round the machine lit from
  * below and U-7's left hand glowing bright, pulsing with it; while its hand is in a core, the core's light draining up
  * U-7's arm to its chest as arcs of lightning, joint by joint; and the part torn out with a small dome burst, a flash
  * in the part's colour and sparks. Link's drive: U-7 leaning back as it draws back and into
@@ -279,14 +278,14 @@ export class LinkEffects {
     this.hand.h = HAND_HEIGHT;
   }
 
-  /** A broken machine carrying a part, ready to Link, throws sparks off its core. */
+  /** Every broken machine throws sparks off its core, carrying a part or not, so the sparks don't tell carriers apart. */
   private sparkBroken(frameSeconds: number): void {
     this.untilSpark -= frameSeconds;
     if (this.untilSpark > 0) return;
     this.untilSpark = BROKEN_SPARK_SECONDS;
     const { state, play } = this.game;
     for (const e of currentLevel(state).enemies) {
-      if (!isCarrier(e) || !isBroken(state, e)) continue;
+      if (!isBroken(state, e)) continue;
       const a = Math.random() * Math.PI * 2;
       const h = partHeight(this.carrier, e.kind);
       play.view.lightning.strike(e.x, e.y, h, e.x + Math.cos(a) * 0.45, e.y + Math.sin(a) * 0.45, h - 0.3 + Math.random() * 0.6, this.sparkColour, 0.12, 0, 0.45);

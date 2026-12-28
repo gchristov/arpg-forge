@@ -1,12 +1,12 @@
 import { lerp } from '../../../engine/core/math';
 import type { GameLook } from './play-look';
 import { actorPose } from './actor-pose';
-import { carrierLookOf, WORN_MODELS } from '../art/look';
+import { WORN_MODELS } from '../art/look';
 import { PX } from '../art/pixel';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { currentLevel, type Actor, type Enemy, type GameState, type SimEvent } from '../rules/state';
-import { CARRIES } from '../extensions/carriers';
 import { PART_IDS, wears } from '../extensions/parts';
+import { isWreck, wreckLeft } from '../extensions/wrecks';
 import { inBounds, tileIndex } from '../../../engine/world/tile-map';
 import type { Project, WorldLabels } from '../../../engine/ui/world-labels';
 import { BranchingLightning } from '../effects/branching-lightning';
@@ -158,12 +158,15 @@ export class WorldView {
     this.drawActor(state.hero, alpha, 1, state.hero.kind, this.wornModels());
     labels.beginBars();
     for (const e of ls.enemies) {
-      this.drawActor(e, alpha, e.dead ? Math.max(0, 1 - Math.max(0, e.deadFor - e.remainsFor)) : 1, lookOf(e));
+      this.drawActor(e, alpha, e.dead ? Math.max(0, 1 - Math.max(0, e.deadFor - e.remainsFor)) : 1, machineLook(e));
       const scale = this.scaleOf(e.kind);
+      const x = lerp(e.prevX, e.x, alpha);
+      const y = lerp(e.prevY, e.y, alpha);
       if (!e.dead && (e.hp < e.maxHp || e.id === state.hero.targetId)) {
-        const x = lerp(e.prevX, e.x, alpha);
-        const y = lerp(e.prevY, e.y, alpha);
         labels.bar(this.project, x, y, (44 * scale + 6) * PX, e.hp / e.maxHp, 28 * Math.max(1, scale * 0.8) * renderer.zoom);
+      } else if (isWreck(e)) {
+        // Lower and shorter than a health bar: the wreck lies on the floor, and its time is running down, not its health.
+        labels.bar(this.project, x, y, (20 * scale + 6) * PX, wreckLeft(e), 18 * Math.max(1, scale * 0.8) * renderer.zoom);
       }
     }
     labels.endBars();
@@ -256,8 +259,5 @@ export class WorldView {
   }
 }
 
-/**
- * The look a machine is drawn with: a carrier's own, tinted, for as long as it's on the level, since a figure keeps the
- * look it was first drawn with.
- */
-const lookOf = (e: Enemy): string => (e.memory[CARRIES] === 1 ? carrierLookOf(e.kind) : e.kind);
+/** The look a machine is drawn with: its kind's own, whether or not it carries a part, so carriers look like any other. */
+export const machineLook = (e: Enemy): string => e.kind;

@@ -4,7 +4,7 @@ import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
 import { PX } from './art/pixel';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
-import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, CROWD_RETURN_LOOK, CRACK_COLOUR, EMP_LOOK, HEAT_COLOURS, FLOOR_PART, heroGlow, heroHeatGlow, VAPOUR_LOOK, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
+import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, CROWD_RETURN_LOOK, CRACK_COLOUR, EMP_LOOK, HEAT_COLOURS, FLOOR_PART, heroGlow, heroHeatGlow, VAPOUR_LOOK, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, WRECK_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
 import { BLADE_HIT, HIT_CLIPS, HIT_LOOKS, PLASMA_BLADE, SLAM } from './art/combo-look';
 import { unrecalledSounds } from './audio/sounds';
 import { PART_GAINS, PART_NAMES, PLATING_RESTORED } from './content/parts';
@@ -25,6 +25,8 @@ import { windingFist } from './extensions/punch-wind-up';
 import { LinkEffects } from './extensions/link-effects';
 import { CarrierMarks } from './extensions/carrier-marks';
 import { CrowdEffects } from './extensions/crowd-effects';
+import { WreckEffects } from './extensions/wreck-effects';
+import { WRECK_SIGNALS } from './extensions/wrecks';
 import { SwingEffects } from './extensions/swing-effects';
 import { SWING_SIGNALS } from './extensions/basic-attack';
 import { SlamEffects } from './extensions/slam-effects';
@@ -177,6 +179,7 @@ const platingEffects = new PlatingEffects(game, PLATING_EFFECTS, heroArmour, PAR
 const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR, CARRIER_LOOK, LINK_LOOK, LINK_CLIPS);
 const carrierMarks = new CarrierMarks(game, CARRIER_LOOK);
 const crowdEffects = new CrowdEffects(view, CROWD_RETURN_LOOK);
+const wreckEffects = new WreckEffects(game, WRECK_LOOK);
 const empEffects = new EmpEffects(game, EMP_LOOK);
 const palmEffects = new PalmEffects(game, strike, PALM_LOOK, {
   hit: HIT_LOOKS.punch, look: PUNCH_CHARGE, colour: CHARGE_COLOUR,
@@ -226,6 +229,7 @@ function playSounds(events: SimEvent[]): void {
         if (e.name === PLATING_SIGNALS.hit) sfx.clank();
         if (e.name === PLATING_SIGNALS.broken) sfx.crackle();
         if (e.name === DASH_SIGNAL) sfx.zap();
+        if (e.name === WRECK_SIGNALS.salvaged) sfx.crackle();
         if (e.name === SWING_SIGNALS.missed) {
           if (landsAsCut(e)) sfx.swish();
           else sfx.whoosh();
@@ -261,16 +265,20 @@ function react(events: SimEvent[]): void {
   empEffects.react(events);
   palmEffects.react(events);
   crowdEffects.react(events);
+  wreckEffects.react(events);
   for (const e of events) {
     switch (e.type) {
       case 'EnemyDamaged': {
         const kind = kindOf(e.enemyId);
-        // A hit on a carrier already as low as U-7's fists take it deals nothing, and shows no number.
+        // A hit that deals nothing shows no number.
         if (e.amount === 0) break;
         labels.text(e.x, e.y, 40 * PX * (kind ? view.scaleOf(kind) : 1), String(e.amount), e.crit ? '#ffd070' : '#dfe7ee', e.crit ? 20 : 15);
         break;
       }
       case 'Signal':
+        if (e.name === WRECK_SIGNALS.salvaged && (e.amount ?? 0) > 0) {
+          labels.text(e.x, e.y, 30 * PX, `+${Math.round(e.amount!)} energy`, '#8ae8ff', 13);
+        }
         if (e.name === PART_SIGNALS.worn) {
           const part = e.kind as PartId;
           hud.banner(PART_NAMES[part], PART_GAINS[part]);
