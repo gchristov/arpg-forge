@@ -27,7 +27,7 @@ import type { PalmBlastSettings } from '../extensions/palm-blast';
  *   and charging, and U-7 stands until 0.15 s after that, so the cast plays whole, then walks on if it's still steered.
  * - `energy` (`extensions/energy.ts`): what U-7's hits and powers cost and how fast its core cools, Blade of Darkness's
  *   way, every attack drawing on it. A full core at level 1 holds 70: a fist combo (jab 4, hook 6, slam 10) costs 20, so
- *   it lasts about four of them, or two and an EMP (30); a blow of the blade costs 12, so a combo with the blade (46)
+ *   it lasts about four of them, or one and an EMP (45), the EMP twice from level 4 (91); a blow of the blade costs 12, so a combo with the blade (46)
  *   about one and a half. It doesn't cool while U-7 fights; once it hasn't attacked or cast for 0.7 s it cools at a
  *   steady 12 a second, so about six seconds fill it from empty. Drained empty, it's overheated until it's cooled back
  *   to a third, about two seconds; meanwhile every press is a spent jab, at half the jab's damage and a
@@ -69,7 +69,7 @@ export const U7_FIGHTING = {
     stun: 2, power: 1.8,
   } satisfies PalmBlastSettings,
   energy: {
-    most: 70, perLevel: 7, fistHits: { punch: 4, hook: 6, slam: 10 }, bladeHit: 12, palmBlast: 30, dash: 4,
+    most: 70, perLevel: 7, fistHits: { punch: 4, hook: 6, slam: 10 }, bladeHit: 12, palmBlast: 45, dash: 4,
     spentPower: 0.5, spentSlowdown: 1.25, fightingCooling: 0, restingCooling: 12, restAfter: 0.7, unlockAt: 0.33,
   } satisfies EnergySettings,
 };

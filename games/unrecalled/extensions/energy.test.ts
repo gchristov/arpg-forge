@@ -260,15 +260,16 @@ describe('the EMP on energy', () => {
     expect(casts(2)).toBe(2);
   });
 
-  it('buys three to four fist combos on a full core at level 1 by U-7\'s own numbers, or two and an EMP', () => {
+  it('buys three to four fist combos on a full core at level 1 by U-7\'s own numbers, or one and an EMP, and two EMPs only from level 4', () => {
     const { energy: settings } = U7_FIGHTING;
     const full = maxEnergyAt(settings, 1);
     const { punch, hook, slam } = settings.fistHits;
     const fistCombo = punch + hook + slam;
     expect(full / fistCombo).toBeGreaterThanOrEqual(3);
     expect(full / fistCombo).toBeLessThanOrEqual(4);
-    expect(2 * fistCombo + settings.palmBlast).toBeLessThanOrEqual(full);
-    expect(3 * fistCombo + settings.palmBlast).toBeGreaterThan(full);
+    expect(fistCombo + settings.palmBlast).toBeLessThanOrEqual(full);
+    expect(2 * settings.palmBlast).toBeGreaterThan(full);
+    expect(2 * settings.palmBlast).toBeLessThanOrEqual(maxEnergyAt(settings, 4));
   });
 
   it('costs U-7 less for each fist hit than for a blow of the blade, the jab least and the slam most', () => {
