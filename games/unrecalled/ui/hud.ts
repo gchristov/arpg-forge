@@ -9,6 +9,7 @@ import { platingLeft } from '../extensions/plating';
 import { affords, energyOf, energySettings, energyShare, overheated } from '../extensions/energy';
 import { heatCss, type HeatColours } from '../extensions/heat-colour';
 import { moveTimeLeft } from '../extensions/move-time';
+import { alliesStanding, allySlots, overridableWreck } from '../extensions/allies';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
@@ -25,12 +26,13 @@ const MIN_DRAIN_SECONDS = 0.15;
 /**
  * Unrecalled's HUD: scrap, level and sound at the top right; U-7's integrity (its health), its energy and XP at the
  * bottom left, with an icon over them for each slot U-7 wears a part in, dim while it's empty, and a bar of what's left
- * of its plating on top of its integrity while it wears some. Integrity is steel-white, flickering and sparking once
+ * of its plating on top of its integrity while it wears some, and a pip beside the icons for each ally slot, lit while
+ * an ally stands in it. Integrity is steel-white, flickering and sparking once
  * it's low; energy is in U-7's core colours (`heat`), from the core's blue while full through amber to red as it
  * drains, pulsing red while U-7 is overheated with a mark where it unlocks again; the buttons (attack, the dash while
  * U-7 wears its thrusters, the EMP while it wears the palm blast, with a bar along its foot of how much of its cost the
  * core holds, and HOT on it while U-7 is overheated, Swap and Keep while a part on the floor is offered for a slot that
- * holds another, and patch kits), the dash and the EMP shaking when pressed without the energy for them; and a banner. On touch the buttons ring a big
+ * holds another, Override while a wreck in reach can be overridden, and patch kits), the dash and the EMP shaking when pressed without the energy for them; and a banner. On touch the buttons ring a big
  * attack button under the right thumb; with a mouse they run along the bottom, each with its key (`theme.css`, by
  * `body[data-controls]`).
  */
@@ -53,6 +55,7 @@ export class Hud {
     holdButton($('bAttack'), holdAttack);
     onHudPress($('bDash'), () => send(dashCommand()));
     onHudPress($('bEmp'), () => send({ type: 'palmBlast' }));
+    onHudPress($('bOverride'), () => send({ type: 'override' }));
     onHudPress($('bSwap'), () => send({ type: 'choosePart', swap: true }));
     onHudPress($('bKeep'), () => send({ type: 'choosePart', swap: false }));
     onHudPress($('bPatch'), () => send({ type: 'heal' }));
@@ -89,6 +92,8 @@ export class Hud {
     for (const slot of SLOTS) {
       shown.set(SLOT_ICONS[slot], wornIn(state, slot) ?? '', (v) => $(SLOT_ICONS[slot]).classList.toggle('worn', v !== ''));
     }
+    shown.set('override', overridableWreck(state) !== null, (v) => ($('bOverride').hidden = !v));
+    this.showAllySlots(state);
     shown.set('fallen', hero.dead, (v) => ($('fallen').hidden = !v));
   }
 
@@ -132,6 +137,18 @@ export class Hud {
     // In steps of a hundredth, so the bar moves smoothly without being touched every frame.
     const held = cost > 0 ? Math.min(1, energyOf(state).energy / cost) : 1;
     shown.set('empBar', Math.round(held * 100), (v) => ($('empBar').style.transform = `scaleX(${v / 100})`));
+  }
+
+  /** A pip beside the part icons for each ally slot U-7 has, lit while an ally stands in it; none without slots. */
+  private showAllySlots(state: GameState): void {
+    const slots = allySlots(state);
+    const standing = Math.min(slots, alliesStanding(state));
+    this.shown.set('allySlots', slots * 1000 + standing, () => {
+      const pips = $('allySlots');
+      pips.hidden = slots === 0;
+      pips.innerHTML = Array.from({ length: slots }, (_, k) => (k < standing ? '<i class="on"></i>' : '<i></i>')).join('');
+      pips.setAttribute('aria-label', `Allies: ${standing} of ${slots}`);
+    });
   }
 
   /** How full the energy bar shows at `time`: on its way down to what's left while a move spends it, else what's left. */

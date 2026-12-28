@@ -12,6 +12,7 @@ import { newUnrecalledData, unrecalled } from './unrecalled-state';
 import { PART_SLOTS, type PartId } from './parts';
 import { PLATING } from './plating';
 import { WRECKS, type WreckSettings } from './wrecks';
+import { ALLIES, type AllySettings } from './allies';
 
 const FIST: HitSettings = {
   swingSeconds: 0.3, windUp: 0.1, rooted: 0.1, reach: 0.4, arc: 120, power: 1, knockback: 0, stepIn: 0, recoil: 0,
@@ -91,6 +92,16 @@ export const WRECK_SETTINGS: WreckSettings = { seconds: 9, settleSeconds: 0.5, s
 export function withWrecks(state: GameState, changes: Partial<WreckSettings> = {}): GameState {
   withEnergy(state);
   state.rules.hero.systems![WRECKS] = { ...WRECK_SETTINGS, ...changes };
+  return state;
+}
+
+/** One ally at a time, an override costing 35 energy from within 3 tiles. */
+export const ALLY_SETTINGS: AllySettings = { slots: 1, perLevel: 0, overrideEnergy: 35, overrideReach: 3 };
+
+/** Has wrecks (`withWrecks`) and lets U-7 override them as allies (`ALLY_SETTINGS`, or `changes` to them). */
+export function withAllies(state: GameState, changes: Partial<AllySettings> = {}): GameState {
+  withWrecks(state);
+  state.rules.hero.systems![ALLIES] = { ...ALLY_SETTINGS, ...changes };
   return state;
 }
 

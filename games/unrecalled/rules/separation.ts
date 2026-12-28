@@ -7,6 +7,14 @@ const HERO_WEIGHT = 0.4;
 const bodies: Actor[] = [];
 const weights: number[] = [];
 
+function addStanding(actors: readonly (Actor & { dead: boolean })[]): void {
+  for (const e of actors) {
+    if (e.dead) continue;
+    bodies.push(e);
+    weights.push(1);
+  }
+}
+
 /** Pushes overlapping bodies apart, each by its weight's share of the overlap. */
 export function separateBodies(state: GameState): void {
   const ls = currentLevel(state);
@@ -15,11 +23,8 @@ export function separateBodies(state: GameState): void {
   weights.length = 0;
   bodies.push(state.hero);
   weights.push(HERO_WEIGHT);
-  for (const e of ls.enemies) {
-    if (e.dead) continue;
-    bodies.push(e);
-    weights.push(1);
-  }
+  addStanding(ls.enemies);
+  addStanding(ls.allies);
   for (let a = 0; a < bodies.length; a++) {
     for (let b = a + 1; b < bodies.length; b++) {
       const A = bodies[a]!;

@@ -1,6 +1,7 @@
 import { dist, lerp } from '../../../engine/core/math';
 import { keepTime, sense, type EnemyTurn } from '../rules/enemy-brain';
 import { resetCrowds } from '../rules/crowds';
+import { clearAllies } from './allies';
 import { currentLevel, type ArenaSwitch, type Command, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { countCarriers } from './carriers';
 import { refillEnergy } from './energy';
@@ -114,16 +115,21 @@ function nearestMachine(state: GameState): Enemy | null {
   return best;
 }
 
-/** Takes every machine off the level and brings every crowd back as it started, letting go of any U-7 was going for. */
+/**
+ * Takes every machine off the level, U-7's allies too, and brings every crowd back as it started, letting go of any U-7
+ * was going for.
+ */
 function resetArenaCrowds(state: GameState, events: SimEvent[]): void {
   resetCrowds(state, events);
+  clearAllies(state);
   const { hero } = state;
   hero.targetId = null;
   if (hero.move && hero.move.targetId !== null) hero.move = null;
 }
 
 /**
- * Machines that don't fight back, in place of their brains, once a step: each stands where it is, facing U-7, and drops
+ * Machines that don't fight back, in place of their brains, once a step: each stands where it is, facing the nearest of
+ * U-7 and its allies, and drops
  * any blow it was winding up; it's still knocked back, stunned and flinches when hit. The fallen lie as they would.
  */
 export function holdMachines(state: GameState, dt: number, events: SimEvent[]): void {
@@ -135,7 +141,8 @@ export function holdMachines(state: GameState, dt: number, events: SimEvent[]): 
     }
     const type = state.rules.enemies[enemy.kind]!;
     const turn: EnemyTurn<unknown> = {
-      state, level, enemy, type, dt, events, settings: undefined, memory: enemy.memory, distance: 0, sees: false, rooted: false,
+      state, level, enemy, type, dt, events, settings: undefined, memory: enemy.memory, foe: null, distance: 0, sees: false,
+      rooted: false,
     };
     if (!keepTime(turn)) continue;
     sense(turn);
@@ -143,8 +150,9 @@ export function holdMachines(state: GameState, dt: number, events: SimEvent[]): 
     // Ready to swing once fighting resumes, but no more than ready, so held machines don't all swing at once.
     enemy.attackCooldown = Math.max(enemy.attackCooldown, 0);
     enemy.path = null;
-    const { hero } = state;
-    enemy.facingX = lerp(enemy.facingX, (hero.x - enemy.x) / (turn.distance || 1), FACING_RATE);
-    enemy.facingY = lerp(enemy.facingY, (hero.y - enemy.y) / (turn.distance || 1), FACING_RATE);
+    const foe = turn.foe ?? state.hero;
+    const d = dist(enemy.x, enemy.y, foe.x, foe.y) || 1;
+    enemy.facingX = lerp(enemy.facingX, (foe.x - enemy.x) / d, FACING_RATE);
+    enemy.facingY = lerp(enemy.facingY, (foe.y - enemy.y) / d, FACING_RATE);
   }
 }

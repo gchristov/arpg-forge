@@ -80,6 +80,8 @@ export interface Enemy extends Actor {
   strayedFor: number;
   /** Hunts the hero down wherever it is on the level and never gives up the chase, once a game sets it to. */
   hunting?: boolean;
+  /** On the hero's side: it fights the hero's enemies, follows the hero when there are none, and never harms them. */
+  ally?: boolean;
 }
 
 /** An enemy's ranged shot. */
@@ -94,6 +96,8 @@ export interface Projectile {
   vy: number;
   life: number;
   damage: number;
+  /** Fired by one of the hero's allies, so it hits the hero's enemies rather than the hero and their allies. */
+  fromAlly?: boolean;
 }
 
 /** Gold or a healing item on the ground. Height and fall speed are in tiles. */
@@ -119,6 +123,8 @@ export interface CrowdState extends Crowd {
 export interface LevelState {
   level: Level;
   enemies: Enemy[];
+  /** The hero's allies here (`Enemy.ally`), which belong to no crowd. */
+  allies: Enemy[];
   crowds: CrowdState[];
   items: GroundItem[];
   containers: ContainerState[];
@@ -189,6 +195,8 @@ export type Command =
   | { type: 'resetCrowds' }
   /** Casts the palm blast the hero wears, its EMP. */
   | { type: 'palmBlast' }
+  /** Overrides the wreck nearest the hero, raising it as the hero's ally. */
+  | { type: 'override' }
   /** Swaps the part offered in for what the hero wears in its slot (`swap`), or keeps what's worn. */
   | { type: 'choosePart'; swap: boolean }
   /** Drops a part, by the game's id for it, on the floor in front of the hero. */
@@ -238,6 +246,7 @@ export type SimEvent =
     spent?: boolean; amount?: number;
   }
   | { type: 'EnemyGaveUp'; enemyId: number }
+  | { type: 'AllyDestroyed'; allyId: number; kind: string; x: number; y: number }
   | { type: 'HeroHurt'; amount: number; x: number; y: number }
   | { type: 'HeroDied' }
   | { type: 'HeroRespawned'; goldLost: number }

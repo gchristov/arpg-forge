@@ -5,7 +5,7 @@ import { applyCommand, updateHeroMovement, updateHeroTimers } from './hero';
 import { updateItems } from './loot';
 import { separateBodies } from './separation';
 import { steerHero } from './steering';
-import { currentLevel, type GameState, type SimEvent, type StepInput } from './state';
+import { currentLevel, type Actor, type GameState, type SimEvent, type StepInput } from './state';
 
 /**
  * How a game advances by one fixed step, returning what happened: the only thing that changes the game state; drawing,
@@ -52,8 +52,12 @@ function rememberPositions(state: GameState): void {
   const { hero } = state;
   hero.prevX = hero.x;
   hero.prevY = hero.y;
-  for (const e of currentLevel(state).enemies) {
-    e.prevX = e.x;
-    e.prevY = e.y;
-  }
+  const ls = currentLevel(state);
+  for (const e of ls.enemies) rememberPosition(e);
+  for (const a of ls.allies) rememberPosition(a);
+}
+
+function rememberPosition(actor: Actor): void {
+  actor.prevX = actor.x;
+  actor.prevY = actor.y;
 }

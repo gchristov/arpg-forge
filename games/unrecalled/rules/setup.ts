@@ -33,7 +33,7 @@ export function createGameState(content: GameContent, seed: number, startLevel =
   };
   for (const lc of content.levels) {
     const ls: LevelState = {
-      level: lc.level, enemies: [], crowds: (lc.crowds ?? []).map(newCrowd), items: [],
+      level: lc.level, enemies: [], allies: [], crowds: (lc.crowds ?? []).map(newCrowd), items: [],
       containers: (lc.containers ?? []).map((c) => ({ ...c, opened: false })),
       enemyStrength: lc.enemyStrength ?? 1,
     };

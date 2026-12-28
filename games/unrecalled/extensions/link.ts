@@ -4,6 +4,7 @@ import { startMove, type HeroMove } from '../rules/hero-moves';
 import { currentLevel, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { steerTowards } from '../rules/walking';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
+import { canOverride, overridableWreck, payForOverride, raiseAlly } from './allies';
 import { dropCarriedPart, isCarrier } from './carriers';
 
 /**
@@ -15,6 +16,9 @@ import { dropCarriedPart, isCarrier } from './carriers';
  * hand going in as the drive ends, then holds its hand in the core for `seconds`, tears the part out, flinging it to
  * the floor `fling` tiles past the machine's far side, and the machine dies, giving U-7 back `heal` health. Nothing
  * interrupts it once started and nothing hurts U-7 while it lasts, the rush included; the machine is held where it is.
+ *
+ * Link onto a wreck overrides it (`allies.ts`), from the Override button: the same rush, drive and drain, paid for as
+ * it starts, and at its end the wreck rises as U-7's ally, in place of the part torn out and the patch.
  */
 export interface LinkSettings {
   brokenBelow: number;
@@ -92,6 +96,16 @@ export function linkWith(state: GameState, e: Enemy, events: SimEvent[]): boolea
   return state.hero.move?.name === LINK_MOVE;
 }
 
+/**
+ * Overrides the wreck nearest U-7 it could override now, Linking with it: whether it started. See `allies.ts`.
+ */
+export function overrideNearest(state: GameState, events: SimEvent[]): boolean {
+  const wreck = overridableWreck(state);
+  if (!wreck) return false;
+  startMove(state, LINK_MOVE, wreck.id, events);
+  return linking(state);
+}
+
 /** Whether U-7 is in the middle of a Link. */
 export const linking = (state: GameState): boolean => state.hero.move?.name === LINK_MOVE;
 
@@ -101,14 +115,18 @@ const edgeGap = (state: GameState, e: Enemy): number => dist(state.hero.x, state
 /**
  * Keeps in its memory `rushed` (the seconds it has rushed, -1 once the rush is over or with none), `elapsed` (the
  * seconds since it started drawing back), `gap` (how far it has to drive in, measured as the drive starts, -1 before),
- * `covered` (how far it has driven) and `inCore` (the seconds the hand has been in the core, -1
- * before it goes in). See EXTENSIONS.md.
+ * `covered` (how far it has driven), `inCore` (the seconds the hand has been in the core, -1
+ * before it goes in) and `override` (1 while it overrides a wreck). See EXTENSIONS.md.
  */
 export const LINK: HeroMove<LinkSettings> = {
   unharmed: true,
 
   begin({ state, target, memory, settings, events }) {
-    if (!target || !canLink(state, target)) return false;
+    if (!target) return false;
+    const overriding = canOverride(state, target);
+    if (!overriding && !canLink(state, target)) return false;
+    memory.override = overriding ? 1 : 0;
+    if (overriding) payForOverride(state, events);
     memory.rushed = edgeGap(state, target) > settings.driveFrom ? 0 : -1;
     memory.elapsed = 0;
     memory.gap = -1;
@@ -121,7 +139,7 @@ export const LINK: HeroMove<LinkSettings> = {
   },
 
   update({ state, target, memory, settings, events, dt }) {
-    if (!target || target.dead) return true;
+    if (!target || (target.dead && memory.override !== 1)) return true;
     const { hero } = state;
     hold(target, settings);
     if (memory.rushed! >= 0) {
@@ -148,6 +166,10 @@ export const LINK: HeroMove<LinkSettings> = {
     memory.inCore! += dt;
     if (memory.inCore! < settings.seconds) return false;
     events.push({ type: 'Signal', name: LINK_SIGNALS.finished, x: target.x, y: target.y, enemyId: target.id });
+    if (memory.override === 1) {
+      raiseAlly(state, target, events);
+      return true;
+    }
     if (isCarrier(target)) {
       const past = target.r + settings.fling;
       dropCarriedPart(state, target, target.x + hero.facingX * past, target.y + hero.facingY * past, events);

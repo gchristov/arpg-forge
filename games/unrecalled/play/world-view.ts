@@ -1,7 +1,7 @@
 import { lerp } from '../../../engine/core/math';
 import type { GameLook } from './play-look';
 import { actorPose } from './actor-pose';
-import { WORN_MODELS } from '../art/look';
+import { allyLookOf, WORN_MODELS } from '../art/look';
 import { PX } from '../art/pixel';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { currentLevel, type Actor, type Enemy, type GameState, type SimEvent } from '../rules/state';
@@ -169,6 +169,12 @@ export class WorldView {
         labels.bar(this.project, x, y, (20 * scale + 6) * PX, wreckLeft(e), 18 * Math.max(1, scale * 0.8) * renderer.zoom);
       }
     }
+    for (const a of ls.allies) {
+      this.drawActor(a, alpha, a.dead ? Math.max(0, 1 - a.deadFor) : 1, allyLookOf(a.kind));
+      if (a.dead || a.hp >= a.maxHp) continue;
+      const scale = this.scaleOf(a.kind);
+      labels.bar(this.project, lerp(a.prevX, a.x, alpha), lerp(a.prevY, a.y, alpha), (44 * scale + 6) * PX, a.hp / a.maxHp, 28 * Math.max(1, scale * 0.8) * renderer.zoom);
+    }
     labels.endBars();
     renderer.effects.showProjectiles(state.projectiles, alpha);
     this.items.show(ls.items, performance.now() / 1000);
@@ -249,13 +255,16 @@ export class WorldView {
 
   /** Starts an enemy's attack animation as its wind-up begins, timed so the blow lands as the attack does. */
   private animateWindUps(): void {
-    const { state } = this;
-    for (const e of currentLevel(state).enemies) {
-      if (e.windUp >= 0 && !this.windingUp.has(e.id)) {
-        this.windingUp.add(e.id);
-        this.renderer.playActor(String(e.id), 'attack', (state.rules.enemies[e.kind]?.windUp ?? 0.4) * 1.8);
-      } else if (e.windUp < 0) this.windingUp.delete(e.id);
-    }
+    const ls = currentLevel(this.state);
+    for (const e of ls.enemies) this.animateWindUp(e);
+    for (const a of ls.allies) this.animateWindUp(a);
+  }
+
+  private animateWindUp(e: Enemy): void {
+    if (e.windUp >= 0 && !this.windingUp.has(e.id)) {
+      this.windingUp.add(e.id);
+      this.renderer.playActor(String(e.id), 'attack', (this.state.rules.enemies[e.kind]?.windUp ?? 0.4) * 1.8);
+    } else if (e.windUp < 0) this.windingUp.delete(e.id);
   }
 }
 

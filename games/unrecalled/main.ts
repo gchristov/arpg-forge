@@ -4,7 +4,7 @@ import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
 import { PX } from './art/pixel';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
-import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, CROWD_RETURN_LOOK, CRACK_COLOUR, EMP_LOOK, HEAT_COLOURS, FLOOR_PART, heroGlow, heroHeatGlow, VAPOUR_LOOK, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, WRECK_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
+import { BROKEN_SPARK_COLOUR, CARRIER_LOOK, CHARGE_COLOUR, CORE_COLOUR, CROWD_RETURN_LOOK, CRACK_COLOUR, EMP_LOOK, HEAT_COLOURS, FLOOR_PART, heroGlow, heroHeatGlow, VAPOUR_LOOK, LINK_CLIPS, LINK_LOOK, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, WRECK_LOOK, ALLY_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
 import { BLADE_HIT, HIT_CLIPS, HIT_LOOKS, PLASMA_BLADE, SLAM } from './art/combo-look';
 import { unrecalledSounds } from './audio/sounds';
 import { PART_GAINS, PART_NAMES, PLATING_RESTORED } from './content/parts';
@@ -26,6 +26,8 @@ import { LinkEffects } from './extensions/link-effects';
 import { CarrierMarks } from './extensions/carrier-marks';
 import { CrowdEffects } from './extensions/crowd-effects';
 import { WreckEffects } from './extensions/wreck-effects';
+import { AllyEffects } from './extensions/ally-effects';
+import { ALLY_SIGNALS } from './extensions/allies';
 import { WRECK_SIGNALS } from './extensions/wrecks';
 import { SwingEffects } from './extensions/swing-effects';
 import { SWING_SIGNALS } from './extensions/basic-attack';
@@ -160,7 +162,10 @@ const REFUSALS: Record<RefusalReason, string> = {
   fullHealth: 'Already patched up',
 };
 
-const kindOf = (enemyId: number | undefined): string | undefined => currentLevel(state).enemies.find((e) => e.id === enemyId)?.kind;
+const kindOf = (enemyId: number | undefined): string | undefined => {
+  const ls = currentLevel(state);
+  return (ls.enemies.find((e) => e.id === enemyId) ?? ls.allies.find((a) => a.id === enemyId))?.kind;
+};
 const swingEffects = new SwingEffects(game, CORE_COLOUR, PUNCH_IMPACT, HIT_LOOKS, HIT_CLIPS, {
   look: PUNCH_CHARGE,
   colour: CHARGE_COLOUR,
@@ -180,6 +185,7 @@ const linkEffects = new LinkEffects(game, CORE_COLOUR, BROKEN_SPARK_COLOUR, CARR
 const carrierMarks = new CarrierMarks(game, CARRIER_LOOK);
 const crowdEffects = new CrowdEffects(view, CROWD_RETURN_LOOK);
 const wreckEffects = new WreckEffects(game, WRECK_LOOK);
+const allyEffects = new AllyEffects(game, ALLY_LOOK);
 const empEffects = new EmpEffects(game, EMP_LOOK);
 const palmEffects = new PalmEffects(game, strike, PALM_LOOK, {
   hit: HIT_LOOKS.punch, look: PUNCH_CHARGE, colour: CHARGE_COLOUR,
@@ -230,6 +236,7 @@ function playSounds(events: SimEvent[]): void {
         if (e.name === PLATING_SIGNALS.broken) sfx.crackle();
         if (e.name === DASH_SIGNAL) sfx.zap();
         if (e.name === WRECK_SIGNALS.salvaged) sfx.crackle();
+        if (e.name === ALLY_SIGNALS.raised) sfx.cache();
         if (e.name === SWING_SIGNALS.missed) {
           if (landsAsCut(e)) sfx.swish();
           else sfx.whoosh();
@@ -266,6 +273,7 @@ function react(events: SimEvent[]): void {
   palmEffects.react(events);
   crowdEffects.react(events);
   wreckEffects.react(events);
+  allyEffects.react(events);
   for (const e of events) {
     switch (e.type) {
       case 'EnemyDamaged': {
@@ -326,6 +334,7 @@ game.run({
     platingEffects.draw(frameSeconds);
     linkEffects.draw(frameSeconds);
     carrierMarks.draw(alpha, frameSeconds);
+    allyEffects.draw(frameSeconds);
     empEffects.draw(frameSeconds);
     palmEffects.draw(alpha, frameSeconds);
     thrusters.draw(state.hero.move?.name === DASH_MOVE, frameSeconds, glowOnFloor);

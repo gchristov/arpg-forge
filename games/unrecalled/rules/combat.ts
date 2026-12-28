@@ -123,6 +123,24 @@ export function gainXp(state: GameState, amount: number, events: SimEvent[]): vo
   }
 }
 
+/**
+ * Hurts one of the hero's allies, which is destroyed once its health runs out, giving no experience and dropping
+ * nothing.
+ */
+export function hurtAlly(state: GameState, ally: Enemy, amount: number, events: SimEvent[]): void {
+  if (ally.dead) return;
+  const dealt = Math.max(1, Math.round(amount));
+  ally.hp -= dealt;
+  events.push({ type: 'EnemyDamaged', enemyId: ally.id, amount: dealt, crit: false, x: ally.x, y: ally.y });
+  if (ally.hp > 0) return;
+  ally.hp = 0;
+  ally.dead = true;
+  ally.deadFor = 0;
+  ally.windUp = -1;
+  ally.moving = false;
+  events.push({ type: 'AllyDestroyed', allyId: ally.id, kind: ally.kind, x: ally.x, y: ally.y });
+}
+
 /** Hurts the hero, the hit going first to whatever guards them (`hero-guards.ts`) and the rest to their health. */
 export function hurtHero(state: GameState, amount: number, events: SimEvent[]): void {
   const { hero } = state;
@@ -142,9 +160,13 @@ export function hurtHero(state: GameState, amount: number, events: SimEvent[]): 
   }
 }
 
-/** Enemies' shots fly on, hurting the hero if they hit, until they hit a wall or their time is up. */
+/**
+ * Shots fly on until they hit a wall or their time is up: an enemy's hurting the hero or one of its allies if it hits
+ * them, an ally's the first enemy it hits.
+ */
 export function updateProjectiles(state: GameState, dt: number, events: SimEvent[]): void {
-  const { map } = currentLevel(state).level;
+  const ls = currentLevel(state);
+  const { map } = ls.level;
   const { hero } = state;
   for (let k = state.projectiles.length - 1; k >= 0; k--) {
     const p = state.projectiles[k]!;
@@ -154,9 +176,22 @@ export function updateProjectiles(state: GameState, dt: number, events: SimEvent
     p.y += p.vy * dt;
     p.life -= dt;
     let hit = isSolidAt(map, p.x, p.y) || p.life <= 0;
-    if (!hero.dead && dist(p.x, p.y, hero.x, hero.y) < PROJECTILE_HIT_RADIUS) {
+    if (p.fromAlly) {
+      const struck = ls.enemies.find((e) => !e.dead && dist(p.x, p.y, e.x, e.y) < PROJECTILE_HIT_RADIUS);
+      if (struck) {
+        const speed = Math.hypot(p.vx, p.vy) || 1;
+        damageEnemy(state, struck, p.damage, false, p.vx / speed, p.vy / speed, 0, events);
+        hit = true;
+      }
+    } else if (!hero.dead && dist(p.x, p.y, hero.x, hero.y) < PROJECTILE_HIT_RADIUS) {
       hurtHero(state, p.damage, events);
       hit = true;
+    } else {
+      const struck = ls.allies.find((a) => !a.dead && dist(p.x, p.y, a.x, a.y) < PROJECTILE_HIT_RADIUS);
+      if (struck) {
+        hurtAlly(state, struck, p.damage, events);
+        hit = true;
+      }
     }
     if (hit) state.projectiles.splice(k, 1);
   }

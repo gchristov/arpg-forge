@@ -4,9 +4,10 @@ import { currentLevel, type Enemy, type GameState, type LevelState, type SimEven
 /** The dead are removed once their fade is over: this long after they've remained as long as a game keeps them. */
 const CORPSE_SECONDS = 1;
 
-/** Every enemy on the hero's level acts, then the dead whose fade is over are cleared away. */
+/** Every enemy and ally on the hero's level acts, then the dead whose fade is over are cleared away. */
 export function updateEnemies(state: GameState, dt: number, events: SimEvent[]): void {
   moveEnemies(state, dt, events);
+  moveAllies(state, dt, events);
   removeFadedEnemies(state);
 }
 
@@ -16,12 +17,23 @@ export function moveEnemies(state: GameState, dt: number, events: SimEvent[]): v
   for (const e of ls.enemies) updateEnemy(state, ls, e, dt, events);
 }
 
-/** Clears away the dead on the hero's level whose fade is over. */
+/** The hero's allies on its level act for one step, by their kinds' brains on the hero's side; the destroyed lie still. */
+export function moveAllies(state: GameState, dt: number, events: SimEvent[]): void {
+  const ls = currentLevel(state);
+  for (const e of ls.allies) updateEnemy(state, ls, e, dt, events);
+}
+
+/** Clears away the dead on the hero's level, enemies and allies, whose fade is over. */
 export function removeFadedEnemies(state: GameState): void {
   const ls = currentLevel(state);
-  for (let k = ls.enemies.length - 1; k >= 0; k--) {
-    const e = ls.enemies[k]!;
-    if (e.dead && e.deadFor > e.remainsFor + CORPSE_SECONDS) ls.enemies.splice(k, 1);
+  removeFaded(ls.enemies);
+  removeFaded(ls.allies);
+}
+
+function removeFaded(list: Enemy[]): void {
+  for (let k = list.length - 1; k >= 0; k--) {
+    const e = list[k]!;
+    if (e.dead && e.deadFor > e.remainsFor + CORPSE_SECONDS) list.splice(k, 1);
   }
 }
 
@@ -32,6 +44,8 @@ function updateEnemy(state: GameState, level: LevelState, enemy: Enemy, dt: numb
   }
   const type = state.rules.enemies[enemy.kind]!;
   const { brain, settings } = brainOf(state, type);
-  brain.update({ state, level, enemy, type, dt, events, settings, memory: enemy.memory, distance: 0, sees: false, rooted: false });
+  brain.update({
+    state, level, enemy, type, dt, events, settings, memory: enemy.memory, foe: null, distance: 0, sees: false, rooted: false,
+  });
 }
 

@@ -21,6 +21,7 @@ import { thrusterFans, type ThrusterLook } from '../extensions/thruster-fans';
 import type { EmpLook } from '../extensions/emp-effects';
 import type { CrowdReturnLook } from '../extensions/crowd-effects';
 import type { WreckLook } from '../extensions/wreck-effects';
+import type { AllyLook } from '../extensions/ally-effects';
 import type { PalmLook } from '../extensions/palm-effects';
 import type { HeatColours } from '../extensions/heat-colour';
 import { heroHeat, type HeroHeatLook } from '../extensions/hero-heat';
@@ -352,6 +353,27 @@ export const FLOOR_PART: FloorPartLook = {
   },
   orb: { size: 0.32, core: 0.36, shell: 1.6, arcs: { every: 0.06, strokes: 2, seconds: 0.08 } },
 };
+
+/** The cyan a machine U-7 has overridden is drawn in, over its own colours, its eyes and lights going cyan with it. */
+export const ALLY_TINT = 0x7fe8ff;
+
+/**
+ * Overriding in cyan: a ring under the wreck that can be overridden, a faint thread from U-7 to each ally at its chest's
+ * height, and a dome as an ally rises.
+ */
+export const ALLY_LOOK: AllyLook = {
+  colour: 0x5ff0ff, ring: 1.9, pulseHz: 1.6, pulse: 0.1,
+  threadColour: 0x123c46, threadWidth: 0.35, threadSeconds: 0.08, height: 0.6,
+  riseDome: 1.1, riseSeconds: 0.35, riseGlow: 2.5,
+};
+
+/** The look of a machine of `kind` fighting for U-7: its own, tinted cyan. */
+export const allyLookOf = (kind: string): string => `${kind}.ally`;
+
+for (const kind of ['crawler', 'loader', 'sentry']) {
+  const own = ACTORS[kind]!;
+  ACTORS[allyLookOf(kind)] = { ...own, model: { ...own.model!, tint: ALLY_TINT } };
+}
 
 /** Liquid thrown off an actor: mostly a fine spray with now and then a fat drop, splatting where it lands and lying a while. */
 const SPATTER: SpatterLook = {
