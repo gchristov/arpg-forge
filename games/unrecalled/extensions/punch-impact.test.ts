@@ -43,6 +43,17 @@ function impactOf(look: PunchImpactLook, events: SimEvent[] = [BLOW], machines: 
 }
 
 describe('a blow landing', () => {
+  it('lands small and dull from a spent jab: no dome, bolts or arcs, and a quarter of its sparks, kick, shake, jolt and flash', () => {
+    const full = impactOf(LOOK);
+    const dull = impactOf(LOOK, [{ ...BLOW, spent: true } as SimEvent]);
+    expect([dull.domes, dull.strikes, dull.arcs]).toEqual([[], [], []]);
+    expect(dull.sparks[0]![5]).toBe(Math.round(LOOK.sparks / 4));
+    expect(dull.kicks[0]![2]).toBeCloseTo(full.kicks[0]![2]! / 4, 5);
+    expect(dull.shakes[0]![0]).toBeCloseTo(full.shakes[0]![0]! / 4, 5);
+    expect(dull.jolts[0]![3]).toBeCloseTo(full.jolts[0]![3]! / 4, 5);
+    expect(dull.flashes[0]![1]).toBeCloseTo(full.flashes[0]![1]! / 4, 5);
+  });
+
   it('raises a small, quick dome of energy from the machine\'s middle, at its size and brightness, and throws its sparks onwards from where it struck', () => {
     const { domes, sparks } = impactOf(LOOK);
     expect(domes).toHaveLength(1);

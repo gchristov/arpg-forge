@@ -53,6 +53,8 @@ export const JOLT = { tiles: 0.12, radians: 0.35, seconds: 0.1 } as const;
 export const TURN_RADIANS = 0.6;
 /** A struck machine's flash lasts a frame or two. */
 const FLASH_SECONDS = 0.05;
+/** A spent jab lands uncharged, so dull: no dome and no electricity, and the rest of a jab's impact at this share. */
+const SPENT_SHARE = 0.25;
 
 /** What a blow's impact is drawn with: Unrecalled's own effects and the renderer, or a test's stand-ins. */
 export interface ImpactDrawing {
@@ -96,7 +98,8 @@ export interface Struck {
  * dome; sparks flying off onwards; arcs crawling over the machine; dust kicked up round its feet; the view kicked along
  * the blow and shaken; and the machine rocked by the hit's reaction, flashing white. The rules' knock-back slides it
  * back. A hit that lands over an area (`areaHits`, the slam) has its dome, dust, kick and shake drawn once where it
- * lands, by its own effects, so here only each machine's bolts, sparks, arcs, flash and reaction. A blow of the blade,
+ * lands, by its own effects, so here only each machine's bolts, sparks, arcs, flash and reaction. A spent jab lands
+ * small and dull (`SPENT_SHARE`), with no dome, bolts or arcs. A blow of the blade,
  * the slam brought down with it among them, lands as a cut of its own (`blade-effects.ts`).
  */
 export class PunchImpact {
@@ -123,6 +126,7 @@ export class PunchImpact {
       const hit = hitLookOf(this.hits, e.kind);
       const look = impactLookOf(this.base, hit);
       if (this.areaHits.includes(e.kind ?? 'punch')) Object.assign(look, { domeSize: 0, dust: 0, screenKick: 0, screenShake: 0 });
+      if (e.spent) dull(look);
       const dirX = e.dirX ?? 0;
       const dirY = e.dirY ?? 0;
       this.landed(look, hit, e.x, e.y, dirX, dirY, machines.find((m) => m.id === e.enemyId));
@@ -178,4 +182,17 @@ export class PunchImpact {
         break;
     }
   }
+}
+
+/** `look` made a spent jab's: no dome, bolts or arcs, and its sparks, dust, kick, shake, jolt and flash at `SPENT_SHARE`. */
+function dull(look: PunchImpactLook): void {
+  look.domeSize = 0;
+  look.strikes = 0;
+  look.arcs = 0;
+  look.sparks *= SPENT_SHARE;
+  look.dust *= SPENT_SHARE;
+  look.screenKick *= SPENT_SHARE;
+  look.screenShake *= SPENT_SHARE;
+  look.jolt *= SPENT_SHARE;
+  look.machineFlash *= SPENT_SHARE;
 }

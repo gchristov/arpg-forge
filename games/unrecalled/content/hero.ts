@@ -2,6 +2,7 @@ import type { HeroRules } from '../rules/content';
 import type { BasicAttackSettings } from '../extensions/basic-attack';
 import type { ComboSettings } from '../extensions/combo';
 import type { DashSettings } from '../extensions/dash';
+import type { EnergySettings } from '../extensions/energy';
 import type { LinkSettings } from '../extensions/link';
 import type { PalmBlastSettings } from '../extensions/palm-blast';
 
@@ -20,10 +21,17 @@ import type { PalmBlastSettings } from '../extensions/palm-blast';
  *   numbers are as the punch's, with `radius` for the slam. Each fist's hit lands harder than the last: the jab doesn't
  *   move a machine, the hook shoves it and the slam throws it back.
  * - `dash` (`extensions/dash.ts`): while U-7 wears its thrusters; it cancels a swing.
- * - `palmBlast` (`extensions/palm-blast.ts`): while U-7 wears the palm blast, every 12 seconds, aiming as far as a
- *   sentry notices U-7 from, and dealing every machine in the burst half as much again as the jab (1.8 times U-7's
+ * - `palmBlast` (`extensions/palm-blast.ts`): while U-7 wears the palm blast, as often as its energy allows, aiming as
+ *   far as a sentry notices U-7 from, and dealing every machine in the burst half as much again as the jab (1.8 times U-7's
  *   damage to the jab's 1.2). The bolt leaves the hand 0.41 s after the press, as U-7's arm thrusts out after lifting
  *   and charging, and U-7 stands until 0.15 s after that, so the cast plays whole, then walks on if it's still steered.
+ * - `energy` (`extensions/energy.ts`): what U-7's hits and powers cost and how fast its core cools, Blade of Darkness's
+ *   way, every attack drawing on it. A full core at level 1 holds 70: a fist combo (jab 4, hook 6, slam 10) costs 20, so
+ *   it lasts about four of them, or one and an EMP (45), the EMP twice from level 4 (91); a blow of the blade costs 12, so a combo with the blade (46)
+ *   about one and a half. It doesn't cool while U-7 fights; once it hasn't attacked or cast for 0.7 s it cools at a
+ *   steady 12 a second, so about six seconds fill it from empty. Drained empty, it's overheated until it's cooled back
+ *   to a third, about two seconds; meanwhile every press is a spent jab, at half the jab's damage and a
+ *   quarter slower, which costs nothing and doesn't keep the core from resting. A dash costs 4, a sliver.
  */
 export const U7_FIGHTING = {
   basicAttack: {
@@ -57,9 +65,13 @@ export const U7_FIGHTING = {
   } satisfies ComboSettings as ComboSettings,
   dash: { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 } satisfies DashSettings,
   palmBlast: {
-    cooldown: 12, range: 8, cone: 120, windUp: 0.41, followThrough: 0.15, near: 1.5, speed: 10, ahead: 5, radius: 2.5,
+    range: 8, cone: 120, windUp: 0.41, followThrough: 0.15, near: 1.5, speed: 10, ahead: 5, radius: 2.5,
     stun: 2, power: 1.8,
   } satisfies PalmBlastSettings,
+  energy: {
+    most: 70, perLevel: 7, fistHits: { punch: 4, hook: 6, slam: 10 }, bladeHit: 12, palmBlast: 45, dash: 4,
+    spentPower: 0.5, spentSlowdown: 1.25, fightingCooling: 0, restingCooling: 12, restAfter: 0.7, unlockAt: 0.33,
+  } satisfies EnergySettings,
 };
 
 /** U-7's numbers. It fights with its fists and the parts it wears, and healing items are patch kits. */
@@ -96,4 +108,5 @@ export const HERO: HeroRules = {
     dash: U7_FIGHTING.dash,
   },
   parts: { palmBlast: U7_FIGHTING.palmBlast },
+  systems: { energy: U7_FIGHTING.energy },
 };

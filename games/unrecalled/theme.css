@@ -15,7 +15,23 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .bars{display:grid;gap:6px;width:min(46vw,240px)}
 .bar{position:relative;height:16px;background:var(--panel);border:1px solid #2a3440;border-radius:3px;overflow:hidden}
 .bar i{position:absolute;inset:0;width:100%;transform-origin:left}
-.bar.hp i{background:linear-gradient(90deg,#8a2a24,#d8503a)}
+/* U-7's integrity, its health: steel-white with a cool tint; once low it flickers and sparks at its end rather than
+   reading as blood. */
+.bar.hp i{background:linear-gradient(90deg,#7b8d9e,#c9d8e4 65%,#eef6fc)}
+.bar.hp .sparks{display:none;position:absolute;top:0;bottom:0;width:14px;margin-left:-7px;background:radial-gradient(circle at 30% 35%,#fff 0 1px,transparent 2px),radial-gradient(circle at 72% 62%,#bfe6ff 0 1.2px,transparent 2.2px),radial-gradient(circle at 48% 88%,#fff 0 .8px,transparent 1.8px);animation:sparks .3s steps(3) infinite}
+.bar.hp.low .sparks{display:block}
+.bar.hp.low i{animation:flicker 1.3s steps(1) infinite}
+@keyframes flicker{0%,100%{opacity:1}9%{opacity:.4}12%{opacity:1}46%{opacity:.7}49%{opacity:1}74%{opacity:.3}77%{opacity:1}}
+@keyframes sparks{0%{transform:translate(0,0);opacity:1}33%{transform:translate(3px,-2px) scale(1.3);opacity:.5}66%{transform:translate(-2px,2px);opacity:1}100%{opacity:0}}
+/* U-7's energy, coloured from its core's blue through amber to red as it drains (set from ui/hud.ts); pulsing red
+   while it's overheated, with a mark where it unlocks again. */
+.bar.energy{height:8px}
+.bar.energy i{background:#3ac8ff}
+.bar.energy .unlock{display:none;position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,255,255,.7)}
+.bar.energy.hot{border-color:#ff5a2a;animation:hot .5s ease-in-out infinite alternate}
+.bar.energy.hot .unlock{display:block}
+@keyframes hot{from{box-shadow:0 0 0 rgba(255,90,42,0)}to{box-shadow:0 0 8px rgba(255,90,42,.8)}}
+@media (prefers-reduced-motion:reduce){.bar.hp.low i,.bar.hp .sparks,.bar.energy.hot{animation:none}}
 /* The plating U-7 wears, a thin steel bar on top of its health, shown only while it wears some; its row is kept while
    it's hidden, so the slot icons over it don't jump as it comes and goes. */
 .bar.plating{height:7px;margin-bottom:-3px}
@@ -42,9 +58,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 /* The EMP: a bar along its foot of what's left of its cooldown, and the seconds left beside its name. */
 #bEmp{position:relative;overflow:hidden;border-color:#5ac8ff}
 #bEmp.off{opacity:.55}
-#bEmp b{color:var(--signal)}
+#bEmp b{color:var(--warn);font-size:.8em;letter-spacing:.06em}
 #bEmp b:empty{display:none}
-#bEmp .cooldown{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--signal);transform-origin:left;transform:scaleX(0)}
+#bEmp.hot{border-color:#ff5a2a}
+/* How much of the EMP's cost U-7's core holds. */
+#bEmp .charge{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--signal);transform-origin:left;transform:scaleX(1)}
+#bEmp.hot .charge{background:var(--warn)}
+/* A power pressed without the energy for it shakes once. */
+.buttons button.denied{animation:denied .32s ease-out}
+@keyframes denied{0%,100%{translate:0}20%{translate:-4px 0;border-color:#ff5a2a}40%{translate:4px 0}60%{translate:-3px 0}80%{translate:2px 0}}
 #bSwap,#bKeep{font-weight:700}
 #bSwap{border-color:#ffb24a;color:#ffd9a0}
 /* The slots U-7 wears parts in, over its health: dim while empty, lit in its core's blue while a part is worn. */

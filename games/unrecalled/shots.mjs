@@ -1,6 +1,7 @@
 // Unrecalled's look shots, taken with `./tools/browser/shots.sh games/unrecalled/shots.mjs`: U-7 close up from each
 // side, its feet, its legs, its torso, arms and head, mid-move, wearing each part, the palm blast's charge, bolt and
-// burst and the machines it stuns, the parts on the floor, and the arena as played on a phone and a desktop.
+// burst and the machines it stuns, the parts on the floor, the arena as played on a phone and a desktop, U-7 warm and
+// overheated, and the HUD with U-7 overheated and low.
 // The format is tools/browser/shot-list.ts's. Page functions run in the page, so each uses only what it's given.
 
 /** Ways U-7 can face, in tiles across the floor: the camera looks down from +x and +y. */
@@ -111,6 +112,19 @@ const wear = (part, direction) => [
 
 const attack = { send: { type: 'attackNearest' } };
 
+/** Sets U-7's energy to `share` of full, overheated at nothing, as if it had fought that hard. */
+const energyAt = (share) => ({
+  run: (game, s) => {
+    const { energy } = game.state.game;
+    energy.energy = energy.maxEnergy * s;
+    energy.overheated = s === 0;
+  },
+  arg: share,
+});
+
+/** U-7's integrity, its health, down to `share` of its most. */
+const integrityAt = (share) => ({ run: (game, s) => (game.state.hero.hp = game.state.hero.maxHp * s), arg: share });
+
 export default {
   page: '/unrecalled/arena/',
   viewport: CLOSE_VIEW,
@@ -132,6 +146,8 @@ export default {
     { send: { type: 'takePartsOff' } },
     { send: { type: 'clearFloorParts' } },
     { send: { type: 'resetCrowds' } },
+    { send: { type: 'refillEnergy' } },
+    integrityAt(1),
     { send: { type: 'arenaSwitch', name: 'machinesFight', on: true } },
     { run: (game) => game.setCamera(window.shotCamera) },
     hud(true),
@@ -237,5 +253,19 @@ export default {
     },
     { name: 'arena-phone', viewport: { width: 390, height: 844 }, steps: [...face(TOWARDS_CAMERA), { wait: 1 }] },
     { name: 'arena-desktop', viewport: { width: 1440, height: 900 }, steps: [...face(TOWARDS_CAMERA), { wait: 1 }] },
+    // U-7 heating as its energy drains: warm at about half, and overheated, venting steam.
+    { name: 'hero-warm', steps: [...closeUp(), ...face(TOWARDS_CAMERA), energyAt(0.4), { wait: 0.5 }], crop: closeCrop },
+    { name: 'hero-overheated', steps: [...closeUp(), ...face(SIDEWAYS), energyAt(0), { wait: 0.5 }], crop: closeCrop },
+    // The HUD with U-7 overheated and its integrity low, as played on a phone and a desktop.
+    {
+      name: 'hud-hot-phone',
+      viewport: { width: 390, height: 844 },
+      steps: [...face(TOWARDS_CAMERA), integrityAt(0.2), energyAt(0), { wait: 0.4 }],
+    },
+    {
+      name: 'hud-hot-desktop',
+      viewport: { width: 1440, height: 900 },
+      steps: [...face(TOWARDS_CAMERA), ...wear('palmBlast', TOWARDS_CAMERA), integrityAt(0.2), energyAt(0), { wait: 0.4 }],
+    },
   ],
 };

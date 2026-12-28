@@ -38,13 +38,14 @@
       </span>
     </div>
     <div id="platingBar" class="bar plating" hidden><i id="platingFill"></i></div>
-    <div class="bar hp"><i id="hpFill"></i><span id="hpTxt"></span></div>
+    <div id="hpBar" class="bar hp" role="img" aria-label="Integrity"><i id="hpFill"></i><b id="hpSparks" class="sparks"></b><span id="hpTxt"></span></div>
+    <div id="energyBar" class="bar energy" role="img" aria-label="Energy"><i id="energyFill"></i><b id="energyUnlock" class="unlock"></b></div>
     <div class="xp"><i id="xpFill"></i></div>
   </div>
   <div class="buttons">
     <button id="bAttack" aria-label="Attack the nearest machine, the one ahead first">Attack<kbd>Space</kbd></button>
     <button id="bDash" hidden aria-label="Dash on the thrusters, the way you're moving">Dash<kbd>Shift</kbd></button>
-    <button id="bEmp" hidden aria-label="Cast the palm blast at the nearest machine, the one ahead first, its EMP stunning the machines where it bursts">EMP <b id="empLeft"></b><i id="empBar" class="cooldown"></i><kbd>E</kbd></button>
+    <button id="bEmp" hidden aria-label="Cast the palm blast at the nearest machine, the one ahead first, its EMP stunning the machines where it bursts">EMP <b id="empNote"></b><i id="empBar" class="charge"></i><kbd>E</kbd></button>
     <button id="bSwap" hidden aria-label="Swap the part on the floor for the one you wear">Swap<kbd>F</kbd></button>
     <button id="bKeep" hidden aria-label="Keep the part you wear and leave this one">Keep<kbd>G</kbd></button>
     <button id="bPatch" aria-label="Use a patch kit">Patch <b id="patchN"></b><kbd>Q</kbd></button>

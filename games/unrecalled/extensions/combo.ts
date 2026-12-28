@@ -16,6 +16,12 @@ export const BLADE_HITS = ['slashA', 'sweepB'] as const satisfies readonly HitKi
 
 export type FistHit = Exclude<HitKind, (typeof BLADE_HITS)[number]>;
 
+/**
+ * The fist hit played in a blade hit's place while U-7 can't swing its blade, short of energy or overheated: the jab for
+ * the slash and the hook for the sweep, so the combo keeps going, jab, hook, jab, hook, slam.
+ */
+export const FIST_IN_PLACE: Record<(typeof BLADE_HITS)[number], FistHit> = { slashA: 'punch', sweepB: 'hook' };
+
 /** The combo without the blade: its fists' hits alone. */
 export const FIST_HITS = COMBO_HITS.filter((kind): kind is FistHit => !isCut(kind));
 
@@ -58,10 +64,12 @@ export interface SwingSettings {
  * - `blade`: swung with the plasma blade, which snaps out for it if it isn't out already.
  * - `radius`: the blow comes down at a point `reach` ahead of U-7's edge and hits every machine whose middle is within
  *   `radius` tiles of it, any way round, behind U-7 too when it reaches that far.
+ * - `spent`: the spent jab, swung while U-7 is overheated (`energy.ts`), which doesn't move the combo on.
  */
 export interface HitSettings extends SwingSettings {
   blade?: boolean;
   radius?: number;
+  spent?: boolean;
 }
 
 /**
@@ -163,7 +171,7 @@ export function comboSwung(state: GameState, settings: ComboSettings | undefined
   });
 }
 
-/** As a hit's blow comes: the next press plays the combo's next hit. */
+/** As a hit's blow comes: the next press plays the combo's next hit. A spent jab's blow doesn't call this. */
 export function comboStruck(state: GameState): void {
   comboOf(state).step += 1;
 }

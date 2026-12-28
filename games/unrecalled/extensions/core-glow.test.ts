@@ -46,6 +46,23 @@ describe('coreGlow', () => {
     expect(eyes.emissiveIntensity).toBeCloseTo(6);
   });
 
+  it('shows a tint in place of its colour, at each glow\'s own strength, its own-lit parts too', () => {
+    const glow = coreGlow({ materials: ['Core'], colour: 0x0000ff, strength: 2, lit: ['Eyes'] });
+    const eyes = new THREE.MeshStandardMaterial({ emissive: 0x0000ff, emissiveIntensity: 6 });
+    eyes.name = 'Eyes';
+    const model = modelWithCore();
+    model.add(new THREE.Mesh(new THREE.BoxGeometry(), eyes));
+    const kept: THREE.Material[] = [];
+    glow.dress(model, (m) => kept.push(m));
+    const [material] = kept as THREE.MeshBasicMaterial[];
+    expect([material!.color.r, material!.color.b]).toEqual([0, 2]);
+    glow.tint(0xff0000);
+    expect([material!.color.r, material!.color.b]).toEqual([2, 0]);
+    expect([eyes.emissive.getHex(), eyes.emissiveIntensity]).toEqual([0xff0000, 6]);
+    glow.draw(true, FADE_SECONDS / 2);
+    expect(material!.color.r).toBeCloseTo(1);
+  });
+
   it('forgets a glow once it is disposed, leaving it as it was', () => {
     const glow = coreGlow({ materials: ['Core'], colour: 0xffffff, strength: 1 });
     const kept: THREE.Material[] = [];

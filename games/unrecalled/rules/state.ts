@@ -198,7 +198,9 @@ export type Command =
   /** Breaks the plating the hero wears, as a hit taking all that's left of it would. */
   | { type: 'breakPlating' }
   /** Clears every part off the floor. */
-  | { type: 'clearFloorParts' };
+  | { type: 'clearFloorParts' }
+  /** Fills the hero's energy and cools it at once. */
+  | { type: 'refillEnergy' };
 
 export interface StepInput {
   commands: Command[];
@@ -224,11 +226,13 @@ export type SimEvent =
    * it went (`dirX`, `dirY`, a unit vector) if it has one, such as a blow, the actor it's about (`actorId`) and how
    * long it lasts (`seconds`), such as a wind-up, and how long after that (`rest`), such as a swing after its blow,
    * which kind of it it is (`kind`), such as a hit of a combo, how big it is against its usual (`scale`), such as
-   * a finisher's power, and how much of something is left after it (`left`), such as armour after a hit.
+   * a finisher's power, how much of something is left after it (`left`), such as armour after a hit, and whether it
+   * was made weak for want of a resource (`spent`), such as a blow with no energy behind it.
    */
   | {
     type: 'Signal'; name: string; x: number; y: number; enemyId?: number; dirX?: number; dirY?: number; actorId?: number;
     seconds?: number; rest?: number; kind?: string; radius?: number; scale?: number; blade?: boolean; left?: number;
+    spent?: boolean;
   }
   | { type: 'EnemyGaveUp'; enemyId: number }
   | { type: 'HeroHurt'; amount: number; x: number; y: number }

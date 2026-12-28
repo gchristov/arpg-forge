@@ -121,6 +121,8 @@ export interface HeroRules {
   moves?: Record<string, unknown>;
   /** Settings for what the parts the hero can wear do, by the names a game's extensions read them under. */
   parts?: Record<string, unknown>;
+  /** Settings for the game's own systems of the hero's, such as its energy, by the names its extensions read them under. */
+  systems?: Record<string, unknown>;
 }
 
 /**

@@ -27,9 +27,9 @@ export const FISTS: Record<FistHit, Fist> = {
   slam: { hand: 'hand_r', elbow: 'lowerarm_r', hit: 'slam' },
 };
 
-/** The fist a swing's signal winds up, or null for a hit of the blade. */
-export const fistOf = (signal: { kind?: string; blade?: boolean }): Fist | null =>
-  signal.blade ? null : FISTS[(signal.kind ?? 'punch') as FistHit] ?? null;
+/** The fist a swing's signal winds up, or null for a hit of the blade or a spent jab, which has no charge to wind up. */
+export const fistOf = (signal: { kind?: string; blade?: boolean; spent?: boolean }): Fist | null =>
+  signal.blade || signal.spent ? null : FISTS[(signal.kind ?? 'punch') as FistHit] ?? null;
 
 /**
  * The fist a signal starts U-7 (`heroId`) winding up, over the signal's `seconds`: a swing of a fist, or Link, which

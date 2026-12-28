@@ -2,10 +2,13 @@ import type { Command, GameState } from '../rules/state';
 import { Banner } from './banner';
 import { onHudPress } from '../../../engine/ui/hud-button';
 import { ShownValues } from '../../../engine/ui/shown-values';
-import { canDash, dashCommand, dashCooldownLeft } from '../extensions/dash';
-import { canPalmBlast, palmBlastCooldownLeft, palmBlastSettings } from '../extensions/palm-blast';
+import { canDash, dashCommand, dashReady, DASH_MOVE } from '../extensions/dash';
+import { canPalmBlast, castingPalmBlast, PALM_BLAST, palmBlastCost } from '../extensions/palm-blast';
 import { offeredPart, SLOTS, wornIn, type Slot } from '../extensions/parts';
 import { platingLeft } from '../extensions/plating';
+import { affords, energyOf, energySettings, energyShare, overheated } from '../extensions/energy';
+import { heatCss, type HeatColours } from '../extensions/heat-colour';
+import { moveTimeLeft } from '../extensions/move-time';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
@@ -14,24 +17,39 @@ const SLOT_ICONS: Record<Slot, string> = {
   back: 'slotBack', rightArm: 'slotArm', chest: 'slotChest', core: 'slotCore',
 };
 
+/** Below this share of its most, U-7's integrity bar flickers and sparks. */
+const LOW_INTEGRITY = 0.3;
+/** The shortest a spend drains over, in seconds, for one with no move to follow, such as a dash. */
+const MIN_DRAIN_SECONDS = 0.15;
+
 /**
- * Unrecalled's HUD: scrap, level and sound at the top right; health and XP at the bottom left, with an icon over them
- * for each slot U-7 wears a part in, dim while it's empty, and a bar of what's left of its plating on top of its
- * health while it wears some; the buttons (attack, the dash while U-7 wears its thrusters, the EMP while it wears the
- * palm blast, with a bar along its foot and the seconds left on it while it cools down, Swap and Keep while a part on
- * the floor is offered for a slot that holds another, and patch kits); and a banner. On touch the buttons ring a big
+ * Unrecalled's HUD: scrap, level and sound at the top right; U-7's integrity (its health), its energy and XP at the
+ * bottom left, with an icon over them for each slot U-7 wears a part in, dim while it's empty, and a bar of what's left
+ * of its plating on top of its integrity while it wears some. Integrity is steel-white, flickering and sparking once
+ * it's low; energy is in U-7's core colours (`heat`), from the core's blue while full through amber to red as it
+ * drains, pulsing red while U-7 is overheated with a mark where it unlocks again; the buttons (attack, the dash while
+ * U-7 wears its thrusters, the EMP while it wears the palm blast, with a bar along its foot of how much of its cost the
+ * core holds, and HOT on it while U-7 is overheated, Swap and Keep while a part on the floor is offered for a slot that
+ * holds another, and patch kits), the dash and the EMP shaking when pressed without the energy for them; and a banner. On touch the buttons ring a big
  * attack button under the right thumb; with a mouse they run along the bottom, each with its key (`theme.css`, by
  * `body[data-controls]`).
  */
 export class Hud {
   private readonly shown = new ShownValues();
+  /** The energy bar draining from `from` to `to`, from `start` to `end` in game seconds. */
+  private readonly drain = { from: 1, to: 1, start: 0, end: 0 };
   private readonly bannerBox = new Banner({ root: $('banner'), title: $('bannerT'), subtitle: $('bannerS') });
 
   /**
    * `holdAttack` hears the attack button pressed and let go: holding it keeps attacking. `platingHolds` is what plating
-   * holds when whole, for its bar.
+   * holds when whole, for its bar, and `heat` the colours of the energy bar as it drains.
    */
-  constructor(send: (command: Command) => void, holdAttack: (held: boolean) => void, private readonly platingHolds: number) {
+  constructor(
+    send: (command: Command) => void,
+    holdAttack: (held: boolean) => void,
+    private readonly platingHolds: number,
+    private readonly heat: HeatColours,
+  ) {
     holdButton($('bAttack'), holdAttack);
     onHudPress($('bDash'), () => send(dashCommand()));
     onHudPress($('bEmp'), () => send({ type: 'palmBlast' }));
@@ -46,7 +64,10 @@ export class Hud {
     shown.set('hp', `${Math.ceil(hero.hp)}/${hero.maxHp}`, (v) => {
       $('hpFill').style.transform = `scaleX(${hero.hp / hero.maxHp})`;
       $('hpTxt').textContent = v.replace('/', ' / ');
+      $('hpSparks').style.left = `${(hero.hp / hero.maxHp) * 100}%`;
     });
+    shown.set('hpLow', !hero.dead && hero.hp / hero.maxHp < LOW_INTEGRITY, (v) => $('hpBar').classList.toggle('low', v));
+    this.showEnergy(state);
     shown.set('plating', platingLeft(state), (v) => {
       $('platingBar').hidden = v <= 0;
       $('platingFill').style.transform = `scaleX(${v / this.platingHolds})`;
@@ -59,7 +80,7 @@ export class Hud {
       $('bPatch').classList.toggle('off', v <= 0);
     });
     shown.set('dash', canDash(state), (v) => ($('bDash').hidden = !v));
-    shown.set('dashOff', dashCooldownLeft(state) > 0 || hero.move !== null, (v) => $('bDash').classList.toggle('off', v));
+    shown.set('dashOff', !dashReady(state) || hero.move !== null, (v) => $('bDash').classList.toggle('off', v));
     this.showEmp(state);
     shown.set('offered', offeredPart(state) !== null, (v) => {
       $('bSwap').hidden = !v;
@@ -71,20 +92,63 @@ export class Hud {
     shown.set('fallen', hero.dead, (v) => ($('fallen').hidden = !v));
   }
 
-  /** The EMP button while the palm blast is worn, dim while it cools down, with what's left of the cooldown on it. */
+  /**
+   * The energy bar, in steps of a hundredth so it moves smoothly without being touched every frame. What a move spends
+   * drains away over the move, so the bar reaches its new level as the move ends, rather than dropping at the press.
+   */
+  private showEnergy(state: GameState): void {
+    const { shown, drain } = this;
+    const share = energyShare(state);
+    if (share < drain.to - 1e-6) {
+      drain.from = this.drainedShare(state.time);
+      drain.start = state.time;
+      drain.end = state.time + Math.max(MIN_DRAIN_SECONDS, moveTimeLeft(state));
+    }
+    drain.to = share;
+    shown.set('energy', Math.round(this.drainedShare(state.time) * 100), (v) => {
+      const fill = $('energyFill');
+      fill.style.transform = `scaleX(${v / 100})`;
+      fill.style.background = heatCss(this.heat, 1 - v / 100);
+    });
+    shown.set('overheated', overheated(state), (v) => $('energyBar').classList.toggle('hot', v));
+    shown.set('unlockAt', energySettings(state)?.unlockAt ?? 0, (v) => ($('energyUnlock').style.left = `${v * 100}%`));
+  }
+
+  /**
+   * The EMP button while the palm blast is worn, dim while U-7 can't pay for it or is casting it, HOT while it's
+   * overheated, with a bar along its foot filling as the core holds more of its cost.
+   */
   private showEmp(state: GameState): void {
     const { shown } = this;
     const worn = canPalmBlast(state);
     shown.set('emp', worn, (v) => ($('bEmp').hidden = !v));
     if (!worn) return;
-    const left = palmBlastCooldownLeft(state);
-    const cooldown = palmBlastSettings(state)!.cooldown;
-    shown.set('empOff', left > 0, (v) => $('bEmp').classList.toggle('off', v));
-    shown.set('empLeft', left > 0 ? Math.ceil(left) : 0, (v) => ($('empLeft').textContent = v > 0 ? String(v) : ''));
-    // In steps of a hundredth, so the bar moves smoothly without being touched every frame.
-    shown.set('empBar', cooldown > 0 ? Math.round((left / cooldown) * 100) : 0, (v) => {
-      $('empBar').style.transform = `scaleX(${v / 100})`;
+    const cost = palmBlastCost(state);
+    shown.set('empOff', !affords(state, cost) || castingPalmBlast(state), (v) => $('bEmp').classList.toggle('off', v));
+    shown.set('empHot', overheated(state), (v) => {
+      $('empNote').textContent = v ? 'HOT' : '';
+      $('bEmp').classList.toggle('hot', v);
     });
+    // In steps of a hundredth, so the bar moves smoothly without being touched every frame.
+    const held = cost > 0 ? Math.min(1, energyOf(state).energy / cost) : 1;
+    shown.set('empBar', Math.round(held * 100), (v) => ($('empBar').style.transform = `scaleX(${v / 100})`));
+  }
+
+  /** How full the energy bar shows at `time`: on its way down to what's left while a move spends it, else what's left. */
+  private drainedShare(time: number): number {
+    const { from, to, start, end } = this.drain;
+    if (time >= end || to >= from) return to;
+    return from + ((to - from) * (time - start)) / (end - start);
+  }
+
+  /** Shakes the button of a power, by its name, pressed without the energy for it. */
+  refused(power: string): void {
+    const button = power === PALM_BLAST ? $('bEmp') : power === DASH_MOVE ? $('bDash') : null;
+    if (!button) return;
+    button.classList.remove('denied');
+    // Read so the browser sees the class gone before it's back, and plays the shake again.
+    void button.offsetWidth;
+    button.classList.add('denied');
   }
 
   /** A title and subtitle across the screen. Shown until replaced when `seconds` is Infinity. */

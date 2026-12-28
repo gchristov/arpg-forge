@@ -1,6 +1,7 @@
 import type { Vec2 } from '../../../engine/core/math';
 import { newBasicAttack, type BasicAttack } from './basic-attack';
 import { newCombo, type Combo } from './combo';
+import { newEnergy, type Energy } from './energy';
 import type { CountedCarriers } from './carriers';
 import { newPalmBlast, type PalmBlast } from './palm-blast';
 import { newParts, type Parts } from './parts';
@@ -10,8 +11,8 @@ import type { ArenaSwitch, GameState } from '../rules/state';
 /**
  * What Unrecalled keeps of its own, as plain data: U-7's basic attack (`extensions/basic-attack.ts`) and where its combo
  * is (`extensions/combo.ts`), the game time its dash is ready again (`extensions/dash.ts`), the parts it wears and those
- * lying on the floor (`extensions/parts.ts`), when its palm blast is ready again and its bolts in flight
- * (`extensions/palm-blast.ts`), the ground direction the player steers it this step, (0, 0) when not, whether the
+ * lying on the floor (`extensions/parts.ts`), its palm blast's cast and bolts in flight (`extensions/palm-blast.ts`), its
+ * energy (`extensions/energy.ts`), the ground direction the player steers it this step, (0, 0) when not, whether the
  * arena's machines fight back (`extensions/arena-switches.ts`), and the levels that decide their carriers by count
  * rather than by chance, by level id (`extensions/carriers.ts`): the arena, one in five to start with.
  */
@@ -21,13 +22,14 @@ export interface UnrecalledData {
   dashReadyAt: number;
   parts: Parts;
   palmBlast: PalmBlast;
+  energy: Energy;
   steer: Vec2;
   arena: Record<Extract<ArenaSwitch, 'machinesFight'>, boolean>;
   countedCarriers: Record<string, CountedCarriers>;
 }
 
 export const newUnrecalledData = (): UnrecalledData => ({
-  basicAttack: newBasicAttack(), combo: newCombo(), dashReadyAt: 0, parts: newParts(), palmBlast: newPalmBlast(),
+  basicAttack: newBasicAttack(), combo: newCombo(), dashReadyAt: 0, parts: newParts(), palmBlast: newPalmBlast(), energy: newEnergy(),
   steer: { x: 0, y: 0 },
   arena: { machinesFight: true },
   countedCarriers: { [ARENA]: { every: 5, counted: 0 } },
