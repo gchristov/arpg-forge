@@ -289,7 +289,7 @@ export default {
       steps: [...face(TOWARDS_CAMERA), ...wear('palmBlast', TOWARDS_CAMERA), integrityAt(0.2), energyAt(0), { wait: 0.4 }],
     },
     // A loader knocked down in front of U-7 lying as a wreck, its countdown running and the cyan ring under it while it
-    // can be overridden, with the Override button; then risen as U-7's ally, cyan, with its thread to U-7.
+    // can be overridden, with the Override button; then risen as U-7's ally, cyan.
     { name: 'wreck-countdown', steps: [...face(SIDEWAYS), ...wrecked('loader'), { wait: 2.5 }] },
     { name: 'wreck-phone', viewport: { width: 390, height: 844 }, steps: [touch, ...face(SIDEWAYS), ...wrecked('loader')] },
     {

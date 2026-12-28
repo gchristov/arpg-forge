@@ -358,12 +358,10 @@ export const FLOOR_PART: FloorPartLook = {
 export const ALLY_TINT = 0x7fe8ff;
 
 /**
- * Overriding in cyan: a ring under the wreck that can be overridden, a faint thread from U-7 to each ally at its chest's
- * height, and a dome as an ally rises.
+ * Overriding in cyan: a ring under the wreck that can be overridden, and a dome as an ally rises.
  */
 export const ALLY_LOOK: AllyLook = {
   colour: 0x5ff0ff, ring: 1.9, pulseHz: 1.6, pulse: 0.1,
-  threadColour: 0x123c46, threadWidth: 0.35, threadSeconds: 0.08, height: 0.6,
   riseDome: 1.1, riseSeconds: 0.35, riseGlow: 2.5,
 };
 
