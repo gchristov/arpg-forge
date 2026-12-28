@@ -79,7 +79,7 @@ export const U7_FIGHTING = {
     spentPower: 0.5, spentSlowdown: 1.25, fightingCooling: 0, restingCooling: 12, restAfter: 0.7, unlockAt: 0.33,
   } satisfies EnergySettings,
   wrecks: { seconds: 15, settleSeconds: 0.5, salvageEnergy: 15, salvageReach: 0.6 } satisfies WreckSettings,
-  allies: { slots: 1, perLevel: 0, linkEnergy: 35, linkReach: 3 } satisfies AllySettings,
+  allies: { slots: 1, perLevel: 0, linkEnergy: 55, linkReach: 3 } satisfies AllySettings,
 };
 
 /** U-7's numbers. It fights with its fists and the parts it wears, and healing items are patch kits. */
