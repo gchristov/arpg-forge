@@ -12,6 +12,7 @@ import { isBroken, LINK_SIGNALS } from './extensions/link';
 import { isCarrier, partCarried } from './extensions/carriers';
 import { floorParts, PART_SIGNALS, wears } from './extensions/parts';
 import { unrecalledStep } from './step';
+import { wreckSettings } from './extensions/wrecks';
 
 const DT = 1 / 60;
 const content = unrecalledContent();
@@ -188,7 +189,8 @@ describe('the arena\'s crowds', () => {
     const spot = pair.spawns[0]!;
     state.hero.x = state.hero.prevX = spot.x + clearance - 1;
     state.hero.y = state.hero.prevY = spot.y;
-    expect(play(state, seconds + 5).filter((e) => e.type === 'EnemySpawned')).toEqual([]);
+    const wrecksGone = wreckSettings(state)!.seconds + 1;
+    expect(play(state, wrecksGone + seconds + 5).filter((e) => e.type === 'EnemySpawned')).toEqual([]);
     play(state, DT, [{ type: 'walk', x: spot.x + clearance + 6, y: spot.y }]);
     const back = play(state, 4).filter((e) => e.type === 'EnemySpawned');
     expect(back.map((e) => e.type === 'EnemySpawned' && [e.x, e.y])).toEqual(pair.spawns.map((s) => [s.x, s.y]));

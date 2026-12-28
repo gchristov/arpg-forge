@@ -46,9 +46,6 @@ export const wreckSettings = (state: GameState): WreckSettings | null => wreckSe
 /** Whether a machine lies as a wreck, to salvage or override. */
 export const isWreck = (e: Enemy): boolean => e.dead && e.memory[WRECK] === 1;
 
-/** How much of its time a wreck has left, from 1 as it falls to 0 as it crumbles. */
-export const wreckLeft = (e: Enemy): number => (e.remainsFor > 0 ? Math.max(0, 1 - e.deadFor / e.remainsFor) : 0);
-
 /** Takes a wreck off the floor as used: it fades away from now. */
 export function useWreck(e: Enemy): void {
   e.memory[WRECK] = 0;
