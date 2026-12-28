@@ -2,11 +2,11 @@ import type { Command, GameState } from '../rules/state';
 import { Banner } from './banner';
 import { onHudPress } from '../../../engine/ui/hud-button';
 import { ShownValues } from '../../../engine/ui/shown-values';
-import { canDash, dashCommand, dashCooldownLeft } from '../extensions/dash';
-import { canPalmBlast, palmBlastCooldownLeft, palmBlastSettings } from '../extensions/palm-blast';
+import { canDash, dashCommand, dashReady, DASH_MOVE } from '../extensions/dash';
+import { canPalmBlast, castingPalmBlast, PALM_BLAST, palmBlastCost } from '../extensions/palm-blast';
 import { offeredPart, SLOTS, wornIn, type Slot } from '../extensions/parts';
 import { platingLeft } from '../extensions/plating';
-import { energySettings, energyShare, overheated } from '../extensions/energy';
+import { affords, energyOf, energySettings, energyShare, overheated } from '../extensions/energy';
 import { heatCss, type HeatColours } from '../extensions/heat-colour';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
@@ -24,9 +24,10 @@ const LOW_INTEGRITY = 0.3;
  * bottom left, with an icon over them for each slot U-7 wears a part in, dim while it's empty, and a bar of what's left
  * of its plating on top of its integrity while it wears some. Integrity is steel-white, flickering and sparking once
  * it's low; energy is in U-7's core colours (`heat`), from the core's blue while full through amber to red as it
- * drains, pulsing red while U-7 is overheated with a mark where it unlocks again; the buttons (attack, the dash while U-7 wears its thrusters, the EMP while it wears the
- * palm blast, with a bar along its foot and the seconds left on it while it cools down, Swap and Keep while a part on
- * the floor is offered for a slot that holds another, and patch kits); and a banner. On touch the buttons ring a big
+ * drains, pulsing red while U-7 is overheated with a mark where it unlocks again; the buttons (attack, the dash while
+ * U-7 wears its thrusters, the EMP while it wears the palm blast, with a bar along its foot of how much of its cost the
+ * core holds, and HOT on it while U-7 is overheated, Swap and Keep while a part on the floor is offered for a slot that
+ * holds another, and patch kits), the dash and the EMP shaking when pressed without the energy for them; and a banner. On touch the buttons ring a big
  * attack button under the right thumb; with a mouse they run along the bottom, each with its key (`theme.css`, by
  * `body[data-controls]`).
  */
@@ -74,7 +75,7 @@ export class Hud {
       $('bPatch').classList.toggle('off', v <= 0);
     });
     shown.set('dash', canDash(state), (v) => ($('bDash').hidden = !v));
-    shown.set('dashOff', dashCooldownLeft(state) > 0 || hero.move !== null, (v) => $('bDash').classList.toggle('off', v));
+    shown.set('dashOff', !dashReady(state) || hero.move !== null, (v) => $('bDash').classList.toggle('off', v));
     this.showEmp(state);
     shown.set('offered', offeredPart(state) !== null, (v) => {
       $('bSwap').hidden = !v;
@@ -98,20 +99,34 @@ export class Hud {
     shown.set('unlockAt', energySettings(state)?.unlockAt ?? 0, (v) => ($('energyUnlock').style.left = `${v * 100}%`));
   }
 
-  /** The EMP button while the palm blast is worn, dim while it cools down, with what's left of the cooldown on it. */
+  /**
+   * The EMP button while the palm blast is worn, dim while U-7 can't pay for it or is casting it, HOT while it's
+   * overheated, with a bar along its foot filling as the core holds more of its cost.
+   */
   private showEmp(state: GameState): void {
     const { shown } = this;
     const worn = canPalmBlast(state);
     shown.set('emp', worn, (v) => ($('bEmp').hidden = !v));
     if (!worn) return;
-    const left = palmBlastCooldownLeft(state);
-    const cooldown = palmBlastSettings(state)!.cooldown;
-    shown.set('empOff', left > 0, (v) => $('bEmp').classList.toggle('off', v));
-    shown.set('empLeft', left > 0 ? Math.ceil(left) : 0, (v) => ($('empLeft').textContent = v > 0 ? String(v) : ''));
-    // In steps of a hundredth, so the bar moves smoothly without being touched every frame.
-    shown.set('empBar', cooldown > 0 ? Math.round((left / cooldown) * 100) : 0, (v) => {
-      $('empBar').style.transform = `scaleX(${v / 100})`;
+    const cost = palmBlastCost(state);
+    shown.set('empOff', !affords(state, cost) || castingPalmBlast(state), (v) => $('bEmp').classList.toggle('off', v));
+    shown.set('empHot', overheated(state), (v) => {
+      $('empNote').textContent = v ? 'HOT' : '';
+      $('bEmp').classList.toggle('hot', v);
     });
+    // In steps of a hundredth, so the bar moves smoothly without being touched every frame.
+    const held = cost > 0 ? Math.min(1, energyOf(state).energy / cost) : 1;
+    shown.set('empBar', Math.round(held * 100), (v) => ($('empBar').style.transform = `scaleX(${v / 100})`));
+  }
+
+  /** Shakes the button of a power, by its name, pressed without the energy for it. */
+  refused(power: string): void {
+    const button = power === PALM_BLAST ? $('bEmp') : power === DASH_MOVE ? $('bDash') : null;
+    if (!button) return;
+    button.classList.remove('denied');
+    // Read so the browser sees the class gone before it's back, and plays the shake again.
+    void button.offsetWidth;
+    button.classList.add('denied');
   }
 
   /** A title and subtitle across the screen. Shown until replaced when `seconds` is Infinity. */

@@ -7,8 +7,10 @@ import type { GameState, SimEvent, StepInput } from './rules/state';
 import { beginStep, updateWorld, type Step } from './rules/step';
 import { arenaCommand, arenaSwitch, holdMachines } from './extensions/arena-switches';
 import { markCarriers } from './extensions/carriers';
-import { basicAttackCommand, updateBasicAttack } from './extensions/basic-attack';
+import { basicAttackCommand, swingUnderWay, updateBasicAttack } from './extensions/basic-attack';
 import { castingPalmBlast, castPalmBlast, updatePalmBlast } from './extensions/palm-blast';
+import { fighting, updateEnergy } from './extensions/energy';
+import { linking } from './extensions/link';
 import { choosePart, PART_SLOTS, updateParts, type PartRules } from './extensions/parts';
 import { unrecalled } from './extensions/unrecalled-state';
 
@@ -44,11 +46,13 @@ export function unrecalledStepWith(partRules: PartRules): Step {
 export const unrecalledStep = unrecalledStepWith(PART_RULES);
 
 /**
- * The rules' `updateHero`, with the arena's commands, the choice of a part offered, the palm blast cast, U-7 standing
- * while it swings its basic attack or casts the palm blast, and U-7 facing the way it walks at once.
+ * The rules' `updateHero`, with U-7's energy cooling, the arena's commands, the choice of a part offered, the palm blast
+ * cast, U-7 standing while it swings its basic attack or casts the palm blast, its swings, casts and Links counting as
+ * fighting for its energy, and U-7 facing the way it walks at once.
  */
 function updateU7(state: GameState, partRules: PartRules, input: StepInput, dt: number, events: SimEvent[]): void {
   updateHeroTimers(state, dt, events);
+  updateEnergy(state, dt, events);
   const steer = input.steer ?? null;
   const { hero } = state;
   rememberSteer(state, steer);
@@ -66,6 +70,7 @@ function updateU7(state: GameState, partRules: PartRules, input: StepInput, dt: 
     applyCommand(state, command, events);
   }
   const footing = updateBasicAttack(state, dt, events, steer !== null || input.held !== null);
+  if (swingUnderWay(state) || castingPalmBlast(state) || linking(state)) fighting(state);
   if (footing !== 'stand' && !castingPalmBlast(state)) {
     const { x, y } = hero;
     // A press of attack walking U-7 into reach goes the way it aimed, along the steering, rather than steering letting go.

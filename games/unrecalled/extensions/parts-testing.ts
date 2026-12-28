@@ -7,6 +7,7 @@ import type { ComboSettings, HitSettings } from './combo';
 import { DASH, type DashSettings } from './dash';
 import { LINK, type LinkSettings } from './link';
 import type { PalmBlastSettings } from './palm-blast';
+import { ENERGY, type EnergySettings } from './energy';
 import { newUnrecalledData, unrecalled } from './unrecalled-state';
 import { PART_SLOTS, type PartId } from './parts';
 import { PLATING } from './plating';
@@ -24,11 +25,20 @@ const LINK_SETTINGS: LinkSettings = {
 };
 export const DASH_SETTINGS: DashSettings = { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 };
 export const PALM_BLAST_SETTINGS: PalmBlastSettings = {
-  cooldown: 12, range: 8, cone: 120, windUp: 0.41, followThrough: 0.15, near: 1.5, speed: 10, ahead: 5, radius: 2.5,
+  range: 8, cone: 120, windUp: 0.41, followThrough: 0.15, near: 1.5, speed: 10, ahead: 5, radius: 2.5,
   stun: 1, power: 2,
 };
 
 export const PRESS: Command = { type: 'attackNearest' };
+
+/**
+ * Energy in round numbers: 100 at level 1 and 20 more a level, a blade hit 10, the EMP 60 and a dash 5, cooling 2 a
+ * second while fighting and 20 at rest after a second, unlocked again at a third.
+ */
+export const ENERGY_SETTINGS: EnergySettings = {
+  most: 100, perLevel: 20, bladeHit: 10, palmBlast: 60, dash: 5,
+  fightingCooling: 2, restingCooling: 20, restAfter: 1, unlockAt: 1 / 3,
+};
 
 /**
  * U-7 bare-handed at (5.5, 5.5) facing east, wearing nothing, with the combo, Link, the dash its thrusters give and the
@@ -60,6 +70,12 @@ export function partsArena(enemies: Array<{ kind: string; x: number; y: number }
     lord: { ...TEST_ENEMIES.lord!, speed: 0, abilities: carrier(1) },
   };
   state.game = newUnrecalledData();
+  return state;
+}
+
+/** Gives U-7 energy (`ENERGY_SETTINGS`, or `changes` to them), which its powers then cost; full once a step is played. */
+export function withEnergy(state: GameState, changes: Partial<EnergySettings> = {}): GameState {
+  state.rules.hero.systems = { [ENERGY]: { ...ENERGY_SETTINGS, ...changes } };
   return state;
 }
 

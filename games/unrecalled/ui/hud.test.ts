@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { energyOf } from '../extensions/energy';
 import { takeAllOff } from '../extensions/parts';
-import { partsArena, wearing } from '../extensions/parts-testing';
+import { ENERGY_SETTINGS, partsArena, wearing } from '../extensions/parts-testing';
 import { PART_RULES } from '../step';
 import { Hud } from './hud';
 
@@ -105,5 +105,18 @@ describe('Hud', () => {
     state.hero.dead = true;
     hud.update(state);
     expect(low()).toBe(false);
+  });
+
+  it('shakes the EMP or dash button pressed without the energy for it, and dims the EMP while it can\'t be paid for', () => {
+    const state = wearing(partsArena([]), 'palmBlast');
+    state.rules.hero.systems = { energy: { ...ENERGY_SETTINGS } };
+    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS);
+    energyOf(state).energy = ENERGY_SETTINGS.palmBlast - 1;
+    hud.update(state);
+    expect(page.get('bEmp')!.classes.has('off')).toBe(true);
+    hud.refused('palmBlast');
+    hud.refused('dash');
+    expect(page.get('bEmp')!.classes.has('denied')).toBe(true);
+    expect(page.get('bDash')!.classes.has('denied')).toBe(true);
   });
 });

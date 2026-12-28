@@ -61,13 +61,12 @@ describe('the tuning panel', () => {
     const emp = palmBlastSettings(state)!;
     const before = { ...emp };
     try {
-      set('EMP cooldown', 5);
       set('EMP range', 6);
       set('EMP bolt speed', 20);
       set('EMP burst radius', 3);
       set('EMP stun seconds', 2);
       set('EMP damage x', 3);
-      expect([emp.cooldown, emp.range, emp.speed, emp.radius, emp.stun, emp.power]).toEqual([5, 6, 20, 3, 2, 3]);
+      expect([emp.range, emp.speed, emp.radius, emp.stun, emp.power]).toEqual([6, 20, 3, 2, 3]);
     } finally {
       Object.assign(emp, before);
     }

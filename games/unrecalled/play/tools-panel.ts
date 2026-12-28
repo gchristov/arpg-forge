@@ -34,8 +34,8 @@ const FIRST_CARRIER_RATE = 1;
  * the arena's switches; under Feel, the feel presets, then the feel knobs and the camera's sliders (`CameraTools`); and at its
  * foot, Frame stats, which shows or hides `?debug`'s overlay of frame timings, Reset camera, and Reset all, which puts
  * everything back as the page started: the switches, carriers and frame stats, every feel knob and Details slider with
- * the Default preset, the camera, U-7 at level 1 wearing nothing, the crowds as they started and no parts on the floor.
- * Nothing is kept on the device: every load starts from the game's defaults, the switches and the carriers as the arena
+ * the Default preset, the camera, U-7 at level 1 wearing nothing with its energy full, the crowds as they started and no
+ * parts on the floor. Nothing is kept on the device: every load starts from the game's defaults, the switches and the carriers as the arena
  * starts and frame stats hidden.
  */
 export class ToolsPanel {
@@ -125,7 +125,8 @@ export class ToolsPanel {
 
   /**
    * Puts everything back as the page started: the switches, carriers and frame stats, every feel knob and detail setting
-   * with the Default preset, the camera, U-7's level and the parts it wears, the crowds and the parts on the floor.
+   * with the Default preset, the camera, U-7's level, the parts it wears and its energy, the crowds and the parts on the
+   * floor.
    */
   private resetAll(): void {
     for (const name of SWITCHES) {
@@ -145,6 +146,7 @@ export class ToolsPanel {
     this.send({ type: 'resetCrowds' });
     this.send({ type: 'takePartsOff' });
     this.send({ type: 'clearFloorParts' });
+    this.send({ type: 'refillEnergy' });
   }
 
   private nextCarriers(): void {

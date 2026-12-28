@@ -2,6 +2,7 @@ import type { HeroRules } from '../rules/content';
 import type { BasicAttackSettings } from '../extensions/basic-attack';
 import type { ComboSettings } from '../extensions/combo';
 import type { DashSettings } from '../extensions/dash';
+import type { EnergySettings } from '../extensions/energy';
 import type { LinkSettings } from '../extensions/link';
 import type { PalmBlastSettings } from '../extensions/palm-blast';
 
@@ -20,10 +21,16 @@ import type { PalmBlastSettings } from '../extensions/palm-blast';
  *   numbers are as the punch's, with `radius` for the slam. Each fist's hit lands harder than the last: the jab doesn't
  *   move a machine, the hook shoves it and the slam throws it back.
  * - `dash` (`extensions/dash.ts`): while U-7 wears its thrusters; it cancels a swing.
- * - `palmBlast` (`extensions/palm-blast.ts`): while U-7 wears the palm blast, every 12 seconds, aiming as far as a
- *   sentry notices U-7 from, and dealing every machine in the burst half as much again as the jab (1.8 times U-7's
+ * - `palmBlast` (`extensions/palm-blast.ts`): while U-7 wears the palm blast, as often as its energy allows, aiming as
+ *   far as a sentry notices U-7 from, and dealing every machine in the burst half as much again as the jab (1.8 times U-7's
  *   damage to the jab's 1.2). The bolt leaves the hand 0.41 s after the press, as U-7's arm thrusts out after lifting
  *   and charging, and U-7 stands until 0.15 s after that, so the cast plays whole, then walks on if it's still steered.
+ * - `energy` (`extensions/energy.ts`): what U-7's powers cost and how fast its core cools. A full core at level 1 buys
+ *   one EMP (60 of 100), and from level 4 (124) two. A blade hit costs 12, so the blade's three hits in a combo of about
+ *   three seconds drain a full core in a little over ten seconds of fighting, cooling 4 a second meanwhile; a dash
+ *   costs 4, a sliver. Once U-7 hasn't attacked or cast for a second and a half, it cools 20 a second, so standing
+ *   off for a few seconds fills it again. Drained empty, it's overheated until it's cooled back to a third, about three
+ *   seconds at rest or eight fighting with its fists.
  */
 export const U7_FIGHTING = {
   basicAttack: {
@@ -57,9 +64,13 @@ export const U7_FIGHTING = {
   } satisfies ComboSettings as ComboSettings,
   dash: { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 } satisfies DashSettings,
   palmBlast: {
-    cooldown: 12, range: 8, cone: 120, windUp: 0.41, followThrough: 0.15, near: 1.5, speed: 10, ahead: 5, radius: 2.5,
+    range: 8, cone: 120, windUp: 0.41, followThrough: 0.15, near: 1.5, speed: 10, ahead: 5, radius: 2.5,
     stun: 2, power: 1.8,
   } satisfies PalmBlastSettings,
+  energy: {
+    most: 100, perLevel: 8, bladeHit: 12, palmBlast: 60, dash: 4,
+    fightingCooling: 4, restingCooling: 20, restAfter: 1.5, unlockAt: 0.33,
+  } satisfies EnergySettings,
 };
 
 /** U-7's numbers. It fights with its fists and the parts it wears, and healing items are patch kits. */
@@ -96,4 +107,5 @@ export const HERO: HeroRules = {
     dash: U7_FIGHTING.dash,
   },
   parts: { palmBlast: U7_FIGHTING.palmBlast },
+  systems: { energy: U7_FIGHTING.energy },
 };

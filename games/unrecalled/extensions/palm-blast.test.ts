@@ -3,7 +3,7 @@ import { currentLevel, type Command, type SimEvent } from '../rules/state';
 import { DT, ofType, OPEN_ROOM } from '../rules/testing';
 import { unrecalledStep } from '../step';
 import { arenaCommand } from './arena-switches';
-import { PALM_BLAST_SIGNALS, palmBlastCooldownLeft, palmBolts } from './palm-blast';
+import { castingPalmBlast, PALM_BLAST_SIGNALS, palmBolts } from './palm-blast';
 import { takeAllOff } from './parts';
 import { PALM_BLAST_SETTINGS, partsArena, play, wearing } from './parts-testing';
 
@@ -104,13 +104,12 @@ describe('the palm blast', () => {
     expect(state.hero.moving).toBe(true);
   });
 
-  it('waits out its cooldown before casting again', () => {
+  it('casts once for a double tap, and again as soon as the cast is over, with no cooldown', () => {
     const state = blastArena([]);
     expect(signals(play(state, DT, [CAST]), PALM_BLAST_SIGNALS.cast)).toHaveLength(1);
     expect(signals(play(state, DT, [CAST]), PALM_BLAST_SIGNALS.cast)).toEqual([]);
-    play(state, PALM_BLAST_SETTINGS.cooldown - 3 * DT);
-    expect(signals(play(state, DT, [CAST]), PALM_BLAST_SIGNALS.cast)).toEqual([]);
-    play(state, 2 * DT);
+    play(state, windUp + followThrough);
+    expect(castingPalmBlast(state)).toBe(false);
     expect(signals(play(state, DT, [CAST]), PALM_BLAST_SIGNALS.cast)).toHaveLength(1);
   });
 
@@ -172,11 +171,11 @@ describe('the palm blast', () => {
     expect(ofType(after, 'HeroHurt').length).toBeGreaterThan(0);
   });
 
-  it('is readied again, its bolts taken out of the air, as the arena takes every part off', () => {
+  it('has its bolts taken out of the air and its cast ended as the arena takes every part off', () => {
     const state = blastArena([]);
     play(state, DT, [CAST]);
     expect(palmBolts(state)).toHaveLength(1);
     arenaCommand(state, { type: 'takePartsOff' }, []);
-    expect([palmBolts(state), palmBlastCooldownLeft(state)]).toEqual([[], 0]);
+    expect([palmBolts(state), castingPalmBlast(state)]).toEqual([[], false]);
   });
 });

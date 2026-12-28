@@ -58,9 +58,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 /* The EMP: a bar along its foot of what's left of its cooldown, and the seconds left beside its name. */
 #bEmp{position:relative;overflow:hidden;border-color:#5ac8ff}
 #bEmp.off{opacity:.55}
-#bEmp b{color:var(--signal)}
+#bEmp b{color:var(--warn);font-size:.8em;letter-spacing:.06em}
 #bEmp b:empty{display:none}
-#bEmp .cooldown{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--signal);transform-origin:left;transform:scaleX(0)}
+#bEmp.hot{border-color:#ff5a2a}
+/* How much of the EMP's cost U-7's core holds. */
+#bEmp .charge{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--signal);transform-origin:left;transform:scaleX(1)}
+#bEmp.hot .charge{background:var(--warn)}
+/* A power pressed without the energy for it shakes once. */
+.buttons button.denied{animation:denied .32s ease-out}
+@keyframes denied{0%,100%{translate:0}20%{translate:-4px 0;border-color:#ff5a2a}40%{translate:4px 0}60%{translate:-3px 0}80%{translate:2px 0}}
 #bSwap,#bKeep{font-weight:700}
 #bSwap{border-color:#ffb24a;color:#ffd9a0}
 /* The slots U-7 wears parts in, over its health: dim while empty, lit in its core's blue while a part is worn. */

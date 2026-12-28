@@ -18,6 +18,7 @@ import { BladeEffects } from './extensions/blade-effects';
 import { EmpEffects } from './extensions/emp-effects';
 import { PalmEffects } from './extensions/palm-effects';
 import { DASH_MOVE, DASH_SIGNAL } from './extensions/dash';
+import { ENERGY_SIGNALS } from './extensions/energy';
 import { PART_RULES } from './step';
 import { windingFist } from './extensions/punch-wind-up';
 import { LinkEffects } from './extensions/link-effects';
@@ -273,6 +274,7 @@ function react(events: SimEvent[]): void {
           hud.banner(PART_NAMES[part], PART_GAINS[part]);
         }
         if (e.name === PLATING_SIGNALS.restored) hud.banner(PLATING_RESTORED);
+        if (e.name === ENERGY_SIGNALS.short) hud.refused(e.kind!);
         break;
       case 'HeroHurt':
         labels.text(e.x, e.y, 46 * PX, `-${e.amount}`, '#ff7a5a', 15);

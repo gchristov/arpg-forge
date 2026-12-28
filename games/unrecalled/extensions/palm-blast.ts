@@ -7,14 +7,14 @@ import type { HeroRules } from '../rules/content';
 import { currentLevel, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { softLock } from './basic-attack';
 import { edgeGap } from './combo-blows';
+import { energySettings, refused, spend } from './energy';
 import { wears } from './parts';
 import { steeredWay, unrecalled } from './unrecalled-state';
 
 /**
  * The palm blast, a part U-7 wears in its core (`parts.ts`): U-7 stands, lifts its open hand, charges it and thrusts
- * it out, firing a bolt that bursts as an EMP. In tiles and seconds:
+ * it out, firing a bolt that bursts as an EMP, paid for with energy (`energy.ts`). In tiles and seconds:
  *
- * - `cooldown`: it can fire again this long after it last did.
  * - `range` and `cone`: it aims as the basic attack does, at the nearest machine in sight within `range` of U-7's edge
  *   in a cone `cone` degrees wide ahead (the way the player steers, or else the way U-7 faces), or else the nearest any
  *   way round.
@@ -29,7 +29,6 @@ import { steeredWay, unrecalled } from './unrecalled-state';
  * - `power`: and takes this many times U-7's damage.
  */
 export interface PalmBlastSettings {
-  cooldown: number;
   range: number;
   cone: number;
   windUp: number;
@@ -69,15 +68,14 @@ export interface PalmBolt {
   waitFor: number;
 }
 
-/** The game time the palm blast can fire again, its bolts in flight, and the game time U-7 can walk again (`castUntil`). */
+/** The palm blast's bolts in flight, and the game time U-7 can walk again (`castUntil`). */
 export interface PalmBlast {
-  readyAt: number;
   bolts: PalmBolt[];
   nextId: number;
   castUntil: number;
 }
 
-export const newPalmBlast = (): PalmBlast => ({ readyAt: 0, bolts: [], nextId: 1, castUntil: 0 });
+export const newPalmBlast = (): PalmBlast => ({ bolts: [], nextId: 1, castUntil: 0 });
 
 const blastOf = (state: GameState): PalmBlast => unrecalled(state).palmBlast;
 
@@ -101,14 +99,15 @@ export function castingPalmBlast(state: GameState): boolean {
   return state.time < blast.castUntil;
 }
 
-/** Seconds until the palm blast can fire again; 0 when it can. */
-export const palmBlastCooldownLeft = (state: GameState): number => Math.max(0, blastOf(state).readyAt - state.time);
+/** What the palm blast costs in energy; nothing without energy in U-7's rules. */
+export const palmBlastCost = (state: GameState): number => energySettings(state)?.palmBlast ?? 0;
 
 /** The bolts in flight or still in the hand, of every level. */
 export const palmBolts = (state: GameState): readonly PalmBolt[] => blastOf(state).bolts;
 
 /**
- * Casts the palm blast, if U-7 can, is up and its cooldown is over: U-7 turns to face the machine it aims at and stands
+ * Casts the palm blast, if U-7 can, is up, isn't casting it already (so a double tap casts once) and pays its energy,
+ * which it can't while overheated (a press it can't pay for is `refused`, for the HUD): U-7 turns to face the machine it aims at and stands
  * (`castingPalmBlast`), and `windUp` seconds on the bolt leaves its hand, bursting round the machine at once if it's
  * `near`, or else flying after it; with none in range, straight ahead, to burst `ahead` tiles off. Casting doesn't stop
  * a swing. Whether it cast.
@@ -116,9 +115,12 @@ export const palmBolts = (state: GameState): readonly PalmBolt[] => blastOf(stat
 export function castPalmBlast(state: GameState, events: SimEvent[]): boolean {
   const settings = palmBlastSettings(state);
   const { hero } = state;
-  if (!settings || !canPalmBlast(state) || hero.dead || palmBlastCooldownLeft(state) > 0) return false;
+  if (!settings || !canPalmBlast(state) || hero.dead || castingPalmBlast(state)) return false;
+  if (!spend(state, palmBlastCost(state), events)) {
+    refused(state, PALM_BLAST, events);
+    return false;
+  }
   const blast = blastOf(state);
-  blast.readyAt = state.time + settings.cooldown;
   const ahead = aheadOf(state);
   const target = softLock(state, ahead, settings.range, settings.cone) ?? softLock(state, ahead, settings.range, 360);
   const toX = target ? target.x : hero.x + ahead.x * settings.ahead;
@@ -185,10 +187,9 @@ export function updatePalmBlast(state: GameState, dt: number, events: SimEvent[]
   }
 }
 
-/** Readies the palm blast at once, takes its bolts out of the air and ends a cast, as U-7 started. */
+/** Takes the palm blast's bolts out of the air and ends a cast, as U-7 started. */
 export function resetPalmBlast(state: GameState): void {
   const blast = blastOf(state);
-  blast.readyAt = state.time;
   blast.bolts.length = 0;
   blast.castUntil = 0;
 }

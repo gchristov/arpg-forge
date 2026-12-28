@@ -198,7 +198,9 @@ export type Command =
   /** Breaks the plating the hero wears, as a hit taking all that's left of it would. */
   | { type: 'breakPlating' }
   /** Clears every part off the floor. */
-  | { type: 'clearFloorParts' };
+  | { type: 'clearFloorParts' }
+  /** Fills the hero's energy and cools it at once. */
+  | { type: 'refillEnergy' };
 
 export interface StepInput {
   commands: Command[];

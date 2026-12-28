@@ -1,0 +1,237 @@
+import { describe, expect, it } from 'vitest';
+import { U7_FIGHTING } from '../content/hero';
+import { hurtHero } from '../rules/combat';
+import type { Command, GameState, SimEvent } from '../rules/state';
+import { DT, ofType } from '../rules/testing';
+import { arenaCommand } from './arena-switches';
+import { COMBO_SIGNALS, type HitKind } from './combo';
+import { SWING_SIGNALS } from './combo-blows';
+import { DASH_SIGNAL, dashCommand } from './dash';
+import { ENERGY_SIGNALS, energyOf, maxEnergyAt, overheated } from './energy';
+import { PALM_BLAST_SETTINGS, PRESS, partsArena, play, wearing, withEnergy } from './parts-testing';
+import { PALM_BLAST_SIGNALS } from './palm-blast';
+
+const CAST: Command = { type: 'palmBlast' };
+/** Long enough for a test hit to end, and not for the combo to start again. */
+const BETWEEN_HITS = 0.5;
+/** Long enough for a cast of the palm blast to be over. */
+const CAST_SECONDS = PALM_BLAST_SETTINGS.windUp + PALM_BLAST_SETTINGS.followThrough + 2 * DT;
+/** No cooling, so what's spent can be read exactly. */
+const NO_COOLING = { fightingCooling: 0, restingCooling: 0 };
+
+/**
+ * U-7 with energy (`changes` to the test's), full, beside a dummy that can't die, wearing `parts`; the combo with the
+ * blade worn is punch, hook, slash, sweep, slam.
+ */
+function charged(changes = {}, ...parts: Parameters<typeof wearing>[1][]): GameState {
+  const state = withEnergy(partsArena([{ kind: 'dummy', x: 6.4, y: 5.5 }]), changes);
+  state.deathless.enemies = true;
+  wearing(state, ...parts);
+  play(state, DT);
+  return state;
+}
+
+const signals = (events: SimEvent[], name: string) => ofType(events, 'Signal').filter((s) => s.name === name);
+
+/** Presses attack `times`, each after the last hit is over: the hits played, and whether each came down with the blade. */
+function swings(state: GameState, times: number): Array<{ kind: HitKind; blade: boolean }> {
+  const played = [];
+  for (let k = 0; k < times; k++) {
+    for (const s of signals(play(state, BETWEEN_HITS, [PRESS]), SWING_SIGNALS.swung)) {
+      played.push({ kind: s.kind as HitKind, blade: s.blade === true });
+    }
+  }
+  return played;
+}
+
+const energy = (state: GameState) => energyOf(state).energy;
+
+/** Rests, doing nothing, until U-7 is no longer overheated, for at most `seconds`. */
+function coolDown(state: GameState, seconds = 10): void {
+  for (let t = 0; t < seconds && overheated(state); t += DT) play(state, DT);
+}
+
+describe('energy', () => {
+  it('starts full, at the most U-7 holds at its level', () => {
+    const state = charged();
+    expect(energyOf(state)).toMatchObject({ energy: 100, maxEnergy: 100, overheated: false });
+  });
+
+  it('is spent by each blade hit, the slam with the blade among them, and never by the fists', () => {
+    const state = charged(NO_COOLING, 'plasmaBlade');
+    const after = [];
+    for (let k = 0; k < 5; k++) {
+      swings(state, 1);
+      after.push(energy(state));
+    }
+    expect(after).toEqual([100, 100, 90, 80, 70]);
+  });
+
+  it('isn\'t spent by the fists\' combo, however long it goes on', () => {
+    const state = charged(NO_COOLING);
+    expect(swings(state, 9).map((s) => s.kind)).toEqual(['punch', 'hook', 'slam', 'punch', 'hook', 'slam', 'punch', 'hook', 'slam']);
+    expect(energy(state)).toBe(100);
+  });
+
+  it('takes the last of what\'s left for a blade hit that costs more, overheating U-7', () => {
+    const state = charged(NO_COOLING, 'plasmaBlade');
+    energyOf(state).energy = 4;
+    swings(state, 2);
+    const events = play(state, BETWEEN_HITS, [PRESS]);
+    expect(signals(events, SWING_SIGNALS.swung).map((s) => s.kind)).toEqual(['slashA']);
+    expect(signals(events, ENERGY_SIGNALS.overheated)).toHaveLength(1);
+    expect(energyOf(state)).toMatchObject({ energy: 0, overheated: true });
+  });
+
+  it('without energy for the blade plays the fist hit in each blade hit\'s place, folding the blade, the combo going on', () => {
+    const state = charged(NO_COOLING, 'plasmaBlade');
+    const out = swings(state, 3);
+    expect(out.at(-1)).toEqual({ kind: 'slashA', blade: true });
+    energyOf(state).energy = 0;
+    energyOf(state).overheated = true;
+    const events: SimEvent[] = [];
+    const kinds = [];
+    for (let k = 0; k < 7; k++) {
+      const step = play(state, BETWEEN_HITS, [PRESS]);
+      events.push(...step);
+      kinds.push(...signals(step, SWING_SIGNALS.swung).map((s) => [s.kind, s.blade === true]));
+    }
+    // The sweep's step played as the hook, then the slam bare-handed, and on round again: jab, hook, jab, hook.
+    expect(kinds).toEqual([
+      ['hook', false], ['slam', false], ['punch', false], ['hook', false], ['punch', false], ['hook', false], ['slam', false],
+    ]);
+    expect(signals(events, COMBO_SIGNALS.bladeIn)).toHaveLength(1);
+    expect(signals(events, COMBO_SIGNALS.bladeOut)).toEqual([]);
+  });
+
+  it('brings the blade hits back once U-7 has cooled enough', () => {
+    const state = charged({}, 'plasmaBlade');
+    energyOf(state).energy = 0;
+    energyOf(state).overheated = true;
+    expect(swings(state, 3).map((s) => s.kind)).toEqual(['punch', 'hook', 'punch']);
+    const events: SimEvent[] = [];
+    for (let t = 0; t < 10 && overheated(state); t += DT) events.push(...play(state, DT));
+    expect(signals(events, ENERGY_SIGNALS.cooled)).toHaveLength(1);
+    expect(energy(state)).toBeGreaterThanOrEqual(100 / 3);
+    expect(energy(state)).toBeLessThan(100 / 3 + 1);
+    expect(swings(state, 3)).toEqual([
+      { kind: 'punch', blade: false }, { kind: 'hook', blade: false }, { kind: 'slashA', blade: true },
+    ]);
+  });
+
+  it('locks the blade and the EMP once drained to nothing, until cooled back to the unlock share', () => {
+    const state = charged({ unlockAt: 0.7 }, 'plasmaBlade', 'palmBlast');
+    play(state, CAST_SECONDS, [CAST]);
+    energyOf(state).energy = 3;
+    swings(state, 3);
+    expect(overheated(state)).toBe(true);
+    const refused = play(state, DT, [CAST]);
+    expect(signals(refused, PALM_BLAST_SIGNALS.cast)).toEqual([]);
+    expect(signals(refused, ENERGY_SIGNALS.short).map((s) => s.kind)).toEqual(['palmBlast']);
+    // Enough for the EMP, and still locked until 70.
+    while (energy(state) < 62) play(state, DT);
+    expect(overheated(state)).toBe(true);
+    expect(signals(play(state, DT, [CAST]), PALM_BLAST_SIGNALS.cast)).toEqual([]);
+    coolDown(state);
+    expect(signals(play(state, CAST_SECONDS, [CAST]), PALM_BLAST_SIGNALS.cast)).toHaveLength(1);
+  });
+
+  it('never locks the fists or walking', () => {
+    const state = charged();
+    energyOf(state).energy = 0;
+    energyOf(state).overheated = true;
+    expect(swings(state, 3).map((s) => s.kind)).toEqual(['punch', 'hook', 'slam']);
+    play(state, 1);
+    const x = state.hero.x;
+    play(state, 0.5, [{ type: 'walk', x: x + 3, y: 5.5 }]);
+    expect(state.hero.x).toBeGreaterThan(x + 1);
+  });
+
+  it('cools slowly while U-7 fights and faster once it hasn\'t for a while', () => {
+    const state = charged({ fightingCooling: 2, restingCooling: 20, restAfter: 1 });
+    energyOf(state).energy = 20;
+    play(state, 0.5, [PRESS]);
+    expect(energy(state)).toBeCloseTo(21, 5);
+    play(state, 1.5);
+    const rested = energy(state);
+    play(state, 0.5);
+    expect(energy(state) - rested).toBeCloseTo(10, 5);
+  });
+
+  it('is full again when U-7 goes down and gets up, and from the arena\'s Reset', () => {
+    const state = charged({}, 'plasmaBlade');
+    energyOf(state).energy = 0;
+    energyOf(state).overheated = true;
+    hurtHero(state, 1000, []);
+    play(state, DT);
+    play(state, DT, [{ type: 'respawn' }]);
+    expect(energyOf(state)).toMatchObject({ energy: 100, overheated: false });
+    energyOf(state).energy = 0;
+    energyOf(state).overheated = true;
+    arenaCommand(state, { type: 'refillEnergy' }, []);
+    expect(energyOf(state)).toMatchObject({ energy: 100, overheated: false });
+  });
+
+  it('holds more each level, full again as it levels', () => {
+    const state = charged();
+    energyOf(state).energy = 10;
+    play(state, 2 * DT, [{ type: 'shiftHeroLevel', by: 2 }]);
+    expect(energyOf(state)).toMatchObject({ energy: 140, maxEnergy: 140 });
+  });
+});
+
+describe('the EMP on energy', () => {
+  it('spends its cost, and fires again at once with enough left, with no cooldown', () => {
+    const state = charged({ ...NO_COOLING, most: 150 }, 'palmBlast');
+    expect(signals(play(state, CAST_SECONDS, [CAST]), PALM_BLAST_SIGNALS.cast)).toHaveLength(1);
+    expect(energy(state)).toBe(90);
+    expect(signals(play(state, CAST_SECONDS, [CAST]), PALM_BLAST_SIGNALS.cast)).toHaveLength(1);
+    expect(energy(state)).toBe(30);
+  });
+
+  it('can\'t fire without enough, telling the HUD, and spends nothing', () => {
+    const state = charged(NO_COOLING, 'palmBlast');
+    energyOf(state).energy = 59;
+    const events = play(state, CAST_SECONDS, [CAST]);
+    expect(signals(events, PALM_BLAST_SIGNALS.cast)).toEqual([]);
+    expect(signals(events, ENERGY_SIGNALS.short)).toMatchObject([{ kind: 'palmBlast', left: 59 }]);
+    expect(energy(state)).toBe(59);
+  });
+
+  it('fires once on a full core at level 1, and twice at level 2', () => {
+    const casts = (level: number) => {
+      const state = charged({}, 'palmBlast');
+      play(state, 2 * DT, [{ type: 'shiftHeroLevel', by: level - 1 }]);
+      let cast = 0;
+      for (let k = 0; k < 3; k++) cast += signals(play(state, CAST_SECONDS, [CAST]), PALM_BLAST_SIGNALS.cast).length;
+      return cast;
+    };
+    expect(casts(1)).toBe(1);
+    expect(casts(2)).toBe(2);
+  });
+
+  it('buys one EMP on a full core at level 1 by U-7\'s own numbers, and two from level 4', () => {
+    const { energy: settings } = U7_FIGHTING;
+    const perFullCore = (level: number) => Math.floor(maxEnergyAt(settings, level) / settings.palmBlast);
+    expect([1, 2, 3, 4].map(perFullCore)).toEqual([1, 1, 1, 2]);
+  });
+});
+
+describe('the dash on energy', () => {
+  it('spends its small cost', () => {
+    const state = charged(NO_COOLING, 'thrusters');
+    expect(signals(play(state, 0.4, [dashCommand()]), DASH_SIGNAL)).toHaveLength(1);
+    expect(energy(state)).toBe(95);
+  });
+
+  it('works while overheated if there\'s enough for it, and not with less, telling the HUD', () => {
+    const state = charged(NO_COOLING, 'thrusters');
+    energyOf(state).energy = 6;
+    energyOf(state).overheated = true;
+    expect(signals(play(state, 0.8, [dashCommand()]), DASH_SIGNAL)).toHaveLength(1);
+    expect(energy(state)).toBe(1);
+    const events = play(state, 0.8, [dashCommand()]);
+    expect(signals(events, DASH_SIGNAL)).toEqual([]);
+    expect(signals(events, ENERGY_SIGNALS.short).map((s) => s.kind)).toEqual(['dash']);
+  });
+});

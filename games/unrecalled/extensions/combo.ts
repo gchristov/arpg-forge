@@ -16,6 +16,12 @@ export const BLADE_HITS = ['slashA', 'sweepB'] as const satisfies readonly HitKi
 
 export type FistHit = Exclude<HitKind, (typeof BLADE_HITS)[number]>;
 
+/**
+ * The fist hit played in a blade hit's place while U-7 can't swing its blade, short of energy or overheated: the jab for
+ * the slash and the hook for the sweep, so the combo keeps going, jab, hook, jab, hook, slam.
+ */
+export const FIST_IN_PLACE: Record<(typeof BLADE_HITS)[number], FistHit> = { slashA: 'punch', sweepB: 'hook' };
+
 /** The combo without the blade: its fists' hits alone. */
 export const FIST_HITS = COMBO_HITS.filter((kind): kind is FistHit => !isCut(kind));
 
