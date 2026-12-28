@@ -12,7 +12,7 @@ import {
 import { angleOff, edgeGap, newSwing, spentMark, strikeDue, swingEnd, SWING_SIGNALS, type Swing } from './combo-blows';
 import { DASH_MOVE, dashReady } from './dash';
 import { canSwingBlade, energySettings, spendOnHit, spent } from './energy';
-import { linking, linkWith, readyForLink } from './link';
+import { linking } from './link';
 import { steeredWay, unrecalled } from './unrecalled-state';
 
 export { inArc, SWING_SIGNALS, type Swing } from './combo-blows';
@@ -22,8 +22,7 @@ export { inArc, SWING_SIGNALS, type Swing } from './combo-blows';
  *
  * - `aim`: each press of attack turns U-7 at once to the nearest machine in sight within `range` and a cone `cone`
  *   degrees wide ahead of it (the way the player steers, or else the way it faces), or with none there, the nearest
- *   within `range` any way round it, walking into the hit's `reach` of it first if it's further. A machine ready for
- *   Link within `range` is chosen first the same way, ahead of any other.
+ *   within `range` any way round it, walking into the hit's `reach` of it first if it's further.
  * - `combo`: the hits each press plays the next of, starting with this punch (`combo.ts`); with none, every
  *   press punches.
  * - `buffer`: a press of attack up to this many seconds before U-7 can swing again is kept, and plays the moment it
@@ -117,15 +116,13 @@ function spentJab(state: GameState, settings: BasicAttackSettings): HitSettings 
 /**
  * The basic attack on a machine U-7 was sent to attack, such as by a click on it or a press of attack aimed at it: it
  * walks into reach of the next hit, then swings at it once it can, and once only, so a single click is a single swing.
- * Holding the click, or attack, sends the attack again. A broken machine carrying a part is Linked with instead, as
- * soon as it's in Link's range.
+ * Holding the click, or attack, sends the attack again.
  */
 export const BASIC: WeaponAttack<BasicAttackSettings> = {
   act(turn) {
     if (!hasTarget(turn)) return press(turn.state, null, turn.events);
     const { state, target, settings } = turn;
     const { hero } = state;
-    if (linkWith(state, target, turn.events)) return;
     if (edgeGap(hero, target) > nextHitSettings(state, settings).hit.reach) return closeInOn(turn);
     hero.path = null;
     hero.moving = false;
@@ -158,9 +155,9 @@ export function basicAttackCommand(state: GameState, command: Command, events: S
 
 /**
  * A press of attack, once U-7 can swing: at `at` or else the machine `aimAt` chooses, at once if it's within the next
- * hit's reach, or walking into reach of it first; a broken machine carrying a part in Link's range is Linked with
- * instead, the combo keeping its place. With no machine, it swings at the air ahead. Until it can, U-7 stands still
- * this step, waiting to swing again, and a press within the settings' `buffer` of when it can is kept for then.
+ * hit's reach, or walking into reach of it first. With no machine, it swings at the air ahead. Until it can, U-7
+ * stands still this step, waiting to swing again, and a press within the settings' `buffer` of when it can is kept for
+ * then.
  */
 export function press(state: GameState, at: Enemy | null, events: SimEvent[]): void {
   const settings = basicAttackSettings(state);
@@ -178,7 +175,6 @@ export function press(state: GameState, at: Enemy | null, events: SimEvent[]): v
   }
   attack.buffered = false;
   const target = at ?? aimAt(state, settings);
-  if (target && linkWith(state, target, events)) return;
   if (target && edgeGap(hero, target) > nextHitSettings(state, settings).hit.reach) {
     faceTowards(hero, target);
     hero.targetId = target.id;
@@ -299,35 +295,23 @@ function shareBy(t: number, start: number, length: number): number {
 }
 
 /**
- * The machine a press of attack aims at: a machine ready for Link first, so the press always finishes it; then the
- * nearest in the cone ahead, so steering chooses between machines, or else the nearest any way round U-7, so it never
- * punches the air with a machine beside or behind it.
+ * The machine a press of attack aims at: the nearest in the cone ahead, so steering chooses between machines, or else
+ * the nearest any way round U-7, so it never punches the air with a machine beside or behind it.
  */
 function aimAt(state: GameState, settings: BasicAttackSettings): Enemy | null {
   const ahead = aheadOf(state);
   const { cone, range } = settings.aim;
-  const ready = (e: Enemy) => readyForLink(state, e);
-  return softLock(state, ahead, range, cone, ready) ?? softLock(state, ahead, range, 360, ready)
-    ?? softLock(state, ahead, range, cone) ?? softLock(state, ahead, range, 360);
+  return softLock(state, ahead, range, cone) ?? softLock(state, ahead, range, 360);
 }
 
-/**
- * The nearest living machine in sight within `range` of U-7's edge and a cone `degrees` wide along `ahead`, of those
- * `only` allows.
- */
-export function softLock(
-  state: GameState,
-  ahead: { x: number; y: number },
-  range: number,
-  degrees: number,
-  only: (e: Enemy) => boolean = () => true,
-): Enemy | null {
+/** The nearest living machine in sight within `range` of U-7's edge and a cone `degrees` wide along `ahead`. */
+export function softLock(state: GameState, ahead: { x: number; y: number }, range: number, degrees: number): Enemy | null {
   const { hero } = state;
   const { map } = currentLevel(state).level;
   let best: Enemy | null = null;
   let bestGap = Infinity;
   for (const e of currentLevel(state).enemies) {
-    if (e.dead || !only(e)) continue;
+    if (e.dead) continue;
     const gap = edgeGap(hero, e);
     const d = dist(hero.x, hero.y, e.x, e.y);
     if (gap > range || gap >= bestGap) continue;

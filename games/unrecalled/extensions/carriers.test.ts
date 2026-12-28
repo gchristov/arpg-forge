@@ -7,6 +7,7 @@ import { floorParts, PART_SIGNALS } from './parts';
 import { ofType } from '../rules/testing';
 import { unrecalled } from './unrecalled-state';
 import { partsArena, play } from './parts-testing';
+import { machineLook } from '../play/world-view';
 
 /** `count` machines of `kind` appearing on U-7's level, each carrying a part by `chance`. */
 function appear(state: GameState, kind: string, chance: number, count: number) {
@@ -48,12 +49,12 @@ describe('carriers', () => {
     expect(roll(8)).not.toEqual(first);
   });
 
-  it('drop their part where they fall when something other than Link kills them', () => {
+  it('drop their part where they fall when they leave no wreck to keep it', () => {
     const state = partsArena([{ kind: 'brute', x: 8, y: 7 }]);
     play(state, DT);
     const [brute] = currentLevel(state).enemies;
     const part = partCarried(brute!);
-    // Killed outright, as nothing of U-7's own can while it carries a part.
+    // Killed outright, with no wrecks in these rules.
     brute!.hp = 0;
     brute!.dead = true;
     const events = play(state, DT);
@@ -110,5 +111,13 @@ describe('carriers', () => {
     countCarriers(state, state.levelId, 2);
     play(state, DT);
     expect(currentLevel(state).enemies.map(isCarrier)).toEqual([false, false, true]);
+  });
+
+  it('look like any other machine of their kind, drawn in their kind\'s own look', () => {
+    const state = partsArena([{ kind: 'brute', x: 8, y: 5.5 }, { kind: 'dummy', x: 8, y: 7 }]);
+    play(state, DT);
+    const [carrier, ordinary] = currentLevel(state).enemies;
+    expect([isCarrier(carrier!), isCarrier(ordinary!)]).toEqual([true, false]);
+    expect([machineLook(carrier!), machineLook(ordinary!)]).toEqual(['brute', 'dummy']);
   });
 });

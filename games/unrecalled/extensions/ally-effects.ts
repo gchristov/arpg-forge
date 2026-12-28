@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import type { Game } from '../../../engine/game/game';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
 import type { SimEvent } from '../rules/state';
-import { ALLY_SIGNALS, overridableWreck } from './allies';
+import { ALLY_SIGNALS, linkableWreck } from './allies';
 
 /**
- * How overriding and allies look, in `colour`, in tiles and seconds: a ring under the wreck U-7 could override, `ring`
- * times the wreck's size, pulsing `pulseHz` times a second by `pulse` of its size; and an ally rising in a dome `riseDome` tiles round over `riseSeconds`, flashing
- * `riseGlow` light.
+ * How Linking onto wrecks and allies look, in `colour`, in tiles and seconds: a ring under the wreck U-7 could Link
+ * onto, `ring` times the wreck's size, pulsing `pulseHz` times a second by `pulse` of its size; and an ally rising in a
+ * dome `riseDome` tiles round over `riseSeconds`, flashing `riseGlow` light.
  */
 export interface AllyLook {
   colour: number;
@@ -20,9 +20,8 @@ export interface AllyLook {
 }
 
 /**
- * Overriding and allies (`allies.ts`): a cyan ring under the wreck an Override press would take, and a dome of cyan as
- * an ally rises. Allies themselves are drawn tinted cyan by the
- * world view.
+ * Linking onto wrecks and allies (`allies.ts`): a cyan ring under the wreck a Link press would take, and a dome of cyan
+ * as an ally rises. Allies themselves are drawn tinted cyan by the world view.
  */
 export class AllyEffects {
   private readonly ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
@@ -53,7 +52,7 @@ export class AllyEffects {
     this.time += frameSeconds;
     const { state } = this.game;
     const { look } = this;
-    const wreck = overridableWreck(state);
+    const wreck = linkableWreck(state);
     this.ring.visible = wreck !== null;
     if (wreck) {
       const pulse = Math.sin(this.time * Math.PI * 2 * look.pulseHz);

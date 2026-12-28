@@ -8,7 +8,7 @@ import { PAD_BUTTON, type PadButton } from '../../../engine/input/gamepad';
 import { attackAgain, groundDirection, keyCommand, keyOf, keysPush, padCommands, padStartsPlay, schemeOf } from './controls';
 
 describe('keys', () => {
-  it('attack on space, patch on Q, dash on Shift, the palm blast on E, override on R, and swap or keep a part on F and G, in either case, and do nothing for other keys', () => {
+  it('attack on space, patch on Q, dash on Shift, the palm blast on E, Link on R, and swap or keep a part on F and G, in either case, and do nothing for other keys', () => {
     expect(keyCommand(' ')).toEqual({ type: 'attackNearest' });
     expect(keyCommand('q')).toEqual({ type: 'heal' });
     expect(keyCommand('Q')).toEqual({ type: 'heal' });
@@ -19,7 +19,7 @@ describe('keys', () => {
     expect(keyCommand('e')).toEqual({ type: 'palmBlast' });
     expect(keyCommand('E')).toEqual({ type: 'palmBlast' });
     expect(keyCommand('x')).toBe(null);
-    expect(keyCommand('r')).toEqual({ type: 'override' });
+    expect(keyCommand('r')).toEqual({ type: 'link' });
     expect(keyCommand('t')).toBe(null);
     expect(keyCommand('1')).toBe(null);
   });

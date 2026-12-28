@@ -3,13 +3,13 @@ import { damageEnemy, hurtAlly, hurtHero } from '../rules/combat';
 import { currentLevel, type Enemy, type GameState } from '../rules/state';
 import { DT, ofType } from '../rules/testing';
 import { arenaCommand } from './arena-switches';
-import { alliesStanding, ALLY_SIGNALS, freeAllySlot, overridableWreck, raiseAlly } from './allies';
+import { alliesStanding, ALLY_SIGNALS, freeAllySlot, linkableWreck, raiseAlly } from './allies';
 import { energyOf, energySettings } from './energy';
 import { LINK_MOVE } from './link';
 import { partsArena, play, signalNames, withAllies } from './parts-testing';
 import { isWreck } from './wrecks';
 
-const OVERRIDE = { type: 'override' } as const;
+const LINK_PRESS = { type: 'link' } as const;
 
 /**
  * U-7 at (5.5, 5.5) with wrecks and one ally slot, among `machines` that walk as they would, after a first step that
@@ -32,12 +32,12 @@ function wreck(state: GameState, e: Enemy): Enemy {
 
 const allies = (state: GameState) => currentLevel(state).allies;
 
-describe('overriding a wreck', () => {
+describe('Linking onto a wreck', () => {
   it('Links with it, spends its energy, and raises the machine at full health on U-7\'s side, in place of its wreck', () => {
     const { state, machines: [dummy] } = allyArena([{ kind: 'dummy', x: 7.2, y: 5.5 }]);
     wreck(state, dummy!);
-    expect(overridableWreck(state)).toBe(dummy);
-    play(state, DT, [OVERRIDE]);
+    expect(linkableWreck(state)).toBe(dummy);
+    play(state, DT, [LINK_PRESS]);
     expect([state.hero.move?.name, state.hero.move?.targetId]).toEqual([LINK_MOVE, dummy!.id]);
     expect(energyOf(state).energy).toBe(100 - 35);
     const events = play(state, 2);
@@ -52,8 +52,8 @@ describe('overriding a wreck', () => {
     const { state, machines: [dummy] } = allyArena([{ kind: 'dummy', x: 7.2, y: 5.5 }]);
     wreck(state, dummy!);
     energyOf(state).energy = 30;
-    expect(overridableWreck(state)).toBeNull();
-    play(state, 2, [OVERRIDE]);
+    expect(linkableWreck(state)).toBeNull();
+    play(state, 2, [LINK_PRESS]);
     expect([allies(state), energyOf(state).energy, isWreck(dummy!)]).toEqual([[], 30, true]);
   });
 
@@ -62,15 +62,15 @@ describe('overriding a wreck', () => {
     raiseAlly(state, wreck(state, first!), []);
     wreck(state, second!);
     expect(freeAllySlot(state)).toBe(false);
-    expect(overridableWreck(state)).toBeNull();
-    play(state, 2, [OVERRIDE]);
+    expect(linkableWreck(state)).toBeNull();
+    play(state, 2, [LINK_PRESS]);
     expect([alliesStanding(state), energyOf(state).energy, isWreck(second!)]).toEqual([1, 100, true]);
   });
 
   it('isn\'t offered from further than its reach', () => {
     const { state, machines: [dummy] } = allyArena([{ kind: 'dummy', x: 10, y: 5.5 }]);
     wreck(state, dummy!);
-    expect(overridableWreck(state)).toBeNull();
+    expect(linkableWreck(state)).toBeNull();
   });
 
   it('pops a carrier\'s part out as it rises', () => {

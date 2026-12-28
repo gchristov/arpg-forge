@@ -22,8 +22,7 @@ const COMBO: ComboSettings = {
   hits: { hook: FIST, slashA: { ...FIST, blade: true }, sweepB: { ...FIST, blade: true }, slam: { ...FIST, radius: 1.5 } },
 };
 const LINK_SETTINGS: LinkSettings = {
-  brokenBelow: 0.25, range: 3, reach: 0.15, rushSpeed: 15, driveFrom: 0.9, rushSeconds: 0.5,
-  windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5, seconds: 0.4, heal: 6, fling: 0.9,
+  reach: 0.15, rushSpeed: 15, driveFrom: 0.9, rushSeconds: 0.5, windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5, seconds: 0.4,
 };
 export const DASH_SETTINGS: DashSettings = { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 };
 export const PALM_BLAST_SETTINGS: PalmBlastSettings = {
@@ -95,10 +94,10 @@ export function withWrecks(state: GameState, changes: Partial<WreckSettings> = {
   return state;
 }
 
-/** One ally at a time, an override costing 35 energy from within 3 tiles. */
-export const ALLY_SETTINGS: AllySettings = { slots: 1, perLevel: 0, overrideEnergy: 35, overrideReach: 3 };
+/** One ally at a time, a Link costing 35 energy from within 3 tiles. */
+export const ALLY_SETTINGS: AllySettings = { slots: 1, perLevel: 0, linkEnergy: 35, linkReach: 3 };
 
-/** Has wrecks (`withWrecks`) and lets U-7 override them as allies (`ALLY_SETTINGS`, or `changes` to them). */
+/** Has wrecks (`withWrecks`) and lets U-7 Link onto them as allies (`ALLY_SETTINGS`, or `changes` to them). */
 export function withAllies(state: GameState, changes: Partial<AllySettings> = {}): GameState {
   withWrecks(state);
   state.rules.hero.systems![ALLIES] = { ...ALLY_SETTINGS, ...changes };
@@ -120,13 +119,6 @@ export function play(state: GameState, seconds: number, commands: Command[] = []
     events.push(...unrecalledStep(state, { commands: i === 0 ? commands : [], held: null, steer: null }, DT));
   }
   return events;
-}
-
-/** Brings the machine at `index` down to a fifth of its health: broken. */
-export function breakDown(state: GameState, index: number) {
-  const e = currentLevel(state).enemies[index]!;
-  e.hp = e.maxHp * 0.2;
-  return e;
 }
 
 export const signalNames = (events: SimEvent[]): string[] => events.flatMap((e) => (e.type === 'Signal' ? [e.name] : []));

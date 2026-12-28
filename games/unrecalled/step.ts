@@ -10,7 +10,7 @@ import { markCarriers } from './extensions/carriers';
 import { basicAttackCommand, swingUnderWay, updateBasicAttack } from './extensions/basic-attack';
 import { castingPalmBlast, castPalmBlast, updatePalmBlast } from './extensions/palm-blast';
 import { fighting, updateEnergy } from './extensions/energy';
-import { linking, overrideNearest } from './extensions/link';
+import { linking, linkNearest } from './extensions/link';
 import { updateAllies } from './extensions/allies';
 import { choosePart, PART_SLOTS, updateParts, type PartRules } from './extensions/parts';
 import { unrecalled } from './extensions/unrecalled-state';
@@ -53,7 +53,7 @@ export const unrecalledStep = unrecalledStepWith(PART_RULES);
 
 /**
  * The rules' `updateHero`, with U-7's energy cooling, the arena's commands, the choice of a part offered, the palm blast
- * cast, a wreck overridden, a press of attack salvaging a wreck while U-7 salvages that way, U-7 standing while it swings its basic attack or casts the palm blast, its swings (but the spent jab), casts and
+ * cast, a wreck Linked onto, a press of attack salvaging a wreck while U-7 salvages that way, U-7 standing while it swings its basic attack or casts the palm blast, its swings (but the spent jab), casts and
  * Links counting as fighting for its energy, and U-7 facing the way it walks at once.
  */
 function updateU7(state: GameState, partRules: PartRules, input: StepInput, dt: number, events: SimEvent[]): void {
@@ -72,8 +72,8 @@ function updateU7(state: GameState, partRules: PartRules, input: StepInput, dt: 
       castPalmBlast(state, events);
       continue;
     }
-    if (command.type === 'override') {
-      overrideNearest(state, events);
+    if (command.type === 'link') {
+      linkNearest(state, events);
       continue;
     }
     if (command.type === 'attackNearest' && salvageOnPress(state, events)) continue;

@@ -9,16 +9,16 @@ import { affords, energySettings, spend } from './energy';
 import { isWreck } from './wrecks';
 
 /**
- * Machines U-7 overrides to fight for it, in energy and tiles from U-7's edge to the wreck's:
+ * Machines U-7 Links onto as wrecks (`link.ts`) to fight for it, in energy and tiles from U-7's edge to the wreck's:
  *
  * - `slots` and `perLevel`: how many allies U-7 can have at once at level 1, and how many more each level after it.
- * - `overrideEnergy` and `overrideReach`: overriding a wreck within `overrideReach` costs this much energy.
+ * - `linkEnergy` and `linkReach`: Linking onto a wreck within `linkReach` costs this much energy.
  */
 export interface AllySettings {
   slots: number;
   perLevel: number;
-  overrideEnergy: number;
-  overrideReach: number;
+  linkEnergy: number;
+  linkReach: number;
 }
 
 /** The allies' name in U-7's rules' `systems`. */
@@ -48,38 +48,38 @@ export function alliesStanding(state: GameState): number {
 /** Whether U-7 has a slot free for another ally. */
 export const freeAllySlot = (state: GameState): boolean => alliesStanding(state) < allySlots(state);
 
-/** The energy an override costs. */
-const overrideCost = (state: GameState): number => allySettings(state)?.overrideEnergy ?? 0;
+/** The energy a Link costs. */
+const linkCost = (state: GameState): number => allySettings(state)?.linkEnergy ?? 0;
 
 /**
- * Whether U-7 could override this wreck now: it's free, has a slot free and the energy, and the wreck is within reach
+ * Whether U-7 could Link onto this wreck now: it's free, has a slot free and the energy, and the wreck is within reach
  * and in sight.
  */
-export function canOverride(state: GameState, wreck: Enemy): boolean {
+export function canLinkOnto(state: GameState, wreck: Enemy): boolean {
   const settings = allySettings(state);
   const { hero } = state;
   if (!settings || hero.dead || hero.move !== null || !isWreck(wreck) || !freeAllySlot(state)) return false;
-  if (energySettings(state) && !affords(state, overrideCost(state))) return false;
-  if (dist(hero.x, hero.y, wreck.x, wreck.y) - hero.r - wreck.r > settings.overrideReach) return false;
+  if (energySettings(state) && !affords(state, linkCost(state))) return false;
+  if (dist(hero.x, hero.y, wreck.x, wreck.y) - hero.r - wreck.r > settings.linkReach) return false;
   return hasLineOfSight(currentLevel(state).level.map, hero.x, hero.y, wreck.x, wreck.y);
 }
 
-/** The wreck nearest U-7 it could override now, if any: the one an Override press takes. */
-export function overridableWreck(state: GameState): Enemy | null {
+/** The wreck nearest U-7 it could Link onto now, if any: the one a Link press takes. */
+export function linkableWreck(state: GameState): Enemy | null {
   const { hero } = state;
   let best: Enemy | null = null;
   let bestDistance = Infinity;
   for (const e of currentLevel(state).enemies) {
     if (!isWreck(e)) continue;
     const d = dist(hero.x, hero.y, e.x, e.y);
-    if (d < bestDistance && canOverride(state, e)) [best, bestDistance] = [e, d];
+    if (d < bestDistance && canLinkOnto(state, e)) [best, bestDistance] = [e, d];
   }
   return best;
 }
 
-/** Pays for an override, as it starts. */
-export function payForOverride(state: GameState, events: SimEvent[]): void {
-  spend(state, overrideCost(state), events);
+/** Pays for a Link, as it starts. */
+export function payForLink(state: GameState, events: SimEvent[]): void {
+  spend(state, linkCost(state), events);
 }
 
 /**

@@ -7,9 +7,8 @@ import type { GameLook, PlayActorLook } from '../play/play-look';
 import { Ground, Prop } from '../content/tiles';
 import { coreGlow } from '../extensions/core-glow';
 import { glassShine } from '../extensions/glass-shine';
-import type { CarrierLook } from '../extensions/carrier-marks';
 import type { DriveClips } from '../extensions/link-drive';
-import type { LinkLook } from '../extensions/link-effects';
+import type { CoreLook, LinkLook } from '../extensions/link-effects';
 import type { FloorPartLook } from '../extensions/part-effects';
 import type { PartId } from '../extensions/parts';
 import type { PlatingEffectsLook } from '../extensions/plating-effects';
@@ -36,18 +35,10 @@ import type { VapourLook } from '../extensions/heat-effects';
 export const CORE_COLOUR = 0x3ac8ff;
 /** U-7's core as it heats, draining its energy: its own blue while full, amber half drained, red-orange once empty. */
 export const HEAT_COLOURS: HeatColours = { cool: CORE_COLOUR, warm: 0xffa830, hot: 0xff4a1c };
-/** The sparks a broken machine throws off its core. */
-export const BROKEN_SPARK_COLOUR = 0xffa040;
-/**
- * How a machine carrying a part is marked (`extensions/carrier-marks.ts`): a warm amber glow round where its part sits,
- * `height` tiles up by kind, pulsing bigger and brighter once it's broken and ready to Link.
- */
-// Carriers aren't marked: every machine looks the same, and what it carried shows only once it's Linked or salvaged.
-export const CARRIER_LOOK: CarrierLook = {
-  shown: false, colour: 0xff9a1f, size: 0.6, strength: 0.5, light: 0.9, lightRadius: 1.1,
-  pulseHz: 2.6, brokenSize: 1.6, brokenStrength: 2, brokenLight: 1.8,
-  heights: { crawler: 0.42, loader: 0.55, sentry: 0.95 },
-};
+/** The amber sparks a wreck throws as it's salvaged. */
+export const WRECK_SPARK_COLOUR = 0xffa040;
+/** Where a machine's core sits, by kind, for Link's hand to drain, and the warm amber its light drains in. */
+export const MACHINE_CORES: CoreLook = { colour: 0xff9a1f, heights: { crawler: 0.42, loader: 0.55, sentry: 0.95 } };
 /**
  * How hard U-7's fists land, in U-7's core colour: the jab's, which every hit of the combo builds on by its own look
  * (`HIT_LOOKS` in `combo-look.ts`); tuned live with `?debug`'s panel.
@@ -67,7 +58,7 @@ export const PUNCH_DUST_COLOUR = 0x5a5650;
  * small puff of the floor's dust.
  */
 export const WRECK_LOOK: WreckLook = {
-  flash: 0.7, flashColour: CORE_COLOUR, flashSeconds: 0.18, sparks: 16, sparkColour: BROKEN_SPARK_COLOUR, sparkHeight: 0.35,
+  flash: 0.7, flashColour: CORE_COLOUR, flashSeconds: 0.18, sparks: 16, sparkColour: WRECK_SPARK_COLOUR, sparkHeight: 0.35,
   dustSize: 1.4, dustColour: PUNCH_DUST_COLOUR, dustSeconds: 0.7,
 };
 /** The blue-white of electricity, that the charge's arcs crackle in and its glow is tinted towards. */
@@ -354,11 +345,11 @@ export const FLOOR_PART: FloorPartLook = {
   orb: { size: 0.32, core: 0.36, shell: 1.6, arcs: { every: 0.06, strokes: 2, seconds: 0.08 } },
 };
 
-/** The cyan a machine U-7 has overridden is drawn in, over its own colours, its eyes and lights going cyan with it. */
+/** The cyan a machine U-7 has Linked onto is drawn in, over its own colours, its eyes and lights going cyan with it. */
 export const ALLY_TINT = 0x7fe8ff;
 
 /**
- * Overriding in cyan: a ring under the wreck that can be overridden, and a dome as an ally rises.
+ * Linking in cyan: a ring under the wreck that can be Linked onto, and a dome as an ally rises.
  */
 export const ALLY_LOOK: AllyLook = {
   colour: 0x5ff0ff, ring: 1.9, pulseHz: 1.6, pulse: 0.1,

@@ -36,8 +36,8 @@ import type { AllySettings } from '../extensions/allies';
  *   quarter slower, which costs nothing and doesn't keep the core from resting. A dash costs 4, a sliver.
  * - `wrecks` (`extensions/wrecks.ts`): a machine that dies lies as a wreck for 9 s; walking over one, or pressing attack
  *   by it, salvages it, giving back 15 energy, about a fifth of a full core at level 1, and a carrier's part.
- * - `allies` (`extensions/allies.ts`): overriding a wreck from up to 3 tiles off, as far as Link reaches, costs 35
- *   energy, half a full core at level 1, and raises it as U-7's one ally.
+ * - `allies` (`extensions/allies.ts`): Linking onto a wreck from up to 3 tiles off costs 35 energy, half a full core
+ *   at level 1, and raises it as U-7's one ally.
  */
 export const U7_FIGHTING = {
   basicAttack: {
@@ -79,7 +79,7 @@ export const U7_FIGHTING = {
     spentPower: 0.5, spentSlowdown: 1.25, fightingCooling: 0, restingCooling: 12, restAfter: 0.7, unlockAt: 0.33,
   } satisfies EnergySettings,
   wrecks: { seconds: 15, settleSeconds: 0.5, salvageEnergy: 15, salvageReach: 0.6 } satisfies WreckSettings,
-  allies: { slots: 1, perLevel: 0, overrideEnergy: 35, overrideReach: 3 } satisfies AllySettings,
+  allies: { slots: 1, perLevel: 0, linkEnergy: 35, linkReach: 3 } satisfies AllySettings,
 };
 
 /** U-7's numbers. It fights with its fists and the parts it wears, and healing items are patch kits. */
@@ -104,14 +104,13 @@ export const HERO: HeroRules = {
   heal: { amount: 60, maxItems: 9 },
   attackAssistRange: 7,
   deathGoldLoss: 0.5,
-  // Link, the finisher: a machine carrying a part, at a quarter of its health or less, is finished from a few tiles off
-  // by the attack button: from further off U-7 first rushes up to it at `rushSpeed`, then draws back, drives in
-  // faster and faster until its hand goes into the machine's core, and holds it there while the core drains, about
-  // 0.8 s in all after the rush. The part is flung past the machine, out of U-7's reach, to be walked over and taken.
+  // Link, onto a wreck from the Link button: from further off U-7 first rushes up to it at `rushSpeed`, then draws
+  // back, drives in faster and faster until its hand goes into the wreck's core, and holds it there while the core
+  // drains, about 0.8 s in all after the rush, and the wreck rises as U-7's ally.
   moves: {
     link: {
-      brokenBelow: 0.25, range: 3, reach: 0.15, rushSpeed: 15, driveFrom: 0.9, rushSeconds: 0.5,
-      windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5, seconds: 0.4, heal: 6, fling: 0.9,
+      reach: 0.15, rushSpeed: 15, driveFrom: 0.9, rushSeconds: 0.5, windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5,
+      seconds: 0.4,
     } satisfies LinkSettings,
     dash: U7_FIGHTING.dash,
   },

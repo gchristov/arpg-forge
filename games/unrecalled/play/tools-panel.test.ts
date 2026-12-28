@@ -97,12 +97,12 @@ describe('the Tools panel', () => {
   it('breaks the nearest machine, resets the crowds, sets U-7\'s level and drops or takes off parts by sending the arena\'s commands', () => {
     const { sent, action } = panel();
     const labels = [
-      'Break nearest', 'Reset crowds', 'Level up', 'Level down',
+      'Wreck nearest', 'Reset crowds', 'Level up', 'Level down',
       'Drop blade', 'Drop thrusters', 'Drop plating', 'Drop EMP', 'Break plating', 'Unequip all',
     ];
     for (const label of labels) action(label).run();
     expect(sent).toEqual([
-      { type: 'breakNearest' },
+      { type: 'wreckNearest' },
       { type: 'resetCrowds' },
       { type: 'shiftHeroLevel', by: 1 },
       { type: 'shiftHeroLevel', by: -1 },
@@ -174,10 +174,10 @@ describe('the Tools panel', () => {
     expect([salvage().label, unrecalled(state).salvage]).toEqual(['Salvage: walk over', 'walkOver']);
   });
 
-  it('has Details sliders for how long wrecks lie, what salvage gives, what an override costs and the ally slots', () => {
+  it('has Details sliders for how long wrecks lie, what salvage gives, what a Link costs and the ally slots', () => {
     const { knobs, state } = panel();
     const labels = knobs.details.map((t) => t.label);
-    expect(labels).toEqual(expect.arrayContaining(['wreck seconds', 'salvage energy', 'override energy', 'ally slots', 'ally slots per level']));
+    expect(labels).toEqual(expect.arrayContaining(['wreck seconds', 'salvage energy', 'link energy', 'ally slots', 'ally slots per level']));
     const slots = knobs.details.find((t) => t.label === 'ally slots')!;
     const own = slots.get();
     slots.set(2);

@@ -8,11 +8,11 @@ import { currentLevel, type ArenaSwitch, type Command, type GameState, type SimE
 import { unrecalledContent } from './content/world';
 import { ARENA } from './levels/arena';
 import { SWING_SIGNALS } from './extensions/basic-attack';
-import { isBroken, LINK_SIGNALS } from './extensions/link';
 import { isCarrier, partCarried } from './extensions/carriers';
 import { floorParts, PART_SIGNALS, wears } from './extensions/parts';
 import { unrecalledStep } from './step';
-import { wreckSettings } from './extensions/wrecks';
+import { isWreck, wreckSettings } from './extensions/wrecks';
+import { ALLY_SIGNALS } from './extensions/allies';
 
 const DT = 1 / 60;
 const content = unrecalledContent();
@@ -73,18 +73,19 @@ describe('Unrecalled scenarios', () => {
     expect(machine.hp).toBeLessThan(machine.maxHp);
   });
 
-  it.each(['thrusters', 'plasmaBlade'] as const)('Links a carrier of the %s, drops them past it, and wears them once U-7 walks over, gaining the dash or the full combo', (carried) => {
+  it.each(['thrusters', 'plasmaBlade'] as const)('knocks down a carrier of the %s, salvages its wreck, and wears them once U-7 walks over, gaining the dash or the full combo', (carried) => {
     // The first seed whose loader carries this part.
     const seed = Array.from({ length: 20 }, (_, k) => k + 1).find((k) => partCarried(standing(arenaWith(['loader'], k))[0]!) === carried)!;
     const state = untouchable(arenaWith(['loader'], seed));
     const [loader] = standing(state);
     play(state, DT, [switched('machinesFight', false)]);
-    loader!.hp = loader!.maxHp * 0.2;
-    const linked = play(state, 3, [{ type: 'attackNearest' }]);
-    expect(linked.some((e) => e.type === 'Signal' && e.name === PART_SIGNALS.dropped)).toBe(true);
-    expect([loader!.dead, wears(state, carried)]).toEqual([true, false]);
+    loader!.hp = 1;
+    play(state, 1, [{ type: 'attackNearest' }]);
+    expect([loader!.dead, partCarried(loader!), wears(state, carried)]).toEqual([true, carried, false]);
+    const salvaged = play(state, 2, [{ type: 'walk', x: loader!.x, y: loader!.y }]);
+    expect(salvaged.some((e) => e.type === 'Signal' && e.name === PART_SIGNALS.dropped)).toBe(true);
     const [part] = floorParts(state);
-    const picked = play(state, 3, [{ type: 'walk', x: part!.x, y: part!.y }]);
+    const picked = [...salvaged, ...(part ? play(state, 3, [{ type: 'walk', x: part.x, y: part.y }]) : [])];
     expect(picked.filter((e) => e.type === 'Signal' && e.name === PART_SIGNALS.worn).map((e) => e.type === 'Signal' && e.kind)).toEqual([carried]);
     expect([wears(state, carried), floorParts(state)]).toEqual([true, []]);
     if (carried === 'thrusters') {
@@ -277,17 +278,16 @@ describe('the arena\'s switches', () => {
     expect(fallen.some((e) => e.type === 'HeroDied')).toBe(true);
   });
 
-  it('refill a machine about to fall while machines can\'t die, which carries its part again after Link, and let it fall once they can', () => {
+  it('refill a machine about to fall while machines can\'t die, and let it fall once they can', () => {
     const state = untouchable(arenaWith(['loader']));
     const [loader] = standing(state);
     play(state, DT, [switched('machinesDeathless', true)]);
-    loader!.hp = loader!.maxHp * 0.2;
-    const linked = play(state, 3, [{ type: 'attackNearest' }]);
-    expect(linked.some((e) => e.type === 'Signal' && e.name === LINK_SIGNALS.finished)).toBe(true);
+    loader!.hp = 1;
+    play(state, 1, [{ type: 'attackNearest' }]);
     expect([loader!.dead, loader!.hp, isCarrier(loader!)]).toEqual([false, loader!.maxHp, true]);
     play(state, DT, [switched('machinesDeathless', false)]);
-    loader!.hp = loader!.maxHp * 0.2;
-    play(state, 3, [{ type: 'attackNearest' }]);
+    loader!.hp = 1;
+    play(state, 1, [{ type: 'attackNearest' }]);
     expect(loader!.dead).toBe(true);
   });
 
@@ -329,19 +329,18 @@ describe('the arena\'s switches', () => {
     }
   });
 
-  it('break the machine nearest U-7 to just under broken, so the next press Links it', () => {
+  it('wreck the machine nearest U-7 outright, even while machines can\'t die, leaving a wreck to Link onto', () => {
     const state = untouchable(arenaWith(['loader']));
     const [loader] = standing(state);
     place(state, ['loader']);
-    play(state, DT, [switched('machinesFight', false)]);
+    play(state, DT, [switched('machinesFight', false), switched('machinesDeathless', true)]);
     const far = standing(state).find((e) => e !== loader)!;
     far.x = far.prevX = state.hero.x - 8;
-    play(state, DT, [{ type: 'breakNearest' }]);
-    expect([isBroken(state, loader!), isBroken(state, far)]).toEqual([true, false]);
-    expect(loader!.hp).toBeGreaterThan(loader!.maxHp * 0.2);
-    const linked = play(state, 3, [{ type: 'attackNearest' }]);
-    expect(linked.some((e) => e.type === 'Signal' && e.name === LINK_SIGNALS.finished)).toBe(true);
-    expect(loader!.dead).toBe(true);
+    play(state, DT, [{ type: 'wreckNearest' }]);
+    expect([isWreck(loader!), far.dead]).toEqual([true, false]);
+    const linked = play(state, 3, [{ type: 'link' }]);
+    expect(linked.some((e) => e.type === 'Signal' && e.name === ALLY_SIGNALS.raised)).toBe(true);
+    expect(currentLevel(state).allies.map((e) => e.kind)).toEqual(['loader']);
   });
 
   it('bring every crowd back as it started, the machines fallen, strayed or placed among them gone, and let go of the one U-7 was going for', () => {
@@ -357,14 +356,6 @@ describe('the arena\'s switches', () => {
     expect(ls.enemies.map((e) => [e.kind, e.x, e.y])).toEqual(start);
     expect(ls.enemies.every((e) => !e.dead && e.hp === e.maxHp && ls.crowds.some((c) => c.members.includes(e.id)))).toBe(true);
     expect(state.hero.targetId).toBeNull();
-  });
-
-  it('break nearest leaves a machine already below broken as it is, rather than healing it', () => {
-    const state = untouchable(arenaWith(['loader']));
-    const [loader] = standing(state);
-    loader!.hp = 3;
-    play(state, DT, [switched('machinesFight', false), { type: 'breakNearest' }]);
-    expect(loader!.hp).toBe(3);
   });
 
   it('clear the machines\' shots out of the air as the crowds come back', () => {
@@ -385,7 +376,7 @@ describe('the arena\'s switches', () => {
     const run = () => {
       const state = arenaWith(['crawler', 'loader', 'sentry'], 7);
       const events = [
-        ...play(state, 4, [switched('machinesFight', false), { type: 'breakNearest' }]),
+        ...play(state, 4, [switched('machinesFight', false), { type: 'wreckNearest' }]),
         ...play(state, 4, [switched('machinesFight', true), { type: 'attackNearest' }]),
       ];
       return JSON.stringify([events, state.hero.x, state.hero.y, standing(state).map((e) => [e.x, e.y, e.hp])]);

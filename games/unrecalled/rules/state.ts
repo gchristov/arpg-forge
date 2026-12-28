@@ -189,14 +189,14 @@ export type Command =
   | { type: 'arenaCarriers'; every: number }
   /** Sets the hero's level `by` levels up or down, never below 1, as levelling would leave it. */
   | { type: 'shiftHeroLevel'; by: number }
-  /** Brings the standing machine nearest the hero down to just under broken, for trying Link on it. */
-  | { type: 'breakNearest' }
+  /** Kills the standing machine nearest the hero outright, leaving its wreck. */
+  | { type: 'wreckNearest' }
   /** Takes every machine, standing or fallen, off the level and brings every crowd back as it started. */
   | { type: 'resetCrowds' }
   /** Casts the palm blast the hero wears, its EMP. */
   | { type: 'palmBlast' }
-  /** Overrides the wreck nearest the hero, raising it as the hero's ally. */
-  | { type: 'override' }
+  /** Links onto the wreck nearest the hero, raising it as the hero's ally. */
+  | { type: 'link' }
   /** Swaps the part offered in for what the hero wears in its slot (`swap`), or keeps what's worn. */
   | { type: 'choosePart'; swap: boolean }
   /** Drops a part, by the game's id for it, on the floor in front of the hero. */

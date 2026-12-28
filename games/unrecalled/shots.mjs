@@ -1,7 +1,7 @@
 // Unrecalled's look shots, taken with `./tools/browser/shots.sh games/unrecalled/shots.mjs`: U-7 close up from each
 // side, its feet, its legs, its torso, arms and head, mid-move, wearing each part, the palm blast's charge, bolt and
 // burst and the machines it stuns, the parts on the floor, the arena as played on a phone and a desktop, U-7 warm and
-// overheated, the HUD with U-7 overheated and low, and a wreck and the ally overriding it raises.
+// overheated, the HUD with U-7 overheated and low, and a wreck and the ally Linking onto it raises.
 // The format is tools/browser/shot-list.ts's. Page functions run in the page, so each uses only what it's given.
 
 /** Ways U-7 can face, in tiles across the floor: the camera looks down from +x and +y. */
@@ -289,17 +289,17 @@ export default {
       steps: [...face(TOWARDS_CAMERA), ...wear('palmBlast', TOWARDS_CAMERA), integrityAt(0.2), energyAt(0), { wait: 0.4 }],
     },
     // A loader knocked down in front of U-7 lying as a wreck, its countdown running and the cyan ring under it while it
-    // can be overridden, with the Override button; then risen as U-7's ally, cyan.
+    // can be Linked onto, with the Link button; then risen as U-7's ally, cyan.
     { name: 'wreck-countdown', steps: [...face(SIDEWAYS), ...wrecked('loader'), { wait: 2.5 }] },
     { name: 'wreck-phone', viewport: { width: 390, height: 844 }, steps: [touch, ...face(SIDEWAYS), ...wrecked('loader')] },
     {
       name: 'ally-raised',
-      steps: [...face(SIDEWAYS), ...wrecked('loader'), { send: { type: 'override' } }, { wait: 2.5 }],
+      steps: [...face(SIDEWAYS), ...wrecked('loader'), { send: { type: 'link' } }, { wait: 2.5 }],
     },
     {
       name: 'ally-phone',
       viewport: { width: 390, height: 844 },
-      steps: [touch, ...face(SIDEWAYS), ...wrecked('loader'), { send: { type: 'override' } }, { wait: 2.5 }],
+      steps: [touch, ...face(SIDEWAYS), ...wrecked('loader'), { send: { type: 'link' } }, { wait: 2.5 }],
     },
   ],
 };

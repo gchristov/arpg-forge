@@ -9,7 +9,7 @@ import { platingLeft } from '../extensions/plating';
 import { affords, energyOf, energySettings, energyShare, overheated } from '../extensions/energy';
 import { heatCss, type HeatColours } from '../extensions/heat-colour';
 import { moveTimeLeft } from '../extensions/move-time';
-import { alliesStanding, allySlots, overridableWreck } from '../extensions/allies';
+import { alliesStanding, allySlots, linkableWreck } from '../extensions/allies';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
@@ -32,7 +32,7 @@ const MIN_DRAIN_SECONDS = 0.15;
  * drains, pulsing red while U-7 is overheated with a mark where it unlocks again; the buttons (attack, the dash while
  * U-7 wears its thrusters, the EMP while it wears the palm blast, with a bar along its foot of how much of its cost the
  * core holds, and HOT on it while U-7 is overheated, Swap and Keep while a part on the floor is offered for a slot that
- * holds another, Override while a wreck in reach can be overridden, and patch kits), the dash and the EMP shaking when pressed without the energy for them; and a banner. On touch the buttons ring a big
+ * holds another, Link while a wreck in reach can be Linked onto, and patch kits), the dash and the EMP shaking when pressed without the energy for them; and a banner. On touch the buttons ring a big
  * attack button under the right thumb; with a mouse they run along the bottom, each with its key (`theme.css`, by
  * `body[data-controls]`).
  */
@@ -55,7 +55,7 @@ export class Hud {
     holdButton($('bAttack'), holdAttack);
     onHudPress($('bDash'), () => send(dashCommand()));
     onHudPress($('bEmp'), () => send({ type: 'palmBlast' }));
-    onHudPress($('bOverride'), () => send({ type: 'override' }));
+    onHudPress($('bLink'), () => send({ type: 'link' }));
     onHudPress($('bSwap'), () => send({ type: 'choosePart', swap: true }));
     onHudPress($('bKeep'), () => send({ type: 'choosePart', swap: false }));
     onHudPress($('bPatch'), () => send({ type: 'heal' }));
@@ -92,7 +92,7 @@ export class Hud {
     for (const slot of SLOTS) {
       shown.set(SLOT_ICONS[slot], wornIn(state, slot) ?? '', (v) => $(SLOT_ICONS[slot]).classList.toggle('worn', v !== ''));
     }
-    shown.set('override', overridableWreck(state) !== null, (v) => ($('bOverride').hidden = !v));
+    shown.set('link', linkableWreck(state) !== null, (v) => ($('bLink').hidden = !v));
     this.showAllySlots(state);
     shown.set('fallen', hero.dead, (v) => ($('fallen').hidden = !v));
   }

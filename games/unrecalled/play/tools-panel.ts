@@ -90,7 +90,7 @@ export class ToolsPanel {
     const carriers = () => CARRIER_RATES[this.carriers]!.label;
     const salvage = () => SALVAGE_LABELS[this.salvage];
     return [
-      { label: 'Break nearest', group: 'Machines', run: () => this.send({ type: 'breakNearest' }) },
+      { label: 'Wreck nearest', group: 'Machines', run: () => this.send({ type: 'wreckNearest' }) },
       { label: 'Reset crowds', group: 'Machines', run: () => this.send({ type: 'resetCrowds' }) },
       { label: 'Level up', group: 'U-7', run: () => this.send({ type: 'shiftHeroLevel', by: 1 }) },
       { label: 'Level down', group: 'U-7', run: () => this.send({ type: 'shiftHeroLevel', by: -1 }) },

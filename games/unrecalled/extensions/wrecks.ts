@@ -43,7 +43,7 @@ export const wreckSettingsOf = (hero: HeroRules): WreckSettings | null =>
 
 export const wreckSettings = (state: GameState): WreckSettings | null => wreckSettingsOf(state.rules.hero);
 
-/** Whether a machine lies as a wreck, to salvage or override. */
+/** Whether a machine lies as a wreck, to salvage or Link onto. */
 export const isWreck = (e: Enemy): boolean => e.dead && e.memory[WRECK] === 1;
 
 /** Takes a wreck off the floor as used: it fades away from now. */
