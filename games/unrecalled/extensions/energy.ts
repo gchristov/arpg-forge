@@ -1,23 +1,30 @@
 import type { HeroRules } from '../rules/content';
 import type { GameState, SimEvent } from '../rules/state';
+import type { FistHit, HitKind } from './combo';
 import { unrecalled } from './unrecalled-state';
 
 /**
  * U-7's energy, which its powers spend and which cools back on its own, in energy and seconds:
  *
  * - `most` and `perLevel`: what a full core holds at level 1, and how much more each level after it.
- * - `bladeHit`, `palmBlast` and `dash`: what a hit of the plasma blade, an EMP and a dash cost. The fists are free.
+ * - `fistHits`: what each hit of the fists costs, the jab, the hook and the slam.
+ * - `bladeHit`, `palmBlast` and `dash`: what a blow of the plasma blade (its slam among them), an EMP and a dash cost.
+ * - `spentPower` and `spentSlowdown`: overheated, U-7 still jabs, but spent: uncharged, dealing `spentPower` times the
+ *   jab's damage and swinging `spentSlowdown` times as slowly, for nothing.
  * - `fightingCooling`: energy back a second while U-7 is fighting, that is attacking or casting within `restAfter`
  *   seconds; `restingCooling`: a second once it hasn't for that long.
- * - `unlockAt`: once drained to nothing, U-7 is overheated, its blade and EMP locked until it has cooled back to this
- *   share of a full core.
+ * - `unlockAt`: once drained to nothing, U-7 is overheated, its blade and EMP locked and its jabs spent until it has
+ *   cooled back to this share of a full core.
  */
 export interface EnergySettings {
   most: number;
   perLevel: number;
+  fistHits: Record<FistHit, number>;
   bladeHit: number;
   palmBlast: number;
   dash: number;
+  spentPower: number;
+  spentSlowdown: number;
   fightingCooling: number;
   restingCooling: number;
   restAfter: number;
@@ -64,15 +71,17 @@ export function energyShare(state: GameState): number {
 /** Whether U-7 is overheated, its blade and EMP locked until it cools. */
 export const overheated = (state: GameState): boolean => energyOf(state).overheated;
 
-/**
- * Whether U-7 could swing a hit of its blade now: it isn't overheated and has some energy left. A hit with less than
- * its cost left takes the last of it, so the core always empties and overheats rather than stopping just short.
- */
+/** Whether U-7 could swing a blow of its blade now: it isn't overheated and has the blade's whole cost. */
 export function canSwingBlade(state: GameState): boolean {
   const settings = energySettings(state);
-  if (!settings) return true;
+  return !settings || affords(state, settings.bladeHit);
+}
+
+/** Whether U-7 is spent, overheated or empty, so its presses of attack play the spent jab. */
+export function spent(state: GameState): boolean {
+  if (!energySettings(state)) return false;
   const { energy, overheated: hot } = energyOf(state);
-  return !hot && energy > 0;
+  return hot || energy <= 0;
 }
 
 /** Whether U-7 could pay `cost` now: it has that much, and isn't overheated unless it's paid for `evenOverheated`. */
@@ -82,13 +91,15 @@ export function affords(state: GameState, cost: number, evenOverheated = false):
   return (evenOverheated || !hot) && energy >= cost;
 }
 
-/** Spends what a hit of the blade costs, or what's left if that's less, if U-7 can swing one; whether it did. */
-export function spendOnBlade(state: GameState, events: SimEvent[]): boolean {
+/**
+ * Spends what a hit of `kind` costs, a blow of the blade (`blade`) the blade's: all of it, or the last of what's left if
+ * that's less, so the core always empties and overheats rather than stopping just short.
+ */
+export function spendOnHit(state: GameState, kind: HitKind, blade: boolean, events: SimEvent[]): void {
   const settings = energySettings(state);
-  if (!settings) return true;
-  if (!canSwingBlade(state)) return false;
-  drain(state, Math.min(settings.bladeHit, energyOf(state).energy), events);
-  return true;
+  if (!settings) return;
+  const cost = blade ? settings.bladeHit : settings.fistHits[kind as FistHit] ?? 0;
+  drain(state, Math.min(cost, energyOf(state).energy), events);
 }
 
 /** Spends `cost` if U-7 affords it (`affords`); whether it did. */

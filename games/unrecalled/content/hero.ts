@@ -25,12 +25,13 @@ import type { PalmBlastSettings } from '../extensions/palm-blast';
  *   far as a sentry notices U-7 from, and dealing every machine in the burst half as much again as the jab (1.8 times U-7's
  *   damage to the jab's 1.2). The bolt leaves the hand 0.41 s after the press, as U-7's arm thrusts out after lifting
  *   and charging, and U-7 stands until 0.15 s after that, so the cast plays whole, then walks on if it's still steered.
- * - `energy` (`extensions/energy.ts`): what U-7's powers cost and how fast its core cools. A full core at level 1 buys
- *   one EMP (60 of 100), and from level 4 (124) two. A blade hit costs 12, so the blade's three hits in a combo of about
- *   three seconds drain a full core in a little over ten seconds of fighting, cooling 4 a second meanwhile; a dash
- *   costs 4, a sliver. Once U-7 hasn't attacked or cast for a second and a half, it cools 20 a second, so standing
- *   off for a few seconds fills it again. Drained empty, it's overheated until it's cooled back to a third, about three
- *   seconds at rest or eight fighting with its fists.
+ * - `energy` (`extensions/energy.ts`): what U-7's hits and powers cost and how fast its core cools, Blade of Darkness's
+ *   way, every attack drawing on it. A full core at level 1 holds 70: a fist combo (jab 4, hook 6, slam 10) costs 20, so
+ *   it lasts about four of them, or two and an EMP (30); a blow of the blade costs 12, so a combo with the blade (46)
+ *   about one and a half. It cools only 1 a second while U-7 fights, and 20 once it hasn't attacked or cast for a
+ *   second and a half, so standing off for five seconds fills it from empty. Drained empty, it's overheated until it's
+ *   cooled back to a third, under three seconds; meanwhile every press is a spent jab, at half the jab's damage and a
+ *   quarter slower, which costs nothing and doesn't keep the core from resting. A dash costs 4, a sliver.
  */
 export const U7_FIGHTING = {
   basicAttack: {
@@ -68,8 +69,8 @@ export const U7_FIGHTING = {
     stun: 2, power: 1.8,
   } satisfies PalmBlastSettings,
   energy: {
-    most: 100, perLevel: 8, bladeHit: 12, palmBlast: 60, dash: 4,
-    fightingCooling: 4, restingCooling: 20, restAfter: 1.5, unlockAt: 0.33,
+    most: 70, perLevel: 7, fistHits: { punch: 4, hook: 6, slam: 10 }, bladeHit: 12, palmBlast: 30, dash: 4,
+    spentPower: 0.5, spentSlowdown: 1.25, fightingCooling: 1, restingCooling: 20, restAfter: 1.5, unlockAt: 0.33,
   } satisfies EnergySettings,
 };
 

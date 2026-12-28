@@ -22,7 +22,8 @@ const TUNED_MACHINE = 'loader';
  * The numbers of how fighting feels that `?debug`'s tuning panel changes live, in the state's own rules, so a change
  * takes effect from the next step: U-7's basic attack, its walking and dash, its palm blast (under EMP: its
  * range, bolt speed, burst radius, stun and damage), under Energy what a full core holds at level 1 and how
- * much more each level, what a blade hit, the EMP and the dash cost, how fast the core cools fighting and at rest, how
+ * much more each level, what the jab, hook and slam, a blade hit, the EMP and the dash cost, the spent jab's damage
+ * against the jab's, how fast the core cools fighting and at rest, how
  * long after fighting it rests, and the share it unlocks again at once overheated, the loader, and under Crowds how far every machine
  * chases (its leash) and for how long past it before giving up, how long a crowd wiped out waits to come back and how
  * far U-7 must be from its spots. U-7's walk speed is its
@@ -93,9 +94,13 @@ export function feelTunables(
       ? inGroup('Energy', [
           tunable('max energy at level 1', energy, 'most', { min: 20, max: 300, step: 5 }),
           tunable('max energy per level', energy, 'perLevel', { min: 0, max: 50, step: 1 }),
+          tunable('jab cost', energy.fistHits, 'punch', { min: 0, max: 30, step: 0.5 }),
+          tunable('hook cost', energy.fistHits, 'hook', { min: 0, max: 30, step: 0.5 }),
+          tunable('slam cost', energy.fistHits, 'slam', { min: 0, max: 50, step: 0.5 }),
           tunable('blade hit cost', energy, 'bladeHit', { min: 0, max: 50, step: 1 }),
           tunable('EMP cost', energy, 'palmBlast', { min: 0, max: 200, step: 1 }),
           tunable('dash cost', energy, 'dash', { min: 0, max: 30, step: 0.5 }),
+          tunable('spent jab damage x', energy, 'spentPower', { min: 0, max: 1, step: 0.05 }),
           tunable('cooling while fighting /s', energy, 'fightingCooling', { min: 0, max: 30, step: 0.5 }),
           tunable('cooling at rest /s', energy, 'restingCooling', { min: 0, max: 80, step: 1 }),
           tunable('rest after seconds', energy, 'restAfter', { min: 0, max: 5, step: 0.1 }),

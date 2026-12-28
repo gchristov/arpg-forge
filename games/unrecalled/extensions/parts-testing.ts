@@ -32,12 +32,13 @@ export const PALM_BLAST_SETTINGS: PalmBlastSettings = {
 export const PRESS: Command = { type: 'attackNearest' };
 
 /**
- * Energy in round numbers: 100 at level 1 and 20 more a level, a blade hit 10, the EMP 60 and a dash 5, cooling 2 a
- * second while fighting and 20 at rest after a second, unlocked again at a third.
+ * Energy in round numbers: 100 at level 1 and 20 more a level, the jab 2, the hook 4 and the slam 6, a blade hit 10,
+ * the EMP 60 and a dash 5, the spent jab at half the jab's damage and twice as slow, cooling 2 a second while fighting
+ * and 20 at rest after a second, unlocked again at a third.
  */
 export const ENERGY_SETTINGS: EnergySettings = {
-  most: 100, perLevel: 20, bladeHit: 10, palmBlast: 60, dash: 5,
-  fightingCooling: 2, restingCooling: 20, restAfter: 1, unlockAt: 1 / 3,
+  most: 100, perLevel: 20, fistHits: { punch: 2, hook: 4, slam: 6 }, bladeHit: 10, palmBlast: 60, dash: 5,
+  spentPower: 0.5, spentSlowdown: 2, fightingCooling: 2, restingCooling: 20, restAfter: 1, unlockAt: 1 / 3,
 };
 
 /**
@@ -75,7 +76,7 @@ export function partsArena(enemies: Array<{ kind: string; x: number; y: number }
 
 /** Gives U-7 energy (`ENERGY_SETTINGS`, or `changes` to them), which its powers then cost; full once a step is played. */
 export function withEnergy(state: GameState, changes: Partial<EnergySettings> = {}): GameState {
-  state.rules.hero.systems = { [ENERGY]: { ...ENERGY_SETTINGS, ...changes } };
+  state.rules.hero.systems = { [ENERGY]: { ...structuredClone(ENERGY_SETTINGS), ...changes } };
   return state;
 }
 

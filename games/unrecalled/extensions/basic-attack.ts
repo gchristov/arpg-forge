@@ -9,9 +9,9 @@ import {
   comboSwung, FIST_IN_PLACE, hitScale, hitSettings, isCut, nextHit, updateCombo, type ComboSettings, type HitKind, type HitSettings,
   type SwingSettings,
 } from './combo';
-import { angleOff, edgeGap, newSwing, strikeDue, swingEnd, SWING_SIGNALS, type Swing } from './combo-blows';
+import { angleOff, edgeGap, newSwing, spentMark, strikeDue, swingEnd, SWING_SIGNALS, type Swing } from './combo-blows';
 import { DASH_MOVE, dashReady } from './dash';
-import { canSwingBlade, spendOnBlade } from './energy';
+import { canSwingBlade, energySettings, spendOnHit, spent } from './energy';
 import { linking, linkWith, readyForLink } from './link';
 import { steeredWay, unrecalled } from './unrecalled-state';
 
@@ -80,10 +80,12 @@ export function swingReady(state: GameState): boolean {
 export const swingUnderWay = (state: GameState): Swing | null => basicAttackOf(state).swing;
 
 /**
- * The settings of the hit the next press plays: the punch, or the combo's next. While U-7 can't swing its blade (out of
- * energy, or overheated), a blade hit is played as the fist hit in its place and the slam bare-handed, the combo going on.
+ * The settings of the hit the next press plays: the punch, or the combo's next. Short of the blade's cost, a blade hit
+ * is played as the fist hit in its place and the slam bare-handed, the combo going on; and spent, overheated or empty,
+ * every press is the spent jab (`spentJab`).
  */
 function nextHitSettings(state: GameState, settings: BasicAttackSettings): { kind: HitKind; hit: HitSettings } {
+  if (spent(state)) return { kind: 'punch', hit: spentJab(state, settings) };
   const next = nextHit(state, settings.combo);
   const powered = canSwingBlade(state);
   const kind = isCut(next) && !powered ? FIST_IN_PLACE[next as keyof typeof FIST_IN_PLACE] : next;
@@ -93,6 +95,23 @@ function nextHitSettings(state: GameState, settings: BasicAttackSettings): { kin
   // The blade cuts harder than the fists.
   if (hit.blade && settings.combo) hit.power *= settings.combo.bladePower;
   return { kind, hit };
+}
+
+/**
+ * The jab with no energy behind it: weaker by the energy's `spentPower` and slower by its `spentSlowdown`, costing
+ * nothing and never moving the combo on.
+ */
+function spentJab(state: GameState, settings: BasicAttackSettings): HitSettings {
+  const { spentPower, spentSlowdown } = energySettings(state)!;
+  const jab = hitSettings(settings, settings.combo, 'punch');
+  return {
+    ...jab,
+    swingSeconds: jab.swingSeconds * spentSlowdown,
+    windUp: jab.windUp * spentSlowdown,
+    rooted: jab.rooted * spentSlowdown,
+    power: jab.power * spentPower,
+    spent: true,
+  };
 }
 
 /**
@@ -227,7 +246,7 @@ function startSwing(state: GameState, settings: BasicAttackSettings, target: Ene
   hero.path = null;
   hero.moving = false;
   const { kind, hit } = nextHitSettings(state, settings);
-  if (hit.blade) spendOnBlade(state, events);
+  if (!hit.spent) spendOnHit(state, kind, hit.blade === true, events);
   const attack = basicAttackOf(state);
   attack.swing = newSwing(kind, hit, hero.facingX, hero.facingY, hitScale(settings.combo, kind));
   // Never again before this swing's blow has struck, however short the time between swings is set.
@@ -236,7 +255,7 @@ function startSwing(state: GameState, settings: BasicAttackSettings, target: Ene
   comboSwung(state, settings.combo, hit, events);
   events.push({
     type: 'Signal', name: SWING_SIGNALS.swung, x: hero.x, y: hero.y, actorId: hero.id, seconds: hit.windUp,
-    rest: nextSwing - hit.windUp, kind, ...(hit.blade ? { blade: true } : {}),
+    rest: nextSwing - hit.windUp, kind, ...(hit.blade ? { blade: true } : {}), ...spentMark(hit),
     ...(target ? { enemyId: target.id } : {}),
   });
 }

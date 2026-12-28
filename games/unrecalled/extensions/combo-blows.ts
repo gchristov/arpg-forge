@@ -14,7 +14,8 @@ const DEGREES = Math.PI / 180;
  * wind-up lasts (`seconds`), until the blow, and how long from the blow until U-7 can swing again (`rest`). A landed
  * blow's signal is at the point it struck, on the machine's edge facing where the blow came from, with the way the
  * blow went (`dirX`, `dirY`, a unit vector) and the machine's id. The swing's and a landed blow's signals say `blade`
- * for a blow of the blade, the slam too when it's brought down with the blade.
+ * for a blow of the blade, the slam too when it's brought down with the blade. Each of the three says `spent` for the
+ * spent jab, swung uncharged while U-7 is overheated.
  */
 export const SWING_SIGNALS = { swung: 'swung', landed: 'swingLanded', missed: 'swingMissed' } as const;
 
@@ -40,6 +41,9 @@ export const newSwing = (kind: HitKind, hit: HitSettings, aimX: number, aimY: nu
   kind, hit, scale, seconds: 0, aimX, aimY, struck: false, struckAt: 0, landed: false,
 });
 
+/** What a signal of a swing of `hit` adds to say it's the spent jab's. */
+export const spentMark = (hit: HitSettings): { spent?: true } => (hit.spent ? { spent: true } : {});
+
 /** Seconds from the start of a swing to its end, `rooted` after its blow. */
 export const swingEnd = (hit: HitSettings): number => hit.windUp + hit.rooted;
 
@@ -49,7 +53,7 @@ export function strikeDue(state: GameState, swing: Swing, events: SimEvent[]): v
   if (swing.struck || swing.seconds < hit.windUp) return;
   swing.struck = true;
   swing.struckAt = swing.seconds;
-  comboStruck(state);
+  if (!hit.spent) comboStruck(state);
   if (hit.radius !== undefined) slam(state, swing, hit.radius, events);
   else sweep(state, swing, events);
 }
@@ -65,7 +69,7 @@ function sweep(state: GameState, swing: Swing, events: SimEvent[]): void {
     landOn(state, swing, e, hero.x, hero.y, events);
   }
   if (landed) swing.landed = true;
-  else events.push({ type: 'Signal', name: SWING_SIGNALS.missed, x: hero.x, y: hero.y, kind: swing.kind });
+  else events.push({ type: 'Signal', name: SWING_SIGNALS.missed, x: hero.x, y: hero.y, kind: swing.kind, ...spentMark(hit) });
 }
 
 /**
@@ -118,7 +122,7 @@ function landOn(state: GameState, swing: Swing, e: Enemy, fromX: number, fromY: 
   const dirY = d > 0 ? (e.y - fromY) / d : swing.aimY;
   events.push({
     type: 'Signal', name: SWING_SIGNALS.landed, x: e.x - dirX * e.r, y: e.y - dirY * e.r, enemyId: e.id, dirX, dirY,
-    kind: swing.kind, ...(hit.blade ? { blade: true } : {}),
+    kind: swing.kind, ...(hit.blade ? { blade: true } : {}), ...spentMark(hit),
   });
   damageEnemy(state, e, amount, crit, dirX, dirY, hit.knockback, events);
 }

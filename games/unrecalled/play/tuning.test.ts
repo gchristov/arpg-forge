@@ -60,19 +60,24 @@ describe('the tuning panel', () => {
     const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK });
     const set = (label: string, value: number) => tunables.find((t) => t.label === label)!.set(value);
     const energy = energySettingsOf(state.rules.hero)!;
-    const before = { ...energy };
+    const before = structuredClone(energy);
     try {
       set('max energy at level 1', 150);
       set('max energy per level', 10);
+      set('jab cost', 3);
+      set('hook cost', 5);
+      set('slam cost', 8);
       set('blade hit cost', 5);
       set('EMP cost', 40);
       set('dash cost', 2);
+      set('spent jab damage x', 0.4);
       set('cooling while fighting /s', 6);
       set('cooling at rest /s', 30);
       set('rest after seconds', 2);
       set('overheat unlocks at', 0.5);
       expect(energy).toEqual({
-        most: 150, perLevel: 10, bladeHit: 5, palmBlast: 40, dash: 2, fightingCooling: 6, restingCooling: 30, restAfter: 2,
+        most: 150, perLevel: 10, fistHits: { punch: 3, hook: 5, slam: 8 }, bladeHit: 5, palmBlast: 40, dash: 2,
+        spentPower: 0.4, spentSlowdown: before.spentSlowdown, fightingCooling: 6, restingCooling: 30, restAfter: 2,
         unlockAt: 0.5,
       });
     } finally {

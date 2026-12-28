@@ -47,8 +47,8 @@ export const unrecalledStep = unrecalledStepWith(PART_RULES);
 
 /**
  * The rules' `updateHero`, with U-7's energy cooling, the arena's commands, the choice of a part offered, the palm blast
- * cast, U-7 standing while it swings its basic attack or casts the palm blast, its swings, casts and Links counting as
- * fighting for its energy, and U-7 facing the way it walks at once.
+ * cast, U-7 standing while it swings its basic attack or casts the palm blast, its swings (but the spent jab), casts and
+ * Links counting as fighting for its energy, and U-7 facing the way it walks at once.
  */
 function updateU7(state: GameState, partRules: PartRules, input: StepInput, dt: number, events: SimEvent[]): void {
   updateHeroTimers(state, dt, events);
@@ -70,7 +70,8 @@ function updateU7(state: GameState, partRules: PartRules, input: StepInput, dt: 
     applyCommand(state, command, events);
   }
   const footing = updateBasicAttack(state, dt, events, steer !== null || input.held !== null);
-  if (swingUnderWay(state) || castingPalmBlast(state) || linking(state)) fighting(state);
+  const swing = swingUnderWay(state);
+  if ((swing && !swing.hit.spent) || castingPalmBlast(state) || linking(state)) fighting(state);
   if (footing !== 'stand' && !castingPalmBlast(state)) {
     const { x, y } = hero;
     // A press of attack walking U-7 into reach goes the way it aimed, along the steering, rather than steering letting go.

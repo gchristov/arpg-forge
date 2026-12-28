@@ -14,6 +14,8 @@ import { PALM_BLAST_SIGNALS } from './palm-blast';
 const CAST: Command = { type: 'palmBlast' };
 /** Long enough for a test hit to end, and not for the combo to start again. */
 const BETWEEN_HITS = 0.5;
+/** The same for the spent jab, twice as slow in the test's energy. */
+const BETWEEN_SPENT = 0.7;
 /** Long enough for a cast of the palm blast to be over. */
 const CAST_SECONDS = PALM_BLAST_SETTINGS.windUp + PALM_BLAST_SETTINGS.followThrough + 2 * DT;
 /** No cooling, so what's spent can be read exactly. */
@@ -33,15 +35,34 @@ function charged(changes = {}, ...parts: Parameters<typeof wearing>[1][]): GameS
 
 const signals = (events: SimEvent[], name: string) => ofType(events, 'Signal').filter((s) => s.name === name);
 
-/** Presses attack `times`, each after the last hit is over: the hits played, and whether each came down with the blade. */
-function swings(state: GameState, times: number): Array<{ kind: HitKind; blade: boolean }> {
+/**
+ * Presses attack `times`, each `between` seconds after the last: the hits played, and whether each came down with the
+ * blade.
+ */
+function swings(state: GameState, times: number, between = BETWEEN_HITS): Array<{ kind: HitKind; blade: boolean }> {
   const played = [];
   for (let k = 0; k < times; k++) {
-    for (const s of signals(play(state, BETWEEN_HITS, [PRESS]), SWING_SIGNALS.swung)) {
+    for (const s of signals(play(state, between, [PRESS]), SWING_SIGNALS.swung)) {
       played.push({ kind: s.kind as HitKind, blade: s.blade === true });
     }
   }
   return played;
+}
+
+/** U-7 drained to nothing and overheated. */
+function overheat(state: GameState): void {
+  energyOf(state).energy = 0;
+  energyOf(state).overheated = true;
+}
+
+/** What a press of attack deals the dummy and how long its wind-up is, from the press's signals. */
+function blow(state: GameState, between = BETWEEN_HITS): { kind?: string; spent: boolean; dealt: number; windUp: number } {
+  const events = play(state, between, [PRESS]);
+  const [swung] = signals(events, SWING_SIGNALS.swung);
+  return {
+    kind: swung?.kind, spent: swung?.spent === true, windUp: swung?.seconds ?? 0,
+    dealt: ofType(events, 'EnemyDamaged').reduce((sum, e) => sum + e.amount, 0),
+  };
 }
 
 const energy = (state: GameState) => energyOf(state).energy;
@@ -57,38 +78,43 @@ describe('energy', () => {
     expect(energyOf(state)).toMatchObject({ energy: 100, maxEnergy: 100, overheated: false });
   });
 
-  it('is spent by each blade hit, the slam with the blade among them, and never by the fists', () => {
+  it('is spent by each fist hit at its own cost, the jab 2, the hook 4 and the slam 6', () => {
+    const state = charged(NO_COOLING);
+    const after = [];
+    for (let k = 0; k < 6; k++) {
+      swings(state, 1);
+      after.push(energy(state));
+    }
+    expect(after).toEqual([98, 94, 88, 86, 82, 76]);
+  });
+
+  it('is spent by each blow of the blade at the blade\'s cost, the slam with the blade among them', () => {
     const state = charged(NO_COOLING, 'plasmaBlade');
     const after = [];
     for (let k = 0; k < 5; k++) {
       swings(state, 1);
       after.push(energy(state));
     }
-    expect(after).toEqual([100, 100, 90, 80, 70]);
+    expect(after).toEqual([98, 94, 84, 74, 64]);
   });
 
-  it('isn\'t spent by the fists\' combo, however long it goes on', () => {
-    const state = charged(NO_COOLING);
-    expect(swings(state, 9).map((s) => s.kind)).toEqual(['punch', 'hook', 'slam', 'punch', 'hook', 'slam', 'punch', 'hook', 'slam']);
-    expect(energy(state)).toBe(100);
-  });
-
-  it('takes the last of what\'s left for a blade hit that costs more, overheating U-7', () => {
+  it('short of the blade\'s cost plays the fist hit in its place, which takes the last of what\'s left, overheating U-7', () => {
     const state = charged(NO_COOLING, 'plasmaBlade');
-    energyOf(state).energy = 4;
     swings(state, 2);
+    energyOf(state).energy = 5;
+    expect(swings(state, 1)).toEqual([{ kind: 'punch', blade: false }]);
+    expect(energy(state)).toBe(3);
     const events = play(state, BETWEEN_HITS, [PRESS]);
-    expect(signals(events, SWING_SIGNALS.swung).map((s) => s.kind)).toEqual(['slashA']);
+    expect(signals(events, SWING_SIGNALS.swung).map((s) => s.kind)).toEqual(['hook']);
     expect(signals(events, ENERGY_SIGNALS.overheated)).toHaveLength(1);
     expect(energyOf(state)).toMatchObject({ energy: 0, overheated: true });
   });
 
-  it('without energy for the blade plays the fist hit in each blade hit\'s place, folding the blade, the combo going on', () => {
-    const state = charged(NO_COOLING, 'plasmaBlade');
+  it('short of the blade\'s cost plays the fist hit in each blade hit\'s place, folding the blade, the combo going on', () => {
+    const state = charged({ ...NO_COOLING, fistHits: { punch: 0, hook: 0, slam: 0 } }, 'plasmaBlade');
     const out = swings(state, 3);
     expect(out.at(-1)).toEqual({ kind: 'slashA', blade: true });
-    energyOf(state).energy = 0;
-    energyOf(state).overheated = true;
+    energyOf(state).energy = 9;
     const events: SimEvent[] = [];
     const kinds = [];
     for (let k = 0; k < 7; k++) {
@@ -104,11 +130,10 @@ describe('energy', () => {
     expect(signals(events, COMBO_SIGNALS.bladeOut)).toEqual([]);
   });
 
-  it('brings the blade hits back once U-7 has cooled enough', () => {
+  it('brings the whole combo back once U-7 has cooled enough', () => {
     const state = charged({}, 'plasmaBlade');
-    energyOf(state).energy = 0;
-    energyOf(state).overheated = true;
-    expect(swings(state, 3).map((s) => s.kind)).toEqual(['punch', 'hook', 'punch']);
+    overheat(state);
+    expect(swings(state, 3, BETWEEN_SPENT).map((s) => s.kind)).toEqual(['punch', 'punch', 'punch']);
     const events: SimEvent[] = [];
     for (let t = 0; t < 10 && overheated(state); t += DT) events.push(...play(state, DT));
     expect(signals(events, ENERGY_SIGNALS.cooled)).toHaveLength(1);
@@ -136,11 +161,35 @@ describe('energy', () => {
     expect(signals(play(state, CAST_SECONDS, [CAST]), PALM_BLAST_SIGNALS.cast)).toHaveLength(1);
   });
 
-  it('never locks the fists or walking', () => {
+  it('overheated, plays a spent jab for every press: free, weaker and slower, the combo staying where it was', () => {
+    const state = charged(NO_COOLING);
+    const jab = blow(state);
+    expect(jab).toMatchObject({ kind: 'punch', spent: false });
+    swings(state, 1);
+    overheat(state);
+    const spentJabs = [blow(state, BETWEEN_SPENT), blow(state, BETWEEN_SPENT), blow(state, BETWEEN_SPENT)];
+    for (const spentJab of spentJabs) {
+      expect(spentJab).toMatchObject({ kind: 'punch', spent: true });
+      expect(spentJab.dealt).toBe(jab.dealt / 2);
+      expect(spentJab.windUp).toBeCloseTo(jab.windUp * 2, 5);
+    }
+    expect(energyOf(state)).toMatchObject({ energy: 0, overheated: true });
+    // Cooled, the combo goes on from the slam the spent jabs stood in for.
+    energyOf(state).energy = 50;
+    energyOf(state).overheated = false;
+    expect(swings(state, 1).map((s) => s.kind)).toEqual(['slam']);
+  });
+
+  it('cools at rest while U-7 throws spent jabs, which draw nothing', () => {
+    const state = charged({ fightingCooling: 0, restingCooling: 20, restAfter: 1 });
+    overheat(state);
+    swings(state, 3, BETWEEN_SPENT);
+    expect(energy(state)).toBeGreaterThan(0);
+  });
+
+  it('never locks walking', () => {
     const state = charged();
-    energyOf(state).energy = 0;
-    energyOf(state).overheated = true;
-    expect(swings(state, 3).map((s) => s.kind)).toEqual(['punch', 'hook', 'slam']);
+    overheat(state);
     play(state, 1);
     const x = state.hero.x;
     play(state, 0.5, [{ type: 'walk', x: x + 3, y: 5.5 }]);
@@ -151,7 +200,8 @@ describe('energy', () => {
     const state = charged({ fightingCooling: 2, restingCooling: 20, restAfter: 1 });
     energyOf(state).energy = 20;
     play(state, 0.5, [PRESS]);
-    expect(energy(state)).toBeCloseTo(21, 5);
+    // Less the jab's 2.
+    expect(energy(state)).toBeCloseTo(19, 5);
     play(state, 1.5);
     const rested = energy(state);
     play(state, 0.5);
@@ -210,10 +260,22 @@ describe('the EMP on energy', () => {
     expect(casts(2)).toBe(2);
   });
 
-  it('buys one EMP on a full core at level 1 by U-7\'s own numbers, and two from level 4', () => {
+  it('buys three to four fist combos on a full core at level 1 by U-7\'s own numbers, or two and an EMP', () => {
     const { energy: settings } = U7_FIGHTING;
-    const perFullCore = (level: number) => Math.floor(maxEnergyAt(settings, level) / settings.palmBlast);
-    expect([1, 2, 3, 4].map(perFullCore)).toEqual([1, 1, 1, 2]);
+    const full = maxEnergyAt(settings, 1);
+    const { punch, hook, slam } = settings.fistHits;
+    const fistCombo = punch + hook + slam;
+    expect(full / fistCombo).toBeGreaterThanOrEqual(3);
+    expect(full / fistCombo).toBeLessThanOrEqual(4);
+    expect(2 * fistCombo + settings.palmBlast).toBeLessThanOrEqual(full);
+    expect(3 * fistCombo + settings.palmBlast).toBeGreaterThan(full);
+  });
+
+  it('costs U-7 less for each fist hit than for a blow of the blade, the jab least and the slam most', () => {
+    const { fistHits, bladeHit } = U7_FIGHTING.energy;
+    expect(fistHits.punch).toBeLessThan(fistHits.hook);
+    expect(fistHits.hook).toBeLessThan(fistHits.slam);
+    expect(fistHits.slam).toBeLessThan(bladeHit);
   });
 });
 
