@@ -3,6 +3,7 @@ import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-atta
 import type { ComboSettings, FistHit, HitKind } from '../extensions/combo';
 import type { ArmourCoatLook } from '../extensions/armour-coat';
 import type { DashSettings } from '../extensions/dash';
+import { energySettingsOf } from '../extensions/energy';
 import type { HitLook, HitLooks } from '../extensions/hit-looks';
 import type { LinkSettings } from '../extensions/link';
 import type { LinkLook } from '../extensions/link-effects';
@@ -20,7 +21,9 @@ const TUNED_MACHINE = 'loader';
 /**
  * The numbers of how fighting feels that `?debug`'s tuning panel changes live, in the state's own rules, so a change
  * takes effect from the next step: U-7's basic attack, its walking and dash, its palm blast (under EMP: its
- * range, bolt speed, burst radius, stun and damage), the loader, and under Crowds how far every machine
+ * range, bolt speed, burst radius, stun and damage), under Energy what a full core holds at level 1 and how
+ * much more each level, what a blade hit, the EMP and the dash cost, how fast the core cools fighting and at rest, how
+ * long after fighting it rests, and the share it unlocks again at once overheated, the loader, and under Crowds how far every machine
  * chases (its leash) and for how long past it before giving up, how long a crowd wiped out waits to come back and how
  * far U-7 must be from its spots. U-7's walk speed is its
  * own, set from its rules as it starts. Under Charge, how the fist glows and crackles as it winds up (`charge`), from
@@ -50,6 +53,7 @@ export function feelTunables(
   const linking = rules.hero.moves?.link as LinkSettings | undefined;
   const dash = rules.hero.moves?.dash as DashSettings | undefined;
   const palmBlast = palmBlastSettingsOf(rules.hero);
+  const energy = energySettingsOf(rules.hero);
   const machine = rules.enemies[TUNED_MACHINE];
   return [
     ...(attack
@@ -83,6 +87,19 @@ export function feelTunables(
           tunable('EMP burst radius', palmBlast, 'radius', { min: 0.5, max: 6, step: 0.05 }),
           tunable('EMP stun seconds', palmBlast, 'stun', { min: 0, max: 5, step: 0.05 }),
           tunable('EMP damage x', palmBlast, 'power', { min: 0, max: 8, step: 0.1 }),
+        ])
+      : []),
+    ...(energy
+      ? inGroup('Energy', [
+          tunable('max energy at level 1', energy, 'most', { min: 20, max: 300, step: 5 }),
+          tunable('max energy per level', energy, 'perLevel', { min: 0, max: 50, step: 1 }),
+          tunable('blade hit cost', energy, 'bladeHit', { min: 0, max: 50, step: 1 }),
+          tunable('EMP cost', energy, 'palmBlast', { min: 0, max: 200, step: 1 }),
+          tunable('dash cost', energy, 'dash', { min: 0, max: 30, step: 0.5 }),
+          tunable('cooling while fighting /s', energy, 'fightingCooling', { min: 0, max: 30, step: 0.5 }),
+          tunable('cooling at rest /s', energy, 'restingCooling', { min: 0, max: 80, step: 1 }),
+          tunable('rest after seconds', energy, 'restAfter', { min: 0, max: 5, step: 0.1 }),
+          tunable('overheat unlocks at', energy, 'unlockAt', { min: 0.05, max: 1, step: 0.01 }),
         ])
       : []),
     ...(machine

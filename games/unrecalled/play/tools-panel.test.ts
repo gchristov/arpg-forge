@@ -4,6 +4,7 @@ import { unrecalledContent } from '../content/world';
 import { createGameState } from '../rules/setup';
 import { currentLevel, type Command } from '../rules/state';
 import { arenaCommand } from '../extensions/arena-switches';
+import { energyOf } from '../extensions/energy';
 import { floorParts, wears } from '../extensions/parts';
 import { wearing } from '../extensions/parts-testing';
 import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-attack';
@@ -195,5 +196,15 @@ describe('the Tools panel', () => {
     action('Reset all').run();
     expect(state.hero.level).toBe(1);
     expect(level.enemies.map((e) => [e.kind, e.x, e.y, e.dead])).toEqual(start.map((at) => [...at, false]));
+  });
+
+  it('refills U-7\'s energy and cools it on Reset all', () => {
+    const { action, state } = panel(() => {}, true);
+    const energy = energyOf(state);
+    energy.maxEnergy = 100;
+    energy.energy = 0;
+    energy.overheated = true;
+    action('Reset all').run();
+    expect(energyOf(state)).toMatchObject({ energy: 100, overheated: false });
   });
 });
