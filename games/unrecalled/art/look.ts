@@ -21,6 +21,7 @@ import { thrusterFans, type ThrusterLook } from '../extensions/thruster-fans';
 import type { EmpLook } from '../extensions/emp-effects';
 import type { CrowdReturnLook } from '../extensions/crowd-effects';
 import type { PalmLook } from '../extensions/palm-effects';
+import type { HeatColours } from '../extensions/heat-colour';
 
 /**
  * Unrecalled's look, for now its base: every model drawn as its kit made it, under plain light. The game's own look
@@ -29,6 +30,8 @@ import type { PalmLook } from '../extensions/palm-effects';
 
 /** The colour of U-7's core, and of the nodes in its brain: the blue glow of a reactor. */
 export const CORE_COLOUR = 0x3ac8ff;
+/** U-7's core as it heats, draining its energy: its own blue while full, amber half drained, red-orange once empty. */
+export const HEAT_COLOURS: HeatColours = { cool: CORE_COLOUR, warm: 0xffa830, hot: 0xff4a1c };
 /** The sparks a broken machine throws off its core. */
 export const BROKEN_SPARK_COLOUR = 0xffa040;
 /**

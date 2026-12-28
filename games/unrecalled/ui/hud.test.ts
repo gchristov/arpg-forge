@@ -1,25 +1,37 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { energyOf } from '../extensions/energy';
 import { takeAllOff } from '../extensions/parts';
 import { partsArena, wearing } from '../extensions/parts-testing';
 import { PART_RULES } from '../step';
 import { Hud } from './hud';
+
+const HEAT_COLOURS = { cool: 0x0000ff, warm: 0xffff00, hot: 0xff0000 };
 
 /** Just enough of an element for the HUD to be built and updated without a browser. */
 interface FakeElement {
   hidden: boolean;
   textContent: string;
   style: Record<string, string>;
-  classList: { toggle(): void; add(): void; remove(): void };
+  classes: Set<string>;
+  classList: { toggle(name: string, on?: boolean): void; add(name: string): void; remove(name: string): void };
   addEventListener(): void;
 }
 
-const fakeElement = (): FakeElement => ({
-  hidden: false,
-  textContent: '',
-  style: {},
-  classList: { toggle() {}, add() {}, remove() {} },
-  addEventListener() {},
-});
+function fakeElement(): FakeElement {
+  const classes = new Set<string>();
+  return {
+    hidden: false,
+    textContent: '',
+    style: {},
+    classes,
+    classList: {
+      toggle: (name, on = !classes.has(name)) => void (on ? classes.add(name) : classes.delete(name)),
+      add: (name) => void classes.add(name),
+      remove: (name) => void classes.delete(name),
+    },
+    addEventListener() {},
+  };
+}
 
 describe('Hud', () => {
   let page: Map<string, FakeElement>;
@@ -34,7 +46,7 @@ describe('Hud', () => {
 
   it('shows the plating bar while plating is worn, by what\'s left of it, and hides it when none is', () => {
     const state = partsArena([]);
-    const hud = new Hud(() => {}, () => {}, PART_RULES.plating);
+    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS);
     const bar = () => page.get('platingBar')!;
     hud.update(state);
     expect(bar().hidden).toBe(true);
@@ -49,7 +61,7 @@ describe('Hud', () => {
 
   it('shows the EMP button only while the palm blast is worn', () => {
     const state = partsArena([]);
-    const hud = new Hud(() => {}, () => {}, PART_RULES.plating);
+    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS);
     const button = () => page.get('bEmp')!;
     hud.update(state);
     expect(button().hidden).toBe(true);
@@ -59,5 +71,39 @@ describe('Hud', () => {
     takeAllOff(state);
     hud.update(state);
     expect(button().hidden).toBe(true);
+  });
+
+  it('shows energy in the core\'s blue while full, through amber to red as it drains, pulsing while overheated', () => {
+    const state = partsArena([]);
+    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS);
+    const energy = energyOf(state);
+    const fill = () => page.get('energyFill')!.style;
+    energy.maxEnergy = 100;
+    energy.energy = 100;
+    hud.update(state);
+    expect(fill()).toMatchObject({ transform: 'scaleX(1)', background: '#0000ff' });
+    energy.energy = 50;
+    hud.update(state);
+    expect(fill()).toMatchObject({ transform: 'scaleX(0.5)', background: '#ffff00' });
+    expect(page.get('energyBar')!.classes.has('hot')).toBe(false);
+    energy.energy = 0;
+    energy.overheated = true;
+    hud.update(state);
+    expect(fill()).toMatchObject({ transform: 'scaleX(0)', background: '#ff0000' });
+    expect(page.get('energyBar')!.classes.has('hot')).toBe(true);
+  });
+
+  it('flickers and sparks the integrity bar once it\'s low, and not while U-7 is down', () => {
+    const state = partsArena([]);
+    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS);
+    const low = () => page.get('hpBar')!.classes.has('low');
+    hud.update(state);
+    expect(low()).toBe(false);
+    state.hero.hp = state.hero.maxHp * 0.2;
+    hud.update(state);
+    expect(low()).toBe(true);
+    state.hero.dead = true;
+    hud.update(state);
+    expect(low()).toBe(false);
   });
 });
