@@ -12,8 +12,9 @@ import { unrecalled } from './unrecalled-state';
  * - `seconds`: a wreck lies where the machine fell this long, then crumbles away.
  * - `settleSeconds`: walking over salvages a wreck only once it has lain this long, so one falling at U-7's fist isn't
  *   taken the moment it drops.
- * - `salvageEnergy` and `salvageReach`: salvaging a wreck within `salvageReach` gives back this much energy, never past
- *   a full core, and pops out the part a carrier held.
+ * - `salvageEnergy` and `salvageReach`: salvaging a wreck gives back this much energy, never past a full core, and pops
+ *   out the part a carrier held; a press of attack salvages one within `salvageReach`, while walking over takes only one
+ *   U-7 steps onto, its middle over the wreck, so walking off from one it stands beside leaves it.
  */
 export interface WreckSettings {
   seconds: number;
@@ -67,6 +68,15 @@ export function nearestWreck(state: GameState, reach: number, only: (e: Enemy) =
   return best;
 }
 
+/** A wreck U-7 has stepped onto, its middle over the wreck's, of those `only` allows. */
+function wreckUnderfoot(state: GameState, only: (e: Enemy) => boolean): Enemy | null {
+  const { hero } = state;
+  for (const e of currentLevel(state).enemies) {
+    if (isWreck(e) && only(e) && dist(hero.x, hero.y, e.x, e.y) <= e.r) return e;
+  }
+  return null;
+}
+
 /** The wreck U-7 is Linking with, which nothing else takes while it does. */
 const linkedWreck = (state: GameState): number | null => state.hero.move?.targetId ?? null;
 
@@ -111,8 +121,8 @@ export function salvageOnPress(state: GameState, events: SimEvent[]): boolean {
 
 /**
  * Each step, once the machines have acted: every machine fallen since lies as a wreck for the settings' `seconds`; one
- * whose time is up crumbles away; and while U-7 salvages by walking over them, it salvages every wreck it walks within
- * reach of that has lain `settleSeconds`. The wreck U-7 Links with waits for it.
+ * whose time is up crumbles away; and while U-7 salvages by walking over them, it salvages every wreck it steps onto
+ * that has lain `settleSeconds`. The wreck U-7 Links with waits for it.
  */
 export function updateWrecks(state: GameState, events: SimEvent[]): void {
   const settings = wreckSettings(state);
@@ -134,7 +144,7 @@ export function updateWrecks(state: GameState, events: SimEvent[]): void {
   const { hero } = state;
   if (salvageMode(state) !== 'walkOver' || hero.dead || !hero.moving) return;
   for (;;) {
-    const wreck = nearestWreck(state, settings.salvageReach, (e) => e.id !== linked && e.deadFor >= settings.settleSeconds);
+    const wreck = wreckUnderfoot(state, (e) => e.id !== linked && e.deadFor >= settings.settleSeconds);
     if (!wreck) return;
     salvage(state, wreck, events);
   }

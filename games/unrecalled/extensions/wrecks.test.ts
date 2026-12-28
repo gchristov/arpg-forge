@@ -86,8 +86,8 @@ describe('salvaging a wreck', () => {
 });
 
 describe('salvaging by walking over', () => {
-  it('is how U-7 salvages to start with: it takes every wreck it walks within reach of', () => {
-    const { state, machines } = wreckArena([{ kind: 'dummy', x: 7.5, y: 5.5 }, { kind: 'dummy', x: 9, y: 6.4 }]);
+  it('is how U-7 salvages to start with: it takes every wreck it steps onto', () => {
+    const { state, machines } = wreckArena([{ kind: 'dummy', x: 7.5, y: 5.5 }, { kind: 'dummy', x: 9, y: 5.7 }]);
     expect(unrecalled(state).salvage).toBe('walkOver');
     for (const e of machines) kill(state, e);
     play(state, 0.5);
@@ -95,13 +95,22 @@ describe('salvaging by walking over', () => {
     expect(signalNames(events).filter((name) => name === WRECK_SIGNALS.salvaged)).toHaveLength(2);
   });
 
-  it('leaves one U-7 stands beside, or one that has only just fallen, until it walks', () => {
+  it('leaves one U-7 stands beside, or walks off from, or passes close by without stepping onto it', () => {
     const { state, machines: [dummy] } = wreckArena([{ kind: 'dummy', x: eastBy(0.3), y: 5.5 }]);
     kill(state, dummy!);
     play(state, 2);
     expect(isWreck(dummy!)).toBe(true);
-    play(state, 0.3, [{ type: 'walk', x: 5.5, y: 7 }]);
-    expect(isWreck(dummy!)).toBe(false);
+    play(state, 1, [{ type: 'walk', x: 3, y: 5.5 }]);
+    expect(isWreck(dummy!)).toBe(true);
+    play(state, 3, [{ type: 'walk', x: 10, y: 6.3 }]);
+    expect(isWreck(dummy!)).toBe(true);
+  });
+
+  it('leaves one that has only just fallen as U-7 walks on over it', () => {
+    const { state, machines: [dummy] } = wreckArena([{ kind: 'dummy', x: eastBy(0.3), y: 5.5 }]);
+    kill(state, dummy!);
+    play(state, 0.15, [{ type: 'walk', x: 10, y: 5.5 }]);
+    expect(isWreck(dummy!)).toBe(true);
   });
 
   it('takes nothing while U-7 salvages by pressing attack', () => {
