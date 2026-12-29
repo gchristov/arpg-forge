@@ -6,7 +6,6 @@ import { PX } from '../art/pixel';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { currentLevel, type Actor, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { PART_IDS, wears } from '../extensions/parts';
-import { isWreck } from '../extensions/wrecks';
 import { inBounds, tileIndex } from '../../../engine/world/tile-map';
 import type { Project, WorldLabels } from '../../../engine/ui/world-labels';
 import { BranchingLightning } from '../effects/branching-lightning';
@@ -268,12 +267,5 @@ export class WorldView {
 /** The look a machine is drawn with: its kind's own, whether or not it carries a part, so carriers look like any other. */
 export const machineLook = (e: Enemy): string => e.kind;
 
-/** A wreck blinks for its last `WRECK_WARNING` seconds, faster as it nears its end, then fades over a second as it crumbles. */
-const WRECK_WARNING = 3;
-function wreckOpacity(e: Enemy): number {
-  const left = e.remainsFor - e.deadFor;
-  if (left < 0) return Math.max(0, 1 + left);
-  if (!isWreck(e) || left > WRECK_WARNING) return 1;
-  const hz = 2 + 4 * (1 - left / WRECK_WARNING);
-  return 0.65 + 0.35 * Math.cos(e.deadFor * Math.PI * 2 * hz);
-}
+/** A machine fallen as a wreck stays whole until its time is up, then fades over a second as it crumbles. */
+const wreckOpacity = (e: Enemy): number => Math.min(1, Math.max(0, 1 + e.remainsFor - e.deadFor));
