@@ -1,4 +1,4 @@
-/* Unrecalled's HUD skin: workshop steel with cyan and amber signal colours. */
+/* Unrecalled's HUD skin: a holographic cyan over dark steel, turning amber where U-7 is in danger. */
 :root{
   --bg:#06080b;
   --ink:#dfe7ee;
@@ -6,80 +6,163 @@
   --signal:#6ad8ff;
   --warn:#ff9a50;
   --panel:rgba(12,16,20,.85);
+  --holo:#19e6ff;
+  --holo-ink:#dff9ff;
+  --holo-dim:rgba(25,230,255,.18);
+  --holo-glass:rgba(4,20,24,.62);
+  --danger:#ffab40;
   --body:'Alegreya Sans',system-ui,-apple-system,sans-serif;
+  --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
 }
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--body);touch-action:none;user-select:none;-webkit-user-select:none}
 #game{position:fixed;inset:0;width:100%;height:100%;display:block}
-#hud{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;align-items:flex-end;justify-content:space-between;gap:12px;pointer-events:none}
-.bars{display:grid;gap:6px;width:min(46vw,240px)}
-.bar{position:relative;height:16px;background:var(--panel);border:1px solid #2a3440;border-radius:3px;overflow:hidden}
-.bar i{position:absolute;inset:0;width:100%;transform-origin:left}
-/* U-7's integrity, its health: steel-white with a cool tint; once low it flickers and sparks at its end rather than
-   reading as blood. */
-.bar.hp i{background:linear-gradient(90deg,#7b8d9e,#c9d8e4 65%,#eef6fc)}
-.bar.hp .sparks{display:none;position:absolute;top:0;bottom:0;width:14px;margin-left:-7px;background:radial-gradient(circle at 30% 35%,#fff 0 1px,transparent 2px),radial-gradient(circle at 72% 62%,#bfe6ff 0 1.2px,transparent 2.2px),radial-gradient(circle at 48% 88%,#fff 0 .8px,transparent 1.8px);animation:sparks .3s steps(3) infinite}
-.bar.hp.low .sparks{display:block}
-.bar.hp.low i{animation:flicker 1.3s steps(1) infinite}
-@keyframes flicker{0%,100%{opacity:1}9%{opacity:.4}12%{opacity:1}46%{opacity:.7}49%{opacity:1}74%{opacity:.3}77%{opacity:1}}
-@keyframes sparks{0%{transform:translate(0,0);opacity:1}33%{transform:translate(3px,-2px) scale(1.3);opacity:.5}66%{transform:translate(-2px,2px);opacity:1}100%{opacity:0}}
-/* U-7's energy, coloured from its core's blue through amber to red as it drains (set from ui/hud.ts); pulsing red
-   while it's overheated, with a mark where it unlocks again. */
-.bar.energy{height:8px}
-.bar.energy i{background:#3ac8ff}
-.bar.energy .unlock{display:none;position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,255,255,.7)}
-.bar.energy.hot{border-color:#ff5a2a;animation:hot .5s ease-in-out infinite alternate}
-.bar.energy.hot .unlock{display:block}
-@keyframes hot{from{box-shadow:0 0 0 rgba(255,90,42,0)}to{box-shadow:0 0 8px rgba(255,90,42,.8)}}
-@media (prefers-reduced-motion:reduce){.bar.hp.low i,.bar.hp .sparks,.bar.energy.hot{animation:none}}
-/* The plating U-7 wears, a thin steel bar on top of its health, shown only while it wears some; its row is kept while
-   it's hidden, so the slot icons over it don't jump as it comes and goes. */
-.bar.plating{height:7px;margin-bottom:-3px}
-.bar.plating[hidden]{display:block!important;visibility:hidden}
-.bar.plating i{background:linear-gradient(90deg,#4a525b,#aeb6bf)}
-.bar span{position:relative;display:block;text-align:center;font:600 12px/16px var(--body);text-shadow:0 1px 2px #000}
-.buttons{display:flex;gap:8px;pointer-events:auto}
-.buttons button{font:600 14px/1 var(--body);color:var(--ink);background:var(--panel);border:1px solid #3a4a58;border-radius:6px;padding:14px 16px;min-width:76px}
-@media (max-width:440px){.buttons{gap:6px}.buttons button{min-width:0;padding:14px 10px;white-space:nowrap}.bars{width:min(40vw,240px)}}
+#hud{pointer-events:none}
+
+/*
+ * U-7's status panel: a round integrity gauge joined to an angled frame holding its name, level, scrap, energy as
+ * blocks and EXP as fine lines, with its parts and Link slots in a smaller frame below. Everything inside is sized in
+ * em, so setting the panel's font size scales it whole; it's 35em by 12.875em.
+ */
+#panel{position:fixed;z-index:2;width:35em;height:12.875em;font-size:14px;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);transform:translateX(-50%);color:var(--holo-ink);font-family:var(--body);filter:drop-shadow(0 0 .25em rgba(25,230,255,.45))}
+#panel .tag{font:700 .55em/1 var(--body);flex:none;letter-spacing:.22em;text-transform:uppercase;color:var(--holo)}
+.gauge{position:absolute;left:0;top:0;width:11.25em;height:11.25em}
+.gauge svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.gauge .rim{fill:var(--holo-glass);stroke:var(--holo);stroke-width:1.2;opacity:.55}
+.gauge .rim-arcs{fill:none;stroke:var(--holo);stroke-width:3.5;stroke-dasharray:46 30 12 30 70 400}
+.gauge .ticks{fill:none;stroke:var(--holo);stroke-width:12;stroke-dasharray:2.4 3.2;opacity:.18}
+.gauge .ticks.lit{opacity:1}
+.gauge .plating-track{fill:none;stroke:var(--holo);stroke-width:3;stroke-dasharray:5 5;opacity:.3}
+.gauge .plating-lit{fill:none;stroke:#c3ccd4;stroke-width:4;display:none}
+.gauge.plated .plating-lit{display:inline}
+.gauge .shield{fill:none;stroke:var(--holo);stroke-width:1.4;opacity:.55}
+.gauge.plated .shield{stroke:#c3ccd4;opacity:1}
+.gauge .cross{stroke:var(--holo);stroke-width:3;fill:none}
+.gauge-num{position:absolute;left:0;right:0;top:3.05em;text-align:center;font:700 1.6em/1 var(--mono);color:var(--holo-ink)}
+.gauge-tag{position:absolute;left:0;right:0;top:14.3em;text-align:center;font:700 .5em/1 var(--body);letter-spacing:.24em;text-transform:uppercase;color:var(--holo)}
+/* Integrity critical: the ring, its number and the rim turn amber and pulse. */
+.gauge.low .ticks,.gauge.low .rim,.gauge.low .rim-arcs,.gauge.low .cross{stroke:var(--danger)}
+.gauge.low .gauge-num,.gauge.low .gauge-tag{color:var(--danger)}
+.gauge.low{animation:danger 1s ease-in-out infinite}
+@keyframes danger{50%{opacity:.55}}
+
+.frame{position:absolute;box-sizing:border-box;border:1px solid var(--holo);background:var(--holo-glass)}
+.frame.main{left:10.625em;top:2.75em;width:23.375em;height:5.5em;padding:.75em 1em .5em 1.4em;display:flex;flex-direction:column;justify-content:space-between;clip-path:polygon(.9em 0,calc(100% - 1.25em) 0,100% 1.25em,100% 100%,.9em 100%,0 calc(100% - .9em),0 .9em);box-shadow:inset 3px 0 0 var(--holo)}
+.frame .head{display:flex;align-items:baseline;gap:.75em;font-size:.8em}
+.frame .head b{font-weight:800;letter-spacing:.14em}
+#lvl{color:var(--holo);font-weight:700;letter-spacing:.14em}
+#scrap{margin-left:auto;font:500 .9em/1 var(--mono)}
+.meter{display:flex;align-items:center;gap:.6em}
+.meter .bolt{width:.7em;height:1.15em;fill:var(--holo);flex:none}
+.energy-wrap{position:relative;flex:1;height:1.25em}
+/* Energy as 14 blocks: a bar coloured from the core's blue through amber to red (set from ui/hud.ts), cut into blocks. */
+.blocks{position:absolute;inset:0;background:var(--holo-dim);-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(100% / 14 - .25em),transparent calc(100% / 14 - .25em) calc(100% / 14));mask:repeating-linear-gradient(90deg,#000 0 calc(100% / 14 - .25em),transparent calc(100% / 14 - .25em) calc(100% / 14))}
+.blocks i{position:absolute;inset:0;transform-origin:left;background:var(--holo)}
+.blocks.hot i{animation:danger .6s ease-in-out infinite}
+.energy-wrap .unlock{display:none;position:absolute;top:-.2em;bottom:-.2em;width:2px;margin-left:-1px;background:var(--holo-ink)}
+.blocks.hot + .unlock{display:block}
+.meter .tag{width:2.4em}
+.xp{position:relative;flex:1;height:.55em;background:repeating-linear-gradient(90deg,var(--holo-dim) 0 1.5px,transparent 1.5px 4px)}
+.xp i{position:absolute;left:0;top:0;bottom:0;width:0;background:repeating-linear-gradient(90deg,var(--holo) 0 1.5px,transparent 1.5px 4px);transition:width .3s}
+.warn{position:absolute;left:18.7em;top:13.8em;font:800 .62em/1 var(--body);letter-spacing:.24em;color:var(--danger);animation:danger 1s ease-in-out infinite}
+.hatch{position:absolute;right:1.1em;top:8.5em;width:5em;height:.4em;background:repeating-linear-gradient(-55deg,var(--holo) 0 1.5px,transparent 1.5px 6px);opacity:.8}
+.frame.cells{left:10.75em;top:9.75em;width:23.25em;height:2.875em;padding:0 1em 0 1.1em;display:flex;align-items:center;gap:.6em;clip-path:polygon(0 0,calc(100% - .75em) 0,100% .75em,100% 100%,.75em 100%,0 calc(100% - .75em))}
+.slots,.ally-slots{display:flex;gap:.3em}
+.ally-slots{margin-left:0}
+.slot,.ally-slots i{width:1.65em;height:1.65em;box-sizing:border-box;display:grid;place-items:center;border:1px dashed rgba(25,230,255,.35);color:rgba(25,230,255,.4)}
+.slot svg{width:1.05em;height:1.05em}
+.slot.worn,.ally-slots i.on{border-style:solid;border-color:var(--holo);color:var(--holo);background:rgba(25,230,255,.12);box-shadow:0 0 .4em rgba(25,230,255,.45)}
+.ally-slots i.on{background:rgba(25,230,255,.3)}
+#linkTag{margin-left:.6em}
+@media (prefers-reduced-motion:reduce){.gauge.low,.blocks.hot i,.warn{animation:none}}
+
+.buttons{pointer-events:auto}
+.buttons button{position:relative;font:700 13px/1 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--holo-ink);background:var(--holo-glass);border:1.5px solid var(--holo);box-shadow:0 0 8px rgba(25,230,255,.4),inset 0 0 10px rgba(25,230,255,.18);padding:12px 14px;min-width:84px}
+#bPatch b{display:inline-block;min-width:1.2em;margin-left:4px;color:#7ae08a}
+#bPatch.off,#bDash.off{opacity:.45}
+#bEmp{overflow:hidden}
+#bEmp.off{opacity:.55}
+#bEmp b{color:var(--danger);font-size:.8em;letter-spacing:.06em}
+#bEmp b:empty{display:none}
+#bEmp.hot{border-color:var(--danger)}
+/* How much of the EMP's cost U-7's core holds. */
+#bEmp .charge{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--holo);transform-origin:left;transform:scaleX(1)}
+#bEmp.hot .charge{background:var(--danger)}
+/* A power pressed without the energy for it shakes once. */
+.buttons button.denied{animation:denied .32s ease-out}
+@keyframes denied{0%,100%{translate:0}20%{translate:-4px 0;border-color:var(--danger)}40%{translate:4px 0}60%{translate:-3px 0}80%{translate:2px 0}}
+#bSwap,#bKeep{border-color:#ffb24a;color:#ffd9a0}
+
 #top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
-.stats{margin-left:auto;display:grid;justify-items:end;gap:4px;font:600 14px/1 var(--body);text-shadow:0 1px 3px #000}
-#scrap{color:#e8c870}
-#lvl{color:var(--muted);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
-#mute{pointer-events:auto;width:32px;height:32px;margin-top:4px;border-radius:50%;background:var(--panel);border:1px solid #3a4a58;color:var(--muted);display:grid;place-items:center;padding:0}
+.stats{margin-left:auto;display:grid;justify-items:end;gap:4px}
+#mute{pointer-events:auto;width:34px;height:34px;background:var(--holo-glass);border:1.5px solid var(--holo);box-shadow:0 0 8px rgba(25,230,255,.35);color:var(--holo);display:grid;place-items:center;padding:0}
 #mute[hidden]{display:none}
 #mute svg{width:17px;height:17px}
 #mute.off .waves{display:none}
-.xp{height:4px;background:var(--panel);border-radius:2px;overflow:hidden}
-.xp i{display:block;height:100%;width:0;background:#e8c870;transition:width .3s}
-#bPatch b{display:inline-block;min-width:1.2em;margin-left:4px;color:#7ae08a}
-#bPatch.off{opacity:.45}
-#bDash.off{opacity:.45}
-#bDash{border-color:#8ae8ff}
-/* The EMP: a bar along its foot of what's left of its cooldown, and the seconds left beside its name. */
-#bEmp{position:relative;overflow:hidden;border-color:#5ac8ff}
-#bEmp.off{opacity:.55}
-#bEmp b{color:var(--warn);font-size:.8em;letter-spacing:.06em}
-#bEmp b:empty{display:none}
-#bEmp.hot{border-color:#ff5a2a}
-/* How much of the EMP's cost U-7's core holds. */
-#bEmp .charge{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--signal);transform-origin:left;transform:scaleX(1)}
-#bEmp.hot .charge{background:var(--warn)}
-/* A power pressed without the energy for it shakes once. */
-.buttons button.denied{animation:denied .32s ease-out}
-@keyframes denied{0%,100%{translate:0}20%{translate:-4px 0;border-color:#ff5a2a}40%{translate:4px 0}60%{translate:-3px 0}80%{translate:2px 0}}
-#bSwap,#bKeep{font-weight:700}
-#bLink{font-weight:700;border-color:#5ff0ff;color:#c8f8ff;background:rgba(14,36,44,.92)}
-#bSwap{border-color:#ffb24a;color:#ffd9a0}
-/* The slots U-7 wears parts in, over its health: dim while empty, lit in its core's blue while a part is worn. */
-.slots{display:flex;gap:6px}
-.slot{width:26px;height:26px;display:grid;place-items:center;border-radius:5px;background:var(--panel);border:1px solid #2a3440;color:#4a5866;opacity:.55}
-.slot svg{width:17px;height:17px}
-.slot.worn{opacity:1;color:var(--signal);border-color:#3a8ab0;box-shadow:0 0 8px rgba(106,216,255,.35)}
-/* U-7's ally slots, beside the part slots: a dim pip for each, lit cyan while an ally stands in it. */
-.ally-slots{display:flex;align-items:center;gap:4px;margin-left:4px}
-.ally-slots[hidden]{display:none}
-.ally-slots i{width:10px;height:10px;border-radius:50%;background:var(--panel);border:1px solid #2a5a66}
-.ally-slots i.on{background:#5ff0ff;border-color:#9ff6ff;box-shadow:0 0 8px rgba(95,240,255,.6)}
+
+/* Mouse and keys, or a pad: the panel at the bottom middle and the buttons in a block at the bottom right. */
+body:not([data-controls=touch]) #panel{font-size:clamp(9px,calc((100vw - 840px) / 35),14px)}
+body:not([data-controls=touch]) .buttons{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);display:grid;grid-template-columns:repeat(4,auto);gap:8px;direction:rtl}
+body:not([data-controls=touch]) .buttons button{direction:ltr}
+.buttons kbd{display:none;margin-left:7px;padding:2px 5px;font:700 10px/1 var(--mono);letter-spacing:0;color:var(--holo);background:#06161c;border:1px solid rgba(25,230,255,.5);border-radius:3px;vertical-align:1px}
+body[data-controls=pc] .buttons kbd{display:inline-block}
+#stick{display:none}
+
+/*
+ * Touch, laid out like a pad: a stick under the left thumb (drawn where it lands, resting faintly) and a diamond of
+ * buttons under the right, Attack at the bottom, Dash left, EMP on top and Patch right, with Link, Swap and Keep above
+ * it like shoulder buttons while they apply. Sizes go by the screen's shorter side, so on a tablet they're bigger and
+ * further in from the edges. --stick-r matches the stick's radius in play/controls.ts. On a wide screen the panel sits
+ * at the bottom middle between the stick and the diamond; on a screen held upright, above the controls.
+ */
+body[data-controls=touch]{
+  --edge:clamp(14px,4vmin,48px);
+  --attack:clamp(76px,19vmin,124px);
+  --small:clamp(52px,13vmin,80px);
+  --gap:clamp(6px,1.8vmin,14px);
+  --pill-w:clamp(78px,19vmin,124px);
+  --pill-h:clamp(30px,7.5vmin,46px);
+  --ring:calc(var(--attack) / 2 + var(--gap) + var(--small) / 2);
+  --cx:calc(var(--edge) + var(--small) + var(--gap) + var(--attack) / 2);
+  --cy:calc(env(safe-area-inset-bottom,0px) + var(--edge) + var(--attack) / 2);
+  --top-r:calc(var(--ring) * 1.414);
+  --shoulders:calc(var(--cy) + var(--top-r) + var(--small) / 2 + var(--gap));
+  --side:calc(var(--cx) + var(--ring) * .707 + var(--small) / 2 + var(--gap) * 2);
+  --stick-r:clamp(44px,12vmin,90px);
+}
+body[data-controls=touch] #panel{font-size:min(16px,calc((100vw - 2 * var(--side)) / 35),calc(36vh / 12.875))}
+@media (orientation:portrait){
+  body[data-controls=touch] #panel{font-size:min(16px,calc((100vw - 20px) / 35));bottom:calc(var(--shoulders) + var(--pill-h) + var(--gap) * 2)}
+}
+body[data-controls=touch] .buttons button{
+  position:fixed;width:var(--small);height:var(--small);min-width:0;padding:0;border-radius:50%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  font-size:clamp(10px,2.6vmin,14px);line-height:1.05;white-space:nowrap;
+  right:calc(var(--cx) - var(--r) * cos(var(--a)) - var(--small) / 2);
+  bottom:calc(var(--cy) + var(--r) * sin(var(--a)) - var(--small) / 2);
+}
+body[data-controls=touch] #bAttack{right:calc(var(--cx) - var(--attack) / 2);bottom:calc(env(safe-area-inset-bottom,0px) + var(--edge));width:var(--attack);height:var(--attack);font-size:clamp(12px,3.2vmin,18px);border-width:2px;background:rgba(6,30,36,.8)}
+body[data-controls=touch] #bDash{--r:var(--ring);--a:135deg}
+body[data-controls=touch] #bPatch{--r:var(--ring);--a:45deg}
+body[data-controls=touch] #bEmp{--r:var(--top-r);--a:90deg}
+body[data-controls=touch] #bPatch b{margin:0}
+body[data-controls=touch] #bLink,body[data-controls=touch] #bSwap,body[data-controls=touch] #bKeep{
+  width:var(--pill-w);height:var(--pill-h);border-radius:0;bottom:var(--shoulders);
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+}
+body[data-controls=touch] #bLink{right:var(--edge)}
+body[data-controls=touch] #bSwap{right:calc(var(--edge) + var(--pill-w) + var(--gap))}
+body[data-controls=touch] #bKeep{right:calc(var(--edge) + (var(--pill-w) + var(--gap)) * 2)}
+body[data-controls=touch] #stick{
+  display:block;position:fixed;z-index:1;pointer-events:none;width:calc(var(--stick-r) * 2);height:calc(var(--stick-r) * 2);
+  left:calc(var(--edge) + var(--stick-r));top:calc(100% - env(safe-area-inset-bottom,0px) - var(--edge) - var(--stick-r) * 1.4);
+  transform:translate(-50%,-50%);border-radius:50%;box-sizing:border-box;
+  border:1.5px solid rgba(25,230,255,.55);box-shadow:0 0 10px rgba(25,230,255,.3);
+  background:repeating-conic-gradient(rgba(25,230,255,.22) 0 2deg,transparent 2deg 9deg);opacity:.35;transition:opacity .2s;
+}
+#stick i{position:absolute;left:50%;top:50%;width:var(--stick-r);height:var(--stick-r);margin:calc(var(--stick-r) / -2);border-radius:50%;background:rgba(25,230,255,.3);border:1.5px solid var(--holo);box-sizing:border-box;box-shadow:0 0 12px rgba(25,230,255,.5)}
+body[data-controls=touch] #stick.active{opacity:.9;transition:none}
+
 #banner{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);width:calc(100% - 32px);text-align:center;pointer-events:none;opacity:0;transition:opacity .4s}
 #banner.show{opacity:1}
 #banner .t{font:800 clamp(24px,6.5vw,38px)/1.1 var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);text-shadow:0 2px 16px #000}
@@ -103,56 +186,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .world-tag{font-family:var(--body);font-weight:700;padding:2px 7px;background:rgba(6,10,14,.72);border:1px solid rgba(106,216,255,.35);border-radius:3px;text-shadow:0 1px 2px #000}
 .world-bar{height:4px;background:rgba(0,0,0,.7);border:1px solid rgba(0,0,0,.8);border-radius:2px;overflow:hidden}
 .world-bar i{background:linear-gradient(#ffb070,#a04a1a)}
-
-/* Key hints, shown beside each button while playing by mouse and keys. */
-.buttons kbd{display:none;margin-left:7px;padding:2px 5px;font:700 10px/1 var(--body);letter-spacing:.04em;color:var(--muted);background:#141b22;border:1px solid #4a5a68;border-radius:3px;vertical-align:1px}
-body[data-controls=pc] .buttons kbd{display:inline-block}
-#stick{display:none}
-
-/*
- * Touch: a stick under the left thumb, drawn where it lands (resting faintly above the bars), and the buttons ringed
- * round a big attack button under the right thumb: the dash right above attack, the EMP above and to its left, the
- * patch kits further out, Link above the dash while a wreck can be Linked onto, and,
- * while a part is offered, Swap beside attack to its left and Keep above the patch kits, both bigger than the rest.
- * Sizes go by the screen's shorter side, so on a tablet they're bigger and
- * further in from the edges. --stick-r matches the stick's radius in play/controls.ts.
- */
-body[data-controls=touch]{
-  --edge:clamp(16px,4vmin,48px);
-  --attack:clamp(84px,21vmin,132px);
-  --small:clamp(52px,12.5vmin,76px);
-  --choice:clamp(64px,15.5vmin,92px);
-  --gap:clamp(8px,2vmin,16px);
-  --ring:calc(var(--attack) / 2 + var(--gap) + var(--small) / 2);
-  --outer:calc(var(--ring) + var(--small) + var(--gap));
-  --cx:calc(var(--edge) + var(--attack) / 2);
-  --cy:calc(env(safe-area-inset-bottom,0px) + var(--edge) + var(--attack) / 2);
-  --stick-r:clamp(44px,12vmin,90px);
-}
-body[data-controls=touch] .buttons button{
-  position:fixed;width:var(--small);height:var(--small);min-width:0;padding:0;border-radius:50%;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-  font-size:clamp(12px,3.2vmin,16px);line-height:1.05;white-space:nowrap;
-  right:calc(var(--cx) - var(--r) * cos(var(--a)) - var(--small) / 2);
-  bottom:calc(var(--cy) + var(--r) * sin(var(--a)) - var(--small) / 2);
-}
-body[data-controls=touch] #bAttack{right:var(--edge);bottom:calc(env(safe-area-inset-bottom,0px) + var(--edge));width:var(--attack);height:var(--attack);font-size:clamp(16px,4.2vmin,22px);border-width:2px;border-color:#6a7a88;background:rgba(20,28,36,.9)}
-body[data-controls=touch] #bDash{--r:var(--ring);--a:90deg}
-body[data-controls=touch] #bEmp{--r:var(--ring);--a:135deg}
-body[data-controls=touch] #bSwap,body[data-controls=touch] #bKeep{width:var(--choice);height:var(--choice);font-size:clamp(14px,3.6vmin,18px);right:calc(var(--cx) - var(--r) * cos(var(--a)) - var(--choice) / 2);bottom:calc(var(--cy) + var(--r) * sin(var(--a)) - var(--choice) / 2)}
-body[data-controls=touch] #bSwap{--r:calc(var(--ring) + var(--gap));--a:180deg;background:rgba(40,28,14,.92)}
-body[data-controls=touch] #bKeep{--r:calc(var(--outer) + var(--gap) * 2);--a:120deg}
-body[data-controls=touch] #bPatch{--r:var(--outer);--a:150deg}
-body[data-controls=touch] #bLink{--r:var(--outer);--a:90deg}
-body[data-controls=touch] #bPatch b{margin:0}
-body[data-controls=touch] #stick{
-  display:block;position:fixed;z-index:1;pointer-events:none;width:calc(var(--stick-r) * 2);height:calc(var(--stick-r) * 2);
-  left:calc(var(--edge) + var(--stick-r));top:calc(100% - env(safe-area-inset-bottom,0px) - 170px - var(--stick-r));
-  transform:translate(-50%,-50%);border-radius:50%;box-sizing:border-box;
-  border:2px solid rgba(138,232,255,.5);background:radial-gradient(rgba(10,14,18,.5),rgba(10,14,18,.2));opacity:.3;transition:opacity .2s;
-}
-#stick i{position:absolute;left:50%;top:50%;width:var(--stick-r);height:var(--stick-r);margin:calc(var(--stick-r) / -2);border-radius:50%;background:rgba(138,232,255,.55);box-shadow:0 0 12px rgba(58,200,255,.5)}
-body[data-controls=touch] #stick.active{opacity:.9;transition:none}
 /*
  * `?debug`'s Tools panel: a small button at the top left that opens into a narrow column down the left, kept in the
  * top of the screen, clear of the buttons on the right and of where the stick rests; the column scrolls when tall.

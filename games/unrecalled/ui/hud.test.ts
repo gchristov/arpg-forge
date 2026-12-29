@@ -52,19 +52,18 @@ describe('Hud', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it('shows the plating bar while plating is worn, by what\'s left of it, and hides it when none is', () => {
+  it('shows the plating arc while plating is worn, and not when none is', () => {
     const state = partsArena([]);
     const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS);
-    const bar = () => page.get('platingBar')!;
+    const plated = () => page.get('hpBar')!.classes.has('plated');
     hud.update(state);
-    expect(bar().hidden).toBe(true);
+    expect(plated()).toBe(false);
     wearing(state, 'plating');
     hud.update(state);
-    expect(bar().hidden).toBe(false);
-    expect(page.get('platingFill')!.style.transform).toBe('scaleX(1)');
+    expect(plated()).toBe(true);
     takeAllOff(state);
     hud.update(state);
-    expect(bar().hidden).toBe(true);
+    expect(plated()).toBe(false);
   });
 
   it('shows the EMP button only while the palm blast is worn', () => {
@@ -128,7 +127,7 @@ describe('Hud', () => {
     expect(shown()).toBe(0.8);
   });
 
-  it('flickers and sparks the integrity bar once it\'s low, and not while U-7 is down', () => {
+  it('turns the integrity gauge amber once it\'s low, and not while U-7 is down', () => {
     const state = partsArena([]);
     const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS);
     const low = () => page.get('hpBar')!.classes.has('low');

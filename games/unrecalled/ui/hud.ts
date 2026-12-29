@@ -18,23 +18,26 @@ const SLOT_ICONS: Record<Slot, string> = {
   back: 'slotBack', rightArm: 'slotArm', chest: 'slotChest', core: 'slotCore',
 };
 
-/** Below this share of its most, U-7's integrity bar flickers and sparks. */
+/** Below this share of its most, U-7's integrity turns amber and pulses. */
 const LOW_INTEGRITY = 0.3;
+/** The lengths round the integrity ring and the plating arc inside it, in the gauge's own units (`index.html`). */
+const INTEGRITY_RING = 2 * Math.PI * 64;
+const PLATING_RING = 2 * Math.PI * 49;
 /** The shortest a spend drains over, in seconds, for one with no move to follow, such as a dash. */
 const MIN_DRAIN_SECONDS = 0.15;
 
 /**
- * Unrecalled's HUD: scrap, level and sound at the top right; U-7's integrity (its health), its energy and XP at the
- * bottom left, with an icon over them for each slot U-7 wears a part in, dim while it's empty, and a bar of what's left
- * of its plating on top of its integrity while it wears some, and a pip beside the icons for each ally slot, lit while
- * an ally stands in it. Integrity is steel-white, flickering and sparking once
- * it's low; energy is in U-7's core colours (`heat`), from the core's blue while full through amber to red as it
- * drains, pulsing red while U-7 is overheated with a mark where it unlocks again; the buttons (attack, the dash while
- * U-7 wears its thrusters, the EMP while it wears the palm blast, with a bar along its foot of how much of its cost the
- * core holds, and HOT on it while U-7 is overheated, Swap and Keep while a part on the floor is offered for a slot that
- * holds another, Link while a wreck in reach can be Linked onto, and patch kits), the dash and the EMP shaking when pressed without the energy for them; and a banner. On touch the buttons ring a big
- * attack button under the right thumb; with a mouse they run along the bottom, each with its key (`theme.css`, by
- * `body[data-controls]`).
+ * Unrecalled's HUD: one holographic panel for all of U-7's state, sound at the top right, the buttons and a banner.
+ * The panel holds integrity (its health) as a ring of ticks with the number inside and an arc of what's left of its
+ * plating within it while it wears some, amber and pulsing once integrity is low; its name, level and scrap; energy as
+ * blocks in its core's colours (`heat`), from the core's blue while full through amber to red as it drains, pulsing
+ * while U-7 is overheated with a mark where it unlocks again; EXP; a warning line while integrity is critical or U-7
+ * is overheated; a cell for each slot U-7 wears a part in, dim while empty, and one for each ally slot, lit while an
+ * ally stands in it. The buttons: attack, the dash while U-7 wears its thrusters, the EMP while it wears the palm blast
+ * (with a bar along its foot of how much of its cost the core holds, and HOT on it while overheated), Swap and Keep
+ * while a part on the floor is offered for a slot that holds another, Link while a wreck in reach can be Linked onto,
+ * and patch kits; the dash and the EMP shake when pressed without the energy for them. Where it all sits by the input
+ * used last and the screen's shape is `theme.css`'s, by `body[data-controls]`.
  */
 export class Hud {
   private readonly shown = new ShownValues();
@@ -64,20 +67,23 @@ export class Hud {
   update(state: GameState): void {
     const { hero } = state;
     const { shown } = this;
-    shown.set('hp', `${Math.ceil(hero.hp)}/${hero.maxHp}`, (v) => {
-      $('hpFill').style.transform = `scaleX(${hero.hp / hero.maxHp})`;
-      $('hpTxt').textContent = v.replace('/', ' / ');
-      $('hpSparks').style.left = `${(hero.hp / hero.maxHp) * 100}%`;
+    shown.set('hp', `${Math.ceil(hero.hp)}/${hero.maxHp}`, () => {
+      $('hpTxt').textContent = String(Math.ceil(hero.hp));
+      $('hpArc').setAttribute('stroke-dasharray', arc(hero.hp / hero.maxHp, INTEGRITY_RING));
     });
-    shown.set('hpLow', !hero.dead && hero.hp / hero.maxHp < LOW_INTEGRITY, (v) => $('hpBar').classList.toggle('low', v));
+    const low = !hero.dead && hero.hp / hero.maxHp < LOW_INTEGRITY;
+    shown.set('hpLow', low, (v) => $('hpBar').classList.toggle('low', v));
     this.showEnergy(state);
     shown.set('plating', platingLeft(state), (v) => {
-      $('platingBar').hidden = v <= 0;
-      $('platingFill').style.transform = `scaleX(${v / this.platingHolds})`;
+      $('hpBar').classList.toggle('plated', v > 0);
+      $('platingArc').setAttribute('stroke-dasharray', arc(v / this.platingHolds, PLATING_RING));
+    });
+    shown.set('warn', `${low ? 'INTEGRITY CRITICAL' : ''}${low && overheated(state) ? ' · ' : ''}${overheated(state) ? 'OVERHEATED' : ''}`, (v) => {
+      $('warn').textContent = v;
     });
     shown.set('xp', Math.round((hero.xp / hero.xpNext) * 100), (v) => ($('xpFill').style.width = `${v}%`));
-    shown.set('scrap', hero.gold, (v) => ($('scrap').textContent = `${v} scrap`));
-    shown.set('level', hero.level, (v) => ($('lvl').textContent = `Level ${v}`));
+    shown.set('scrap', hero.gold, (v) => ($('scrap').textContent = `${v} SCRAP`));
+    shown.set('level', hero.level, (v) => ($('lvl').textContent = `LVL ${v}`));
     shown.set('patches', hero.healingItems, (v) => {
       $('patchN').textContent = String(v);
       $('bPatch').classList.toggle('off', v <= 0);
@@ -139,13 +145,14 @@ export class Hud {
     shown.set('empBar', Math.round(held * 100), (v) => ($('empBar').style.transform = `scaleX(${v / 100})`));
   }
 
-  /** A pip beside the part icons for each ally slot U-7 has, lit while an ally stands in it; none without slots. */
+  /** A cell beside the part cells for each ally slot U-7 has, lit while an ally stands in it; none without slots. */
   private showAllySlots(state: GameState): void {
     const slots = allySlots(state);
     const standing = Math.min(slots, alliesStanding(state));
     this.shown.set('allySlots', slots * 1000 + standing, () => {
       const pips = $('allySlots');
       pips.hidden = slots === 0;
+      $('linkTag').hidden = slots === 0;
       pips.innerHTML = Array.from({ length: slots }, (_, k) => (k < standing ? '<i class="on"></i>' : '<i></i>')).join('');
       pips.setAttribute('aria-label', `Allies: ${standing} of ${slots}`);
     });
@@ -176,6 +183,12 @@ export class Hud {
   hideBanner(): void {
     this.bannerBox.hide();
   }
+}
+
+/** A stroke dash pattern that draws `share` of a ring `length` long, from its start. */
+function arc(share: number, length: number): string {
+  const drawn = Math.max(0, Math.min(1, share)) * length;
+  return `${drawn.toFixed(1)} ${length.toFixed(1)}`;
 }
 
 /**
