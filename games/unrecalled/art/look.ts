@@ -20,6 +20,7 @@ import { thrusterFans, type ThrusterLook } from '../extensions/thruster-fans';
 import type { EmpLook } from '../extensions/emp-effects';
 import type { CrowdReturnLook } from '../extensions/crowd-effects';
 import type { WreckLook } from '../extensions/wreck-effects';
+import type { MachineDebrisLook } from '../extensions/debris-effects';
 import type { AllyLook } from '../extensions/ally-effects';
 import type { PalmLook } from '../extensions/palm-effects';
 import type { HeatColours } from '../extensions/heat-colour';
@@ -61,6 +62,22 @@ export const WRECK_LOOK: WreckLook = {
   flash: 0.7, flashColour: CORE_COLOUR, flashSeconds: 0.18, sparks: 16, sparkColour: WRECK_SPARK_COLOUR, sparkHeight: 0.35,
   dustSize: 1.4, dustColour: PUNCH_DUST_COLOUR, dustSeconds: 0.7,
   shortsPerSecond: 1.1, shortSparks: 3,
+};
+/**
+ * Machines shedding metal as they fight (`extensions/debris-effects.ts`): a hit breaks off a gentle few chips and
+ * slivers of their dark metal from about their middle, flying away from U-7, two more on a crit; dying, a few more burst
+ * off all round. Each tumbles, bounces once softly, lies a moment and sinks away, all gone in about 1.5 to 2 seconds.
+ */
+export const MACHINE_DEBRIS: MachineDebrisLook = {
+  hit: { pieces: [1, 3], critExtra: 2, spread: 0.9 },
+  death: { pieces: [6, 10] },
+  fromHeight: 0.5,
+  piece: {
+    size: [0.035, 0.1], width: [0.25, 0.7], thickness: 0.12,
+    colour: 0x3a3e44, metalness: 0.85, roughness: 0.4,
+    speed: [0.8, 2], rise: [0.6, 2], spin: [5, 12], gravity: 9.8, bounce: 0.3,
+    lie: [0.8, 1.2], sink: 0.4,
+  },
 };
 /** The blue-white of electricity, that the charge's arcs crackle in and its glow is tinted towards. */
 export const CHARGE_COLOUR = 0xc4ecff;
@@ -125,15 +142,13 @@ export const LINK_LOOK: LinkLook = { drawBack: 0.2, driveLean: 0.25, impactKick:
 
 /**
  * Plain, even light, like a model viewer's. The only light of the game's own is U-7's core, carried at its chest,
- * lighting the ground, walls and machines round it. On the metal floor oil lies glossy, shining with the floor's
- * reflections and U-7's light like the metal round it.
+ * lighting the ground, walls and machines round it.
  */
 const PLAIN_LIGHT: Mood = {
   background: 0x22262c, ambient: 0x000000, ambientIntensity: 0, reflections: 1,
   viewerLight: { colour: CORE_COLOUR, height: 0.8, intensity: 1, distance: 2.56 },
   moon: { colour: 0xffffff, intensity: 2.2, direction: [-8, 18, 4] },
   fill: { sky: 0xdfe7ee, ground: 0x3a3f46, intensity: 0.8 },
-  spills: { roughness: 0.2, reflectivity: 0.25 },
 };
 /** A plain, neutral room for metal and gloss to reflect, so they look as their models were made to. */
 export const REFLECTED_ROOM: EnvironmentLook = { scene: () => new RoomEnvironment(), blur: 0.04 };
@@ -165,8 +180,6 @@ const robot = (
   scale = 1,
 ): PlayActorLook => ({
   height, radius: 0.3 * scale, scale,
-  // Machines leave a puddle of oil where they fall.
-  spatter: { colour: 0x070605 },
   model: { name, animator: ANIMATOR, animations, matchPace: 'move' },
 });
 
@@ -365,7 +378,7 @@ for (const kind of ['crawler', 'loader', 'sentry']) {
   ACTORS[allyLookOf(kind)] = { ...own, model: { ...own.model!, tint: ALLY_TINT } };
 }
 
-/** Liquid thrown off an actor: mostly a fine spray with now and then a fat drop, splatting where it lands and lying a while. */
+/** Liquid thrown off an actor, which the engine's look asks for; nothing in Unrecalled spills any. */
 const SPATTER: SpatterLook = {
   gravity: 9.8,
   droplet: { speed: [0.5, 2.7], rise: [0.4, 2.8], size: [0.01, 0.03] },

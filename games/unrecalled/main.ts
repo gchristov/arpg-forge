@@ -4,7 +4,7 @@ import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
 import { PX } from './art/pixel';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
-import { CHARGE_COLOUR, CORE_COLOUR, CROWD_RETURN_LOOK, CRACK_COLOUR, EMP_LOOK, HEAT_COLOURS, FLOOR_PART, heroGlow, heroHeatGlow, VAPOUR_LOOK, LINK_CLIPS, LINK_LOOK, MACHINE_CORES, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, WRECK_LOOK, ALLY_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
+import { CHARGE_COLOUR, CORE_COLOUR, CROWD_RETURN_LOOK, CRACK_COLOUR, EMP_LOOK, HEAT_COLOURS, FLOOR_PART, heroGlow, heroHeatGlow, VAPOUR_LOOK, LINK_CLIPS, LINK_LOOK, MACHINE_CORES, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, WRECK_LOOK, MACHINE_DEBRIS, ALLY_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
 import { BLADE_HIT, HIT_CLIPS, HIT_LOOKS, PLASMA_BLADE, SLAM } from './art/combo-look';
 import { unrecalledSounds } from './audio/sounds';
 import { PART_GAINS, PART_NAMES, PLATING_RESTORED } from './content/parts';
@@ -25,6 +25,7 @@ import { windingFist } from './extensions/punch-wind-up';
 import { LinkEffects } from './extensions/link-effects';
 import { CrowdEffects } from './extensions/crowd-effects';
 import { WreckEffects } from './extensions/wreck-effects';
+import { DebrisEffects } from './extensions/debris-effects';
 import { AllyEffects } from './extensions/ally-effects';
 import { ALLY_SIGNALS } from './extensions/allies';
 import { WRECK_SIGNALS } from './extensions/wrecks';
@@ -183,6 +184,7 @@ const platingEffects = new PlatingEffects(game, PLATING_EFFECTS, heroArmour, PAR
 const linkEffects = new LinkEffects(game, CORE_COLOUR, MACHINE_CORES, LINK_LOOK, LINK_CLIPS);
 const crowdEffects = new CrowdEffects(view, CROWD_RETURN_LOOK);
 const wreckEffects = new WreckEffects(game, WRECK_LOOK);
+const debrisEffects = new DebrisEffects(game, MACHINE_DEBRIS, (kind) => unrecalledLook.actor(kind));
 const allyEffects = new AllyEffects(game, ALLY_LOOK);
 const empEffects = new EmpEffects(game, EMP_LOOK);
 const palmEffects = new PalmEffects(game, strike, PALM_LOOK, {
@@ -271,6 +273,7 @@ function react(events: SimEvent[]): void {
   palmEffects.react(events);
   crowdEffects.react(events);
   wreckEffects.react(events);
+  debrisEffects.react(events);
   allyEffects.react(events);
   for (const e of events) {
     switch (e.type) {
