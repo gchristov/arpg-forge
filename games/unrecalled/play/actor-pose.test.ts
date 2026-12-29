@@ -20,4 +20,12 @@ describe('actorPose', () => {
     expect(actorPose(sentry, true, false, 1)).toEqual({ base: 'idle', speed: 1 });
     expect(actorPose(sentry, false, true, 0)).toEqual({ base: 'idle', speed: 0 });
   });
+
+  it('lies still on the last frame of its flinch once dead without a clip for dying, as the sentry does on the floor', () => {
+    const sentry: PlayActorLook = {
+      height: 1, radius: 0.3, model: { name: 's', animator: ANIMATOR, animations: { idle: 'Idle', hit: 'Hit' } },
+    };
+    expect(actorPose(sentry, false, true, 0)).toEqual({ base: 'hit', holdLast: true, interrupt: true, speed: 0 });
+    expect(actorPose(sentry, false, false, 0)).toEqual({ base: 'idle', speed: 0 });
+  });
 });

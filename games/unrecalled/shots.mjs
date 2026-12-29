@@ -1,7 +1,7 @@
 // Unrecalled's look shots, taken with `./tools/browser/shots.sh games/unrecalled/shots.mjs`: U-7 close up from each
 // side, its feet, its legs, its torso, arms and head, mid-move, wearing each part, the palm blast's charge, bolt and
 // burst and the machines it stuns, the parts on the floor, the arena as played on a phone and a desktop, U-7 warm and
-// overheated, the HUD with U-7 overheated and low, and a wreck and the ally Linking onto it raises.
+// overheated, the HUD with U-7 overheated and low, metal shards off machines punched and knocked down, a sentry crashed to the floor, and a wreck and the ally Linking onto it raises.
 // The format is tools/browser/shot-list.ts's. Page functions run in the page, so each uses only what it's given.
 
 /** Ways U-7 can face, in tiles across the floor: the camera looks down from +x and +y. */
@@ -112,6 +112,12 @@ const wrecked = (kind) => [
   },
   { send: { type: 'attackNearest' } },
   { wait: 1.2 },
+];
+
+/** Brings a machine of `kind` in front of U-7 and punches it `times` times, each press once the last has landed. */
+const punched = (kind, times) => [
+  ...bring(kind, 1),
+  ...Array.from({ length: times }, () => [attack, { wait: 0.35 }]).flat(),
 ];
 
 /** Drops a part two tiles ahead of U-7 and walks over it, putting it on, then turns to `direction`. */
@@ -290,6 +296,12 @@ export default {
     },
     // A loader knocked down in front of U-7 lying as a wreck, its countdown running and the cyan ring under it while it
     // can be Linked onto, with the Link button; then risen as U-7's ally, cyan.
+    // Metal shards breaking off machines as U-7 punches them, a loader still in the fight and a sentry knocked down,
+    // its shards falling from where it floats.
+    { name: 'debris-hits', steps: [...closeUp({ pitch: 45, closeness: 2.2 }), ...face(SIDEWAYS), ...punched('loader', 3), { wait: 0.3 }] },
+    { name: 'debris-death', steps: [...closeUp({ pitch: 45, closeness: 2.2 }), ...face(SIDEWAYS), ...wrecked('sentry').slice(0, -1), { wait: 0.9 }] },
+    // A sentry knocked down, crashed to the floor as its wreck.
+    { name: 'sentry-fallen', steps: [...closeUp({ pitch: 45, closeness: 2.2 }), ...face(SIDEWAYS), ...wrecked('sentry')] },
     { name: 'wreck-countdown', steps: [...face(SIDEWAYS), ...wrecked('loader'), { wait: 2.5 }] },
     { name: 'wreck-phone', viewport: { width: 390, height: 844 }, steps: [touch, ...face(SIDEWAYS), ...wrecked('loader')] },
     {

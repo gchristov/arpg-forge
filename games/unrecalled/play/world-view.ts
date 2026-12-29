@@ -1,17 +1,17 @@
 import { lerp } from '../../../engine/core/math';
 import type { GameLook } from './play-look';
 import { actorPose } from './actor-pose';
-import { allyLookOf, WORN_MODELS } from '../art/look';
+import { allyLookOf, fallenLookOf, WORN_MODELS } from '../art/look';
 import { PX } from '../art/pixel';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { currentLevel, type Actor, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { PART_IDS, wears } from '../extensions/parts';
-import { inBounds, tileIndex } from '../../../engine/world/tile-map';
 import type { Project, WorldLabels } from '../../../engine/ui/world-labels';
 import { BranchingLightning } from '../effects/branching-lightning';
 import { EnergyDomes } from '../effects/energy-domes';
 import { GroundItems } from '../effects/ground-items';
 import { Lightning } from '../effects/lightning';
+import { fallLean, fallLift } from './falls';
 import { Recoils } from './recoils';
 import { Tilts } from './tilts';
 import { Twists } from './twists';
@@ -22,9 +22,6 @@ const HERO_FLASH_SECONDS = 0.15;
 const HIT_GLOW = 0.8;
 /** How long an actor's jolt takes to spring back. */
 const KICK_SECONDS = 0.08;
-/** A kill throws this many droplets at once, from this share of its height, if what was killed spatters. */
-const GUSH_DROPLETS = 13;
-const SPRAY_HEIGHT = 0.45;
 
 /**
  * Draws the game state each frame and shows the rules' events in the world: actors and their animations, health
@@ -88,8 +85,6 @@ export class WorldView {
     renderer.showLevel(currentLevel(state).level);
     renderer.clearActors();
     renderer.effects.clearDecals();
-    const walls = this.blocksSight();
-    renderer.spatter.clear((tx, ty) => !walls(tx, ty));
     renderer.follow(state.hero.x, state.hero.y, 0, true);
     renderer.lightViewer(state.hero.x, state.hero.y);
   }
@@ -121,15 +116,6 @@ export class WorldView {
           this.flashes.set(state.hero.id, HERO_FLASH_SECONDS);
           renderer.shake(0.25);
           break;
-        case 'EnemyKilled': {
-          const { remains, spatter, height, radius } = look.actor(e.kind);
-          if (remains) renderer.effects.decal(e.x, e.y, remains.radius, remains.colour, remains.opacity, 40);
-          if (spatter) {
-            renderer.spatter.spray(e.x, e.y, height * SPRAY_HEIGHT, 1, 0, spatter.colour, GUSH_DROPLETS, Math.PI);
-            renderer.spatter.puddle(e.x, e.y, radius * 2.2, spatter.colour);
-          }
-          break;
-        }
       }
     }
   }
@@ -176,18 +162,6 @@ export class WorldView {
     this.items.show(ls.items, performance.now() / 1000);
   }
 
-  /** What blocks the hero's sight on the current level: its walls, or anything solid on a level without walls drawn. */
-  private blocksSight(): (tx: number, ty: number) => boolean {
-    const { map } = currentLevel(this.state).level;
-    const walls = this.look.walls?.(this.state.levelId);
-    const kinds = walls ? new Set([...walls.props, ...(walls.partitions ?? [])]) : null;
-    return (tx, ty) => {
-      if (!inBounds(map, tx, ty)) return true;
-      const i = tileIndex(map, tx, ty);
-      return map.solid[i] === 1 && (!kinds || kinds.has(map.prop[i]!));
-    };
-  }
-
   /**
    * Jolts the actor `id` `tiles` along (dx, dy) for the look, springing back at once, such as a machine struck by a
    * blow.
@@ -225,7 +199,9 @@ export class WorldView {
     return wearing;
   }
 
-  private drawActor(actor: Actor & { dead?: boolean }, alpha: number, fade = 1, kind = actor.kind, wearing?: readonly string[]): void {
+  private drawActor(
+    actor: Actor & { dead?: boolean; deadFor?: number }, alpha: number, fade = 1, kind = actor.kind, wearing?: readonly string[],
+  ): void {
     let x = lerp(actor.prevX, actor.x, alpha);
     let y = lerp(actor.prevY, actor.y, alpha);
     const kick = this.kicks.offset(actor.id);
@@ -233,16 +209,23 @@ export class WorldView {
     y += kick.y;
     // How fast it actually moved in the last step: wandering, backing away and chasing all differ.
     const speed = Math.hypot(actor.x - actor.prevX, actor.y - actor.prevY) / this.stepSeconds;
-    const look = this.look.actor(kind);
+    const { hover } = this.look.actor(kind);
+    // A flying machine that dies falls to the floor: drawn from then on as a figure of its own, still where it lies.
+    const deadFor = actor.dead && hover ? (actor.deadFor ?? 0) : -1;
+    const falling = deadFor >= 0;
+    const fall = this.look.play.fall;
+    const drawnAs = falling ? fallenLookOf(kind) : kind;
+    const look = this.look.actor(drawnAs);
     const { light } = look;
     const pose = actorPose(look, actor.moving, Boolean(actor.dead), speed);
     const facing = this.twists.turned(actor.id, actor.facingX, actor.facingY);
     this.renderer.setActor(
-      String(actor.id), kind, x, y, facing.x, facing.y,
+      falling ? fallenLookOf(String(actor.id)) : String(actor.id), drawnAs, x, y, facing.x, facing.y,
       {
         ...pose,
-        lean: (pose.lean ?? 0) + this.tilts.of(actor.id),
+        lean: (pose.lean ?? 0) + this.tilts.of(actor.id) + (falling ? fallLean(fall, deadFor) : 0),
         flash: this.brightFlashes.get(actor.id)?.glow ?? ((this.flashes.get(actor.id) ?? 0) > 0 ? HIT_GLOW : 0), fade,
+        ...(falling ? { lift: fallLift(fall, (hover?.height ?? 0) - (look.hover?.height ?? 0), deadFor) } : {}),
         ...(wearing ? { wearing } : {}),
       },
     );
