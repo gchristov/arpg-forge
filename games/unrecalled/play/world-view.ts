@@ -1,7 +1,7 @@
 import { lerp } from '../../../engine/core/math';
 import type { GameLook } from './play-look';
 import { actorPose } from './actor-pose';
-import { allyLookOf, WORN_MODELS } from '../art/look';
+import { allyLookOf, fallenLookOf, WORN_MODELS } from '../art/look';
 import { PX } from '../art/pixel';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { currentLevel, type Actor, type Enemy, type GameState, type SimEvent } from '../rules/state';
@@ -11,6 +11,7 @@ import { BranchingLightning } from '../effects/branching-lightning';
 import { EnergyDomes } from '../effects/energy-domes';
 import { GroundItems } from '../effects/ground-items';
 import { Lightning } from '../effects/lightning';
+import { fallLean, fallLift } from './falls';
 import { Recoils } from './recoils';
 import { Tilts } from './tilts';
 import { Twists } from './twists';
@@ -198,7 +199,9 @@ export class WorldView {
     return wearing;
   }
 
-  private drawActor(actor: Actor & { dead?: boolean }, alpha: number, fade = 1, kind = actor.kind, wearing?: readonly string[]): void {
+  private drawActor(
+    actor: Actor & { dead?: boolean; deadFor?: number }, alpha: number, fade = 1, kind = actor.kind, wearing?: readonly string[],
+  ): void {
     let x = lerp(actor.prevX, actor.x, alpha);
     let y = lerp(actor.prevY, actor.y, alpha);
     const kick = this.kicks.offset(actor.id);
@@ -206,16 +209,23 @@ export class WorldView {
     y += kick.y;
     // How fast it actually moved in the last step: wandering, backing away and chasing all differ.
     const speed = Math.hypot(actor.x - actor.prevX, actor.y - actor.prevY) / this.stepSeconds;
-    const look = this.look.actor(kind);
+    const { hover } = this.look.actor(kind);
+    // A flying machine that dies falls to the floor: drawn from then on as a figure of its own, still where it lies.
+    const deadFor = actor.dead && hover ? (actor.deadFor ?? 0) : -1;
+    const falling = deadFor >= 0;
+    const fall = this.look.play.fall;
+    const drawnAs = falling ? fallenLookOf(kind) : kind;
+    const look = this.look.actor(drawnAs);
     const { light } = look;
     const pose = actorPose(look, actor.moving, Boolean(actor.dead), speed);
     const facing = this.twists.turned(actor.id, actor.facingX, actor.facingY);
     this.renderer.setActor(
-      String(actor.id), kind, x, y, facing.x, facing.y,
+      falling ? fallenLookOf(String(actor.id)) : String(actor.id), drawnAs, x, y, facing.x, facing.y,
       {
         ...pose,
-        lean: (pose.lean ?? 0) + this.tilts.of(actor.id),
+        lean: (pose.lean ?? 0) + this.tilts.of(actor.id) + (falling ? fallLean(fall, deadFor) : 0),
         flash: this.brightFlashes.get(actor.id)?.glow ?? ((this.flashes.get(actor.id) ?? 0) > 0 ? HIT_GLOW : 0), fade,
+        ...(falling ? { lift: fallLift(fall, (hover?.height ?? 0) - (look.hover?.height ?? 0), deadFor) } : {}),
         ...(wearing ? { wearing } : {}),
       },
     );

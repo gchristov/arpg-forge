@@ -21,6 +21,7 @@ import type { EmpLook } from '../extensions/emp-effects';
 import type { CrowdReturnLook } from '../extensions/crowd-effects';
 import type { WreckLook } from '../extensions/wreck-effects';
 import type { MachineDebrisLook } from '../extensions/debris-effects';
+import type { FallLook } from '../play/falls';
 import type { AllyLook } from '../extensions/ally-effects';
 import type { PalmLook } from '../extensions/palm-effects';
 import type { HeatColours } from '../extensions/heat-colour';
@@ -38,8 +39,11 @@ export const CORE_COLOUR = 0x3ac8ff;
 export const HEAT_COLOURS: HeatColours = { cool: CORE_COLOUR, warm: 0xffa830, hot: 0xff4a1c };
 /** The amber sparks a machine throws as it's salvaged. */
 export const WRECK_SPARK_COLOUR = 0xffa040;
-/** Where a machine's core sits, by kind, for Link's hand to drain, and the warm amber its light drains in. */
-export const MACHINE_CORES: CoreLook = { colour: 0xff9a1f, heights: { crawler: 0.42, loader: 0.55, sentry: 0.95 } };
+/**
+ * Where a wrecked machine's core sits, by kind, for Link's hand to drain, and the warm amber its light drains in; the
+ * sentry's as it lies on the floor, fallen from where it floated.
+ */
+export const MACHINE_CORES: CoreLook = { colour: 0xff9a1f, heights: { crawler: 0.42, loader: 0.55, sentry: 0.2 } };
 /**
  * How hard U-7's fists land, in U-7's core colour: the jab's, which every hit of the combo builds on by its own look
  * (`HIT_LOOKS` in `combo-look.ts`); tuned live with `?debug`'s panel.
@@ -378,6 +382,32 @@ for (const kind of ['crawler', 'loader', 'sentry']) {
   ACTORS[allyLookOf(kind)] = { ...own, model: { ...own.model!, tint: ALLY_TINT } };
 }
 
+/** The look of a flying machine drawn as `look` once it has died, falling to the floor and lying there. */
+export const fallenLookOf = (look: string): string => `${look}.fallen`;
+
+/**
+ * A dead sentry crashes (`play/falls.ts`): it drops to the floor over a third of a second, tipping over a little, and
+ * lands in a small puff of the floor's dust and a few more shards.
+ */
+const FALL: FallLook = {
+  seconds: 0.35, tip: 0.3, landingWindow: 0.5,
+  dustSize: 1.1, dustColour: PUNCH_DUST_COLOUR, dustSeconds: 0.5, shards: 4,
+};
+
+/**
+ * How high the sentry's model is held once it lies on the floor: its origin lies above its bottom, so its fallen look
+ * keeps it that high, without a bob or a shadow.
+ */
+const SENTRY_RESTS_AT = 0.4;
+
+for (const name of ['sentry', allyLookOf('sentry')]) {
+  const own = ACTORS[name]!;
+  const hover = own.hover!;
+  ACTORS[fallenLookOf(name)] = {
+    ...own, hover: { height: SENTRY_RESTS_AT, bob: { height: 0, rate: 0 }, shadow: { ...hover.shadow, opacity: 0 } },
+  };
+}
+
 /** Liquid thrown off an actor, which the engine's look asks for; nothing in Unrecalled spills any. */
 const SPATTER: SpatterLook = {
   gravity: 9.8,
@@ -425,6 +455,7 @@ export const unrecalledLook: GameLook = {
   play: {
     walkMarker: 0x9ad8e8, targetMarker: 0xff7a3a,
     items: { gold: coin(0xd8c070), healingItem: coin(0x50d070) },
+    fall: FALL,
   },
   mood: () => PLAIN_LIGHT,
   groundColour(_kind, tx, ty) {

@@ -53,6 +53,11 @@ export class DebrisEffects {
     }
   }
 
+  /** Throws `count` pieces all round from `x`, `y`, `height` tiles up, such as off a machine crashing to the floor. */
+  shed(x: number, y: number, height: number, count: number): void {
+    this.debris.burst(x, y, height, 1, 0, Math.PI, count);
+  }
+
   /** How high above the floor a machine of `kind` sheds its pieces. */
   private heightOf(kind: string): number {
     const { height, hover } = this.actorLook(kind);

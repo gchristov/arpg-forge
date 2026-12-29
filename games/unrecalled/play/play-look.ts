@@ -1,5 +1,6 @@
 import type { ActorLook, Look } from '../../../engine/render/look';
 import type { ItemLook } from '../effects/ground-items';
+import type { FallLook } from './falls';
 
 /** What the game's play draws on top of the engine's look: markers and things on the ground. */
 export interface PlayLook {
@@ -8,6 +9,8 @@ export interface PlayLook {
   targetMarker: number;
   /** Things lying on the ground, by their kind. */
   items: Record<string, ItemLook>;
+  /** How a flying machine falls to the floor as it dies. */
+  fall: FallLook;
 }
 
 /** What the game's play draws of an actor on top of the engine's look of it. */

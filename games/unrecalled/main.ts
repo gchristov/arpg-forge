@@ -26,6 +26,7 @@ import { LinkEffects } from './extensions/link-effects';
 import { CrowdEffects } from './extensions/crowd-effects';
 import { WreckEffects } from './extensions/wreck-effects';
 import { DebrisEffects } from './extensions/debris-effects';
+import { FallEffects } from './extensions/fall-effects';
 import { AllyEffects } from './extensions/ally-effects';
 import { ALLY_SIGNALS } from './extensions/allies';
 import { WRECK_SIGNALS } from './extensions/wrecks';
@@ -185,6 +186,7 @@ const linkEffects = new LinkEffects(game, CORE_COLOUR, MACHINE_CORES, LINK_LOOK,
 const crowdEffects = new CrowdEffects(view, CROWD_RETURN_LOOK);
 const wreckEffects = new WreckEffects(game, WRECK_LOOK);
 const debrisEffects = new DebrisEffects(game, MACHINE_DEBRIS, (kind) => unrecalledLook.actor(kind));
+const fallEffects = new FallEffects(game, unrecalledLook.play.fall, (kind) => unrecalledLook.actor(kind), debrisEffects.shed.bind(debrisEffects));
 const allyEffects = new AllyEffects(game, ALLY_LOOK);
 const empEffects = new EmpEffects(game, EMP_LOOK);
 const palmEffects = new PalmEffects(game, strike, PALM_LOOK, {
@@ -336,6 +338,7 @@ game.run({
     linkEffects.draw(frameSeconds);
     allyEffects.draw(frameSeconds);
     wreckEffects.draw(frameSeconds);
+    fallEffects.draw();
     empEffects.draw(frameSeconds);
     palmEffects.draw(alpha, frameSeconds);
     thrusters.draw(state.hero.move?.name === DASH_MOVE, frameSeconds, glowOnFloor);
