@@ -332,6 +332,7 @@ game.run({
     platingEffects.draw(frameSeconds);
     linkEffects.draw(frameSeconds);
     allyEffects.draw(frameSeconds);
+    wreckEffects.draw(frameSeconds);
     empEffects.draw(frameSeconds);
     palmEffects.draw(alpha, frameSeconds);
     thrusters.draw(state.hero.move?.name === DASH_MOVE, frameSeconds, glowOnFloor);
