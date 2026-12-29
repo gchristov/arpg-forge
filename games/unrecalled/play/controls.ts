@@ -25,16 +25,17 @@ const ACTIONS = {
 } satisfies Record<string, () => Command>;
 
 /**
- * The pad's buttons for actions, by where they sit, so every pad plays the same: Square or X dashes, Triangle or Y casts
- * the EMP, Circle or B patches, the bumpers choose a part offered, and the right trigger Links onto a wreck. Cross or A, under the thumb, attacks, held to
- * keep attacking (`PAD_ATTACK`), as in most action RPGs on a pad.
+ * The pad's buttons for actions, by where they sit, so every pad plays the same, laid out as Diablo IV's: Circle or B
+ * dashes (its evade), Triangle or Y casts the EMP, the left bumper patches (its potion), the right trigger Links onto a
+ * wreck, and the d-pad's left and right keep or swap a part offered. Cross or A, under the thumb, attacks, held to keep
+ * attacking (`PAD_ATTACK`).
  */
 export const PAD_ACTIONS: ReadonlyArray<[PadButton, keyof typeof ACTIONS]> = [
-  [PAD_BUTTON.left, 'dash'],
+  [PAD_BUTTON.right, 'dash'],
   [PAD_BUTTON.top, 'emp'],
-  [PAD_BUTTON.right, 'patch'],
-  [PAD_BUTTON.rightBumper, 'swap'],
-  [PAD_BUTTON.leftBumper, 'keep'],
+  [PAD_BUTTON.leftBumper, 'patch'],
+  [PAD_BUTTON.rightArrow, 'swap'],
+  [PAD_BUTTON.leftArrow, 'keep'],
   [PAD_BUTTON.rightTrigger, 'link'],
 ];
 
@@ -166,6 +167,8 @@ export class Controls {
   attackHeld = false;
   /** The movement keys held down, by `KeyboardEvent.code`. */
   private readonly moveKeys = new Set<string>();
+  /** Where the mouse is on screen, or null before it has moved. */
+  private mouse: Vec2 | null = null;
 
   constructor(private readonly stage: Stage<Command>) {
     stage.claimPresses(this.stick);
@@ -184,7 +187,18 @@ export class Controls {
       if (e.repeat) return;
       if (key === ' ') this.attackHeld = true;
       const command = keyCommand(key);
+      if (command?.type === 'palmBlast') {
+        // Its key casts at the ground under the mouse, as a skill's key does in Diablo.
+        const at = this.mouse ? stage.renderer.pick(this.mouse.x, this.mouse.y)?.ground : null;
+        if (at) command.at = { x: at.x, y: at.y };
+      }
       if (command) stage.send(command);
+    });
+    addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      this.mouse ??= { x: 0, y: 0 };
+      this.mouse.x = e.clientX;
+      this.mouse.y = e.clientY;
     });
     addEventListener('keyup', (e) => {
       this.moveKeys.delete(e.code);

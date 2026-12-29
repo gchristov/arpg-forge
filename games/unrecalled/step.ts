@@ -69,7 +69,7 @@ function updateU7(state: GameState, partRules: PartRules, input: StepInput, dt: 
       continue;
     }
     if (command.type === 'palmBlast') {
-      castPalmBlast(state, events);
+      castPalmBlast(state, events, command.at);
       continue;
     }
     if (command.type === 'link') {

@@ -36,9 +36,9 @@ const MIN_DRAIN_SECONDS = 0.15;
  * ally stands in it. The buttons: attack, the dash once U-7 wears its thrusters, the EMP once it wears the palm blast
  * (with a bar along its foot of how much of its cost the core holds, and HOT on it while overheated), Swap and Keep
  * while a part on the floor is offered for a slot that holds another, Link while a wreck in reach can be Linked onto,
- * and patch kits. Every button but Swap and Keep shows all the time, dim until it can do something; the dash and the EMP shake when
- * pressed without the energy for them. Where it all sits by the input
- * used last and the screen's shape is `theme.css`'s, by `body[data-controls]`.
+ * and patch kits. Attack, the dash, the EMP and patch kits show all the time, dim until they can do something; Link,
+ * Swap and Keep show only while they can. The dash and the EMP shake when pressed without the energy for them. Where it
+ * all sits by the input used last and the screen's shape is `theme.css`'s, by `body[data-controls]`.
  */
 export class Hud {
   private readonly shown = new ShownValues();
@@ -58,7 +58,6 @@ export class Hud {
   ) {
     holdButton($('bAttack'), holdAttack);
     onHudPress($('bDash'), () => send(dashCommand()));
-    onHudPress($('bEmp'), () => send({ type: 'palmBlast' }));
     onHudPress($('bLink'), () => send({ type: 'link' }));
     onHudPress($('bSwap'), () => send({ type: 'choosePart', swap: true }));
     onHudPress($('bKeep'), () => send({ type: 'choosePart', swap: false }));
@@ -98,7 +97,7 @@ export class Hud {
     for (const slot of SLOTS) {
       shown.set(SLOT_ICONS[slot], wornIn(state, slot) ?? '', (v) => $(SLOT_ICONS[slot]).classList.toggle('worn', v !== ''));
     }
-    shown.set('link', linkableWreck(state) !== null, (v) => $('bLink').classList.toggle('off', !v));
+    shown.set('link', linkableWreck(state) !== null, (v) => ($('bLink').hidden = !v));
     this.showAllySlots(state);
     shown.set('fallen', hero.dead, (v) => ($('fallen').hidden = !v));
   }

@@ -109,42 +109,46 @@ body[data-controls=pc] .buttons kbd{display:inline-block}
 #stick{display:none}
 
 /*
- * Touch, laid out like a pad: a stick under the left thumb (drawn where it lands, resting faintly) and the buttons under
- * the right, all one size in a cross: EMP on top, Dash and Patch either side of Link, Attack at the bottom, and Keep
- * and Swap in the top corners while a part is offered. The rest are always there, dim until they can do something. Sizes go by the screen's
- * shorter side, so on a tablet they're bigger and further in from the edges. --stick-r matches the stick's radius in
- * play/controls.ts. On a wide screen the panel sits at the bottom middle between the stick and the buttons; on a
- * screen held upright, just above the buttons.
+ * Touch, laid out as Diablo Immortal's: a stick under the left thumb (drawn where it lands, resting faintly), and under
+ * the right a big Attack in the corner with the skills in an arc round it: Dash to its left and the EMP above that,
+ * always there and dim until they can be used, and Link right above Attack only while a wreck can be Linked onto. Patch
+ * kits, the potion, sit smaller just outside the arc; Keep and Swap come further out while a part is offered. Sizes go
+ * by the screen's shorter side, so on a tablet they're bigger and further in from the edges. --stick-r matches the
+ * stick's radius in play/controls.ts. On a wide screen the panel sits at the bottom middle between the stick and the
+ * buttons; on a screen held upright, just above them.
  */
 body[data-controls=touch]{
   --edge:clamp(12px,3.5vmin,40px);
-  --btn:clamp(44px,11vmin,70px);
-  --gap:clamp(5px,1.5vmin,12px);
-  --cluster:calc(var(--btn) * 3 + var(--gap) * 2);
-  --side:calc(var(--edge) + var(--cluster) + var(--gap) * 2);
+  --attack:clamp(70px,18vmin,112px);
+  --small:clamp(44px,11vmin,68px);
+  --patch:clamp(36px,8.5vmin,54px);
+  --gap:clamp(6px,1.6vmin,12px);
+  --ring:calc(var(--attack) / 2 + var(--gap) + var(--small) / 2);
+  --outer:calc(var(--ring) + var(--small) / 2 + var(--gap) + var(--patch) / 2);
+  --cx:calc(var(--edge) + var(--attack) / 2);
+  --cy:calc(env(safe-area-inset-bottom,0px) + var(--edge) + var(--attack) / 2);
+  --side:calc(var(--cx) + var(--outer) + var(--patch) / 2 + var(--gap) * 2);
   --stick-r:clamp(36px,9.5vmin,72px);
 }
 body[data-controls=touch] #panel{font-size:min(16px,calc((100vw - 2 * var(--side)) / 35),calc(36vh / 12.875))}
 @media (orientation:portrait){
-  body[data-controls=touch] #panel{font-size:min(16px,calc((100vw - 20px) / 35));bottom:calc(env(safe-area-inset-bottom,0px) + var(--edge) + var(--cluster) + var(--gap) * 2)}
-}
-body[data-controls=touch] .buttons{
-  position:fixed;right:var(--edge);bottom:calc(env(safe-area-inset-bottom,0px) + var(--edge));display:grid;
-  grid-template-columns:repeat(3,var(--btn));grid-template-rows:repeat(3,var(--btn));gap:var(--gap);
-  grid-template-areas:"keep emp swap" "dash link patch" ". attack .";
+  body[data-controls=touch] #panel{font-size:min(16px,calc((100vw - 20px) / 35));bottom:calc(var(--cy) + var(--ring) + var(--small) / 2 + var(--gap) * 2)}
 }
 body[data-controls=touch] .buttons button{
-  width:100%;height:100%;min-width:0;padding:0;border-radius:50%;
+  --size:var(--small);
+  position:fixed;width:var(--size);height:var(--size);min-width:0;padding:0;border-radius:50%;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
   font-size:clamp(9px,2.3vmin,13px);letter-spacing:.08em;line-height:1.05;white-space:nowrap;
+  right:calc(var(--cx) - var(--r) * cos(var(--a)) - var(--size) / 2);
+  bottom:calc(var(--cy) + var(--r) * sin(var(--a)) - var(--size) / 2);
 }
-body[data-controls=touch] #bAttack{grid-area:attack;border-width:2px;background:rgba(6,30,36,.8)}
-body[data-controls=touch] #bEmp{grid-area:emp}
-body[data-controls=touch] #bDash{grid-area:dash}
-body[data-controls=touch] #bPatch{grid-area:patch}
-body[data-controls=touch] #bLink{grid-area:link}
-body[data-controls=touch] #bKeep{grid-area:keep}
-body[data-controls=touch] #bSwap{grid-area:swap}
+body[data-controls=touch] #bAttack{--size:var(--attack);--r:0px;--a:0deg;border-width:2px;background:rgba(6,30,36,.8);font-size:clamp(11px,3vmin,16px)}
+body[data-controls=touch] #bDash{--r:var(--ring);--a:180deg}
+body[data-controls=touch] #bEmp{--r:var(--ring);--a:135deg}
+body[data-controls=touch] #bLink{--r:var(--ring);--a:90deg}
+body[data-controls=touch] #bPatch{--size:var(--patch);--r:var(--outer);--a:157.5deg;font-size:clamp(8px,2vmin,11px)}
+body[data-controls=touch] #bSwap{--r:calc(var(--outer) + var(--gap));--a:90deg}
+body[data-controls=touch] #bKeep{--r:calc(var(--outer) + var(--gap));--a:115deg}
 body[data-controls=touch] #bPatch b{margin:0}
 body[data-controls=touch] #stick{
   display:block;position:fixed;z-index:1;pointer-events:none;width:calc(var(--stick-r) * 2);height:calc(var(--stick-r) * 2);

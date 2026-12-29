@@ -155,20 +155,20 @@ describe('Hud', () => {
     expect(page.get('bDash')!.classes.has('denied')).toBe(true);
   });
 
-  it('shows a pip for each ally slot, lit while an ally stands in it, and lights Link while a wreck can be Linked onto', () => {
+  it('shows a pip for each ally slot, lit while an ally stands in it, and Link while a wreck can be Linked onto', () => {
     const state = withAllies(partsArena([{ kind: 'dummy', x: 7.2, y: 5.5 }]));
     play(state, DT);
     const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS);
     const [dummy] = currentLevel(state).enemies;
     hud.update(state);
-    expect([page.get('allySlots')!.hidden, page.get('allySlots')!.innerHTML, page.get('bLink')!.classes.has('off')]).toEqual([false, '<i></i>', true]);
+    expect([page.get('allySlots')!.hidden, page.get('allySlots')!.innerHTML, page.get('bLink')!.hidden]).toEqual([false, '<i></i>', true]);
     damageEnemy(state, dummy!, 1e6, false, 0, 0, 0, []);
     play(state, DT);
     hud.update(state);
-    expect(page.get('bLink')!.classes.has('off')).toBe(false);
+    expect(page.get('bLink')!.hidden).toBe(false);
     raiseAlly(state, dummy!, []);
     hud.update(state);
-    expect([page.get('allySlots')!.innerHTML, page.get('bLink')!.classes.has('off')]).toEqual(['<i class="on"></i>', true]);
+    expect([page.get('allySlots')!.innerHTML, page.get('bLink')!.hidden]).toEqual(['<i class="on"></i>', true]);
   });
 
   it('shows no ally slots without allies to have', () => {
