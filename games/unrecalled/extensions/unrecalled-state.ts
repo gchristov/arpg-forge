@@ -3,7 +3,6 @@ import { newBasicAttack, type BasicAttack } from './basic-attack';
 import { newCombo, type Combo } from './combo';
 import { newEnergy, type Energy } from './energy';
 import type { CountedCarriers } from './carriers';
-import type { SalvageMode } from './wrecks';
 import { newPalmBlast, type PalmBlast } from './palm-blast';
 import { newParts, type Parts } from './parts';
 import { ARENA } from '../levels/arena';
@@ -15,8 +14,7 @@ import type { ArenaSwitch, GameState } from '../rules/state';
  * lying on the floor (`extensions/parts.ts`), its palm blast's cast and bolts in flight (`extensions/palm-blast.ts`), its
  * energy (`extensions/energy.ts`), the ground direction the player steers it this step, (0, 0) when not, whether the
  * arena's machines fight back (`extensions/arena-switches.ts`), and the levels that decide their carriers by count
- * rather than by chance, by level id (`extensions/carriers.ts`): the arena, one in five to start with; and how U-7
- * salvages wrecks (`extensions/wrecks.ts`), by walking over them to start with.
+ * rather than by chance, by level id (`extensions/carriers.ts`): the arena, one in five to start with.
  */
 export interface UnrecalledData {
   basicAttack: BasicAttack;
@@ -28,7 +26,6 @@ export interface UnrecalledData {
   steer: Vec2;
   arena: Record<Extract<ArenaSwitch, 'machinesFight'>, boolean>;
   countedCarriers: Record<string, CountedCarriers>;
-  salvage: SalvageMode;
 }
 
 export const newUnrecalledData = (): UnrecalledData => ({
@@ -36,7 +33,6 @@ export const newUnrecalledData = (): UnrecalledData => ({
   steer: { x: 0, y: 0 },
   arena: { machinesFight: true },
   countedCarriers: { [ARENA]: { every: 5, counted: 0 } },
-  salvage: 'walkOver',
 });
 
 /** Unrecalled's own part of the state, which its content starts with `newUnrecalledData`. */

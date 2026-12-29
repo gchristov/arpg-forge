@@ -27,7 +27,7 @@ const TUNED_MACHINE = 'loader';
  * much more each level, what the jab, hook and slam, a blade hit, the EMP and the dash cost, the spent jab's damage
  * against the jab's, how fast the core cools fighting and at rest, how
  * long after fighting it rests, and the share it unlocks again at once overheated, under Wrecks and allies how long a
- * wreck lies, the energy salvage gives and from how far, what a Link costs and from how far, and how many ally
+ * wreck lies, the energy a machine's salvage gives, what a Link costs and from how far, and how many ally
  * slots U-7 has at level 1 and more each level, the loader, and under Crowds how far every machine
  * chases (its leash) and for how long past it before giving up, how long a crowd wiped out waits to come back and how
  * far U-7 must be from its spots. U-7's walk speed is its
@@ -117,7 +117,6 @@ export function feelTunables(
       ? inGroup('Wrecks and allies', [
           tunable('wreck seconds', wrecks, 'seconds', { min: 1, max: 30, step: 0.5 }),
           tunable('salvage energy', wrecks, 'salvageEnergy', { min: 0, max: 100, step: 1 }),
-          tunable('salvage reach', wrecks, 'salvageReach', { min: 0.1, max: 2, step: 0.05 }),
         ])
       : []),
     ...(allies

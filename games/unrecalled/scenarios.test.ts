@@ -73,19 +73,18 @@ describe('Unrecalled scenarios', () => {
     expect(machine.hp).toBeLessThan(machine.maxHp);
   });
 
-  it.each(['thrusters', 'plasmaBlade'] as const)('knocks down a carrier of the %s, salvages its wreck, and wears them once U-7 walks over, gaining the dash or the full combo', (carried) => {
+  it.each(['thrusters', 'plasmaBlade'] as const)('knocks down a carrier of the %s, its part popping out as it dies, and wears them once U-7 walks to it, gaining the dash or the full combo', (carried) => {
     // The first seed whose loader carries this part.
     const seed = Array.from({ length: 20 }, (_, k) => k + 1).find((k) => partCarried(standing(arenaWith(['loader'], k))[0]!) === carried)!;
     const state = untouchable(arenaWith(['loader'], seed));
     const [loader] = standing(state);
     play(state, DT, [switched('machinesFight', false)]);
     loader!.hp = 1;
-    play(state, 1, [{ type: 'attackNearest' }]);
-    expect([loader!.dead, partCarried(loader!), wears(state, carried)]).toEqual([true, carried, false]);
-    const salvaged = play(state, 2, [{ type: 'walk', x: loader!.x, y: loader!.y }]);
-    expect(salvaged.some((e) => e.type === 'Signal' && e.name === PART_SIGNALS.dropped)).toBe(true);
+    const knocked = play(state, 1, [{ type: 'attackNearest' }]);
+    expect([loader!.dead, isWreck(loader!), partCarried(loader!)]).toEqual([true, true, null]);
+    expect(knocked.some((e) => e.type === 'Signal' && e.name === PART_SIGNALS.dropped && e.kind === carried)).toBe(true);
     const [part] = floorParts(state);
-    const picked = [...salvaged, ...(part ? play(state, 3, [{ type: 'walk', x: part.x, y: part.y }]) : [])];
+    const picked = [...knocked, ...(part ? play(state, 3, [{ type: 'walk', x: part.x, y: part.y }]) : [])];
     expect(picked.filter((e) => e.type === 'Signal' && e.name === PART_SIGNALS.worn).map((e) => e.type === 'Signal' && e.kind)).toEqual([carried]);
     expect([wears(state, carried), floorParts(state)]).toEqual([true, []]);
     if (carried === 'thrusters') {

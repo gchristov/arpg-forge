@@ -82,10 +82,9 @@ export function withEnergy(state: GameState, changes: Partial<EnergySettings> = 
 }
 
 /**
- * Wrecks in round numbers: a machine that dies lies 9 s, walking over salvages one that has lain half a second, and
- * salvaging gives back 15 energy, from within 0.6 tiles.
+ * Wrecks in round numbers: a machine that dies gives back 15 energy as it falls and lies as a wreck 9 s.
  */
-export const WRECK_SETTINGS: WreckSettings = { seconds: 9, settleSeconds: 0.5, salvageEnergy: 15, salvageReach: 0.6 };
+export const WRECK_SETTINGS: WreckSettings = { seconds: 9, salvageEnergy: 15 };
 
 /** Has the machines that die leave wrecks (`WRECK_SETTINGS`, or `changes` to them), with U-7's energy to salvage into. */
 export function withWrecks(state: GameState, changes: Partial<WreckSettings> = {}): GameState {

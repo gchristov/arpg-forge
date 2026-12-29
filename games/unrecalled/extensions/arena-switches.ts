@@ -11,14 +11,13 @@ import { resetPalmBlast } from './palm-blast';
 import { clearFloorParts, dropPart, PART_SLOTS, takeAllOff, type PartId } from './parts';
 import { breakPlating } from './plating';
 import { unrecalled } from './unrecalled-state';
-import { setSalvageMode } from './wrecks';
 
 /**
  * The practice arena's switches and buttons, for trying fights out from `?debug`'s panel, each a command so it plays
  * out in the rules like any other: whether the machines fight back, how many carry parts, and whether U-7 and the
  * machines can't die; the machine nearest U-7 wrecked, and the crowds brought back as they started; U-7's level set up
  * or down; parts dropped in front of U-7, taken off it (ending a cast of the palm blast) or cleared off the floor; its
- * plating broken; its energy filled and cooled; and how it salvages wrecks. A new game has machines fighting back, and anything can die. See EXTENSIONS.md.
+ * plating broken; and its energy filled and cooled. A new game has machines fighting back, and anything can die. See EXTENSIONS.md.
  */
 
 /** How far in front of U-7 a part is dropped, in tiles: out of its reach, so it's walked up to and picked up. */
@@ -66,7 +65,7 @@ export function arenaCommand(state: GameState, command: Command, events: SimEven
       return true;
     case 'wreckNearest': {
       const nearest = nearestMachine(state);
-      // Outright, even while machines can't die, so it lies as a wreck to salvage or Link onto.
+      // Outright, even while machines can't die, so it's salvaged and lies as a wreck to Link onto.
       if (nearest) killEnemy(state, nearest, events);
       return true;
     }
@@ -94,9 +93,6 @@ export function arenaCommand(state: GameState, command: Command, events: SimEven
       return true;
     case 'refillEnergy':
       refillEnergy(state);
-      return true;
-    case 'salvageMode':
-      setSalvageMode(state, command.mode);
       return true;
     default:
       return false;

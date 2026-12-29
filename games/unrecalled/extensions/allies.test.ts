@@ -73,11 +73,11 @@ describe('Linking onto a wreck', () => {
     expect(linkableWreck(state)).toBeNull();
   });
 
-  it('pops a carrier\'s part out as it rises', () => {
+  it('pops no part out as it rises, a carrier\'s having popped out as it died', () => {
     const { state, machines: [brute] } = allyArena([{ kind: 'brute', x: 12, y: 5.5 }]);
     const events: Parameters<typeof raiseAlly>[2] = [];
     raiseAlly(state, wreck(state, brute!), events);
-    expect(signalNames(events)).toContain('partDropped');
+    expect(signalNames(events)).not.toContain('partDropped');
   });
 });
 

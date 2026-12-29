@@ -35,7 +35,7 @@ import type { VapourLook } from '../extensions/heat-effects';
 export const CORE_COLOUR = 0x3ac8ff;
 /** U-7's core as it heats, draining its energy: its own blue while full, amber half drained, red-orange once empty. */
 export const HEAT_COLOURS: HeatColours = { cool: CORE_COLOUR, warm: 0xffa830, hot: 0xff4a1c };
-/** The amber sparks a wreck throws as it's salvaged. */
+/** The amber sparks a machine throws as it's salvaged. */
 export const WRECK_SPARK_COLOUR = 0xffa040;
 /** Where a machine's core sits, by kind, for Link's hand to drain, and the warm amber its light drains in. */
 export const MACHINE_CORES: CoreLook = { colour: 0xff9a1f, heights: { crawler: 0.42, loader: 0.55, sentry: 0.95 } };
@@ -54,7 +54,7 @@ export const PUNCH_CHARGE: PunchChargeLook = { fistGlow: 1, arcs: 6, arcLength: 
 /** The dust a blow kicks up off the floor round a machine's feet. */
 export const PUNCH_DUST_COLOUR = 0x5a5650;
 /**
- * A wreck salvaged tears open in a quick white-blue flash and amber sparks flying to U-7; one left lying crumbles in a
+ * A machine salvaged as it dies tears open in a quick white-blue flash and amber sparks flying to U-7; its wreck crumbles in a
  * small puff of the floor's dust.
  */
 export const WRECK_LOOK: WreckLook = {

@@ -34,8 +34,8 @@ import type { AllySettings } from '../extensions/allies';
  *   steady 12 a second, so about six seconds fill it from empty. Drained empty, it's overheated until it's cooled back
  *   to a third, about two seconds; meanwhile every press is a spent jab, at half the jab's damage and a
  *   quarter slower, which costs nothing and doesn't keep the core from resting. A dash costs 4, a sliver.
- * - `wrecks` (`extensions/wrecks.ts`): a machine that dies lies as a wreck for 9 s; walking over one, or pressing attack
- *   by it, salvages it, giving back 15 energy, about a fifth of a full core at level 1, and a carrier's part.
+ * - `wrecks` (`extensions/wrecks.ts`): a machine that dies gives U-7 15 energy back at once, about a fifth of a full
+ *   core at level 1, a carrier's part popping out, and lies as a wreck to Link onto for 15 s.
  * - `allies` (`extensions/allies.ts`): Linking onto a wreck from up to 3 tiles off costs 35 energy, half a full core
  *   at level 1, and raises it as U-7's one ally.
  */
@@ -78,7 +78,7 @@ export const U7_FIGHTING = {
     most: 70, perLevel: 7, fistHits: { punch: 4, hook: 6, slam: 10 }, bladeHit: 12, palmBlast: 45, dash: 4,
     spentPower: 0.5, spentSlowdown: 1.25, fightingCooling: 0, restingCooling: 12, restAfter: 0.7, unlockAt: 0.33,
   } satisfies EnergySettings,
-  wrecks: { seconds: 15, settleSeconds: 0.5, salvageEnergy: 15, salvageReach: 0.6 } satisfies WreckSettings,
+  wrecks: { seconds: 15, salvageEnergy: 15 } satisfies WreckSettings,
   allies: { slots: 1, perLevel: 0, linkEnergy: 55, linkReach: 3 } satisfies AllySettings,
 };
 

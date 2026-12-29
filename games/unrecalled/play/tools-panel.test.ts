@@ -9,7 +9,6 @@ import { floorParts, wears } from '../extensions/parts';
 import { wearing } from '../extensions/parts-testing';
 import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-attack';
 import { allySlots } from '../extensions/allies';
-import { unrecalled } from '../extensions/unrecalled-state';
 import { CameraTools, type CameraControl } from './camera-tools';
 import { ToolsPanel } from './tools-panel';
 import { FeelKnobs, feelTunables } from './tuning';
@@ -47,11 +46,11 @@ function shownOf({ tools, action }: ReturnType<typeof panel>) {
 }
 
 describe('the Tools panel', () => {
-  it('sends every switch as it shows it, the carriers and salvage, as play starts', () => {
+  it('sends every switch as it shows it and the carriers as play starts', () => {
     const { tools, sent, action } = panel();
     tools.start();
     expect(sent.map((c) => (c.type === 'arenaSwitch' ? c.name : c.type))).toEqual([
-      'machinesFight', 'heroDeathless', 'machinesDeathless', 'arenaCarriers', 'salvageMode',
+      'machinesFight', 'heroDeathless', 'machinesDeathless', 'arenaCarriers',
     ]);
     expect(sent.slice(0, 3).map((c) => c.type === 'arenaSwitch' && c.on)).toEqual(SWITCHES.map((label) => action(label).pressed!()));
   });
@@ -137,7 +136,7 @@ describe('the Tools panel', () => {
     const copied = JSON.parse(tools.json());
     expect(copied.arena).toEqual({
       machinesFight: action('Machines fight back').pressed!(), heroDeathless: true, machinesDeathless: action('Machines can\'t die').pressed!(),
-      carriers: expect.any(String), salvage: 'walk over',
+      carriers: expect.any(String),
     });
     expect(copied.feel.preset).toBe('Default');
     expect(copied.camera.pitch).toBe(unrecalledLook.camera.pitch);
@@ -162,16 +161,6 @@ describe('the Tools panel', () => {
     expect(shown[shown.length - 1]).toBe(false);
     expect(sent).toContainEqual({ type: 'arenaSwitch', name: 'heroDeathless', on: false });
     expect(sent.some((c) => c.type === 'arenaCarriers')).toBe(true);
-  });
-
-  it('flips how U-7 salvages between walking over wrecks and pressing attack, walking over to start with and after Reset all', () => {
-    const { tools, state, action } = panel(() => {}, true);
-    const salvage = () => tools.actions().find((a) => a.label.startsWith('Salvage'))!;
-    expect(salvage().label).toBe('Salvage: walk over');
-    salvage().run();
-    expect([salvage().label, unrecalled(state).salvage]).toEqual(['Salvage: press attack', 'pressAttack']);
-    action('Reset all').run();
-    expect([salvage().label, unrecalled(state).salvage]).toEqual(['Salvage: walk over', 'walkOver']);
   });
 
   it('has Details sliders for how long wrecks lie, what salvage gives, what a Link costs and the ally slots', () => {

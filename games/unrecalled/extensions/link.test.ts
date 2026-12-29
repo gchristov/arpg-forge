@@ -213,7 +213,7 @@ describe('a press of attack on a machine at low health', () => {
     }
   });
 
-  it('leaves a carrier\'s part in its wreck, for salvaging or Linking onto', () => {
+  it('pops a carrier\'s part out as it dies, its wreck lying on to Link onto', () => {
     const state = withWrecks(partsArena([{ kind: 'brute', x: 6.25, y: 5.5 }]));
     play(state, DT);
     const brute = currentLevel(state).enemies[0]!;
@@ -222,8 +222,8 @@ describe('a press of attack on a machine at low health', () => {
     brute.hp = 5;
     const events = play(state, 0.6, [PRESS]);
     expect(isWreck(brute)).toBe(true);
-    expect(partCarried(brute)).toBe(carried);
-    expect(signalNames(events)).not.toContain(PART_SIGNALS.dropped);
+    expect(partCarried(brute)).toBeNull();
+    expect(ofType(events, 'Signal').find((s) => s.name === PART_SIGNALS.dropped)?.kind).toBe(carried);
   });
 });
 

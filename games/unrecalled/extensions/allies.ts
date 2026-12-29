@@ -4,7 +4,6 @@ import type { HeroRules } from '../rules/content';
 import { hurtAlly } from '../rules/combat';
 import { makeEnemy } from '../rules/spawning';
 import { currentLevel, type Enemy, type GameState, type SimEvent } from '../rules/state';
-import { dropCarriedPart, partCarried } from './carriers';
 import { affords, energySettings, spend } from './energy';
 import { isWreck } from './wrecks';
 
@@ -84,11 +83,10 @@ export function payForLink(state: GameState, events: SimEvent[]): void {
 
 /**
  * The wreck rises as U-7's ally, at full health, where it lay, the way it faced: the same machine on U-7's side, a new
- * one to the rules, in no crowd. A carrier's part pops out first, as salvaging it would.
+ * one to the rules, in no crowd.
  */
 export function raiseAlly(state: GameState, wreck: Enemy, events: SimEvent[]): Enemy {
   const ls = currentLevel(state);
-  if (partCarried(wreck)) dropCarriedPart(state, wreck, wreck.x, wreck.y, events);
   const at = ls.enemies.indexOf(wreck);
   if (at >= 0) ls.enemies.splice(at, 1);
   const ally = makeEnemy(state, wreck.kind, wreck.x, wreck.y, wreck.strength);

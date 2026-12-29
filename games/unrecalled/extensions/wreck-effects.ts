@@ -6,7 +6,7 @@ import type { SimEvent } from '../rules/state';
 import { WRECK_SIGNALS } from './wrecks';
 
 /**
- * How wrecks look as they go, in tiles and seconds: salvaged, a quick tear, a `flash` in `flashColour` over the wreck
+ * How wrecks look, in tiles and seconds: salvaged as the machine dies, a quick tear, a `flash` in `flashColour` over the wreck
  * for `flashSeconds` and `sparks` sparks in `sparkColour` flying from it towards U-7, `sparkHeight` up; crumbling away,
  * a small ring of dust `dustSize` across in `dustColour` over `dustSeconds`.
  */
@@ -22,7 +22,7 @@ export interface WreckLook {
   dustSeconds: number;
 }
 
-/** Wrecks salvaged (`wrecks.ts`), torn open in sparks and a flash, and crumbling away in a puff of dust. */
+/** Machines salvaged as they die (`wrecks.ts`), torn open in sparks and a flash, and wrecks crumbling away in a puff of dust. */
 export class WreckEffects {
   private readonly sparks: Sparks;
   private readonly dust: DustRings;

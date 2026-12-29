@@ -1,6 +1,5 @@
 import type { Tunable, TuningAction } from '../../../engine/ui/tuning-panel';
 import { arenaSwitch } from '../extensions/arena-switches';
-import { salvageMode, type SalvageMode } from '../extensions/wrecks';
 import type { ArenaSwitch, Command, GameState } from '../rules/state';
 import type { CameraTools } from './camera-tools';
 import type { FeelKnobs } from './tuning';
@@ -26,19 +25,15 @@ export const CARRIER_RATES: ReadonlyArray<{ every: number; label: string }> = [
 ];
 const FIRST_CARRIER_RATE = 1;
 
-/** How U-7 salvages wrecks, flipped between by the Salvage button, and what the button says of each. */
-const SALVAGE_LABELS: Record<SalvageMode, string> = { walkOver: 'walk over', pressAttack: 'press attack' };
-const otherSalvage = (mode: SalvageMode): SalvageMode => (mode === 'walkOver' ? 'pressAttack' : 'walkOver');
-
 /**
  * `?debug`'s Tools panel for setting the arena up to try a fight out, its buttons sending the arena's own commands
  * (`extensions/arena-switches.ts`): under Machines, breaking the nearest and bringing every crowd back as it started;
  * under U-7, its level up and down;
  * under Parts, the plasma blade, the thrusters, plating or the palm blast dropped on the floor in front of U-7, the
- * plating it wears broken, and every part it wears taken off; under Switches, how many machines carry parts, how U-7
- * salvages wrecks (by walking over them or pressing attack), and the arena's switches; under Feel, the feel presets, then the feel knobs and the camera's sliders (`CameraTools`); and at its
+ * plating it wears broken, and every part it wears taken off; under Switches, how many machines carry parts and the
+ * arena's switches; under Feel, the feel presets, then the feel knobs and the camera's sliders (`CameraTools`); and at its
  * foot, Frame stats, which shows or hides `?debug`'s overlay of frame timings, Reset camera, and Reset all, which puts
- * everything back as the page started: the switches, carriers, salvage and frame stats, every feel knob and Details slider with
+ * everything back as the page started: the switches, carriers and frame stats, every feel knob and Details slider with
  * the Default preset, the camera, U-7 at level 1 wearing nothing with its energy full, the crowds as they started and no
  * parts on the floor. Nothing is kept on the device: every load starts from the game's defaults, the switches and the carriers as the arena
  * starts and frame stats hidden.
@@ -48,9 +43,6 @@ export class ToolsPanel {
   private readonly on: Record<ArenaSwitch, boolean>;
   /** Which of `CARRIER_RATES` it's set to. */
   private carriers: number;
-  /** How U-7 salvages, as last asked, and as the game starts, for Reset all. */
-  private salvage: SalvageMode;
-  private readonly ownSalvage: SalvageMode;
   private stats: boolean;
   /** The switches as the game starts, and every feel knob and detail setting as the panel was made, for Reset all. */
   private readonly ownSwitches: Record<ArenaSwitch, boolean>;
@@ -69,26 +61,22 @@ export class ToolsPanel {
     this.ownDetails = knobs.details.map((t) => t.get());
     this.on = { ...this.ownSwitches };
     this.carriers = FIRST_CARRIER_RATE;
-    this.ownSalvage = salvageMode(state);
-    this.salvage = this.ownSalvage;
     this.stats = false;
     showStats(this.stats);
   }
 
   /**
-   * Sends every switch, the carriers and salvage as last asked to be, for play starting: the panel can be used on the title
+   * Sends every switch and the carriers as last asked to be, for play starting: the panel can be used on the title
    * screen, and commands sent before play starts aren't played.
    */
   start(): void {
     for (const name of SWITCHES) this.send({ type: 'arenaSwitch', name, on: this.on[name] });
     this.sendCarriers();
-    this.sendSalvage();
   }
 
   /** The panel's buttons above the feel knobs, in order, each under its group's heading. */
   actions(): TuningAction[] {
     const carriers = () => CARRIER_RATES[this.carriers]!.label;
-    const salvage = () => SALVAGE_LABELS[this.salvage];
     return [
       { label: 'Wreck nearest', group: 'Machines', run: () => this.send({ type: 'wreckNearest' }) },
       { label: 'Reset crowds', group: 'Machines', run: () => this.send({ type: 'resetCrowds' }) },
@@ -107,13 +95,6 @@ export class ToolsPanel {
         },
         group: 'Switches',
         run: () => this.nextCarriers(),
-      },
-      {
-        get label() {
-          return `Salvage: ${salvage()}`;
-        },
-        group: 'Switches',
-        run: () => this.flipSalvage(),
       },
       ...SWITCHES.map((name) => ({
         label: SWITCH_LABELS[name], group: 'Switches', run: () => this.flip(name), pressed: () => this.on[name],
@@ -136,14 +117,14 @@ export class ToolsPanel {
     ];
   }
 
-  /** The arena's switches, carriers and salvage, the feel knobs and every setting, and the camera, as JSON. */
+  /** The arena's switches and carriers, the feel knobs and every setting, and the camera, as JSON. */
   json(): string {
-    const arena = { ...this.on, carriers: CARRIER_RATES[this.carriers]!.label, salvage: SALVAGE_LABELS[this.salvage] };
+    const arena = { ...this.on, carriers: CARRIER_RATES[this.carriers]!.label };
     return JSON.stringify({ arena, feel: JSON.parse(this.knobs.json()), camera: this.camera.values() }, null, 2);
   }
 
   /**
-   * Puts everything back as the page started: the switches, carriers, salvage and frame stats, every feel knob and detail setting
+   * Puts everything back as the page started: the switches, carriers and frame stats, every feel knob and detail setting
    * with the Default preset, the camera, U-7's level, the parts it wears and its energy, the crowds and the parts on the
    * floor.
    */
@@ -154,8 +135,6 @@ export class ToolsPanel {
     }
     this.carriers = FIRST_CARRIER_RATE;
     this.sendCarriers();
-    this.salvage = this.ownSalvage;
-    this.sendSalvage();
     if (this.stats) this.flipStats();
     // The knobs first, as each moves its detail settings, then every detail setting, those no knob moves among them.
     this.knobs.tunables().forEach((t, i) => t.set(this.ownKnobs[i]!));
@@ -177,15 +156,6 @@ export class ToolsPanel {
 
   private sendCarriers(): void {
     this.send({ type: 'arenaCarriers', every: CARRIER_RATES[this.carriers]!.every });
-  }
-
-  private flipSalvage(): void {
-    this.salvage = otherSalvage(this.salvage);
-    this.sendSalvage();
-  }
-
-  private sendSalvage(): void {
-    this.send({ type: 'salvageMode', mode: this.salvage });
   }
 
   private flipStats(): void {

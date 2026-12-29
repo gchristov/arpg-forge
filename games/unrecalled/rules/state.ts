@@ -208,9 +208,7 @@ export type Command =
   /** Clears every part off the floor. */
   | { type: 'clearFloorParts' }
   /** Fills the hero's energy and cools it at once. */
-  | { type: 'refillEnergy' }
-  /** How the hero salvages wrecks: by walking over them, or by a press of attack with nothing to aim at. */
-  | { type: 'salvageMode'; mode: 'walkOver' | 'pressAttack' };
+  | { type: 'refillEnergy' };
 
 export interface StepInput {
   commands: Command[];
