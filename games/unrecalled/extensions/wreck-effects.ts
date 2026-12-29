@@ -10,7 +10,7 @@ import { isWreck, WRECK_SIGNALS } from './wrecks';
  * for `flashSeconds` and `sparks` sparks in `sparkColour` flying from it towards U-7, `sparkHeight` up; crumbling away,
  * a small ring of dust `dustSize` across in `dustColour` over `dustSeconds`; and while it lies, shorting out about
  * `shortsPerSecond` times a second at random, each a spit of one to `shortSparks` sparks in `sparkColour` from a random
- * height up to `sparkHeight`, and one in `shortFlashEvery` a faint `shortFlash` flash for `shortFlashSeconds`.
+ * height up to `sparkHeight`.
  */
 export interface WreckLook {
   flash: number;
@@ -24,9 +24,6 @@ export interface WreckLook {
   dustSeconds: number;
   shortsPerSecond: number;
   shortSparks: number;
-  shortFlash: number;
-  shortFlashSeconds: number;
-  shortFlashEvery: number;
 }
 
 /**
@@ -70,7 +67,7 @@ export class WreckEffects {
 
   draw(frameSeconds: number): void {
     const { look } = this;
-    const { renderer, state } = this.game;
+    const { state } = this.game;
     const chance = look.shortsPerSecond * frameSeconds;
     for (const e of currentLevel(state).enemies) {
       if (!isWreck(e) || Math.random() >= chance) continue;
@@ -78,7 +75,6 @@ export class WreckEffects {
       const count = 1 + Math.floor(Math.random() * look.shortSparks);
       const height = look.sparkHeight * (0.3 + 0.7 * Math.random());
       this.sparks.burst(e.x, e.y, height, Math.cos(angle), Math.sin(angle), count, look.sparkColour, 0.8);
-      if (Math.random() * look.shortFlashEvery < 1) renderer.effects.flash(e.x, e.y, look.shortFlash, look.sparkColour, look.shortFlashSeconds);
     }
   }
 }

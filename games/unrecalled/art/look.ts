@@ -60,7 +60,7 @@ export const PUNCH_DUST_COLOUR = 0x5a5650;
 export const WRECK_LOOK: WreckLook = {
   flash: 0.7, flashColour: CORE_COLOUR, flashSeconds: 0.18, sparks: 16, sparkColour: WRECK_SPARK_COLOUR, sparkHeight: 0.35,
   dustSize: 1.4, dustColour: PUNCH_DUST_COLOUR, dustSeconds: 0.7,
-  shortsPerSecond: 0.8, shortSparks: 2, shortFlash: 0.15, shortFlashSeconds: 0.05, shortFlashEvery: 3,
+  shortsPerSecond: 0.8, shortSparks: 2,
 };
 /** The blue-white of electricity, that the charge's arcs crackle in and its glow is tinted towards. */
 export const CHARGE_COLOUR = 0xc4ecff;
