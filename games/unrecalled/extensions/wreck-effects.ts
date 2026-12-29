@@ -9,8 +9,8 @@ import { isWreck, WRECK_SIGNALS } from './wrecks';
  * How wrecks look, in tiles and seconds: salvaged as the machine dies, a quick tear, a `flash` in `flashColour` over the wreck
  * for `flashSeconds` and `sparks` sparks in `sparkColour` flying from it towards U-7, `sparkHeight` up; crumbling away,
  * a small ring of dust `dustSize` across in `dustColour` over `dustSeconds`; and while it lies, shorting out about
- * `shortsPerSecond` times a second, each a spit of `shortSparks` sparks in `sparkColour` and a `shortFlash` flash for
- * `shortFlashSeconds`.
+ * `shortsPerSecond` times a second at random, each a spit of one to `shortSparks` sparks in `sparkColour` from a random
+ * height up to `sparkHeight`, and one in `shortFlashEvery` a faint `shortFlash` flash for `shortFlashSeconds`.
  */
 export interface WreckLook {
   flash: number;
@@ -26,6 +26,7 @@ export interface WreckLook {
   shortSparks: number;
   shortFlash: number;
   shortFlashSeconds: number;
+  shortFlashEvery: number;
 }
 
 /**
@@ -74,8 +75,10 @@ export class WreckEffects {
     for (const e of currentLevel(state).enemies) {
       if (!isWreck(e) || Math.random() >= chance) continue;
       const angle = Math.random() * Math.PI * 2;
-      this.sparks.burst(e.x, e.y, look.sparkHeight, Math.cos(angle), Math.sin(angle), look.shortSparks, look.sparkColour, Math.PI);
-      renderer.effects.flash(e.x, e.y, look.shortFlash, look.sparkColour, look.shortFlashSeconds);
+      const count = 1 + Math.floor(Math.random() * look.shortSparks);
+      const height = look.sparkHeight * (0.3 + 0.7 * Math.random());
+      this.sparks.burst(e.x, e.y, height, Math.cos(angle), Math.sin(angle), count, look.sparkColour, 0.8);
+      if (Math.random() * look.shortFlashEvery < 1) renderer.effects.flash(e.x, e.y, look.shortFlash, look.sparkColour, look.shortFlashSeconds);
     }
   }
 }
