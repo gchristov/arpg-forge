@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { energyOf } from '../extensions/energy';
 import { takeAllOff } from '../extensions/parts';
-import { ENERGY_SETTINGS, partsArena, wearing } from '../extensions/parts-testing';
+import { ENERGY_SETTINGS, partsArena, play, wearing, withAllies } from '../extensions/parts-testing';
+import { raiseAlly } from '../extensions/allies';
+import { damageEnemy } from '../rules/combat';
+import { currentLevel } from '../rules/state';
+import { DT } from '../rules/testing';
 import { PART_RULES } from '../step';
 import { Hud } from './hud';
 
@@ -14,7 +18,9 @@ interface FakeElement {
   style: Record<string, string>;
   classes: Set<string>;
   classList: { toggle(name: string, on?: boolean): void; add(name: string): void; remove(name: string): void };
+  innerHTML: string;
   addEventListener(): void;
+  setAttribute(): void;
 }
 
 function fakeElement(): FakeElement {
@@ -29,7 +35,9 @@ function fakeElement(): FakeElement {
       add: (name) => void classes.add(name),
       remove: (name) => void classes.delete(name),
     },
+    innerHTML: '',
     addEventListener() {},
+    setAttribute() {},
   };
 }
 
@@ -145,5 +153,27 @@ describe('Hud', () => {
     hud.refused('dash');
     expect(page.get('bEmp')!.classes.has('denied')).toBe(true);
     expect(page.get('bDash')!.classes.has('denied')).toBe(true);
+  });
+
+  it('shows a pip for each ally slot, lit while an ally stands in it, and Link while a wreck can be Linked onto', () => {
+    const state = withAllies(partsArena([{ kind: 'dummy', x: 7.2, y: 5.5 }]));
+    play(state, DT);
+    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS);
+    const [dummy] = currentLevel(state).enemies;
+    hud.update(state);
+    expect([page.get('allySlots')!.hidden, page.get('allySlots')!.innerHTML, page.get('bLink')!.hidden]).toEqual([false, '<i></i>', true]);
+    damageEnemy(state, dummy!, 1e6, false, 0, 0, 0, []);
+    play(state, DT);
+    hud.update(state);
+    expect(page.get('bLink')!.hidden).toBe(false);
+    raiseAlly(state, dummy!, []);
+    hud.update(state);
+    expect([page.get('allySlots')!.innerHTML, page.get('bLink')!.hidden]).toEqual(['<i class="on"></i>', true]);
+  });
+
+  it('shows no ally slots without allies to have', () => {
+    const state = partsArena([]);
+    new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS).update(state);
+    expect(page.get('allySlots')!.hidden).toBe(true);
   });
 });

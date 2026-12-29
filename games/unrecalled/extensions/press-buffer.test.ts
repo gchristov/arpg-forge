@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hurtHero } from '../rules/combat';
+import { damageEnemy, hurtHero } from '../rules/combat';
 import { startMove } from '../rules/hero-moves';
 import { currentLevel, type Command, type GameState, type SimEvent } from '../rules/state';
 import type { Vec2 } from '../../../engine/core/math';
@@ -7,7 +7,7 @@ import { DT, ofType, TEST_HERO } from '../rules/testing';
 import { unrecalledStep } from '../step';
 import { BASIC_ATTACK, SWING_SIGNALS, type BasicAttackSettings } from './basic-attack';
 import { LINK_MOVE } from './link';
-import { breakDown, partsArena, PRESS } from './parts-testing';
+import { partsArena, PRESS, withAllies } from './parts-testing';
 import { unrecalled } from './unrecalled-state';
 
 /** Just within reach of U-7, east of it, at (5.5, 5.5). */
@@ -15,12 +15,16 @@ const NEAR_X = 5.5 + TEST_HERO.radius + 0.3 + 0.2;
 const BUFFER = 0.25;
 
 /**
- * U-7 facing a dummy just within reach (and a carrier further off, when `carrier`), keeping presses `buffer` seconds
- * before it can swing again. Its test swing is 0.3 s, its blow 0.1 s in.
+ * U-7 facing a dummy just within reach (and the wreck of a machine further off to Link onto, when `wreck`), keeping
+ * presses `buffer` seconds before it can swing again. Its test swing is 0.3 s, its blow 0.1 s in.
  */
-function setUp(buffer = BUFFER, carrier = false): GameState {
-  const state = partsArena([{ kind: 'dummy', x: NEAR_X, y: 5.5 }, ...(carrier ? [{ kind: 'brute', x: 5.5, y: 7 }] : [])]);
+function setUp(buffer = BUFFER, wreck = false): GameState {
+  const state = partsArena([{ kind: 'dummy', x: NEAR_X, y: 5.5 }, ...(wreck ? [{ kind: 'brute', x: 5.5, y: 7 }] : [])]);
   (state.rules.hero.melee.attack![BASIC_ATTACK] as BasicAttackSettings).buffer = buffer;
+  if (wreck) {
+    withAllies(state);
+    damageEnemy(state, currentLevel(state).enemies[1]!, 1e6, false, 0, 0, 0, []);
+  }
   return state;
 }
 
@@ -92,11 +96,11 @@ describe('a press of attack during a swing', () => {
 
   it('is dropped by a Link that starts before it plays, and doesn\'t swing after the Link', () => {
     const state = setUp(BUFFER, true);
-    const carrier = breakDown(state, 1);
+    const wreck = currentLevel(state).enemies[1]!;
     play(state, 11 * DT, pressAt(10));
     expect(unrecalled(state).basicAttack.buffered).toBe(true);
     const events: SimEvent[] = [];
-    startMove(state, LINK_MOVE, carrier.id, events);
+    startMove(state, LINK_MOVE, wreck.id, events);
     expect(state.hero.move?.name).toBe(LINK_MOVE);
     const after = play(state, 2);
     expect(unrecalled(state).basicAttack.buffered).toBe(false);

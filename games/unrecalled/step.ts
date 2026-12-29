@@ -1,6 +1,6 @@
 import type { Vec2 } from '../../engine/core/math';
 import { updateCrowds } from './rules/crowds';
-import { moveEnemies, removeFadedEnemies } from './rules/enemies';
+import { moveAllies, moveEnemies, removeFadedEnemies } from './rules/enemies';
 import { applyCommand, updateHeroMovement, updateHeroTimers } from './rules/hero';
 import { steerHero } from './rules/steering';
 import type { GameState, SimEvent, StepInput } from './rules/state';
@@ -10,9 +10,11 @@ import { markCarriers } from './extensions/carriers';
 import { basicAttackCommand, swingUnderWay, updateBasicAttack } from './extensions/basic-attack';
 import { castingPalmBlast, castPalmBlast, updatePalmBlast } from './extensions/palm-blast';
 import { fighting, updateEnergy } from './extensions/energy';
-import { linking } from './extensions/link';
+import { linking, linkNearest } from './extensions/link';
+import { updateAllies } from './extensions/allies';
 import { choosePart, PART_SLOTS, updateParts, type PartRules } from './extensions/parts';
 import { unrecalled } from './extensions/unrecalled-state';
+import { updateWrecks } from './extensions/wrecks';
 
 /**
  * A part is picked up within a tile of U-7's edge, about an arm's length, once it has landed (half a second), one left
@@ -24,8 +26,9 @@ export const PART_RULES: PartRules = { slots: PART_SLOTS, reach: 1, settleSecond
 /**
  * Unrecalled's rules each step: the rules' own, with U-7 swinging its basic attack and the arena's switches and
  * buttons; the palm blast's bolts flying on and bursting; the machines fighting, or standing where they are while
- * they don't fight back; crowds wiped out coming back; then which machines carry a part, the fallen dropping theirs,
- * and the parts on the floor by `partRules`, before the dead whose fade is over are cleared away.
+ * they don't fight back; U-7's allies fighting for it, and lost if it goes down; crowds wiped out coming back; the fallen salvaged as they fall and lying as wrecks until they crumble; then which
+ * machines carry a part, the fallen dropping theirs, and the parts on the floor by `partRules`, before the dead whose
+ * fade is over are cleared away.
  */
 export function unrecalledStepWith(partRules: PartRules): Step {
   return (state, input, dt) => {
@@ -34,7 +37,10 @@ export function unrecalledStepWith(partRules: PartRules): Step {
     updatePalmBlast(state, dt, events);
     if (arenaSwitch(state, 'machinesFight')) moveEnemies(state, dt, events);
     else holdMachines(state, dt, events);
+    moveAllies(state, dt, events);
+    updateAllies(state, events);
     updateCrowds(state, dt, events);
+    updateWrecks(state, events);
     markCarriers(state, events);
     updateParts(state, partRules, events);
     removeFadedEnemies(state);
@@ -47,7 +53,7 @@ export const unrecalledStep = unrecalledStepWith(PART_RULES);
 
 /**
  * The rules' `updateHero`, with U-7's energy cooling, the arena's commands, the choice of a part offered, the palm blast
- * cast, U-7 standing while it swings its basic attack or casts the palm blast, its swings (but the spent jab), casts and
+ * cast, a wreck Linked onto, U-7 standing while it swings its basic attack or casts the palm blast, its swings (but the spent jab), casts and
  * Links counting as fighting for its energy, and U-7 facing the way it walks at once.
  */
 function updateU7(state: GameState, partRules: PartRules, input: StepInput, dt: number, events: SimEvent[]): void {
@@ -64,6 +70,10 @@ function updateU7(state: GameState, partRules: PartRules, input: StepInput, dt: 
     }
     if (command.type === 'palmBlast') {
       castPalmBlast(state, events);
+      continue;
+    }
+    if (command.type === 'link') {
+      linkNearest(state, events);
       continue;
     }
     if (basicAttackCommand(state, command, events)) continue;

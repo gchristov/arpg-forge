@@ -5,6 +5,8 @@ import type { DashSettings } from '../extensions/dash';
 import type { EnergySettings } from '../extensions/energy';
 import type { LinkSettings } from '../extensions/link';
 import type { PalmBlastSettings } from '../extensions/palm-blast';
+import type { WreckSettings } from '../extensions/wrecks';
+import type { AllySettings } from '../extensions/allies';
 
 /**
  * How U-7 fights with its fists and the parts it wears, every number in one place for tuning: seconds, and tiles from
@@ -32,6 +34,10 @@ import type { PalmBlastSettings } from '../extensions/palm-blast';
  *   steady 12 a second, so about six seconds fill it from empty. Drained empty, it's overheated until it's cooled back
  *   to a third, about two seconds; meanwhile every press is a spent jab, at half the jab's damage and a
  *   quarter slower, which costs nothing and doesn't keep the core from resting. A dash costs 4, a sliver.
+ * - `wrecks` (`extensions/wrecks.ts`): a machine that dies gives U-7 15 energy back at once, about a fifth of a full
+ *   core at level 1, a carrier's part popping out, and lies as a wreck to Link onto for 15 s.
+ * - `allies` (`extensions/allies.ts`): Linking onto a wreck from up to 3 tiles off costs 55 energy, most of a full core
+ *   at level 1, and raises it as U-7's one ally.
  */
 export const U7_FIGHTING = {
   basicAttack: {
@@ -72,6 +78,8 @@ export const U7_FIGHTING = {
     most: 70, perLevel: 7, fistHits: { punch: 4, hook: 6, slam: 10 }, bladeHit: 12, palmBlast: 45, dash: 4,
     spentPower: 0.5, spentSlowdown: 1.25, fightingCooling: 0, restingCooling: 12, restAfter: 0.7, unlockAt: 0.33,
   } satisfies EnergySettings,
+  wrecks: { seconds: 15, salvageEnergy: 15 } satisfies WreckSettings,
+  allies: { slots: 1, perLevel: 0, linkEnergy: 55, linkReach: 3 } satisfies AllySettings,
 };
 
 /** U-7's numbers. It fights with its fists and the parts it wears, and healing items are patch kits. */
@@ -96,17 +104,16 @@ export const HERO: HeroRules = {
   heal: { amount: 60, maxItems: 9 },
   attackAssistRange: 7,
   deathGoldLoss: 0.5,
-  // Link, the finisher: a machine carrying a part, at a quarter of its health or less, is finished from a few tiles off
-  // by the attack button: from further off U-7 first rushes up to it at `rushSpeed`, then draws back, drives in
-  // faster and faster until its hand goes into the machine's core, and holds it there while the core drains, about
-  // 0.8 s in all after the rush. The part is flung past the machine, out of U-7's reach, to be walked over and taken.
+  // Link, onto a wreck from the Link button: from further off U-7 first rushes up to it at `rushSpeed`, then draws
+  // back, drives in faster and faster until its hand goes into the wreck's core, and holds it there while the core
+  // drains, about 0.8 s in all after the rush, and the wreck rises as U-7's ally.
   moves: {
     link: {
-      brokenBelow: 0.25, range: 3, reach: 0.15, rushSpeed: 15, driveFrom: 0.9, rushSeconds: 0.5,
-      windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5, seconds: 0.4, heal: 6, fling: 0.9,
+      reach: 0.15, rushSpeed: 15, driveFrom: 0.9, rushSeconds: 0.5, windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5,
+      seconds: 0.4,
     } satisfies LinkSettings,
     dash: U7_FIGHTING.dash,
   },
   parts: { palmBlast: U7_FIGHTING.palmBlast },
-  systems: { energy: U7_FIGHTING.energy },
+  systems: { energy: U7_FIGHTING.energy, wrecks: U7_FIGHTING.wrecks, allies: U7_FIGHTING.allies },
 };

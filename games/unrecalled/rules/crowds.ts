@@ -29,9 +29,10 @@ export function resetCrowds(state: GameState, events: SimEvent[]): void {
 }
 
 /**
- * Brings back each crowd on the hero's level wiped out, every one of its enemies down or gone, by the rules'
- * `crowdReturn`: once they have all been down that long, and the hero is far enough from every spot, the whole crowd
- * spawns again at its spots. A crowd with any enemy standing waits afresh.
+ * Brings back each crowd on the hero's level wiped out, every one of its enemies gone: dead, and their bodies faded
+ * away, by the rules' `crowdReturn`: once they have all been gone that long, and the hero is far enough from every
+ * spot, the whole crowd spawns again at its spots. A crowd with any enemy standing, or any body still lying where it
+ * fell (`remainsFor`), waits afresh.
  */
 export function updateCrowds(state: GameState, dt: number, events: SimEvent[]): void {
   const rules = state.rules.crowdReturn;
@@ -39,7 +40,7 @@ export function updateCrowds(state: GameState, dt: number, events: SimEvent[]): 
   const ls = currentLevel(state);
   const { hero } = state;
   for (const crowd of ls.crowds) {
-    const standing = ls.enemies.some((e) => !e.dead && crowd.members.includes(e.id));
+    const standing = ls.enemies.some((e) => (!e.dead || e.deadFor < e.remainsFor) && crowd.members.includes(e.id));
     crowd.goneFor = standing ? 0 : crowd.goneFor + dt;
     if (standing || crowd.goneFor < rules.seconds) continue;
     if (crowd.spawns.some((s) => dist(s.x, s.y, hero.x, hero.y) <= rules.clearance)) continue;

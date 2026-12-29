@@ -8,6 +8,8 @@ import type { HitLook, HitLooks } from '../extensions/hit-looks';
 import type { LinkSettings } from '../extensions/link';
 import type { LinkLook } from '../extensions/link-effects';
 import { palmBlastSettingsOf } from '../extensions/palm-blast';
+import { allySettingsOf } from '../extensions/allies';
+import { wreckSettingsOf } from '../extensions/wrecks';
 import type { FloorPartLook } from '../extensions/part-effects';
 import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
@@ -24,7 +26,9 @@ const TUNED_MACHINE = 'loader';
  * range, bolt speed, burst radius, stun and damage), under Energy what a full core holds at level 1 and how
  * much more each level, what the jab, hook and slam, a blade hit, the EMP and the dash cost, the spent jab's damage
  * against the jab's, how fast the core cools fighting and at rest, how
- * long after fighting it rests, and the share it unlocks again at once overheated, the loader, and under Crowds how far every machine
+ * long after fighting it rests, and the share it unlocks again at once overheated, under Wrecks and allies how long a
+ * wreck lies, the energy a machine's salvage gives, what a Link costs and from how far, and how many ally
+ * slots U-7 has at level 1 and more each level, the loader, and under Crowds how far every machine
  * chases (its leash) and for how long past it before giving up, how long a crowd wiped out waits to come back and how
  * far U-7 must be from its spots. U-7's walk speed is its
  * own, set from its rules as it starts. Under Charge, how the fist glows and crackles as it winds up (`charge`), from
@@ -55,6 +59,8 @@ export function feelTunables(
   const dash = rules.hero.moves?.dash as DashSettings | undefined;
   const palmBlast = palmBlastSettingsOf(rules.hero);
   const energy = energySettingsOf(rules.hero);
+  const wrecks = wreckSettingsOf(rules.hero);
+  const allies = allySettingsOf(rules.hero);
   const machine = rules.enemies[TUNED_MACHINE];
   return [
     ...(attack
@@ -105,6 +111,20 @@ export function feelTunables(
           tunable('cooling at rest /s', energy, 'restingCooling', { min: 0, max: 80, step: 1 }),
           tunable('rest after seconds', energy, 'restAfter', { min: 0, max: 5, step: 0.1 }),
           tunable('overheat unlocks at', energy, 'unlockAt', { min: 0.05, max: 1, step: 0.01 }),
+        ])
+      : []),
+    ...(wrecks
+      ? inGroup('Wrecks and allies', [
+          tunable('wreck seconds', wrecks, 'seconds', { min: 1, max: 30, step: 0.5 }),
+          tunable('salvage energy', wrecks, 'salvageEnergy', { min: 0, max: 100, step: 1 }),
+        ])
+      : []),
+    ...(allies
+      ? inGroup('Wrecks and allies', [
+          tunable('link energy', allies, 'linkEnergy', { min: 0, max: 150, step: 1 }),
+          tunable('link reach', allies, 'linkReach', { min: 0.5, max: 6, step: 0.1 }),
+          tunable('ally slots', allies, 'slots', { min: 0, max: 5, step: 1 }),
+          tunable('ally slots per level', allies, 'perLevel', { min: 0, max: 2, step: 0.25 }),
         ])
       : []),
     ...(machine

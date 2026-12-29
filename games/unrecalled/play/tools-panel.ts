@@ -30,8 +30,8 @@ const FIRST_CARRIER_RATE = 1;
  * (`extensions/arena-switches.ts`): under Machines, breaking the nearest and bringing every crowd back as it started;
  * under U-7, its level up and down;
  * under Parts, the plasma blade, the thrusters, plating or the palm blast dropped on the floor in front of U-7, the
- * plating it wears broken, and every part it wears taken off; under Switches, how many machines carry parts and
- * the arena's switches; under Feel, the feel presets, then the feel knobs and the camera's sliders (`CameraTools`); and at its
+ * plating it wears broken, and every part it wears taken off; under Switches, how many machines carry parts and the
+ * arena's switches; under Feel, the feel presets, then the feel knobs and the camera's sliders (`CameraTools`); and at its
  * foot, Frame stats, which shows or hides `?debug`'s overlay of frame timings, Reset camera, and Reset all, which puts
  * everything back as the page started: the switches, carriers and frame stats, every feel knob and Details slider with
  * the Default preset, the camera, U-7 at level 1 wearing nothing with its energy full, the crowds as they started and no
@@ -78,7 +78,7 @@ export class ToolsPanel {
   actions(): TuningAction[] {
     const carriers = () => CARRIER_RATES[this.carriers]!.label;
     return [
-      { label: 'Break nearest', group: 'Machines', run: () => this.send({ type: 'breakNearest' }) },
+      { label: 'Wreck nearest', group: 'Machines', run: () => this.send({ type: 'wreckNearest' }) },
       { label: 'Reset crowds', group: 'Machines', run: () => this.send({ type: 'resetCrowds' }) },
       { label: 'Level up', group: 'U-7', run: () => this.send({ type: 'shiftHeroLevel', by: 1 }) },
       { label: 'Level down', group: 'U-7', run: () => this.send({ type: 'shiftHeroLevel', by: -1 }) },

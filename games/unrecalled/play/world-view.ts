@@ -1,11 +1,10 @@
 import { lerp } from '../../../engine/core/math';
 import type { GameLook } from './play-look';
 import { actorPose } from './actor-pose';
-import { carrierLookOf, WORN_MODELS } from '../art/look';
+import { allyLookOf, WORN_MODELS } from '../art/look';
 import { PX } from '../art/pixel';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { currentLevel, type Actor, type Enemy, type GameState, type SimEvent } from '../rules/state';
-import { CARRIES } from '../extensions/carriers';
 import { PART_IDS, wears } from '../extensions/parts';
 import { inBounds, tileIndex } from '../../../engine/world/tile-map';
 import type { Project, WorldLabels } from '../../../engine/ui/world-labels';
@@ -158,13 +157,19 @@ export class WorldView {
     this.drawActor(state.hero, alpha, 1, state.hero.kind, this.wornModels());
     labels.beginBars();
     for (const e of ls.enemies) {
-      this.drawActor(e, alpha, e.dead ? Math.max(0, 1 - Math.max(0, e.deadFor - e.remainsFor)) : 1, lookOf(e));
+      this.drawActor(e, alpha, e.dead ? wreckOpacity(e) : 1, machineLook(e));
       const scale = this.scaleOf(e.kind);
+      const x = lerp(e.prevX, e.x, alpha);
+      const y = lerp(e.prevY, e.y, alpha);
       if (!e.dead && (e.hp < e.maxHp || e.id === state.hero.targetId)) {
-        const x = lerp(e.prevX, e.x, alpha);
-        const y = lerp(e.prevY, e.y, alpha);
         labels.bar(this.project, x, y, (44 * scale + 6) * PX, e.hp / e.maxHp, 28 * Math.max(1, scale * 0.8) * renderer.zoom);
       }
+    }
+    for (const a of ls.allies) {
+      this.drawActor(a, alpha, a.dead ? Math.max(0, 1 - a.deadFor) : 1, allyLookOf(a.kind));
+      if (a.dead || a.hp >= a.maxHp) continue;
+      const scale = this.scaleOf(a.kind);
+      labels.bar(this.project, lerp(a.prevX, a.x, alpha), lerp(a.prevY, a.y, alpha), (44 * scale + 6) * PX, a.hp / a.maxHp, 28 * Math.max(1, scale * 0.8) * renderer.zoom);
     }
     labels.endBars();
     renderer.effects.showProjectiles(state.projectiles, alpha);
@@ -246,18 +251,21 @@ export class WorldView {
 
   /** Starts an enemy's attack animation as its wind-up begins, timed so the blow lands as the attack does. */
   private animateWindUps(): void {
-    const { state } = this;
-    for (const e of currentLevel(state).enemies) {
-      if (e.windUp >= 0 && !this.windingUp.has(e.id)) {
-        this.windingUp.add(e.id);
-        this.renderer.playActor(String(e.id), 'attack', (state.rules.enemies[e.kind]?.windUp ?? 0.4) * 1.8);
-      } else if (e.windUp < 0) this.windingUp.delete(e.id);
-    }
+    const ls = currentLevel(this.state);
+    for (const e of ls.enemies) this.animateWindUp(e);
+    for (const a of ls.allies) this.animateWindUp(a);
+  }
+
+  private animateWindUp(e: Enemy): void {
+    if (e.windUp >= 0 && !this.windingUp.has(e.id)) {
+      this.windingUp.add(e.id);
+      this.renderer.playActor(String(e.id), 'attack', (this.state.rules.enemies[e.kind]?.windUp ?? 0.4) * 1.8);
+    } else if (e.windUp < 0) this.windingUp.delete(e.id);
   }
 }
 
-/**
- * The look a machine is drawn with: a carrier's own, tinted, for as long as it's on the level, since a figure keeps the
- * look it was first drawn with.
- */
-const lookOf = (e: Enemy): string => (e.memory[CARRIES] === 1 ? carrierLookOf(e.kind) : e.kind);
+/** The look a machine is drawn with: its kind's own, whether or not it carries a part, so carriers look like any other. */
+export const machineLook = (e: Enemy): string => e.kind;
+
+/** A machine fallen as a wreck stays whole until its time is up, then fades over a second as it crumbles. */
+const wreckOpacity = (e: Enemy): number => Math.min(1, Math.max(0, 1 + e.remainsFor - e.deadFor));

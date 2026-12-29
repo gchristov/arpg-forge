@@ -11,6 +11,8 @@ import { ENERGY, type EnergySettings } from './energy';
 import { newUnrecalledData, unrecalled } from './unrecalled-state';
 import { PART_SLOTS, type PartId } from './parts';
 import { PLATING } from './plating';
+import { WRECKS, type WreckSettings } from './wrecks';
+import { ALLIES, type AllySettings } from './allies';
 
 const FIST: HitSettings = {
   swingSeconds: 0.3, windUp: 0.1, rooted: 0.1, reach: 0.4, arc: 120, power: 1, knockback: 0, stepIn: 0, recoil: 0,
@@ -20,8 +22,7 @@ const COMBO: ComboSettings = {
   hits: { hook: FIST, slashA: { ...FIST, blade: true }, sweepB: { ...FIST, blade: true }, slam: { ...FIST, radius: 1.5 } },
 };
 const LINK_SETTINGS: LinkSettings = {
-  brokenBelow: 0.25, range: 3, reach: 0.15, rushSpeed: 15, driveFrom: 0.9, rushSeconds: 0.5,
-  windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5, seconds: 0.4, heal: 6, fling: 0.9,
+  reach: 0.15, rushSpeed: 15, driveFrom: 0.9, rushSeconds: 0.5, windUpSeconds: 0.15, lungeSeconds: 0.25, drive: 2.5, seconds: 0.4,
 };
 export const DASH_SETTINGS: DashSettings = { distance: 3, speed: 15, unharmed: 0.25, cooldown: 0.6 };
 export const PALM_BLAST_SETTINGS: PalmBlastSettings = {
@@ -80,6 +81,28 @@ export function withEnergy(state: GameState, changes: Partial<EnergySettings> = 
   return state;
 }
 
+/**
+ * Wrecks in round numbers: a machine that dies gives back 15 energy as it falls and lies as a wreck 9 s.
+ */
+export const WRECK_SETTINGS: WreckSettings = { seconds: 9, salvageEnergy: 15 };
+
+/** Has the machines that die leave wrecks (`WRECK_SETTINGS`, or `changes` to them), with U-7's energy to salvage into. */
+export function withWrecks(state: GameState, changes: Partial<WreckSettings> = {}): GameState {
+  withEnergy(state);
+  state.rules.hero.systems![WRECKS] = { ...WRECK_SETTINGS, ...changes };
+  return state;
+}
+
+/** One ally at a time, a Link costing 35 energy from within 3 tiles. */
+export const ALLY_SETTINGS: AllySettings = { slots: 1, perLevel: 0, linkEnergy: 35, linkReach: 3 };
+
+/** Has wrecks (`withWrecks`) and lets U-7 Link onto them as allies (`ALLY_SETTINGS`, or `changes` to them). */
+export function withAllies(state: GameState, changes: Partial<AllySettings> = {}): GameState {
+  withWrecks(state);
+  state.rules.hero.systems![ALLIES] = { ...ALLY_SETTINGS, ...changes };
+  return state;
+}
+
 /** Puts `parts` on U-7 at once, as if picked up; plating whole. */
 export function wearing(state: GameState, ...ids: PartId[]): GameState {
   const parts = unrecalled(state).parts;
@@ -95,13 +118,6 @@ export function play(state: GameState, seconds: number, commands: Command[] = []
     events.push(...unrecalledStep(state, { commands: i === 0 ? commands : [], held: null, steer: null }, DT));
   }
   return events;
-}
-
-/** Brings the machine at `index` down to a fifth of its health: broken. */
-export function breakDown(state: GameState, index: number) {
-  const e = currentLevel(state).enemies[index]!;
-  e.hp = e.maxHp * 0.2;
-  return e;
 }
 
 export const signalNames = (events: SimEvent[]): string[] => events.flatMap((e) => (e.type === 'Signal' ? [e.name] : []));

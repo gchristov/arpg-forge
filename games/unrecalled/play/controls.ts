@@ -18,6 +18,7 @@ const ACTIONS = {
   attack: (): Command => ({ type: 'attackNearest' }),
   dash: dashCommand,
   emp: (): Command => ({ type: 'palmBlast' }),
+  link: (): Command => ({ type: 'link' }),
   swap: (): Command => ({ type: 'choosePart', swap: true }),
   keep: (): Command => ({ type: 'choosePart', swap: false }),
   patch: (): Command => ({ type: 'heal' }),
@@ -25,7 +26,7 @@ const ACTIONS = {
 
 /**
  * The pad's buttons for actions, by where they sit, so every pad plays the same: Square or X dashes, Triangle or Y casts
- * the EMP, Circle or B patches, and the bumpers choose a part offered. Cross or A, under the thumb, attacks, held to
+ * the EMP, Circle or B patches, the bumpers choose a part offered, and the right trigger Links onto a wreck. Cross or A, under the thumb, attacks, held to
  * keep attacking (`PAD_ATTACK`), as in most action RPGs on a pad.
  */
 export const PAD_ACTIONS: ReadonlyArray<[PadButton, keyof typeof ACTIONS]> = [
@@ -34,6 +35,7 @@ export const PAD_ACTIONS: ReadonlyArray<[PadButton, keyof typeof ACTIONS]> = [
   [PAD_BUTTON.right, 'patch'],
   [PAD_BUTTON.rightBumper, 'swap'],
   [PAD_BUTTON.leftBumper, 'keep'],
+  [PAD_BUTTON.rightTrigger, 'link'],
 ];
 
 export const PAD_ATTACK: PadButton = PAD_BUTTON.bottom;
@@ -60,6 +62,7 @@ export const KEYS: Record<string, keyof typeof ACTIONS> = {
   ' ': 'attack',
   shift: 'dash',
   e: 'emp',
+  r: 'link',
   f: 'swap',
   g: 'keep',
   q: 'patch',

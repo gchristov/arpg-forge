@@ -8,6 +8,7 @@ import { energyOf } from '../extensions/energy';
 import { floorParts, wears } from '../extensions/parts';
 import { wearing } from '../extensions/parts-testing';
 import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-attack';
+import { allySlots } from '../extensions/allies';
 import { CameraTools, type CameraControl } from './camera-tools';
 import { ToolsPanel } from './tools-panel';
 import { FeelKnobs, feelTunables } from './tuning';
@@ -45,7 +46,7 @@ function shownOf({ tools, action }: ReturnType<typeof panel>) {
 }
 
 describe('the Tools panel', () => {
-  it('sends every switch as it shows it, and the carriers, as play starts', () => {
+  it('sends every switch as it shows it and the carriers as play starts', () => {
     const { tools, sent, action } = panel();
     tools.start();
     expect(sent.map((c) => (c.type === 'arenaSwitch' ? c.name : c.type))).toEqual([
@@ -95,12 +96,12 @@ describe('the Tools panel', () => {
   it('breaks the nearest machine, resets the crowds, sets U-7\'s level and drops or takes off parts by sending the arena\'s commands', () => {
     const { sent, action } = panel();
     const labels = [
-      'Break nearest', 'Reset crowds', 'Level up', 'Level down',
+      'Wreck nearest', 'Reset crowds', 'Level up', 'Level down',
       'Drop blade', 'Drop thrusters', 'Drop plating', 'Drop EMP', 'Break plating', 'Unequip all',
     ];
     for (const label of labels) action(label).run();
     expect(sent).toEqual([
-      { type: 'breakNearest' },
+      { type: 'wreckNearest' },
       { type: 'resetCrowds' },
       { type: 'shiftHeroLevel', by: 1 },
       { type: 'shiftHeroLevel', by: -1 },
@@ -160,6 +161,17 @@ describe('the Tools panel', () => {
     expect(shown[shown.length - 1]).toBe(false);
     expect(sent).toContainEqual({ type: 'arenaSwitch', name: 'heroDeathless', on: false });
     expect(sent.some((c) => c.type === 'arenaCarriers')).toBe(true);
+  });
+
+  it('has Details sliders for how long wrecks lie, what salvage gives, what a Link costs and the ally slots', () => {
+    const { knobs, state } = panel();
+    const labels = knobs.details.map((t) => t.label);
+    expect(labels).toEqual(expect.arrayContaining(['wreck seconds', 'salvage energy', 'link energy', 'ally slots', 'ally slots per level']));
+    const slots = knobs.details.find((t) => t.label === 'ally slots')!;
+    const own = slots.get();
+    slots.set(2);
+    expect(allySlots(state)).toBe(2);
+    slots.set(own);
   });
 
   it('puts back on Reset all the Details sliders no knob moves, in the panel and in the rules', () => {

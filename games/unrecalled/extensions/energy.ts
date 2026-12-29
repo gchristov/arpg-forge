@@ -121,6 +121,18 @@ export function fighting(state: GameState): void {
   energyOf(state).foughtAt = state.time;
 }
 
+/**
+ * Puts `amount` back into the core, never past the most it holds, as salvage does; it cools an overheated core as its
+ * own cooling would. How much went in.
+ */
+export function gainEnergy(state: GameState, amount: number): number {
+  if (!energySettings(state)) return 0;
+  const energy = energyOf(state);
+  const gained = Math.max(0, Math.min(amount, energy.maxEnergy - energy.energy));
+  energy.energy += gained;
+  return gained;
+}
+
 /** The core full again and cool, at the most it holds. */
 export function refillEnergy(state: GameState): void {
   const energy = energyOf(state);

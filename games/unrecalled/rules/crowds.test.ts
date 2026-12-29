@@ -69,6 +69,15 @@ describe('crowds', () => {
     expect(membersOf(state, 'west').filter((e) => !e.dead)).toHaveLength(1);
   });
 
+  it('wait while a body of theirs still lies where it fell, the wait starting once the last is gone', () => {
+    const state = hall();
+    const fallen = membersOf(state, 'west');
+    wipe(state, 'west');
+    for (const e of fallen) e.remainsFor = 5;
+    expect(ofType(run(state, 14.9), 'EnemySpawned')).toEqual([]);
+    expect(ofType(run(state, 0.2), 'EnemySpawned')).toHaveLength(2);
+  });
+
   it('never come back when the game doesn\'t say how', () => {
     const state = hall();
     delete state.rules.crowdReturn;

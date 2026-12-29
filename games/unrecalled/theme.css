@@ -68,12 +68,18 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .buttons button.denied{animation:denied .32s ease-out}
 @keyframes denied{0%,100%{translate:0}20%{translate:-4px 0;border-color:#ff5a2a}40%{translate:4px 0}60%{translate:-3px 0}80%{translate:2px 0}}
 #bSwap,#bKeep{font-weight:700}
+#bLink{font-weight:700;border-color:#5ff0ff;color:#c8f8ff;background:rgba(14,36,44,.92)}
 #bSwap{border-color:#ffb24a;color:#ffd9a0}
 /* The slots U-7 wears parts in, over its health: dim while empty, lit in its core's blue while a part is worn. */
 .slots{display:flex;gap:6px}
 .slot{width:26px;height:26px;display:grid;place-items:center;border-radius:5px;background:var(--panel);border:1px solid #2a3440;color:#4a5866;opacity:.55}
 .slot svg{width:17px;height:17px}
 .slot.worn{opacity:1;color:var(--signal);border-color:#3a8ab0;box-shadow:0 0 8px rgba(106,216,255,.35)}
+/* U-7's ally slots, beside the part slots: a dim pip for each, lit cyan while an ally stands in it. */
+.ally-slots{display:flex;align-items:center;gap:4px;margin-left:4px}
+.ally-slots[hidden]{display:none}
+.ally-slots i{width:10px;height:10px;border-radius:50%;background:var(--panel);border:1px solid #2a5a66}
+.ally-slots i.on{background:#5ff0ff;border-color:#9ff6ff;box-shadow:0 0 8px rgba(95,240,255,.6)}
 #banner{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);width:calc(100% - 32px);text-align:center;pointer-events:none;opacity:0;transition:opacity .4s}
 #banner.show{opacity:1}
 #banner .t{font:800 clamp(24px,6.5vw,38px)/1.1 var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);text-shadow:0 2px 16px #000}
@@ -106,7 +112,7 @@ body[data-controls=pc] .buttons kbd{display:inline-block}
 /*
  * Touch: a stick under the left thumb, drawn where it lands (resting faintly above the bars), and the buttons ringed
  * round a big attack button under the right thumb: the dash right above attack, the EMP above and to its left, the
- * patch kits further out, and,
+ * patch kits further out, Link above the dash while a wreck can be Linked onto, and,
  * while a part is offered, Swap beside attack to its left and Keep above the patch kits, both bigger than the rest.
  * Sizes go by the screen's shorter side, so on a tablet they're bigger and
  * further in from the edges. --stick-r matches the stick's radius in play/controls.ts.
@@ -137,6 +143,7 @@ body[data-controls=touch] #bSwap,body[data-controls=touch] #bKeep{width:var(--ch
 body[data-controls=touch] #bSwap{--r:calc(var(--ring) + var(--gap));--a:180deg;background:rgba(40,28,14,.92)}
 body[data-controls=touch] #bKeep{--r:calc(var(--outer) + var(--gap) * 2);--a:120deg}
 body[data-controls=touch] #bPatch{--r:var(--outer);--a:150deg}
+body[data-controls=touch] #bLink{--r:var(--outer);--a:90deg}
 body[data-controls=touch] #bPatch b{margin:0}
 body[data-controls=touch] #stick{
   display:block;position:fixed;z-index:1;pointer-events:none;width:calc(var(--stick-r) * 2);height:calc(var(--stick-r) * 2);

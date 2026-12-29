@@ -80,6 +80,8 @@ export interface Enemy extends Actor {
   strayedFor: number;
   /** Hunts the hero down wherever it is on the level and never gives up the chase, once a game sets it to. */
   hunting?: boolean;
+  /** On the hero's side: it fights the hero's enemies, follows the hero when there are none, and never harms them. */
+  ally?: boolean;
 }
 
 /** An enemy's ranged shot. */
@@ -94,6 +96,8 @@ export interface Projectile {
   vy: number;
   life: number;
   damage: number;
+  /** Fired by one of the hero's allies, so it hits the hero's enemies rather than the hero and their allies. */
+  fromAlly?: boolean;
 }
 
 /** Gold or a healing item on the ground. Height and fall speed are in tiles. */
@@ -119,6 +123,8 @@ export interface CrowdState extends Crowd {
 export interface LevelState {
   level: Level;
   enemies: Enemy[];
+  /** The hero's allies here (`Enemy.ally`), which belong to no crowd. */
+  allies: Enemy[];
   crowds: CrowdState[];
   items: GroundItem[];
   containers: ContainerState[];
@@ -183,12 +189,14 @@ export type Command =
   | { type: 'arenaCarriers'; every: number }
   /** Sets the hero's level `by` levels up or down, never below 1, as levelling would leave it. */
   | { type: 'shiftHeroLevel'; by: number }
-  /** Brings the standing machine nearest the hero down to just under broken, for trying Link on it. */
-  | { type: 'breakNearest' }
+  /** Kills the standing machine nearest the hero outright, leaving its wreck. */
+  | { type: 'wreckNearest' }
   /** Takes every machine, standing or fallen, off the level and brings every crowd back as it started. */
   | { type: 'resetCrowds' }
   /** Casts the palm blast the hero wears, its EMP. */
   | { type: 'palmBlast' }
+  /** Links onto the wreck nearest the hero, raising it as the hero's ally. */
+  | { type: 'link' }
   /** Swaps the part offered in for what the hero wears in its slot (`swap`), or keeps what's worn. */
   | { type: 'choosePart'; swap: boolean }
   /** Drops a part, by the game's id for it, on the floor in front of the hero. */
@@ -226,15 +234,17 @@ export type SimEvent =
    * it went (`dirX`, `dirY`, a unit vector) if it has one, such as a blow, the actor it's about (`actorId`) and how
    * long it lasts (`seconds`), such as a wind-up, and how long after that (`rest`), such as a swing after its blow,
    * which kind of it it is (`kind`), such as a hit of a combo, how big it is against its usual (`scale`), such as
-   * a finisher's power, how much of something is left after it (`left`), such as armour after a hit, and whether it
-   * was made weak for want of a resource (`spent`), such as a blow with no energy behind it.
+   * a finisher's power, how much of something is left after it (`left`), such as armour after a hit, how much it
+   * gave (`amount`), such as energy from salvage, and whether it was made weak for want of a resource (`spent`), such
+   * as a blow with no energy behind it.
    */
   | {
     type: 'Signal'; name: string; x: number; y: number; enemyId?: number; dirX?: number; dirY?: number; actorId?: number;
     seconds?: number; rest?: number; kind?: string; radius?: number; scale?: number; blade?: boolean; left?: number;
-    spent?: boolean;
+    spent?: boolean; amount?: number;
   }
   | { type: 'EnemyGaveUp'; enemyId: number }
+  | { type: 'AllyDestroyed'; allyId: number; kind: string; x: number; y: number }
   | { type: 'HeroHurt'; amount: number; x: number; y: number }
   | { type: 'HeroDied' }
   | { type: 'HeroRespawned'; goldLost: number }
