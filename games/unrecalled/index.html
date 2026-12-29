@@ -9,10 +9,10 @@
   <script type="module" crossorigin src="../../assets/world-labels-BG3tmPgo.js"></script>
   <script type="module" crossorigin src="../../assets/shown-values-dFizVROg.js"></script>
   <script type="module" crossorigin src="../../assets/collision-Bki2kqwf.js"></script>
-  <script type="module" crossorigin src="../../assets/step-C00GBogh.js"></script>
-  <script type="module" crossorigin src="../../assets/main-BD805ZGU.js"></script>
+  <script type="module" crossorigin src="../../assets/step-CiVoldQh.js"></script>
+  <script type="module" crossorigin src="../../assets/main-DJdirQ_n.js"></script>
   <link rel="stylesheet" crossorigin href="../../assets/shown-values-CY2vUQ8h.css">
-  <link rel="stylesheet" crossorigin href="../../assets/main-CEbgcXQW.css">
+  <link rel="stylesheet" crossorigin href="../../assets/main-T6GS7L-Q.css">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -42,6 +42,7 @@
       <span id="slotCore" class="slot" role="img" aria-label="Core: palm blast">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M13 6.5 9.5 12.5h5L11 17.5"/></svg>
       </span>
+      <span id="allySlots" class="ally-slots" role="img" aria-label="Allies" hidden></span>
     </div>
     <div id="platingBar" class="bar plating" hidden><i id="platingFill"></i></div>
     <div id="hpBar" class="bar hp" role="img" aria-label="Integrity"><i id="hpFill"></i><b id="hpSparks" class="sparks"></b><span id="hpTxt"></span></div>
@@ -50,6 +51,7 @@
   </div>
   <div class="buttons">
     <button id="bAttack" aria-label="Attack the nearest machine, the one ahead first">Attack<kbd>Space</kbd></button>
+    <button id="bLink" hidden aria-label="Link with the wreck ringed in cyan, raising it to fight for you">Link<kbd>R</kbd></button>
     <button id="bDash" hidden aria-label="Dash on the thrusters, the way you're moving">Dash<kbd>Shift</kbd></button>
     <button id="bEmp" hidden aria-label="Cast the palm blast at the nearest machine, the one ahead first, its EMP stunning the machines where it bursts">EMP <b id="empNote"></b><i id="empBar" class="charge"></i><kbd>E</kbd></button>
     <button id="bSwap" hidden aria-label="Swap the part on the floor for the one you wear">Swap<kbd>F</kbd></button>
