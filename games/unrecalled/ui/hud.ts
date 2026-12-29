@@ -33,10 +33,11 @@ const MIN_DRAIN_SECONDS = 0.15;
  * blocks in its core's colours (`heat`), from the core's blue while full through amber to red as it drains, pulsing
  * while U-7 is overheated with a mark where it unlocks again; EXP; a warning line while integrity is critical or U-7
  * is overheated; a cell for each slot U-7 wears a part in, dim while empty, and one for each ally slot, lit while an
- * ally stands in it. The buttons: attack, the dash while U-7 wears its thrusters, the EMP while it wears the palm blast
+ * ally stands in it. The buttons: attack, the dash once U-7 wears its thrusters, the EMP once it wears the palm blast
  * (with a bar along its foot of how much of its cost the core holds, and HOT on it while overheated), Swap and Keep
  * while a part on the floor is offered for a slot that holds another, Link while a wreck in reach can be Linked onto,
- * and patch kits; the dash and the EMP shake when pressed without the energy for them. Where it all sits by the input
+ * and patch kits. Every button but Swap and Keep shows all the time, dim until it can do something; the dash and the EMP shake when
+ * pressed without the energy for them. Where it all sits by the input
  * used last and the screen's shape is `theme.css`'s, by `body[data-controls]`.
  */
 export class Hud {
@@ -88,8 +89,7 @@ export class Hud {
       $('patchN').textContent = String(v);
       $('bPatch').classList.toggle('off', v <= 0);
     });
-    shown.set('dash', canDash(state), (v) => ($('bDash').hidden = !v));
-    shown.set('dashOff', !dashReady(state) || hero.move !== null, (v) => $('bDash').classList.toggle('off', v));
+    shown.set('dashOff', !canDash(state) || !dashReady(state) || hero.move !== null, (v) => $('bDash').classList.toggle('off', v));
     this.showEmp(state);
     shown.set('offered', offeredPart(state) !== null, (v) => {
       $('bSwap').hidden = !v;
@@ -98,7 +98,7 @@ export class Hud {
     for (const slot of SLOTS) {
       shown.set(SLOT_ICONS[slot], wornIn(state, slot) ?? '', (v) => $(SLOT_ICONS[slot]).classList.toggle('worn', v !== ''));
     }
-    shown.set('link', linkableWreck(state) !== null, (v) => ($('bLink').hidden = !v));
+    shown.set('link', linkableWreck(state) !== null, (v) => $('bLink').classList.toggle('off', !v));
     this.showAllySlots(state);
     shown.set('fallen', hero.dead, (v) => ($('fallen').hidden = !v));
   }
@@ -126,16 +126,15 @@ export class Hud {
   }
 
   /**
-   * The EMP button while the palm blast is worn, dim while U-7 can't pay for it or is casting it, HOT while it's
+   * The EMP button, dim until the palm blast is worn and while U-7 can't pay for it or is casting it, HOT while it's
    * overheated, with a bar along its foot filling as the core holds more of its cost.
    */
   private showEmp(state: GameState): void {
     const { shown } = this;
     const worn = canPalmBlast(state);
-    shown.set('emp', worn, (v) => ($('bEmp').hidden = !v));
+    const cost = worn ? palmBlastCost(state) : 0;
+    shown.set('empOff', !worn || !affords(state, cost) || castingPalmBlast(state), (v) => $('bEmp').classList.toggle('off', v));
     if (!worn) return;
-    const cost = palmBlastCost(state);
-    shown.set('empOff', !affords(state, cost) || castingPalmBlast(state), (v) => $('bEmp').classList.toggle('off', v));
     shown.set('empHot', overheated(state), (v) => {
       $('empNote').textContent = v ? 'HOT' : '';
       $('bEmp').classList.toggle('hot', v);

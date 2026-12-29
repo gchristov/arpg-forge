@@ -126,7 +126,7 @@ export function attackAgain(state: GameState): boolean {
  */
 export const STICK: StickSettings = {
   get radius() {
-    return Math.min(90, Math.max(44, Math.min(innerWidth, innerHeight) * 0.12));
+    return Math.min(72, Math.max(36, Math.min(innerWidth, innerHeight) * 0.095));
   },
   deadZone: 0.15,
   tapSlop: 10,

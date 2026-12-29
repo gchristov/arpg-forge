@@ -79,9 +79,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .buttons{pointer-events:auto}
 .buttons button{position:relative;font:700 13px/1 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--holo-ink);background:var(--holo-glass);border:1.5px solid var(--holo);box-shadow:0 0 8px rgba(25,230,255,.4),inset 0 0 10px rgba(25,230,255,.18);padding:12px 14px;min-width:84px}
 #bPatch b{display:inline-block;min-width:1.2em;margin-left:4px;color:#7ae08a}
-#bPatch.off,#bDash.off{opacity:.45}
 #bEmp{overflow:hidden}
-#bEmp.off{opacity:.55}
+/* A button that can't do anything yet stays in its place, dim. */
+.buttons button.off{opacity:.32;box-shadow:none}
 #bEmp b{color:var(--danger);font-size:.8em;letter-spacing:.06em}
 #bEmp b:empty{display:none}
 #bEmp.hot{border-color:var(--danger)}
@@ -102,57 +102,50 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 
 /* Mouse and keys, or a pad: the panel at the bottom middle and the buttons in a block at the bottom right. */
 body:not([data-controls=touch]) #panel{font-size:clamp(9px,calc((100vw - 840px) / 35),14px)}
-body:not([data-controls=touch]) .buttons{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);display:grid;grid-template-columns:repeat(4,auto);gap:8px;direction:rtl}
+body:not([data-controls=touch]) .buttons{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);display:grid;grid-template-columns:repeat(2,auto);gap:8px;direction:rtl}
 body:not([data-controls=touch]) .buttons button{direction:ltr}
 .buttons kbd{display:none;margin-left:7px;padding:2px 5px;font:700 10px/1 var(--mono);letter-spacing:0;color:var(--holo);background:#06161c;border:1px solid rgba(25,230,255,.5);border-radius:3px;vertical-align:1px}
 body[data-controls=pc] .buttons kbd{display:inline-block}
 #stick{display:none}
 
 /*
- * Touch, laid out like a pad: a stick under the left thumb (drawn where it lands, resting faintly) and a diamond of
- * buttons under the right, Attack at the bottom, Dash left, EMP on top and Patch right, with Link, Swap and Keep above
- * it like shoulder buttons while they apply. Sizes go by the screen's shorter side, so on a tablet they're bigger and
- * further in from the edges. --stick-r matches the stick's radius in play/controls.ts. On a wide screen the panel sits
- * at the bottom middle between the stick and the diamond; on a screen held upright, above the controls.
+ * Touch, laid out like a pad: a stick under the left thumb (drawn where it lands, resting faintly) and the buttons under
+ * the right, all one size in a cross: EMP on top, Dash and Patch either side of Link, Attack at the bottom, and Keep
+ * and Swap in the top corners while a part is offered. The rest are always there, dim until they can do something. Sizes go by the screen's
+ * shorter side, so on a tablet they're bigger and further in from the edges. --stick-r matches the stick's radius in
+ * play/controls.ts. On a wide screen the panel sits at the bottom middle between the stick and the buttons; on a
+ * screen held upright, just above the buttons.
  */
 body[data-controls=touch]{
-  --edge:clamp(14px,4vmin,48px);
-  --attack:clamp(76px,19vmin,124px);
-  --small:clamp(52px,13vmin,80px);
-  --gap:clamp(6px,1.8vmin,14px);
-  --pill-w:clamp(78px,19vmin,124px);
-  --pill-h:clamp(30px,7.5vmin,46px);
-  --ring:calc(var(--attack) / 2 + var(--gap) + var(--small) / 2);
-  --cx:calc(var(--edge) + var(--small) + var(--gap) + var(--attack) / 2);
-  --cy:calc(env(safe-area-inset-bottom,0px) + var(--edge) + var(--attack) / 2);
-  --top-r:calc(var(--ring) * 1.414);
-  --shoulders:calc(var(--cy) + var(--top-r) + var(--small) / 2 + var(--gap));
-  --side:calc(var(--cx) + var(--ring) * .707 + var(--small) / 2 + var(--gap) * 2);
-  --stick-r:clamp(44px,12vmin,90px);
+  --edge:clamp(12px,3.5vmin,40px);
+  --btn:clamp(44px,11vmin,70px);
+  --gap:clamp(5px,1.5vmin,12px);
+  --cluster:calc(var(--btn) * 3 + var(--gap) * 2);
+  --side:calc(var(--edge) + var(--cluster) + var(--gap) * 2);
+  --stick-r:clamp(36px,9.5vmin,72px);
 }
 body[data-controls=touch] #panel{font-size:min(16px,calc((100vw - 2 * var(--side)) / 35),calc(36vh / 12.875))}
 @media (orientation:portrait){
-  body[data-controls=touch] #panel{font-size:min(16px,calc((100vw - 20px) / 35));bottom:calc(var(--shoulders) + var(--pill-h) + var(--gap) * 2)}
+  body[data-controls=touch] #panel{font-size:min(16px,calc((100vw - 20px) / 35));bottom:calc(env(safe-area-inset-bottom,0px) + var(--edge) + var(--cluster) + var(--gap) * 2)}
+}
+body[data-controls=touch] .buttons{
+  position:fixed;right:var(--edge);bottom:calc(env(safe-area-inset-bottom,0px) + var(--edge));display:grid;
+  grid-template-columns:repeat(3,var(--btn));grid-template-rows:repeat(3,var(--btn));gap:var(--gap);
+  grid-template-areas:"keep emp swap" "dash link patch" ". attack .";
 }
 body[data-controls=touch] .buttons button{
-  position:fixed;width:var(--small);height:var(--small);min-width:0;padding:0;border-radius:50%;
+  width:100%;height:100%;min-width:0;padding:0;border-radius:50%;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-  font-size:clamp(10px,2.6vmin,14px);line-height:1.05;white-space:nowrap;
-  right:calc(var(--cx) - var(--r) * cos(var(--a)) - var(--small) / 2);
-  bottom:calc(var(--cy) + var(--r) * sin(var(--a)) - var(--small) / 2);
+  font-size:clamp(9px,2.3vmin,13px);letter-spacing:.08em;line-height:1.05;white-space:nowrap;
 }
-body[data-controls=touch] #bAttack{right:calc(var(--cx) - var(--attack) / 2);bottom:calc(env(safe-area-inset-bottom,0px) + var(--edge));width:var(--attack);height:var(--attack);font-size:clamp(12px,3.2vmin,18px);border-width:2px;background:rgba(6,30,36,.8)}
-body[data-controls=touch] #bDash{--r:var(--ring);--a:135deg}
-body[data-controls=touch] #bPatch{--r:var(--ring);--a:45deg}
-body[data-controls=touch] #bEmp{--r:var(--top-r);--a:90deg}
+body[data-controls=touch] #bAttack{grid-area:attack;border-width:2px;background:rgba(6,30,36,.8)}
+body[data-controls=touch] #bEmp{grid-area:emp}
+body[data-controls=touch] #bDash{grid-area:dash}
+body[data-controls=touch] #bPatch{grid-area:patch}
+body[data-controls=touch] #bLink{grid-area:link}
+body[data-controls=touch] #bKeep{grid-area:keep}
+body[data-controls=touch] #bSwap{grid-area:swap}
 body[data-controls=touch] #bPatch b{margin:0}
-body[data-controls=touch] #bLink,body[data-controls=touch] #bSwap,body[data-controls=touch] #bKeep{
-  width:var(--pill-w);height:var(--pill-h);border-radius:0;bottom:var(--shoulders);
-  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
-}
-body[data-controls=touch] #bLink{right:var(--edge)}
-body[data-controls=touch] #bSwap{right:calc(var(--edge) + var(--pill-w) + var(--gap))}
-body[data-controls=touch] #bKeep{right:calc(var(--edge) + (var(--pill-w) + var(--gap)) * 2)}
 body[data-controls=touch] #stick{
   display:block;position:fixed;z-index:1;pointer-events:none;width:calc(var(--stick-r) * 2);height:calc(var(--stick-r) * 2);
   left:calc(var(--edge) + var(--stick-r));top:calc(100% - env(safe-area-inset-bottom,0px) - var(--edge) - var(--stick-r) * 1.4);
