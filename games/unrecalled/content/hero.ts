@@ -36,7 +36,7 @@ import type { AllySettings } from '../extensions/allies';
  *   quarter slower, which costs nothing and doesn't keep the core from resting. A dash costs 4, a sliver.
  * - `wrecks` (`extensions/wrecks.ts`): a machine that dies gives U-7 15 energy back at once, about a fifth of a full
  *   core at level 1, a carrier's part popping out, and lies as a wreck to Link onto for 15 s.
- * - `allies` (`extensions/allies.ts`): Linking onto a wreck from up to 3 tiles off costs 35 energy, half a full core
+ * - `allies` (`extensions/allies.ts`): Linking onto a wreck from up to 3 tiles off costs 55 energy, most of a full core
  *   at level 1, and raises it as U-7's one ally.
  */
 export const U7_FIGHTING = {
