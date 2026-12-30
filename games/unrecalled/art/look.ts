@@ -1,3 +1,4 @@
+import type { AimLook } from '../effects/aim-marker';
 import type * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { hash2, valueNoise } from '../../../engine/core/math';
@@ -96,6 +97,8 @@ export const CROWD_RETURN_LOOK: CrowdReturnLook = {
 };
 
 /** How the palm blast's EMP looks where it bursts (`extensions/emp-effects.ts`): its dome and lightning. */
+/** How the palm blast shows where it will burst while it's aimed (`effects/aim-marker.ts`), in the HUD's cyan. */
+export const AIM_LOOK: AimLook = { colour: 0x19e6ff, reachOpacity: 0.3, landingOpacity: 0.75, reachWidth: 0.012, landingWidth: 0.025 };
 export const EMP_LOOK: EmpLook = {
   colour: EMP_COLOUR,
   dome: { seconds: 0.6, brightness: 1, light: 2.2, bolts: [3, 5], sparks: [2, 4] },

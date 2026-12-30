@@ -152,6 +152,23 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
       push.y = stick.y;
     }
     if (controls.attacking && basicAttackSettings(this.state) === null) return null;
+    return this.groundWay(push, this.steer);
+  }
+
+  /**
+   * The point on the ground a push on screen (as a stick's, `x` right and `y` down, up to 1 long) aims at from U-7, as
+   * far as the push's share of `reach` tiles. Writes into `out`.
+   */
+  aimPoint(push: Vec2, reach: number, out: Vec2): Vec2 {
+    const { hero } = this.state;
+    const way = this.groundWay(push, out);
+    out.x = hero.x + way.x * reach;
+    out.y = hero.y + way.y * reach;
+    return out;
+  }
+
+  /** The way on the ground, as long as the push, that a push on screen points from U-7. Writes into `out`. */
+  private groundWay(push: Vec2, out: Vec2): Vec2 {
     const { renderer } = this.stage;
     const { hero } = this.state;
     const at = renderer.screenPosition(hero.x, hero.y, 0, this.at);
@@ -161,7 +178,12 @@ export class UnrecalledPlay implements Play<Command, SimEvent, GameHooks> {
     east.y -= at.y;
     south.x -= at.x;
     south.y -= at.y;
-    return groundDirection(push.x, push.y, east, south, this.steer);
+    return groundDirection(push.x, push.y, east, south, out);
+  }
+
+  /** The point on the ground under a point on screen, or null off the level. */
+  groundAt(screenX: number, screenY: number): Vec2 | null {
+    return this.stage.renderer.pick(screenX, screenY)?.ground ?? null;
   }
 
   /** Once the hero has fallen any tap gets it back up. */

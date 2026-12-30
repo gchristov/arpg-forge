@@ -1,10 +1,13 @@
 import '@fontsource/alegreya-sans/500.css';
 import '@fontsource/alegreya-sans/700.css';
+import '@fontsource/exo-2/600.css';
+import '@fontsource/exo-2/700.css';
+import '@fontsource/exo-2/800.css';
 import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
 import { PX } from './art/pixel';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
-import { CHARGE_COLOUR, CORE_COLOUR, CROWD_RETURN_LOOK, CRACK_COLOUR, EMP_LOOK, HEAT_COLOURS, FLOOR_PART, heroGlow, heroHeatGlow, VAPOUR_LOOK, LINK_CLIPS, LINK_LOOK, MACHINE_CORES, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, WRECK_LOOK, MACHINE_DEBRIS, ALLY_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
+import { AIM_LOOK, CHARGE_COLOUR, CORE_COLOUR, CROWD_RETURN_LOOK, CRACK_COLOUR, EMP_LOOK, HEAT_COLOURS, FLOOR_PART, heroGlow, heroHeatGlow, VAPOUR_LOOK, LINK_CLIPS, LINK_LOOK, MACHINE_CORES, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, WRECK_LOOK, MACHINE_DEBRIS, ALLY_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
 import { BLADE_HIT, HIT_CLIPS, HIT_LOOKS, PLASMA_BLADE, SLAM } from './art/combo-look';
 import { unrecalledSounds } from './audio/sounds';
 import { PART_GAINS, PART_NAMES, PLATING_RESTORED } from './content/parts';
@@ -40,7 +43,11 @@ import { FeelKnobs, feelTunables } from './play/tuning';
 import { ToolsPanel } from './play/tools-panel';
 import { CameraTools } from './play/camera-tools';
 import { PAD_RUMBLE, PadRumble } from './play/pad-rumble';
-import { padStartsPlay } from './play/controls';
+import { padStartsPlay, STICK } from './play/controls';
+import { SkillAim } from './play/skill-aim';
+import { AimMarker } from './effects/aim-marker';
+import { canPalmBlast, palmBlastSettings } from './extensions/palm-blast';
+import type { Vec2 } from '../../engine/core/math';
 import { PAD_BUTTON } from '../../engine/input/gamepad';
 import { TuningPanel } from '../../engine/ui/tuning-panel';
 import type { CameraLook } from '../../engine/render/look';
@@ -64,7 +71,36 @@ const hud = new Hud(
   },
   PART_RULES.plating,
   HEAT_COLOURS,
+  game.project,
 );
+
+// The EMP is aimed as a skill is in Diablo Immortal: a tap on its button casts at the nearest machine, and a drag from it
+// aims where it bursts, shown on the ground while aiming (and followed as U-7 moves), casting there on letting go.
+const aimMarker = new AimMarker(game.renderer, AIM_LOOK);
+/** How far a drag aims the EMP at most, in tiles: as far as it flies with nothing to aim at, so it lands on screen. */
+const empAimReach = (): number => {
+  const settings = palmBlastSettings(state);
+  return settings ? Math.min(settings.range, settings.ahead) : 0;
+};
+const aimed: Vec2 = { x: 0, y: 0 };
+const empAimAt = (push: Vec2 | null): Vec2 | null => {
+  return push ? game.play.aimPoint(push, empAimReach(), aimed) : null;
+};
+const showEmpAim = (push: Vec2 | null): void => {
+  const settings = palmBlastSettings(state);
+  const at = canPalmBlast(state) ? empAimAt(push) : null;
+  if (at && settings) aimMarker.show(state.hero.x, state.hero.y, empAimReach(), at.x, at.y, settings.radius);
+  else aimMarker.hide();
+};
+const empAim = new SkillAim($('bEmp'), { radius: () => STICK.radius * 2, slop: STICK.tapSlop }, {
+  aim: showEmpAim,
+  cast: (push) => {
+    aimMarker.hide();
+    const at = empAimAt(push);
+    game.send(at ? { type: 'palmBlast', at: { x: at.x, y: at.y } } : { type: 'palmBlast' });
+  },
+  cancel: () => aimMarker.hide(),
+});
 
 // The HUD, the stick and the buttons follow the kind of input used last (`theme.css`).
 controls.onScheme((scheme) => (document.body.dataset.controls = scheme));
@@ -80,7 +116,10 @@ function debugTools(): ToolsPanel {
   });
   const knobs = new FeelKnobs(details);
   const camera = new CameraTools(game.renderer);
-  const panel = new ToolsPanel(state, (command) => game.send(command), knobs, camera, (on) => game.showDebugOverlay(on));
+  // The HUD's looks to compare (`theme.css`, by `body[data-hud]`): Kit, drawn to match the game's art packs, as the page
+  // starts, and Hologram.
+  const hudStyles = { names: ['Kit', 'Hologram'], show: (name: string) => (document.body.dataset.hud = name.toLowerCase()) };
+  const panel = new ToolsPanel(state, (command) => game.send(command), knobs, camera, (on) => game.showDebugOverlay(on), hudStyles);
   const holder = document.createElement('div');
   holder.className = 'tuning-panels';
   document.body.append(holder);
@@ -330,6 +369,7 @@ game.run({
     hud.update(s);
   },
   draw: (alpha, frameSeconds) => {
+    if (empAim.aiming) showEmpAim(empAim.aimedPush);
     swingEffects.draw(frameSeconds);
     slamEffects.draw(frameSeconds);
     bladeEffects.draw(frameSeconds);

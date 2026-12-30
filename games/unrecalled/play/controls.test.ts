@@ -116,15 +116,16 @@ describe('schemeOf', () => {
 describe('the pad', () => {
   const pressing = (...buttons: PadButton[]) => ({ pressed: (b: PadButton) => buttons.includes(b) });
 
-  it('attacks on the bottom face button, dashes on the left, casts the EMP on the top, patches on the right, and chooses a part on the bumpers', () => {
-    const { left, bottom, top, right, rightBumper, leftBumper } = PAD_BUTTON;
+  it('lays its buttons out as Diablo IV: attacks on the bottom face button, dashes on the right, the EMP on the top, patches on the left bumper, Links on the right trigger and chooses a part on the d-pad', () => {
+    const { bottom, top, right, leftBumper, rightTrigger, rightArrow, leftArrow } = PAD_BUTTON;
     expect(padCommands(pressing(bottom), false)).toEqual([{ type: 'attackNearest' }]);
-    expect(padCommands(pressing(left), false)).toEqual([{ type: 'move', name: DASH_MOVE }]);
+    expect(padCommands(pressing(right), false)).toEqual([{ type: 'move', name: DASH_MOVE }]);
     expect(padCommands(pressing(top), false)).toEqual([{ type: 'palmBlast' }]);
-    expect(padCommands(pressing(right), false)).toEqual([{ type: 'heal' }]);
-    expect(padCommands(pressing(rightBumper), false)).toEqual([{ type: 'choosePart', swap: true }]);
-    expect(padCommands(pressing(leftBumper), false)).toEqual([{ type: 'choosePart', swap: false }]);
-    expect(padCommands(pressing(PAD_BUTTON.select, PAD_BUTTON.up), false)).toEqual([]);
+    expect(padCommands(pressing(leftBumper), false)).toEqual([{ type: 'heal' }]);
+    expect(padCommands(pressing(rightTrigger), false)).toEqual([{ type: 'link' }]);
+    expect(padCommands(pressing(rightArrow), false)).toEqual([{ type: 'choosePart', swap: true }]);
+    expect(padCommands(pressing(leftArrow), false)).toEqual([{ type: 'choosePart', swap: false }]);
+    expect(padCommands(pressing(PAD_BUTTON.select, PAD_BUTTON.up, PAD_BUTTON.left), false)).toEqual([]);
   });
 
   it('only gets U-7 back up once it has fallen, from any face button', () => {

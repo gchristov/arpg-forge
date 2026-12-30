@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Vec2 } from '../../../engine/core/math';
 import { arena, OPEN_ROOM } from '../rules/testing';
 import { currentLevel, type GameState } from '../rules/state';
+import { damageEnemy } from '../rules/combat';
+import { DT } from '../rules/testing';
+import { partsArena, play, withAllies } from '../extensions/parts-testing';
 import { chestTapCommand, tapCommand, type TapView } from './tap-command';
 
 /** A straight top-down view, 40 screen pixels a tile. */
@@ -40,6 +43,16 @@ describe('tapCommand', () => {
     expect(tapTile(state, 15.5, 5)).toEqual({ type: 'walk', x: 15.5, y: 5 });
     chest.opened = true;
     expect(tapTile(state, 15.5, 3.5)).toEqual({ type: 'walk', x: 15.5, y: 3.5 });
+  });
+
+  it('Links onto the wreck U-7 can Link onto when it\'s tapped, and walks onto one it can\'t', () => {
+    const state = withAllies(partsArena([{ kind: 'dummy', x: 7.2, y: 5.5 }]));
+    play(state, DT);
+    damageEnemy(state, currentLevel(state).enemies[0]!, 1e6, false, 0, 0, 0, []);
+    play(state, DT);
+    expect(tapTile(state, 7.2, 5.5)).toEqual({ type: 'link' });
+    withAllies(state, { slots: 0 });
+    expect(tapTile(state, 7.2, 5.5)).toEqual({ type: 'walk', x: 7.2, y: 5.5 });
   });
 
   it('walks to any other ground tapped', () => {

@@ -112,10 +112,11 @@ export const palmBolts = (state: GameState): readonly PalmBolt[] => blastOf(stat
  * Casts the palm blast, if U-7 can, is up, isn't casting it already (so a double tap casts once) and pays its energy,
  * which it can't while overheated (a press it can't pay for is `refused`, for the HUD): U-7 turns to face the machine it aims at and stands
  * (`castingPalmBlast`), and `windUp` seconds on the bolt leaves its hand, bursting round the machine at once if it's
- * `near`, or else flying after it; with none in range, straight ahead, to burst `ahead` tiles off. Casting doesn't stop
- * a swing. Whether it cast.
+ * `near`, or else flying after it; with none in range, straight ahead, to burst `ahead` tiles off. Aimed at a ground
+ * point (`at`), it flies there instead, no further than `range` from U-7, and bursts there. Casting doesn't stop a swing.
+ * Whether it cast.
  */
-export function castPalmBlast(state: GameState, events: SimEvent[]): boolean {
+export function castPalmBlast(state: GameState, events: SimEvent[], at?: { x: number; y: number }): boolean {
   const settings = palmBlastSettings(state);
   const { hero } = state;
   if (!settings || !canPalmBlast(state) || hero.dead || castingPalmBlast(state)) return false;
@@ -125,9 +126,10 @@ export function castPalmBlast(state: GameState, events: SimEvent[]): boolean {
   }
   const blast = blastOf(state);
   const ahead = aheadOf(state);
-  const target = softLock(state, ahead, settings.range, settings.cone) ?? softLock(state, ahead, settings.range, 360);
-  const toX = target ? target.x : hero.x + ahead.x * settings.ahead;
-  const toY = target ? target.y : hero.y + ahead.y * settings.ahead;
+  const target = at ? null : (softLock(state, ahead, settings.range, settings.cone) ?? softLock(state, ahead, settings.range, 360));
+  const aimed = at ? within(hero, at, settings.range) : null;
+  const toX = aimed ? aimed.x : target ? target.x : hero.x + ahead.x * settings.ahead;
+  const toY = aimed ? aimed.y : target ? target.y : hero.y + ahead.y * settings.ahead;
   const d = dist(hero.x, hero.y, toX, toY);
   const dirX = d > 0 ? (toX - hero.x) / d : ahead.x;
   const dirY = d > 0 ? (toY - hero.y) / d : ahead.y;
@@ -218,6 +220,13 @@ function burst(state: GameState, settings: PalmBlastSettings, x: number, y: numb
 
 const standing = (state: GameState, id: number | null): Enemy | null =>
   id === null ? null : (currentLevel(state).enemies.find((e) => e.id === id && !e.dead) ?? null);
+
+/** `to`, or the point on the way to it `most` from `from` if it's further. */
+function within(from: { x: number; y: number }, to: { x: number; y: number }, most: number): { x: number; y: number } {
+  const d = dist(from.x, from.y, to.x, to.y);
+  if (d <= most) return { x: to.x, y: to.y };
+  return { x: from.x + ((to.x - from.x) / d) * most, y: from.y + ((to.y - from.y) / d) * most };
+}
 
 /** The way the palm blast fires before it's aimed at a machine: the way the player steers, or else the way U-7 faces. */
 function aheadOf(state: GameState): { x: number; y: number } {

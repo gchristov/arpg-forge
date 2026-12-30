@@ -11,6 +11,11 @@ export interface StickSettings {
   pointerTypes: readonly string[];
   /** Whether a press starting at this screen point is the stick's. */
   area(x: number, y: number): boolean;
+  /**
+   * Where the stick stays, on screen, for one that never moves: pushes are measured from here rather than from where the
+   * press landed, and its base isn't placed. Without it, the stick appears where a press lands.
+   */
+  origin?(): { x: number; y: number };
 }
 
 /** The game's elements for the stick: its base, placed where the press started, and its knob, moved as it's pushed. */
@@ -20,7 +25,8 @@ export interface StickView {
 }
 
 /**
- * An on-screen stick that appears where a press lands in its area and is pushed by dragging from there. It reports a
+ * An on-screen stick that appears where a press lands in its area and is pushed by dragging from there, or, given an
+ * `origin`, stays put there and is pushed from it. It reports a
  * direction in screen space (x to the right, y down) up to length 1. A press that doesn't move past `tapSlop` is handed
  * back as a tap when it ends, so its area can still be tapped. Given a view, it adds `active` to the base while pushed,
  * places the base with `left` and `top` and the knob with `transform`, and clears them again when let go, so the
@@ -55,8 +61,9 @@ export class VirtualStick implements PressClaim {
     const { pointerTypes, area } = this.settings;
     if (this.pressId !== null || !pointerTypes.includes(press.pointerType) || !area(press.x, press.y)) return false;
     this.pressId = id;
-    this.startX = press.x;
-    this.startY = press.y;
+    const origin = this.settings.origin?.();
+    this.startX = origin ? origin.x : press.x;
+    this.startY = origin ? origin.y : press.y;
     return true;
   }
 
@@ -90,8 +97,10 @@ export class VirtualStick implements PressClaim {
   private show(): void {
     if (!this.view) return;
     const { base } = this.view;
-    base.style.left = `${this.startX}px`;
-    base.style.top = `${this.startY}px`;
+    if (!this.settings.origin) {
+      base.style.left = `${this.startX}px`;
+      base.style.top = `${this.startY}px`;
+    }
     base.classList.add('active');
   }
 

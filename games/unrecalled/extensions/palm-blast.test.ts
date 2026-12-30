@@ -68,6 +68,21 @@ describe('the palm blast', () => {
     expect(y).toBeCloseTo(5.5, 5);
   });
 
+  it('aimed at a ground point, flies there and bursts there, passing up the machine it would aim at', () => {
+    const state = blastArena([{ kind: 'dummy', x: 7.5, y: 5.5 }]);
+    const [burst, ...more] = signals(play(state, 2, [{ type: 'palmBlast', at: { x: 5.5, y: 9.5 } }]), PALM_BLAST_SIGNALS.burst);
+    expect(more).toEqual([]);
+    expect(burst!.x).toBeCloseTo(5.5, 5);
+    expect(burst!.y).toBeCloseTo(9.5, 5);
+  });
+
+  it('aimed at a ground point beyond its range, bursts at its range on the way there', () => {
+    const state = blastArena([]);
+    const [burst] = signals(play(state, 3, [{ type: 'palmBlast', at: { x: 5.5, y: 25.5 } }]), PALM_BLAST_SIGNALS.burst);
+    expect(burst!.x).toBeCloseTo(5.5, 5);
+    expect(burst!.y).toBeCloseTo(5.5 + PALM_BLAST_SETTINGS.range, 5);
+  });
+
   it('bursts where its bolt meets a wall in its way', () => {
     const rows = OPEN_ROOM.map((row, y) => (y === 5 ? `${row.slice(0, 8)}#${row.slice(9)}` : row));
     const [[x, y]] = burstsOf([], rows) as [[number, number]];

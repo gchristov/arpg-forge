@@ -25,16 +25,17 @@ const ACTIONS = {
 } satisfies Record<string, () => Command>;
 
 /**
- * The pad's buttons for actions, by where they sit, so every pad plays the same: Square or X dashes, Triangle or Y casts
- * the EMP, Circle or B patches, the bumpers choose a part offered, and the right trigger Links onto a wreck. Cross or A, under the thumb, attacks, held to
- * keep attacking (`PAD_ATTACK`), as in most action RPGs on a pad.
+ * The pad's buttons for actions, by where they sit, so every pad plays the same, laid out as Diablo IV's: Circle or B
+ * dashes (its evade), Triangle or Y casts the EMP, the left bumper patches (its potion), the right trigger Links onto a
+ * wreck, and the d-pad's left and right keep or swap a part offered. Cross or A, under the thumb, attacks, held to keep
+ * attacking (`PAD_ATTACK`).
  */
 export const PAD_ACTIONS: ReadonlyArray<[PadButton, keyof typeof ACTIONS]> = [
-  [PAD_BUTTON.left, 'dash'],
+  [PAD_BUTTON.right, 'dash'],
   [PAD_BUTTON.top, 'emp'],
-  [PAD_BUTTON.right, 'patch'],
-  [PAD_BUTTON.rightBumper, 'swap'],
-  [PAD_BUTTON.leftBumper, 'keep'],
+  [PAD_BUTTON.leftBumper, 'patch'],
+  [PAD_BUTTON.rightArrow, 'swap'],
+  [PAD_BUTTON.leftArrow, 'keep'],
   [PAD_BUTTON.rightTrigger, 'link'],
 ];
 
@@ -121,18 +122,32 @@ export function attackAgain(state: GameState): boolean {
 }
 
 /**
- * The stick's feel, measured on the screen's shorter side so it suits a thumb on a phone and on a tablet: pushed all the
- * way a thumb's short slide from where it landed, anywhere in the left half of the screen.
+ * The stick's feel, measured on the screen's shorter side so it suits a thumb on a phone and on a tablet. It stays put
+ * in the bottom left corner, where `theme.css` draws it (mirroring Attack in the bottom right), and is pushed all the
+ * way by a thumb's short slide from its middle; a press anywhere round it, out to `STICK_AREA` times its radius, takes it.
  */
 export const STICK: StickSettings = {
   get radius() {
-    return Math.min(90, Math.max(44, Math.min(innerWidth, innerHeight) * 0.12));
+    return Math.min(72, Math.max(36, Math.min(innerWidth, innerHeight) * 0.095));
   },
   deadZone: 0.15,
   tapSlop: 10,
   pointerTypes: ['touch', 'pen'],
-  area: (x) => x < innerWidth / 2,
+  area: (x, y) => {
+    const { x: cx, y: cy } = stickMiddle();
+    return Math.hypot(x - cx, y - cy) <= STICK.radius * STICK_AREA;
+  },
+  origin: () => stickMiddle(),
 };
+
+/** How far round the stick a press takes it, as a share of its radius. */
+const STICK_AREA = 2.2;
+
+/** The middle of the stick as drawn. */
+function stickMiddle(): { x: number; y: number } {
+  const r = document.getElementById('stick')!.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
 
 /**
  * The ground direction for a push of the stick on screen (`stickX` right, `stickY` down), given which way one tile
@@ -166,6 +181,8 @@ export class Controls {
   attackHeld = false;
   /** The movement keys held down, by `KeyboardEvent.code`. */
   private readonly moveKeys = new Set<string>();
+  /** Where the mouse is on screen, or null before it has moved. */
+  private mouse: Vec2 | null = null;
 
   constructor(private readonly stage: Stage<Command>) {
     stage.claimPresses(this.stick);
@@ -184,7 +201,18 @@ export class Controls {
       if (e.repeat) return;
       if (key === ' ') this.attackHeld = true;
       const command = keyCommand(key);
+      if (command?.type === 'palmBlast') {
+        // Its key casts at the ground under the mouse, as a skill's key does in Diablo.
+        const at = this.mouse ? stage.renderer.pick(this.mouse.x, this.mouse.y)?.ground : null;
+        if (at) command.at = { x: at.x, y: at.y };
+      }
       if (command) stage.send(command);
+    });
+    addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      this.mouse ??= { x: 0, y: 0 };
+      this.mouse.x = e.clientX;
+      this.mouse.y = e.clientY;
     });
     addEventListener('keyup', (e) => {
       this.moveKeys.delete(e.code);
