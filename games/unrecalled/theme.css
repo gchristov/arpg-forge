@@ -110,26 +110,25 @@ body[data-controls=pc] .buttons kbd{display:inline-block}
 
 /*
  * Touch, laid out as Diablo Immortal's: a stick under the left thumb (drawn where it lands, resting faintly), and under
- * the right a big Attack in the corner with four skill slots in an arc round it, one for each of U-7's body slots in a
- * fixed place: its back's (Dash) to the left, then its arm's, its chest's and its core's (the EMP) on top. A slot with no
- * skill is an empty ring, and one that can't be used yet is dim. Link pops up outside the arc only while a wreck can be
- * Linked onto, as Diablo's Ultimate does, and patch kits, the potion, sit smaller outside it on the bottom row; Keep and
- * Swap come either side of Link while a part is offered. Sizes go by the screen's shorter side, so on a tablet they're
+ * the right a big Attack in the corner hugged by a tight arc of smaller buttons, evenly spaced from its lower left over
+ * its top: patch kits (the potion), then a skill slot for each of U-7's body slots in a fixed place, its back's (Dash),
+ * its arm's, its chest's and its core's (the EMP). A slot with no skill is an empty ring, and one that can't be used yet
+ * is dim. Link pops up just outside the arc only while a wreck can be Linked onto, as Diablo's Ultimate does; Keep and
+ * Swap come either side of it while a part is offered. Sizes go by the screen's shorter side, so on a tablet they're
  * bigger and further in from the edges. --stick-r matches the stick's radius in play/controls.ts. On a wide screen the
  * panel sits at the bottom middle between the stick and the buttons; on a screen held upright, just above them.
  */
 body[data-controls=touch]{
   --edge:clamp(12px,3.5vmin,40px);
-  --attack:clamp(70px,18vmin,112px);
-  --small:clamp(44px,11vmin,68px);
-  --patch:clamp(36px,8.5vmin,54px);
-  --gap:clamp(6px,1.6vmin,12px);
-  /* Four slots 30 degrees apart need this far out to keep a gap between them: (size + gap) / (2 sin 15deg). */
-  --ring:max(calc(var(--attack) / 2 + var(--gap) + var(--small) / 2), calc((var(--small) + var(--gap)) * 1.932));
-  --outer:calc(var(--ring) + var(--small) / 2 + var(--gap) + var(--patch) / 2);
+  --attack:clamp(80px,22vmin,128px);
+  --small:clamp(36px,9.5vmin,58px);
+  --gap:clamp(4px,1.4vmin,10px);
+  /* Right against Attack, but far enough out for slots 36 degrees apart to keep a gap: (size + gap) / (2 sin 18deg). */
+  --ring:max(calc(var(--attack) / 2 + var(--gap) + var(--small) / 2), calc((var(--small) + var(--gap)) * 1.618));
+  --outer:calc(var(--ring) + var(--small) + var(--gap));
   --cx:calc(var(--edge) + var(--attack) / 2);
   --cy:calc(env(safe-area-inset-bottom,0px) + var(--edge) + var(--attack) / 2);
-  --side:calc(var(--cx) + var(--outer) + var(--patch) / 2 + var(--gap) * 2);
+  --side:calc(var(--cx) + var(--outer) * .75 + var(--small) / 2 + var(--gap) * 2);
   --stick-r:clamp(36px,9.5vmin,72px);
 }
 body[data-controls=touch] #panel{font-size:min(16px,calc((100vw - 2 * var(--side)) / 35),calc(36vh / 12.875))}
@@ -139,24 +138,21 @@ body[data-controls=touch] #panel{font-size:min(16px,calc((100vw - 2 * var(--side
 body[data-controls=touch] .buttons button{
   --size:var(--small);
   position:fixed;width:var(--size);height:var(--size);min-width:0;padding:0;border-radius:50%;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-  font-size:clamp(9px,2.3vmin,13px);letter-spacing:.08em;line-height:1.05;white-space:nowrap;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  font-size:clamp(8px,2.1vmin,12px);letter-spacing:.06em;line-height:1.05;white-space:nowrap;
   right:calc(var(--cx) - var(--r) * cos(var(--a)) - var(--size) / 2);
   bottom:calc(var(--cy) + var(--r) * sin(var(--a)) - var(--size) / 2);
 }
 body[data-controls=touch] #bAttack{--size:var(--attack);--r:0px;--a:0deg;border-width:2px;background:rgba(6,30,36,.8);font-size:clamp(11px,3vmin,16px)}
-body[data-controls=touch] #bDash{--r:var(--ring);--a:180deg}
-body[data-controls=touch] #bArmSkill{--r:var(--ring);--a:150deg}
-body[data-controls=touch] #bChestSkill{--r:var(--ring);--a:120deg}
-body[data-controls=touch] #bEmp{--r:var(--ring);--a:90deg}
-body[data-controls=touch] #bPatch{--size:var(--patch);--r:var(--outer);--a:180deg;font-size:clamp(8px,2vmin,11px)}
-body[data-controls=touch] #bLink{--r:var(--outer);--a:135deg}
-body[data-controls=touch] #bKeep{--r:var(--outer);--a:112deg}
-body[data-controls=touch] #bSwap{--r:var(--outer);--a:158deg}
+body[data-controls=touch] #bPatch{--r:var(--ring);--a:210deg}
+body[data-controls=touch] #bDash{--r:var(--ring);--a:174deg}
+body[data-controls=touch] #bArmSkill{--r:var(--ring);--a:138deg}
+body[data-controls=touch] #bChestSkill{--r:var(--ring);--a:102deg}
+body[data-controls=touch] #bEmp{--r:var(--ring);--a:66deg}
+body[data-controls=touch] #bLink{--r:var(--outer);--a:138deg}
+body[data-controls=touch] #bSwap{--r:var(--outer);--a:174deg}
+body[data-controls=touch] #bKeep{--r:var(--outer);--a:102deg}
 body[data-controls=touch] #bPatch b{margin:0}
-/* An empty skill slot: a dashed ring naming the body slot it's for. */
-.buttons button.empty{opacity:.7;border-style:dashed;background:rgba(4,20,24,.35);box-shadow:none;color:rgba(25,230,255,.8);font-size:clamp(8px,2vmin,11px)}
-body:not([data-controls=touch]) .buttons button.empty{display:none}
 body[data-controls=touch] #stick{
   display:block;position:fixed;z-index:1;pointer-events:none;width:calc(var(--stick-r) * 2);height:calc(var(--stick-r) * 2);
   left:calc(var(--edge) + var(--stick-r));top:calc(100% - env(safe-area-inset-bottom,0px) - var(--edge) - var(--stick-r) * 1.4);
