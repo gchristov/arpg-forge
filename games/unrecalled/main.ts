@@ -1,5 +1,8 @@
 import '@fontsource/alegreya-sans/500.css';
 import '@fontsource/alegreya-sans/700.css';
+import '@fontsource/exo-2/600.css';
+import '@fontsource/exo-2/700.css';
+import '@fontsource/exo-2/800.css';
 import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
 import { PX } from './art/pixel';
@@ -113,7 +116,10 @@ function debugTools(): ToolsPanel {
   });
   const knobs = new FeelKnobs(details);
   const camera = new CameraTools(game.renderer);
-  const panel = new ToolsPanel(state, (command) => game.send(command), knobs, camera, (on) => game.showDebugOverlay(on));
+  // The HUD's looks to compare (`theme.css`, by `body[data-hud]`): Kit, drawn to match the game's art packs, as the page
+  // starts, and Hologram.
+  const hudStyles = { names: ['Kit', 'Hologram'], show: (name: string) => (document.body.dataset.hud = name.toLowerCase()) };
+  const panel = new ToolsPanel(state, (command) => game.send(command), knobs, camera, (on) => game.showDebugOverlay(on), hudStyles);
   const holder = document.createElement('div');
   holder.className = 'tuning-panels';
   document.body.append(holder);

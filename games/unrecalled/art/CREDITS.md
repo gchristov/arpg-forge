@@ -5,6 +5,7 @@ Every asset that ships with the game, where it comes from and its licence. All o
 | Asset | Source | Licence |
 | --- | --- | --- |
 | Alegreya Sans font | Juan Pablo del Peral (Huerta Tipográfica), via `@fontsource/alegreya-sans` | SIL Open Font License 1.1 |
+| Exo 2 font (the HUD's Kit style) | Natanael Gama, via `@fontsource/exo-2` | SIL Open Font License 1.1 |
 | U-7 (the hero) | Quaternius, [Universal Base Characters](https://quaternius.itch.io/universal-base-characters) | CC0 1.0 |
 | How U-7 stands and runs, its punches and its death | Quaternius, [Universal Animation Library, Standard](https://opengameart.org/content/universal-animation-library) | CC0 1.0 |
 | U-7's sword and melee swings | Quaternius, [Universal Animation Library 2, Standard](https://opengameart.org/content/universal-animation-library-2) | CC0 1.0 |

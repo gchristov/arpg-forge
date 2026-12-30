@@ -46,6 +46,21 @@ function shownOf({ tools, action }: ReturnType<typeof panel>) {
 }
 
 describe('the Tools panel', () => {
+  it('flips the HUD between its styles, back to the first on Reset all', () => {
+    const shown: string[] = [];
+    const state = createGameState(unrecalledContent(), 1);
+    const knobs = new FeelKnobs(feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK }));
+    const tools = new ToolsPanel(state, () => {}, knobs, new CameraTools(renderer()), () => {}, {
+      names: ['Kit', 'Hologram'], show: (name) => shown.push(name),
+    });
+    const style = () => tools.actions().find((a) => a.label.startsWith('HUD style'))!;
+    expect(style().label).toBe('HUD style: Kit');
+    style().run();
+    expect([style().label, shown]).toEqual(['HUD style: Hologram', ['Hologram']]);
+    tools.footer().find((a) => a.label === 'Reset all')!.run();
+    expect([style().label, shown.at(-1)]).toEqual(['HUD style: Kit', 'Kit']);
+  });
+
   it('sends every switch as it shows it and the carriers as play starts', () => {
     const { tools, sent, action } = panel();
     tools.start();

@@ -208,3 +208,78 @@ body[data-controls=touch] #stick.active{opacity:.9;transition:none}
 .tuning input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:#d8f0c8}
 .tuning input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:rgba(255,255,255,.3)}
 .tuning input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#d8f0c8}
+
+/* Each power's icon, over its word on a round button and before it on a wide one. */
+.buttons .icon{width:1.35em;height:1.35em;flex:none}
+.buttons button{display:inline-flex;align-items:center;justify-content:center;gap:.4em}
+body[data-controls=touch] .buttons button{gap:.15em}
+
+/*
+ * The Kit style (`body[data-hud=kit]`): the HUD drawn to match the game's art packs, chunky low-poly sci-fi, rather
+ * than as a hologram over them. Steel plates with bevelled edges and no glow, fewer and bigger shapes (a solid integrity
+ * ring, ten energy cells, a solid EXP bar), the world's own colours (steel greys, cyan only for U-7's energy and core,
+ * amber like the machines' lights, red for danger), buttons with depth like physical ones, and a chunky rounded typeface.
+ */
+body[data-hud=kit]{
+  --body:'Exo 2',system-ui,sans-serif;
+  --mono:'Exo 2',system-ui,sans-serif;
+  --steel:#353c43;
+  --steel-dark:#22272c;
+  --steel-edge:#5d6770;
+  --steel-ink:#e6ebef;
+  --steel-muted:#a9b3bb;
+  --amber:#ffbf3a;
+  --danger:#ff5a3a;
+  --core:#3ad0ff;
+}
+body[data-hud=kit] #panel{filter:drop-shadow(0 3px 0 rgba(0,0,0,.35));color:var(--steel-ink)}
+body[data-hud=kit] #panel .tag{color:var(--steel-muted);font-weight:800;letter-spacing:.14em}
+body[data-hud=kit] .gauge .rim{fill:var(--steel);stroke:var(--steel-edge);stroke-width:4;opacity:1}
+body[data-hud=kit] .gauge .rim-arcs{display:none}
+body[data-hud=kit] .gauge .ticks{stroke:var(--steel-dark);stroke-width:16;stroke-dasharray:none;opacity:1}
+body[data-hud=kit] .gauge .ticks.lit{stroke:#e8eef2}
+body[data-hud=kit] .gauge .plating-track{stroke:var(--steel-dark);stroke-dasharray:none;stroke-width:5;opacity:1}
+body[data-hud=kit] .gauge .plating-lit{stroke:var(--amber);stroke-width:5}
+body[data-hud=kit] .gauge .shield{stroke:var(--steel-muted)}
+body[data-hud=kit] .gauge .cross{stroke:var(--steel-ink)}
+body[data-hud=kit] .gauge-num{color:var(--steel-ink);font-weight:800}
+body[data-hud=kit] .gauge-tag{color:var(--steel-muted);letter-spacing:.16em}
+body[data-hud=kit] .gauge.low .ticks.lit,body[data-hud=kit] .gauge.low .cross{stroke:var(--danger)}
+body[data-hud=kit] .gauge.low .rim{stroke:var(--danger)}
+body[data-hud=kit] .gauge.low .gauge-num,body[data-hud=kit] .gauge.low .gauge-tag{color:var(--danger)}
+body[data-hud=kit] .frame{border:2px solid var(--steel-edge);background:linear-gradient(var(--steel),var(--steel-dark));box-shadow:inset 0 2px 0 rgba(255,255,255,.12),inset 0 -3px 0 rgba(0,0,0,.3)}
+body[data-hud=kit] .frame.main{clip-path:none;border-radius:.7em;border-left:.35em solid var(--amber)}
+body[data-hud=kit] #lvl{color:var(--amber)}
+body[data-hud=kit] #scrap{font-weight:700}
+body[data-hud=kit] .meter .bolt{fill:var(--core)}
+body[data-hud=kit] .blocks{background:var(--steel-dark);border-radius:.25em;-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(100% / 10 - .3em),transparent calc(100% / 10 - .3em) calc(100% / 10));mask:repeating-linear-gradient(90deg,#000 0 calc(100% / 10 - .3em),transparent calc(100% / 10 - .3em) calc(100% / 10))}
+body[data-hud=kit] .xp{height:.6em;border-radius:.3em;background:var(--steel-dark);overflow:hidden}
+body[data-hud=kit] .xp i{background:var(--amber)}
+body[data-hud=kit] .cells{border-top:2px solid rgba(0,0,0,.3)}
+body[data-hud=kit] .slot,body[data-hud=kit] .ally-slots i{border:2px solid var(--steel-edge);border-radius:.35em;background:var(--steel-dark);color:#6b757f}
+body[data-hud=kit] .slot.worn,body[data-hud=kit] .ally-slots i.on{border-color:var(--core);color:var(--core);background:#1d3640;box-shadow:none}
+body[data-hud=kit] .ally-slots i.locked{border-color:#4a535b;color:#79838b}
+body[data-hud=kit] .warn{color:var(--danger)}
+body[data-hud=kit] .buttons button{
+  color:var(--steel-ink);border:3px solid var(--steel-edge);
+  background:radial-gradient(circle at 50% 30%,#4c565f,var(--steel-dark) 75%);
+  box-shadow:0 3px 0 #14171a,inset 0 2px 0 rgba(255,255,255,.16);
+}
+body[data-hud=kit] .buttons #bAttack{border-color:var(--amber);background:radial-gradient(circle at 50% 30%,#55493a,#2a241c 75%)}
+body[data-hud=kit] .buttons #bDash,body[data-hud=kit] .buttons #bEmp{border-color:var(--core)}
+body[data-hud=kit] .buttons #bPatch{border-color:#5fbf6a}
+body[data-hud=kit] .buttons button.off{opacity:.4}
+body[data-hud=kit] .buttons #bLink{border-radius:.6em;clip-path:none;border-color:var(--core);background:linear-gradient(var(--steel),var(--steel-dark))}
+body[data-hud=kit] .buttons kbd,body[data-hud=kit] .pad-key{color:var(--steel-ink);background:var(--steel-dark);border-color:var(--steel-edge)}
+body[data-hud=kit] #bEmp .charge{background:var(--core)}
+body[data-hud=kit] #mute{background:var(--steel);border:3px solid var(--steel-edge);box-shadow:0 3px 0 #14171a;color:var(--steel-ink)}
+body[data-hud=kit] #stick{
+  border:3px solid var(--steel-edge);box-shadow:0 3px 0 #14171a,inset 0 2px 0 rgba(255,255,255,.12);
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='%23c9d1d8'%3E%3Cpath d='M50 5l9 10H41zM50 95l9-10H41zM5 50l10-9v18zM95 50l-10-9v18z'/%3E%3C/svg%3E") center/100% 100% no-repeat,radial-gradient(circle at 50% 35%,#3e4750,var(--steel-dark) 75%);
+}
+body[data-hud=kit] #stick i{background:radial-gradient(circle at 50% 30%,#6d7882,#3a4249 80%);border:3px solid #7d8891;box-shadow:0 3px 0 #14171a}
+body[data-hud=kit][data-controls=touch] .buttons #bAttack{font-size:calc(var(--size) * .17);letter-spacing:.02em}
+/* The top row stays one line: the warning gives way first, cut short if it must. */
+.frame .head > *{white-space:nowrap;flex:none}
+.frame .head .warn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+body[data-hud=kit] .warn{letter-spacing:.06em}

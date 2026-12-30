@@ -25,13 +25,19 @@ export const CARRIER_RATES: ReadonlyArray<{ every: number; label: string }> = [
 ];
 const FIRST_CARRIER_RATE = 1;
 
+/** The HUD's looks to try, by name, the first as the page starts, and showing one. */
+export interface HudStyles {
+  names: readonly string[];
+  show(name: string): void;
+}
+
 /**
  * `?debug`'s Tools panel for setting the arena up to try a fight out, its buttons sending the arena's own commands
  * (`extensions/arena-switches.ts`): under Machines, breaking the nearest and bringing every crowd back as it started;
  * under U-7, its level up and down;
  * under Gear, the plasma blade, the thrusters, plating or the palm blast dropped on the floor in front of U-7, the
  * plating it wears broken, and every part it wears taken off; under Switches, how many machines carry parts and the
- * arena's switches; under Feel, the feel presets, then the feel knobs and the camera's sliders (`CameraTools`); and at its
+ * arena's switches; under HUD, its style, flipping between the looks to try (`HudStyles`); under Feel, the feel presets, then the feel knobs and the camera's sliders (`CameraTools`); and at its
  * foot, Frame stats, which shows or hides `?debug`'s overlay of frame timings, Reset camera, and Reset all, which puts
  * everything back as the page started: the switches, carriers and frame stats, every feel knob and Details slider with
  * the Default preset, the camera, U-7 at level 1 wearing nothing with its energy full, the crowds as they started and no
@@ -44,6 +50,8 @@ export class ToolsPanel {
   /** Which of `CARRIER_RATES` it's set to. */
   private carriers: number;
   private stats: boolean;
+  /** Which of the HUD's styles it shows. */
+  private hudStyle = 0;
   /** The switches as the game starts, and every feel knob and detail setting as the panel was made, for Reset all. */
   private readonly ownSwitches: Record<ArenaSwitch, boolean>;
   private readonly ownKnobs: number[];
@@ -55,6 +63,7 @@ export class ToolsPanel {
     private readonly knobs: FeelKnobs,
     private readonly camera: CameraTools,
     private readonly showStats: (on: boolean) => void = () => {},
+    private readonly hud: HudStyles = { names: [], show: () => {} },
   ) {
     this.ownSwitches = Object.fromEntries(SWITCHES.map((name) => [name, arenaSwitch(state, name)])) as Record<ArenaSwitch, boolean>;
     this.ownKnobs = knobs.tunables().map((t) => t.get());
@@ -99,6 +108,7 @@ export class ToolsPanel {
       ...SWITCHES.map((name) => ({
         label: SWITCH_LABELS[name], group: 'Switches', run: () => this.flip(name), pressed: () => this.on[name],
       })),
+      ...(this.hud.names.length > 1 ? [this.hudStyleAction()] : []),
       ...this.knobs.presetActions().map((action) => ({ ...action, group: 'Feel' })),
     ];
   }
@@ -136,6 +146,7 @@ export class ToolsPanel {
     this.carriers = FIRST_CARRIER_RATE;
     this.sendCarriers();
     if (this.stats) this.flipStats();
+    this.showHudStyle(0);
     // The knobs first, as each moves its detail settings, then every detail setting, those no knob moves among them.
     this.knobs.tunables().forEach((t, i) => t.set(this.ownKnobs[i]!));
     this.knobs.details.forEach((t, i) => t.set(this.ownDetails[i]!));
@@ -147,6 +158,23 @@ export class ToolsPanel {
     this.send({ type: 'takePartsOff' });
     this.send({ type: 'clearFloorParts' });
     this.send({ type: 'refillEnergy' });
+  }
+
+  /** The HUD style button, showing the style it's set to and flipping to the next. */
+  private hudStyleAction(): TuningAction {
+    const name = () => this.hud.names[this.hudStyle]!;
+    return {
+      get label() {
+        return `HUD style: ${name()}`;
+      },
+      group: 'HUD',
+      run: () => this.showHudStyle((this.hudStyle + 1) % this.hud.names.length),
+    };
+  }
+
+  private showHudStyle(index: number): void {
+    this.hudStyle = index;
+    if (this.hud.names.length > 0) this.hud.show(this.hud.names[index]!);
   }
 
   private nextCarriers(): void {
