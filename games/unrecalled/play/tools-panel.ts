@@ -29,7 +29,7 @@ const FIRST_CARRIER_RATE = 1;
  * `?debug`'s Tools panel for setting the arena up to try a fight out, its buttons sending the arena's own commands
  * (`extensions/arena-switches.ts`): under Machines, breaking the nearest and bringing every crowd back as it started;
  * under U-7, its level up and down;
- * under Parts, the plasma blade, the thrusters, plating or the palm blast dropped on the floor in front of U-7, the
+ * under Gear, the plasma blade, the thrusters, plating or the palm blast dropped on the floor in front of U-7, the
  * plating it wears broken, and every part it wears taken off; under Switches, how many machines carry parts and the
  * arena's switches; under Feel, the feel presets, then the feel knobs and the camera's sliders (`CameraTools`); and at its
  * foot, Frame stats, which shows or hides `?debug`'s overlay of frame timings, Reset camera, and Reset all, which puts
@@ -82,12 +82,12 @@ export class ToolsPanel {
       { label: 'Reset crowds', group: 'Machines', run: () => this.send({ type: 'resetCrowds' }) },
       { label: 'Level up', group: 'U-7', run: () => this.send({ type: 'shiftHeroLevel', by: 1 }) },
       { label: 'Level down', group: 'U-7', run: () => this.send({ type: 'shiftHeroLevel', by: -1 }) },
-      { label: 'Drop blade', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'plasmaBlade' }) },
-      { label: 'Drop thrusters', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'thrusters' }) },
-      { label: 'Drop plating', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'plating' }) },
-      { label: 'Drop EMP', group: 'Parts', run: () => this.send({ type: 'dropPart', part: 'palmBlast' }) },
-      { label: 'Break plating', group: 'Parts', run: () => this.send({ type: 'breakPlating' }) },
-      { label: 'Unequip all', group: 'Parts', run: () => this.send({ type: 'takePartsOff' }) },
+      { label: 'Drop blade', group: 'Gear', run: () => this.send({ type: 'dropPart', part: 'plasmaBlade' }) },
+      { label: 'Drop thrusters', group: 'Gear', run: () => this.send({ type: 'dropPart', part: 'thrusters' }) },
+      { label: 'Drop plating', group: 'Gear', run: () => this.send({ type: 'dropPart', part: 'plating' }) },
+      { label: 'Drop EMP', group: 'Gear', run: () => this.send({ type: 'dropPart', part: 'palmBlast' }) },
+      { label: 'Break plating', group: 'Gear', run: () => this.send({ type: 'breakPlating' }) },
+      { label: 'Unequip all', group: 'Gear', run: () => this.send({ type: 'takePartsOff' }) },
       {
         // Read afresh as the panel shows itself, so the button shows the rate it's set to.
         get label() {

@@ -15,7 +15,7 @@ const HEAT_COLOURS = { cool: 0x0000ff, warm: 0xffff00, hot: 0xff0000 };
 interface FakeElement {
   hidden: boolean;
   textContent: string;
-  style: Record<string, string>;
+  style: Record<string, string> & { setProperty(name: string, value: string): void };
   classes: Set<string>;
   classList: { toggle(name: string, on?: boolean): void; add(name: string): void; remove(name: string): void };
   innerHTML: string;
@@ -25,10 +25,12 @@ interface FakeElement {
 
 function fakeElement(): FakeElement {
   const classes = new Set<string>();
+  const style = {} as FakeElement['style'];
+  style.setProperty = (name, value) => void (style[name] = value);
   return {
     hidden: false,
     textContent: '',
-    style: {},
+    style,
     classes,
     classList: {
       toggle: (name, on = !classes.has(name)) => void (on ? classes.add(name) : classes.delete(name)),
@@ -66,19 +68,22 @@ describe('Hud', () => {
     expect(plated()).toBe(false);
   });
 
-  it('dims the EMP button until the palm blast is worn', () => {
+  it('shows the EMP button only while the palm blast is worn, after patch kits and the dash in the arc', () => {
     const state = partsArena([]);
     const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS);
-    const off = () => page.get('bEmp')!.classes.has('off');
+    const button = () => page.get('bEmp')!;
     hud.update(state);
-    expect(off()).toBe(true);
+    expect(button().hidden).toBe(true);
     wearing(state, 'palmBlast');
-    energyOf(state).energy = 100;
     hud.update(state);
-    expect(off()).toBe(false);
+    expect(button().hidden).toBe(false);
+    expect(button().style['--slot']).toBe('1');
+    wearing(state, 'thrusters');
+    hud.update(state);
+    expect([page.get('bPatch')!.style['--slot'], page.get('bDash')!.style['--slot'], button().style['--slot']]).toEqual(['0', '1', '2']);
     takeAllOff(state);
     hud.update(state);
-    expect(off()).toBe(true);
+    expect(button().hidden).toBe(true);
   });
 
   it('shows energy in the core\'s blue while full, through amber to red as it drains, pulsing while overheated', () => {
@@ -155,20 +160,22 @@ describe('Hud', () => {
     expect(page.get('bDash')!.classes.has('denied')).toBe(true);
   });
 
-  it('shows a pip for each ally slot, lit while an ally stands in it, and Link while a wreck can be Linked onto', () => {
+  it('shows three Link slots, a padlock on those U-7 hasn\'t yet, lit while an ally stands in one, and Link while a wreck can be Linked onto', () => {
     const state = withAllies(partsArena([{ kind: 'dummy', x: 7.2, y: 5.5 }]));
     play(state, DT);
     const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS);
     const [dummy] = currentLevel(state).enemies;
     hud.update(state);
-    expect([page.get('allySlots')!.hidden, page.get('allySlots')!.innerHTML, page.get('bLink')!.hidden]).toEqual([false, '<i></i>', true]);
+    const cells = () => page.get('allySlots')!.innerHTML.match(/<i( class="\w+")?>/g);
+    expect([page.get('allySlots')!.hidden, cells(), page.get('bLink')!.hidden])
+      .toEqual([false, ['<i>', '<i class="locked">', '<i class="locked">'], true]);
     damageEnemy(state, dummy!, 1e6, false, 0, 0, 0, []);
     play(state, DT);
     hud.update(state);
     expect(page.get('bLink')!.hidden).toBe(false);
     raiseAlly(state, dummy!, []);
     hud.update(state);
-    expect([page.get('allySlots')!.innerHTML, page.get('bLink')!.hidden]).toEqual(['<i class="on"></i>', true]);
+    expect([cells(), page.get('bLink')!.hidden]).toEqual([['<i class="on">', '<i class="locked">', '<i class="locked">'], true]);
   });
 
   it('shows no ally slots without allies to have', () => {

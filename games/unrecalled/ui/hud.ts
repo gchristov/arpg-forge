@@ -18,6 +18,11 @@ const SLOT_ICONS: Record<Slot, string> = {
   back: 'slotBack', rightArm: 'slotArm', chest: 'slotChest', core: 'slotCore',
 };
 
+/** The arc's buttons round Attack on touch, in order. */
+const ARC = ['bPatch', 'bDash', 'bEmp'];
+/** How many Link slots the panel always shows, those U-7 hasn't yet with a padlock. */
+const LINK_CELLS = 3;
+const PADLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 /** Below this share of its most, U-7's integrity turns amber and pulses. */
 const LOW_INTEGRITY = 0.3;
 /** The lengths round the integrity ring and the plating arc inside it, in the gauge's own units (`index.html`). */
@@ -32,12 +37,12 @@ const MIN_DRAIN_SECONDS = 0.15;
  * plating within it while it wears some, amber and pulsing once integrity is low; its name, level and scrap; energy as
  * blocks in its core's colours (`heat`), from the core's blue while full through amber to red as it drains, pulsing
  * while U-7 is overheated with a mark where it unlocks again; EXP; a warning line while integrity is critical or U-7
- * is overheated; a cell for each slot U-7 wears a part in, dim while empty, and one for each ally slot, lit while an
- * ally stands in it. The buttons: attack, the dash once U-7 wears its thrusters, the EMP once it wears the palm blast
- * (with a bar along its foot of how much of its cost the core holds, and HOT on it while overheated), Swap and Keep
+ * is overheated; a cell for each slot U-7 wears gear in, dim while empty, and three Link slots, lit while an ally
+ * stands in one and with a padlock on those U-7 hasn't yet. The buttons: attack, the dash once U-7 wears its thrusters,
+ * the EMP once it wears the palm blast (with a bar along its foot of how much of its cost the core holds, and HOT on it while overheated), Swap and Keep
  * while a part on the floor is offered for a slot that holds another, Link while a wreck in reach can be Linked onto,
- * and patch kits. Attack, the dash, the EMP and patch kits show all the time, dim until they can do something; Link,
- * Swap and Keep show only while they can. The dash and the EMP shake when pressed without the energy for them. Where it
+ * and patch kits. Attack and patch kits show all the time, the dash and the EMP once their gear is worn, all dim
+ * while they can't be used; Link, Swap and Keep show only while they can. The dash and the EMP shake when pressed without the energy for them. Where it
  * all sits by the input used last and the screen's shape is `theme.css`'s, by `body[data-controls]`.
  */
 export class Hud {
@@ -88,7 +93,8 @@ export class Hud {
       $('patchN').textContent = String(v);
       $('bPatch').classList.toggle('off', v <= 0);
     });
-    shown.set('dashOff', !canDash(state) || !dashReady(state) || hero.move !== null, (v) => $('bDash').classList.toggle('off', v));
+    shown.set('dash', canDash(state), (v) => ($('bDash').hidden = !v));
+    shown.set('dashOff', !dashReady(state) || hero.move !== null, (v) => $('bDash').classList.toggle('off', v));
     this.showEmp(state);
     shown.set('offered', offeredPart(state) !== null, (v) => {
       $('bSwap').hidden = !v;
@@ -99,6 +105,7 @@ export class Hud {
     }
     shown.set('link', linkableWreck(state) !== null, (v) => ($('bLink').hidden = !v));
     this.showAllySlots(state);
+    this.placeArc(state);
     shown.set('fallen', hero.dead, (v) => ($('fallen').hidden = !v));
   }
 
@@ -125,15 +132,16 @@ export class Hud {
   }
 
   /**
-   * The EMP button, dim until the palm blast is worn and while U-7 can't pay for it or is casting it, HOT while it's
+   * The EMP button while the palm blast is worn, dim while U-7 can't pay for it or is casting it, HOT while it's
    * overheated, with a bar along its foot filling as the core holds more of its cost.
    */
   private showEmp(state: GameState): void {
     const { shown } = this;
     const worn = canPalmBlast(state);
-    const cost = worn ? palmBlastCost(state) : 0;
-    shown.set('empOff', !worn || !affords(state, cost) || castingPalmBlast(state), (v) => $('bEmp').classList.toggle('off', v));
+    shown.set('emp', worn, (v) => ($('bEmp').hidden = !v));
     if (!worn) return;
+    const cost = palmBlastCost(state);
+    shown.set('empOff', !affords(state, cost) || castingPalmBlast(state), (v) => $('bEmp').classList.toggle('off', v));
     shown.set('empHot', overheated(state), (v) => {
       $('empNote').textContent = v ? 'HOT' : '';
       $('bEmp').classList.toggle('hot', v);
@@ -143,17 +151,30 @@ export class Hud {
     shown.set('empBar', Math.round(held * 100), (v) => ($('empBar').style.transform = `scaleX(${v / 100})`));
   }
 
-  /** A cell beside the part cells for each ally slot U-7 has, lit while an ally stands in it; none without slots. */
+  /**
+   * A cell beside the gear cells for each Link slot, at least `LINK_CELLS` of them: lit while an ally stands in it, open
+   * while it's free, and with a padlock while U-7 hasn't the slot yet; none at all without slots to have.
+   */
   private showAllySlots(state: GameState): void {
     const slots = allySlots(state);
     const standing = Math.min(slots, alliesStanding(state));
     this.shown.set('allySlots', slots * 1000 + standing, () => {
-      const pips = $('allySlots');
-      pips.hidden = slots === 0;
+      const cells = $('allySlots');
+      cells.hidden = slots === 0;
       $('linkTag').hidden = slots === 0;
-      pips.innerHTML = Array.from({ length: slots }, (_, k) => (k < standing ? '<i class="on"></i>' : '<i></i>')).join('');
-      pips.setAttribute('aria-label', `Allies: ${standing} of ${slots}`);
+      cells.innerHTML = Array.from({ length: Math.max(LINK_CELLS, slots) }, (_, k) =>
+        k < standing ? '<i class="on"></i>' : k < slots ? '<i></i>' : `<i class="locked">${PADLOCK}</i>`).join('');
+      cells.setAttribute('aria-label', `Link slots: ${standing} of ${slots} in use`);
     });
+  }
+
+  /**
+   * Numbers the arc's buttons shown, in their order, for `theme.css` to place them along it one after another: patch
+   * kits first, then each power as the gear that gives it is put on.
+   */
+  private placeArc(state: GameState): void {
+    const shown = ARC.filter((id) => id !== 'bDash' || canDash(state)).filter((id) => id !== 'bEmp' || canPalmBlast(state));
+    this.shown.set('arc', shown.join(), () => shown.forEach((id, k) => $(id).style.setProperty('--slot', String(k))));
   }
 
   /** How full the energy bar shows at `time`: on its way down to what's left while a move spends it, else what's left. */
