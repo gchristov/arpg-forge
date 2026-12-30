@@ -122,8 +122,9 @@ export function attackAgain(state: GameState): boolean {
 }
 
 /**
- * The stick's feel, measured on the screen's shorter side so it suits a thumb on a phone and on a tablet: pushed all the
- * way a thumb's short slide from where it landed, anywhere in the left half of the screen.
+ * The stick's feel, measured on the screen's shorter side so it suits a thumb on a phone and on a tablet. It stays put
+ * in the bottom left corner, where `theme.css` draws it (mirroring Attack in the bottom right), and is pushed all the
+ * way by a thumb's short slide from its middle; a press anywhere round it, out to `STICK_AREA` times its radius, takes it.
  */
 export const STICK: StickSettings = {
   get radius() {
@@ -132,8 +133,21 @@ export const STICK: StickSettings = {
   deadZone: 0.15,
   tapSlop: 10,
   pointerTypes: ['touch', 'pen'],
-  area: (x) => x < innerWidth / 2,
+  area: (x, y) => {
+    const { x: cx, y: cy } = stickMiddle();
+    return Math.hypot(x - cx, y - cy) <= STICK.radius * STICK_AREA;
+  },
+  origin: () => stickMiddle(),
 };
+
+/** How far round the stick a press takes it, as a share of its radius. */
+const STICK_AREA = 2.2;
+
+/** The middle of the stick as drawn. */
+function stickMiddle(): { x: number; y: number } {
+  const r = document.getElementById('stick')!.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
 
 /**
  * The ground direction for a push of the stick on screen (`stickX` right, `stickY` down), given which way one tile

@@ -10,6 +10,8 @@ import { PART_RULES } from '../step';
 import { Hud } from './hud';
 
 const HEAT_COLOURS = { cool: 0x0000ff, warm: 0xffff00, hot: 0xff0000 };
+/** A straight top-down view, 40 screen pixels a tile. */
+const PROJECT = (x: number, y: number, _height: number, out: { x: number; y: number }) => Object.assign(out, { x: x * 40, y: y * 40 });
 
 /** Just enough of an element for the HUD to be built and updated without a browser. */
 interface FakeElement {
@@ -56,7 +58,7 @@ describe('Hud', () => {
 
   it('shows the plating arc while plating is worn, and not when none is', () => {
     const state = partsArena([]);
-    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS);
+    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS, PROJECT);
     const plated = () => page.get('hpBar')!.classes.has('plated');
     hud.update(state);
     expect(plated()).toBe(false);
@@ -70,7 +72,7 @@ describe('Hud', () => {
 
   it('shows the EMP button only while the palm blast is worn, after patch kits and the dash in the arc', () => {
     const state = partsArena([]);
-    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS);
+    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS, PROJECT);
     const button = () => page.get('bEmp')!;
     hud.update(state);
     expect(button().hidden).toBe(true);
@@ -88,7 +90,7 @@ describe('Hud', () => {
 
   it('shows energy in the core\'s blue while full, through amber to red as it drains, pulsing while overheated', () => {
     const state = partsArena([]);
-    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS);
+    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS, PROJECT);
     const energy = energyOf(state);
     const fill = () => page.get('energyFill')!.style;
     energy.maxEnergy = 100;
@@ -112,7 +114,7 @@ describe('Hud', () => {
 
   it('drains what a spend takes over a while, reaching what is left by its end, but fills at once', () => {
     const state = partsArena([]);
-    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS);
+    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS, PROJECT);
     const energy = energyOf(state);
     const shown = () => Number(/scaleX\(([\d.]+)\)/.exec(page.get('energyFill')!.style.transform ?? '')![1]!);
     energy.maxEnergy = 100;
@@ -135,7 +137,7 @@ describe('Hud', () => {
 
   it('turns the integrity gauge amber once it\'s low, and not while U-7 is down', () => {
     const state = partsArena([]);
-    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS);
+    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS, PROJECT);
     const low = () => page.get('hpBar')!.classes.has('low');
     hud.update(state);
     expect(low()).toBe(false);
@@ -150,7 +152,7 @@ describe('Hud', () => {
   it('shakes the EMP or dash button pressed without the energy for it, and dims the EMP while it can\'t be paid for', () => {
     const state = wearing(partsArena([]), 'palmBlast');
     state.rules.hero.systems = { energy: { ...ENERGY_SETTINGS } };
-    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS);
+    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS, PROJECT);
     energyOf(state).energy = ENERGY_SETTINGS.palmBlast - 1;
     hud.update(state);
     expect(page.get('bEmp')!.classes.has('off')).toBe(true);
@@ -163,7 +165,7 @@ describe('Hud', () => {
   it('shows three Link slots, a padlock on those U-7 hasn\'t yet, lit while an ally stands in one, and Link while a wreck can be Linked onto', () => {
     const state = withAllies(partsArena([{ kind: 'dummy', x: 7.2, y: 5.5 }]));
     play(state, DT);
-    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS);
+    const hud = new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS, PROJECT);
     const [dummy] = currentLevel(state).enemies;
     hud.update(state);
     const cells = () => page.get('allySlots')!.innerHTML.match(/<i( class="\w+")?>/g);
@@ -180,7 +182,7 @@ describe('Hud', () => {
 
   it('shows no ally slots without allies to have', () => {
     const state = partsArena([]);
-    new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS).update(state);
+    new Hud(() => {}, () => {}, PART_RULES.plating, HEAT_COLOURS, PROJECT).update(state);
     expect(page.get('allySlots')!.hidden).toBe(true);
   });
 });

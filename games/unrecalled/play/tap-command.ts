@@ -2,6 +2,7 @@ import type { Vec2 } from '../../../engine/core/math';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { currentLevel, type Command, type GameState } from '../rules/state';
 import { PX } from '../art/pixel';
+import { linkableWreck } from '../extensions/allies';
 
 /** Taps within this many pixels (at zoom 1) of an actor's body pick it: about a fingertip on a phone. */
 const TAP_REACH_PX = 44;
@@ -16,8 +17,8 @@ const screenPoint: Vec2 = { x: 0, y: 0 };
 export type TapView = Pick<SceneRenderer, 'screenPosition' | 'pick' | 'zoom'>;
 
 /**
- * Turns a tap on the world at screen point `x`, `y` into a command, checking in this order: enemies, chests, then the
- * ground. Null when the tap hits nothing.
+ * Turns a tap on the world at screen point `x`, `y` into a command, checking in this order: enemies, the wreck U-7 can
+ * Link onto (Linking it), chests, then the ground. Null when the tap hits nothing.
  */
 export function tapCommand(state: GameState, renderer: TapView, scaleOf: (kind: string) => number, x: number, y: number): Command | null {
   const ls = currentLevel(state);
@@ -30,6 +31,11 @@ export function tapCommand(state: GameState, renderer: TapView, scaleOf: (kind: 
     if (d < TAP_REACH_PX * renderer.zoom * Math.max(1, scale * 0.9) && (!best || d < best.d)) best = { id: e.id, d };
   }
   if (best) return { type: 'attack', enemyId: best.id };
+  const wreck = linkableWreck(state);
+  if (wreck) {
+    const p = renderer.screenPosition(wreck.x, wreck.y, BODY_PX * PX * scaleOf(wreck.kind), screenPoint);
+    if (Math.hypot(p.x - x, p.y - y) < TAP_REACH_PX * renderer.zoom) return { type: 'link' };
+  }
   const ground = renderer.pick(x, y)?.ground;
   if (!ground) return null;
   return chestAt(state, ground) ?? { type: 'walk', x: ground.x, y: ground.y };

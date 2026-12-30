@@ -94,6 +94,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .buttons button.denied{animation:denied .32s ease-out}
 @keyframes denied{0%,100%{translate:0}20%{translate:-4px 0;border-color:var(--danger)}40%{translate:4px 0}60%{translate:-3px 0}80%{translate:2px 0}}
 #bSwap,#bKeep{border-color:#ffb24a;color:#ffd9a0}
+/* Link: a tag floating over the wreck U-7 can Link onto (placed by ui/hud.ts), to tap or click, with its key or pad button. */
+.buttons #bLink{position:fixed;z-index:3;left:0;top:0;right:auto;bottom:auto;transform:translate(-50%,-100%);width:auto;height:auto;min-width:0;padding:8px 14px;border-radius:0;display:flex;gap:6px;align-items:center;font:800 13px/1 var(--body);letter-spacing:.18em;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);background:rgba(4,30,36,.85)}
+.pad-key{display:none;font:700 10px/1 var(--mono);color:var(--holo);border:1px solid rgba(25,230,255,.5);border-radius:6px 6px 2px 2px;padding:2px 5px}
+body[data-controls=pad] .pad-key{display:inline-block}
 
 #top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
 .stats{margin-left:auto;display:grid;justify-items:end;gap:4px}
@@ -108,11 +112,11 @@ body:not([data-controls=touch]) .buttons{position:fixed;right:16px;bottom:calc(e
 body:not([data-controls=touch]) .buttons button{direction:ltr}
 .buttons kbd{display:none;margin-left:7px;padding:2px 5px;font:700 10px/1 var(--mono);letter-spacing:0;color:var(--holo);background:#06161c;border:1px solid rgba(25,230,255,.5);border-radius:3px;vertical-align:1px}
 body[data-controls=pc] .buttons kbd{display:inline-block}
-#stick{display:none}
+#stick{visibility:hidden}
 
 /*
- * Touch, laid out as Diablo Immortal's: a stick under the left thumb (drawn where it lands, resting faintly), and under
- * the right an Attack as big as the stick, hugged by a tight arc of smaller buttons from its lower left over its top:
+ * Touch, laid out as Diablo Immortal's: a stick that stays put in the bottom left corner under the left thumb, and
+ * mirroring it in the bottom right an Attack as big as the stick, hugged by a tight arc of smaller buttons from its lower left over its top:
  * patch kits (the potion) first, then each power once the gear that gives it is put on, in the order `ui/hud.ts` numbers
  * them (`--slot`), dim while it can't be used. Link pops up just outside the arc only while a wreck can be Linked onto,
  * as Diablo's Ultimate does; Keep and Swap come either side of it while a part is offered. Sizes go by the screen's
@@ -120,7 +124,7 @@ body[data-controls=pc] .buttons kbd{display:inline-block}
  * play/controls.ts. On a wide screen the panel sits at the bottom middle between the stick and the buttons; on a screen
  * held upright, just above them.
  */
-body[data-controls=touch]{
+body{
   --edge:clamp(12px,3.5vmin,40px);
   --stick-r:clamp(36px,9.5vmin,72px);
   --attack:calc(var(--stick-r) * 2);
@@ -148,13 +152,13 @@ body[data-controls=touch] .buttons button{
   bottom:calc(var(--cy) + var(--r) * sin(var(--a)) - var(--size) / 2);
 }
 body[data-controls=touch] #bAttack{--size:var(--attack);--r:0px;--a:0deg;border-width:2px;background:rgba(6,30,36,.8);font-size:clamp(11px,3vmin,16px)}
-body[data-controls=touch] #bLink{--r:var(--outer);--a:138deg}
 body[data-controls=touch] #bSwap{--r:var(--outer);--a:174deg}
 body[data-controls=touch] #bKeep{--r:var(--outer);--a:102deg}
 body[data-controls=touch] #bPatch b{margin:0}
-body[data-controls=touch] #stick{
+body[data-controls=touch] #stick{visibility:visible}
+#stick{
   display:block;position:fixed;z-index:1;pointer-events:none;width:calc(var(--stick-r) * 2);height:calc(var(--stick-r) * 2);
-  left:calc(var(--edge) + var(--stick-r));top:calc(100% - env(safe-area-inset-bottom,0px) - var(--edge) - var(--stick-r) * 1.4);
+  left:calc(var(--edge) + var(--stick-r));top:calc(100% - env(safe-area-inset-bottom,0px) - var(--edge) - var(--stick-r));
   transform:translate(-50%,-50%);border-radius:50%;box-sizing:border-box;
   border:2px solid rgba(25,230,255,.8);box-shadow:0 0 12px rgba(25,230,255,.45),inset 0 0 14px rgba(25,230,255,.2);
   /* An arrow pointing each of the four ways, over a ring of ticks. */

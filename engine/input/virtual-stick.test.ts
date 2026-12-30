@@ -47,6 +47,15 @@ describe('VirtualStick', () => {
     expect(stick.release(1)).toBe(false);
   });
 
+  it('given an origin, measures pushes from it rather than from where the press landed', () => {
+    const stick = new VirtualStick({ ...SETTINGS, origin: () => ({ x: 50, y: 50 }) });
+    stick.claims(1, touch(70, 50));
+    stick.move(1, 150, 50);
+    expect([stick.x, stick.y]).toEqual([1, 0]);
+    stick.move(1, 50, 100);
+    expect(stick.y).toBeCloseTo((0.5 - 0.2) / 0.8);
+  });
+
   it('takes only presses in its area, of its pointer types, one at a time', () => {
     const stick = new VirtualStick(SETTINGS);
     expect(stick.claims(1, touch(600, 100))).toBe(false);

@@ -45,6 +45,9 @@ async function playGame(page, size, stick) {
   const touch = stick && size.label === 'phone';
   await page.evaluate(([x, y, pointerType, drag]) => {
     const canvas = document.querySelector('canvas');
+    // A game whose stick stays put is dragged from the stick's middle; one whose stick appears under the thumb, anywhere.
+    const stick = drag ? document.getElementById('stick')?.getBoundingClientRect() : null;
+    if (stick?.width) [x, y] = [stick.left + stick.width / 2, stick.top + stick.height / 2];
     const press = (type, px, py) => canvas.dispatchEvent(new PointerEvent(type, { clientX: px, clientY: py, pointerId: 1, pointerType, bubbles: true }));
     press('pointerdown', x, y);
     if (drag) for (let i = 1; i <= 5; i++) press('pointermove', x, y - i * 12);

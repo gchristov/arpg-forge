@@ -1,3 +1,4 @@
+import type { Vec2 } from '../../../engine/core/math';
 import type { Command, GameState } from '../rules/state';
 import { Banner } from './banner';
 import { onHudPress } from '../../../engine/ui/hud-button';
@@ -13,6 +14,9 @@ import { alliesStanding, allySlots, linkableWreck } from '../extensions/allies';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
+/** Where a point `height` tiles above the ground at (`x`, `y`) is on screen. Writes into `out`. */
+type Project = (x: number, y: number, height: number, out: Vec2) => Vec2;
+
 /** Each slot's icon on the page, by its element's id. */
 const SLOT_ICONS: Record<Slot, string> = {
   back: 'slotBack', rightArm: 'slotArm', chest: 'slotChest', core: 'slotCore',
@@ -20,6 +24,8 @@ const SLOT_ICONS: Record<Slot, string> = {
 
 /** The arc's buttons round Attack on touch, in order. */
 const ARC = ['bPatch', 'bDash', 'bEmp'];
+/** How far above a wreck its Link tag floats, in tiles. */
+const LINK_TAG_HEIGHT = 0.9;
 /** How many Link slots the panel always shows, those U-7 hasn't yet with a padlock. */
 const LINK_CELLS = 3;
 const PADLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -40,7 +46,7 @@ const MIN_DRAIN_SECONDS = 0.15;
  * is overheated; a cell for each slot U-7 wears gear in, dim while empty, and three Link slots, lit while an ally
  * stands in one and with a padlock on those U-7 hasn't yet. The buttons: attack, the dash once U-7 wears its thrusters,
  * the EMP once it wears the palm blast (with a bar along its foot of how much of its cost the core holds, and HOT on it while overheated), Swap and Keep
- * while a part on the floor is offered for a slot that holds another, Link while a wreck in reach can be Linked onto,
+ * while a part on the floor is offered for a slot that holds another, Link as a tag over the wreck in reach that can be Linked onto,
  * and patch kits. Attack and patch kits show all the time, the dash and the EMP once their gear is worn, all dim
  * while they can't be used; Link, Swap and Keep show only while they can. The dash and the EMP shake when pressed without the energy for them. Where it
  * all sits by the input used last and the screen's shape is `theme.css`'s, by `body[data-controls]`.
@@ -50,16 +56,19 @@ export class Hud {
   /** The energy bar draining from `from` to `to`, from `start` to `end` in game seconds. */
   private readonly drain = { from: 1, to: 1, start: 0, end: 0 };
   private readonly bannerBox = new Banner({ root: $('banner'), title: $('bannerT'), subtitle: $('bannerS') });
+  private readonly linkAt: Vec2 = { x: 0, y: 0 };
 
   /**
    * `holdAttack` hears the attack button pressed and let go: holding it keeps attacking. `platingHolds` is what plating
-   * holds when whole, for its bar, and `heat` the colours of the energy bar as it drains.
+   * holds when whole, for its bar, `heat` the colours of the energy bar as it drains, and `project` where a point in the
+   * world is on screen, for the Link tag over a wreck.
    */
   constructor(
     send: (command: Command) => void,
     holdAttack: (held: boolean) => void,
     private readonly platingHolds: number,
     private readonly heat: HeatColours,
+    private readonly project: Project,
   ) {
     holdButton($('bAttack'), holdAttack);
     onHudPress($('bDash'), () => send(dashCommand()));
@@ -103,7 +112,7 @@ export class Hud {
     for (const slot of SLOTS) {
       shown.set(SLOT_ICONS[slot], wornIn(state, slot) ?? '', (v) => $(SLOT_ICONS[slot]).classList.toggle('worn', v !== ''));
     }
-    shown.set('link', linkableWreck(state) !== null, (v) => ($('bLink').hidden = !v));
+    this.showLink(state);
     this.showAllySlots(state);
     this.placeArc(state);
     shown.set('fallen', hero.dead, (v) => ($('fallen').hidden = !v));
@@ -165,6 +174,18 @@ export class Hud {
       cells.innerHTML = Array.from({ length: Math.max(LINK_CELLS, slots) }, (_, k) =>
         k < standing ? '<i class="on"></i>' : k < slots ? '<i></i>' : `<i class="locked">${PADLOCK}</i>`).join('');
       cells.setAttribute('aria-label', `Link slots: ${standing} of ${slots} in use`);
+    });
+  }
+
+  /** The Link tag, floating over the wreck U-7 can Link onto while there is one, to tap or click. */
+  private showLink(state: GameState): void {
+    const wreck = linkableWreck(state);
+    this.shown.set('link', wreck !== null, (v) => ($('bLink').hidden = !v));
+    if (!wreck) return;
+    const at = this.project(wreck.x, wreck.y, LINK_TAG_HEIGHT, this.linkAt);
+    this.shown.set('linkAt', `${Math.round(at.x)},${Math.round(at.y)}`, () => {
+      $('bLink').style.left = `${Math.round(at.x)}px`;
+      $('bLink').style.top = `${Math.round(at.y)}px`;
     });
   }
 

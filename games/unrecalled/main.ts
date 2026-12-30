@@ -68,6 +68,7 @@ const hud = new Hud(
   },
   PART_RULES.plating,
   HEAT_COLOURS,
+  game.project,
 );
 
 // The EMP is aimed as a skill is in Diablo Immortal: a tap on its button casts at the nearest machine, and a drag from it
