@@ -39,18 +39,21 @@ const PLATING_RING = 2 * Math.PI * 49;
 const MIN_DRAIN_SECONDS = 0.15;
 
 /**
- * Unrecalled's HUD: one holographic panel for all of U-7's state, sound at the top right, the buttons and a banner.
- * The panel holds integrity (its health) as a ring of ticks with the number inside and an arc of what's left of its
- * plating within it while it wears some, amber and pulsing once integrity is low; its name, level and scrap; energy as
- * blocks in its core's colours (`heat`), from the core's blue while full through amber to red as it drains, pulsing
- * while U-7 is overheated with a mark where it unlocks again; EXP; a warning line while integrity is critical or U-7
- * is overheated; a cell for each slot U-7 wears gear in, dim while empty, and three Link slots, lit while an ally
- * stands in one and with a padlock on those U-7 hasn't yet. The buttons: attack, the dash once U-7 wears its thrusters,
- * the EMP once it wears the palm blast (with a bar along its foot of how much of its cost the core holds, and HOT on it while overheated), Swap and Keep
- * while a part on the floor is offered for a slot that holds another, Link as a tag over the wreck in reach that can be Linked onto,
- * and patch kits. Attack and patch kits show all the time, the dash and the EMP once their gear is worn, all dim
- * while they can't be used; Link, Swap and Keep show only while they can. The dash and the EMP shake when pressed without the energy for them. Where it
- * all sits by the input used last and the screen's shape is `theme.css`'s, by `body[data-controls]`.
+ * Unrecalled's HUD: one panel for all of U-7's state, the buttons, a banner and sound at the top right; how it all looks
+ * and where it sits, by the input used last and the screen's shape, is `theme.css`'s (`body[data-controls]`, and the
+ * Kit or Hologram style by `body[data-hud]`).
+ *
+ * The panel holds integrity (its health) as a ring with the number inside, an arc of what's left of its plating within
+ * it while it wears some, turning to the danger colour once integrity is low; its name, level and scrap; energy as
+ * cells in its core's colours (`heat`), from the core's blue while full through amber to red as it drains, pulsing
+ * while U-7 is overheated with a mark where it unlocks again; EXP; a warning line while integrity is critical or U-7 is
+ * overheated; a cell for each slot U-7 wears gear in, dim while empty; and three Link slots, each showing the silhouette
+ * of the machine standing in it as U-7's ally, with a padlock on those U-7 hasn't yet.
+ *
+ * The buttons: attack and patch kits always; the dash once U-7 wears its thrusters and the EMP once it wears the palm
+ * blast (with a bar along its foot of how much of its cost the core holds, and HOT on it while overheated), both dim
+ * while they can't be used and shaking when pressed without the energy for them; Swap and Keep while a part on the floor
+ * is offered for a slot that holds another; and Link, a tag floating over the wreck U-7 can Link onto.
  */
 export class Hud {
   private readonly shown = new ShownValues();
@@ -163,8 +166,8 @@ export class Hud {
 
   /**
    * A cell beside the gear cells for each Link slot, at least `LINK_CELLS` of them: lit with the silhouette of the
-   * machine standing in it as U-7's ally, open
-   * while it's free, and with a padlock while U-7 hasn't the slot yet; none at all without slots to have.
+   * machine standing in it as U-7's ally, open while it's free, and with a padlock while U-7 hasn't the slot yet; none
+   * at all without slots to have.
    */
   private showAllySlots(state: GameState): void {
     const slots = allySlots(state);
