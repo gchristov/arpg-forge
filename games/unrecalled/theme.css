@@ -196,10 +196,10 @@ body[data-controls=touch] #stick.active{opacity:.9;transition:none}
 .world-bar{height:4px;background:rgba(0,0,0,.7);border:1px solid rgba(0,0,0,.8);border-radius:2px;overflow:hidden}
 .world-bar i{background:linear-gradient(#ffb070,#a04a1a)}
 /*
- * `?debug`'s Tools panel: a small button at the top right, clear of the HUD's panel in the top left, that opens into a
- * narrow column down the right, kept in the top of the screen, clear of the buttons; the column scrolls when tall.
+ * `?debug`'s Tools panel: a small button at the top left that opens into a narrow column down the left, kept in the
+ * top of the screen, clear of the buttons on the right and of where the stick rests; the column scrolls when tall.
  */
-.tuning-panels{position:fixed;z-index:99;right:calc(env(safe-area-inset-right,0px) + 8px);top:calc(env(safe-area-inset-top,0px) + 8px);display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:min(40vw,300px);max-height:60vh;overflow:auto;touch-action:pan-y}
+.tuning-panels{position:fixed;z-index:99;left:calc(env(safe-area-inset-left,0px) + 8px);top:calc(env(safe-area-inset-top,0px) + 8px);display:flex;flex-direction:column;align-items:flex-start;gap:4px;max-width:min(40vw,300px);max-height:60vh;overflow:auto;touch-action:pan-y}
 .tuning{flex:none;max-width:100%}
 .tuning.open{width:min(40vw,300px)}
 .tuning button{min-height:28px}
@@ -291,12 +291,3 @@ body[data-hud=kit] .frame.main{left:0;width:35em;padding-left:10.6em}
 body[data-hud=kit] .gauge{font-size:.78em;left:1.1em;top:4.25em;z-index:1}
 body[data-hud=kit] .gauge .rim{fill:var(--steel-dark);stroke:#14171a;stroke-width:5}
 body[data-hud=kit] .gauge::after{content:'';position:absolute;inset:-.35em;border-radius:50%;box-shadow:inset 0 3px 4px rgba(0,0,0,.45),0 1px 0 rgba(255,255,255,.12);pointer-events:none}
-/*
- * The panel sits small in the top left on every screen, leaving the bottom to the stick and the buttons; it's sized by
- * the screen's shorter side.
- */
-body[data-hud] #panel{left:calc(env(safe-area-inset-left,0px) + 8px);top:calc(env(safe-area-inset-top,0px) + 8px);bottom:auto;transform:none;font-size:clamp(8px,2.3vmin,11px)}
-/* Kit: the plate is the whole panel, with nothing above it, the ring in its socket. */
-body[data-hud=kit] #panel{height:9.875em}
-body[data-hud=kit] .frame.main{top:0}
-body[data-hud=kit] .gauge{top:.7em}
