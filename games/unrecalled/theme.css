@@ -283,3 +283,11 @@ body[data-hud=kit][data-controls=touch] .buttons #bAttack{font-size:calc(var(--s
 .frame .head > *{white-space:nowrap;flex:none}
 .frame .head .warn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 body[data-hud=kit] .warn{letter-spacing:.06em}
+/*
+ * Kit: one plate for the whole panel, the integrity ring set into a socket at its left end rather than standing beside
+ * it. The ring shrinks to fit the plate (its insides scale with it, being in em), and the plate runs under it.
+ */
+body[data-hud=kit] .frame.main{left:0;width:35em;padding-left:10.6em}
+body[data-hud=kit] .gauge{font-size:.78em;left:1.1em;top:4.25em;z-index:1}
+body[data-hud=kit] .gauge .rim{fill:var(--steel-dark);stroke:#14171a;stroke-width:5}
+body[data-hud=kit] .gauge::after{content:'';position:absolute;inset:-.35em;border-radius:50%;box-shadow:inset 0 3px 4px rgba(0,0,0,.45),0 1px 0 rgba(255,255,255,.12);pointer-events:none}
