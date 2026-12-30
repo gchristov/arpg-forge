@@ -1,6 +1,7 @@
 import type { Vec2 } from '../../../engine/core/math';
-import type { Command, GameState } from '../rules/state';
+import { currentLevel, type Command, type GameState } from '../rules/state';
 import { Banner } from './banner';
+import { machineSilhouette } from './machine-silhouettes';
 import { onHudPress } from '../../../engine/ui/hud-button';
 import { ShownValues } from '../../../engine/ui/shown-values';
 import { canDash, dashCommand, dashReady, DASH_MOVE } from '../extensions/dash';
@@ -10,7 +11,7 @@ import { platingLeft } from '../extensions/plating';
 import { affords, energyOf, energySettings, energyShare, overheated } from '../extensions/energy';
 import { heatCss, type HeatColours } from '../extensions/heat-colour';
 import { moveTimeLeft } from '../extensions/move-time';
-import { alliesStanding, allySlots, linkableWreck } from '../extensions/allies';
+import { allySlots, linkableWreck } from '../extensions/allies';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
@@ -161,19 +162,23 @@ export class Hud {
   }
 
   /**
-   * A cell beside the gear cells for each Link slot, at least `LINK_CELLS` of them: lit while an ally stands in it, open
+   * A cell beside the gear cells for each Link slot, at least `LINK_CELLS` of them: lit with the silhouette of the
+   * machine standing in it as U-7's ally, open
    * while it's free, and with a padlock while U-7 hasn't the slot yet; none at all without slots to have.
    */
   private showAllySlots(state: GameState): void {
     const slots = allySlots(state);
-    const standing = Math.min(slots, alliesStanding(state));
-    this.shown.set('allySlots', slots * 1000 + standing, () => {
+    const kinds = currentLevel(state).allies.filter((a) => !a.dead).slice(0, slots).map((a) => a.kind);
+    this.shown.set('allySlots', `${slots}:${kinds.join()}`, () => {
       const cells = $('allySlots');
       cells.hidden = slots === 0;
       $('linkTag').hidden = slots === 0;
-      cells.innerHTML = Array.from({ length: Math.max(LINK_CELLS, slots) }, (_, k) =>
-        k < standing ? '<i class="on"></i>' : k < slots ? '<i></i>' : `<i class="locked">${PADLOCK}</i>`).join('');
-      cells.setAttribute('aria-label', `Link slots: ${standing} of ${slots} in use`);
+      const cell = (k: number): string => {
+        if (k < kinds.length) return `<i class="on">${machineSilhouette(kinds[k]!)}</i>`;
+        return k < slots ? '<i></i>' : `<i class="locked">${PADLOCK}</i>`;
+      };
+      cells.innerHTML = Array.from({ length: Math.max(LINK_CELLS, slots) }, (_, k) => cell(k)).join('');
+      cells.setAttribute('aria-label', `Link slots: ${kinds.length} of ${slots} in use${kinds.length ? `: ${kinds.join(', ')}` : ''}`);
     });
   }
 

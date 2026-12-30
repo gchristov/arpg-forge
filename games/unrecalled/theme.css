@@ -12,16 +12,17 @@
   --holo-glass:rgba(4,20,24,.62);
   --danger:#ffab40;
   --body:'Alegreya Sans',system-ui,-apple-system,sans-serif;
-  --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  /* Numbers too are in the body's typeface, every digit as wide, so they don't jitter as they change. */
+  --mono:var(--body);
 }
 [hidden]{display:none!important}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--body);touch-action:none;user-select:none;-webkit-user-select:none}
+html,body{font-variant-numeric:lining-nums tabular-nums;font-feature-settings:"lnum" 1,"tnum" 1;margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--body);touch-action:none;user-select:none;-webkit-user-select:none}
 #game{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hud{pointer-events:none}
 
 /*
  * U-7's status panel: a round integrity gauge joined to an angled frame holding its name, level, scrap, energy as
- * blocks and EXP as fine lines, with its parts and Link slots in a smaller frame below. Everything inside is sized in
+ * blocks and EXP as fine lines, and below a line its gear and Link slots. Everything inside is sized in
  * em, so setting the panel's font size scales it whole; it's 35em by 12.875em.
  */
 #panel{position:fixed;z-index:2;width:35em;height:12.875em;font-size:14px;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);transform:translateX(-50%);color:var(--holo-ink);font-family:var(--body);filter:drop-shadow(0 0 .25em rgba(25,230,255,.45))}
@@ -47,7 +48,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 @keyframes danger{50%{opacity:.55}}
 
 .frame{position:absolute;box-sizing:border-box;border:1px solid var(--holo);background:var(--holo-glass)}
-.frame.main{left:10.625em;top:2.75em;width:23.375em;height:5.5em;padding:.75em 1em .5em 1.4em;display:flex;flex-direction:column;justify-content:space-between;clip-path:polygon(.9em 0,calc(100% - 1.25em) 0,100% 1.25em,100% 100%,.9em 100%,0 calc(100% - .9em),0 .9em);box-shadow:inset 3px 0 0 var(--holo)}
+.frame.main{left:10.625em;top:2.75em;width:23.375em;height:9.875em;padding:.75em 1em .55em 1.4em;display:flex;flex-direction:column;justify-content:space-between;clip-path:polygon(.9em 0,calc(100% - 1.25em) 0,100% 1.25em,100% 100%,.9em 100%,0 calc(100% - .9em),0 .9em);box-shadow:inset 3px 0 0 var(--holo)}
 .frame .head{display:flex;align-items:baseline;gap:.75em;font-size:1em}
 .frame .head b{font-weight:800;letter-spacing:.14em}
 #lvl{color:var(--holo);font-weight:700;letter-spacing:.14em}
@@ -64,9 +65,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .meter .tag{width:2.6em}
 .xp{position:relative;flex:1;height:.55em;background:repeating-linear-gradient(90deg,var(--holo-dim) 0 1.5px,transparent 1.5px 4px)}
 .xp i{position:absolute;left:0;top:0;bottom:0;width:0;background:repeating-linear-gradient(90deg,var(--holo) 0 1.5px,transparent 1.5px 4px);transition:width .3s}
-.warn{position:absolute;left:16.1em;top:11.9em;font:800 .72em/1 var(--body);letter-spacing:.24em;color:var(--danger);animation:danger 1s ease-in-out infinite}
-.hatch{position:absolute;right:1.1em;top:8.5em;width:5em;height:.4em;background:repeating-linear-gradient(-55deg,var(--holo) 0 1.5px,transparent 1.5px 6px);opacity:.8}
-.frame.cells{left:10.75em;top:9.75em;width:23.25em;height:2.875em;padding:0 1em 0 1.1em;display:flex;align-items:center;gap:.6em;clip-path:polygon(0 0,calc(100% - .75em) 0,100% .75em,100% 100%,.75em 100%,0 calc(100% - .75em))}
+/* The warning line, in the frame's top row while integrity is critical or U-7 is overheated. */
+.warn{font:800 .72em/1 var(--body);letter-spacing:.2em;color:var(--danger);animation:danger 1s ease-in-out infinite}
+/* Gear and Link, below a thin line across the frame. */
+.cells{display:flex;align-items:center;gap:.6em;border-top:1px solid rgba(25,230,255,.3);padding-top:.5em}
 .slots,.ally-slots{display:flex;gap:.3em}
 .ally-slots{margin-left:0}
 .slot,.ally-slots i{width:1.65em;height:1.65em;box-sizing:border-box;display:grid;place-items:center;border:1px dashed rgba(25,230,255,.35);color:rgba(25,230,255,.4)}
@@ -75,6 +77,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .ally-slots i.on{background:rgba(25,230,255,.3)}
 .ally-slots i.locked{border-style:solid;border-color:rgba(25,230,255,.25);color:rgba(25,230,255,.55)}
 .ally-slots i.locked svg{width:.95em;height:.95em}
+.ally-slots i.on svg{width:1.3em;height:1.3em}
 #linkTag{margin-left:.6em}
 @media (prefers-reduced-motion:reduce){.gauge.low,.blocks.hot i,.warn{animation:none}}
 
@@ -116,13 +119,13 @@ body[data-controls=pc] .buttons kbd{display:inline-block}
 
 /*
  * Touch, laid out as Diablo Immortal's: a stick that stays put in the bottom left corner under the left thumb, and
- * mirroring it in the bottom right an Attack as big as the stick, hugged by a tight arc of smaller buttons from its lower left over its top:
- * patch kits (the potion) first, then each power once the gear that gives it is put on, in the order `ui/hud.ts` numbers
- * them (`--slot`), dim while it can't be used. Link pops up just outside the arc only while a wreck can be Linked onto,
- * as Diablo's Ultimate does; Keep and Swap come either side of it while a part is offered. Sizes go by the screen's
- * shorter side, so on a tablet they're bigger and further in from the edges. --stick-r matches the stick's radius in
- * play/controls.ts. On a wide screen the panel sits at the bottom middle between the stick and the buttons; on a screen
- * held upright, just above them.
+ * mirroring it in the bottom right an Attack as big as the stick, hugged by a tight arc of smaller buttons from its
+ * left over its top: patch kits (the potion) first, then each power once the gear that gives it is put on, in the order
+ * `ui/hud.ts` numbers them (`--slot`), dim while it can't be used. Link is a tag over the wreck instead (`#bLink`
+ * below); Keep and Swap come outside the arc while a part is offered. Sizes go by the screen's shorter side, so on a
+ * tablet they're bigger and further in from the edges. --stick-r matches the stick's radius in play/controls.ts. On a
+ * wide screen the panel sits at the bottom middle between the stick and the buttons; on a screen held upright, just
+ * above them.
  */
 body{
   --edge:clamp(12px,3.5vmin,40px);
@@ -144,14 +147,15 @@ body[data-controls=touch] #panel{font-size:min(16px,calc((100vw - 2 * var(--side
 body[data-controls=touch] .buttons button{
   --size:var(--small);
   --r:var(--ring);
-  --a:calc(210deg - var(--slot,0) * 36deg);
+  --a:calc(192deg - var(--slot,0) * 36deg);
   position:fixed;width:var(--size);height:var(--size);min-width:0;padding:0;border-radius:50%;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
-  font-size:clamp(8px,2.1vmin,12px);letter-spacing:.06em;line-height:1.05;white-space:nowrap;
+  /* Text sized to the button it's on. */
+  font-size:max(8px,calc(var(--size) * .22));letter-spacing:.06em;line-height:1.05;white-space:nowrap;
   right:calc(var(--cx) - var(--r) * cos(var(--a)) - var(--size) / 2);
   bottom:calc(var(--cy) + var(--r) * sin(var(--a)) - var(--size) / 2);
 }
-body[data-controls=touch] #bAttack{--size:var(--attack);--r:0px;--a:0deg;border-width:2px;background:rgba(6,30,36,.8);font-size:clamp(11px,3vmin,16px)}
+body[data-controls=touch] #bAttack{--size:var(--attack);--r:0px;--a:0deg;border-width:2px;background:rgba(6,30,36,.8)}
 body[data-controls=touch] #bSwap{--r:var(--outer);--a:174deg}
 body[data-controls=touch] #bKeep{--r:var(--outer);--a:102deg}
 body[data-controls=touch] #bPatch b{margin:0}
