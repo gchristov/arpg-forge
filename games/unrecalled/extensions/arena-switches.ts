@@ -17,7 +17,7 @@ import { unrecalled } from './unrecalled-state';
  * The practice arena's switches and buttons, for trying fights out from `?debug`'s panel, each a command so it plays
  * out in the rules like any other: whether the machines fight back, how many carry parts, and whether U-7 and the
  * machines can't die; the machine nearest U-7 wrecked, the crowds brought back as they started (every machine called
- * along with them gone), and a hunter called with its escort (`hunters.ts`); U-7's level set up
+ * along with them gone), and a hunter called (`hunters.ts`); U-7's level set up
  * or down; parts dropped in front of U-7, taken off it (ending a cast of the palm blast) or cleared off the floor; its
  * plating broken; and its energy filled and cooled. A new game has machines fighting back, and anything can die. See EXTENSIONS.md.
  */

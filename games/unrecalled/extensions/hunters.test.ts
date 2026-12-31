@@ -7,6 +7,7 @@ import { createGameState } from '../rules/setup';
 import { makeEnemy } from '../rules/spawning';
 import { currentLevel, type Command, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { unrecalledStep } from '../step';
+import { canLinkOnto, freeAllySlot, linkableWreck } from './allies';
 import { isCarrier } from './carriers';
 import { floorParts } from './parts';
 import { isWreck } from './wrecks';
@@ -147,33 +148,42 @@ describe('the tracker', () => {
     expect(dist(floorParts(state)[0]!.x, floorParts(state)[0]!.y, tracker.x, tracker.y)).toBeLessThan(1.5);
   });
 
-  it('lies as a wreck U-7 can Link onto, and rises to cut machines for it', () => {
+  it('lies as a wreck U-7 can\'t Link onto: no Link offered, and a Link press does nothing', () => {
     const state = emptyArena();
     const tracker = placed(state, 'tracker', 1.5);
     play(state, DT, [{ type: 'arenaSwitch', name: 'machinesFight', on: false }]);
     damageEnemy(state, tracker, 1e6, false, 0, 0, 0, []);
     play(state, DT);
     expect(isWreck(tracker)).toBe(true);
+    expect(freeAllySlot(state)).toBe(true);
+    expect(canLinkOnto(state, tracker)).toBe(false);
+    expect(linkableWreck(state)).toBeNull();
+    const events = play(state, 2, [{ type: 'link' }, { type: 'move', name: 'link', enemyId: tracker.id }]);
+    expect(events.filter((e) => e.type === 'Signal' && e.name.startsWith('link'))).toEqual([]);
+    expect(currentLevel(state).allies).toEqual([]);
+  });
+
+  it('leaves an ordinary machine\'s wreck beside it Linkable', () => {
+    const state = emptyArena();
+    play(state, DT, [{ type: 'arenaSwitch', name: 'machinesFight', on: false }]);
+    const tracker = placed(state, 'tracker', 1.2);
+    const crawler = placed(state, 'crawler', 1.6, 0.8);
+    for (const e of [tracker, crawler]) damageEnemy(state, e, 1e6, false, 0, 0, 0, []);
+    play(state, DT);
+    expect(linkableWreck(state)).toBe(crawler);
     play(state, 2, [{ type: 'link' }]);
-    const [ally] = currentLevel(state).allies;
-    expect([ally?.kind, ally?.dead]).toEqual(['tracker', false]);
-    play(state, DT, [{ type: 'arenaSwitch', name: 'machinesFight', on: true }]);
-    const crawler = placed(state, 'crawler', 1.5, 1.5);
-    crawler.hp = crawler.maxHp = 1e6;
-    const events = play(state, 3);
-    expect(events.filter((e) => e.type === 'Swung' && e.actorId === ally!.id).length).toBeGreaterThanOrEqual(2);
-    expect(crawler.hp).toBeLessThan(crawler.maxHp);
+    expect(currentLevel(state).allies.map((a) => a.kind)).toEqual(['crawler']);
   });
 });
 
 describe('calling a hunter', () => {
-  it('calls the tracker and two crawlers onto open floor 5 to 6 tiles from U-7, clear of the crowds, coming for it', () => {
+  it('calls the tracker alone onto open floor 5 to 6 tiles from U-7, clear of the crowds, coming for it', () => {
     const state = createGameState(unrecalledContent(), 1);
     const ls = currentLevel(state);
     const before = ls.enemies.length;
     play(state, DT, [{ type: 'callHunter', kind: 'tracker' }]);
     const called = ls.enemies.slice(before);
-    expect(called.map((e) => e.kind)).toEqual(['tracker', 'crawler', 'crawler']);
+    expect(called.map((e) => e.kind)).toEqual(['tracker']);
     const { hero } = state;
     for (const e of called) {
       expect(dist(e.x, e.y, hero.x, hero.y)).toBeGreaterThanOrEqual(4.8);
@@ -191,7 +201,7 @@ describe('calling a hunter', () => {
     expect(currentLevel(state).enemies.length).toBe(before);
   });
 
-  it('brings them in no more once they fall, as they belong to no crowd', () => {
+  it('brings it in no more once it falls, as it belongs to no crowd', () => {
     const state = emptyArena();
     play(state, DT, [{ type: 'callHunter', kind: 'tracker' }]);
     const ls = currentLevel(state);
@@ -200,7 +210,7 @@ describe('calling a hunter', () => {
     expect(ls.enemies).toEqual([]);
   });
 
-  it('takes them away on Reset crowds, leaving the crowds as they started', () => {
+  it('takes it away on Reset crowds, leaving the crowds as they started', () => {
     const state = createGameState(unrecalledContent(), 1);
     const ls = currentLevel(state);
     const crowdKinds = ls.enemies.map((e) => e.kind);

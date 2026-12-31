@@ -5,6 +5,7 @@ import { hurtAlly } from '../rules/combat';
 import { makeEnemy } from '../rules/spawning';
 import { currentLevel, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { affords, energySettings, spend } from './energy';
+import { isHunter } from './hunters';
 import { isWreck } from './wrecks';
 
 /**
@@ -52,12 +53,12 @@ const linkCost = (state: GameState): number => allySettings(state)?.linkEnergy ?
 
 /**
  * Whether U-7 could Link onto this wreck now: it's free, has a slot free and the energy, and the wreck is within reach
- * and in sight.
+ * and in sight. A hunter's wreck (`hunters.ts`) gives its part and never rises: Link is for ordinary machines.
  */
 export function canLinkOnto(state: GameState, wreck: Enemy): boolean {
   const settings = allySettings(state);
   const { hero } = state;
-  if (!settings || hero.dead || hero.move !== null || !isWreck(wreck) || !freeAllySlot(state)) return false;
+  if (!settings || hero.dead || hero.move !== null || !isWreck(wreck) || isHunter(state, wreck.kind) || !freeAllySlot(state)) return false;
   if (energySettings(state) && !affords(state, linkCost(state))) return false;
   if (dist(hero.x, hero.y, wreck.x, wreck.y) - hero.r - wreck.r > settings.linkReach) return false;
   return hasLineOfSight(currentLevel(state).level.map, hero.x, hero.y, wreck.x, wreck.y);

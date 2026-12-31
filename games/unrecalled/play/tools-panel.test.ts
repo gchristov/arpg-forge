@@ -108,7 +108,7 @@ describe('the Tools panel', () => {
     expect(sent.map((c) => (c.type === 'arenaCarriers' ? c.every : null))).toEqual([5, 3, 1, 0]);
   });
 
-  it('calls a tracker with its escort under Hunters', () => {
+  it('calls a tracker under Hunters', () => {
     const { sent, tools } = panel();
     const tracker = tools.actions().find((a) => a.label === 'Tracker')!;
     expect(tracker.group).toBe('Hunters');

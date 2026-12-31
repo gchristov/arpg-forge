@@ -5,7 +5,7 @@ import type { HunterSettings } from '../extensions/hunters';
 /**
  * The machines: crawlers in packs, slow heavy loaders, and sentries that shoot from range, each fighting by the
  * standard brain and carrying a part by its own chance, any part alike; and the hunters, tougher machines that wield a
- * part and always drop it, called with an escort: the tracker, with the plasma blade.
+ * part and always drop it: the tracker, with the plasma blade.
  */
 export const ENEMIES: Record<string, EnemyType> = {
   crawler: {
@@ -30,7 +30,7 @@ export const ENEMIES: Record<string, EnemyType> = {
   tracker: {
     hp: 64, damage: [8, 12], speed: 1.9, range: 1.0, cooldown: 1.8, windUp: 0.45, combo: { blows: 3, gapSeconds: 0.25 },
     arc: 1.05, aggro: 7, xp: 60, drops: { gold: [12, 24], healingChance: 0.4 }, radius: 0.4, groupSize: 1,
-    abilities: { hunter: { part: 'plasmaBlade', escort: ['crawler', 'crawler'] } satisfies HunterSettings },
+    abilities: { hunter: { part: 'plasmaBlade' } satisfies HunterSettings },
   },
 };
 

@@ -1,7 +1,7 @@
 // Unrecalled's look shots, taken with `./tools/browser/shots.sh games/unrecalled/shots.mjs`: U-7 close up from each
 // side, its feet, its legs, its torso, arms and head, mid-move, wearing each part, the palm blast's charge, bolt and
 // burst and the machines it stuns, the parts on the floor, the arena as played on a phone and a desktop, U-7 warm and
-// overheated, the HUD with U-7 overheated and low, metal shards off machines punched and knocked down, a sentry crashed to the floor, a wreck and the ally Linking onto it raises, and the tracker mid wind-up and called with its crawlers.
+// overheated, the HUD with U-7 overheated and low, metal shards off machines punched and knocked down, a sentry crashed to the floor, a wreck and the ally Linking onto it raises, and the tracker mid wind-up and called.
 // The format is tools/browser/shot-list.ts's. Page functions run in the page, so each uses only what it's given.
 
 /** Ways U-7 can face, in tiles across the floor: the camera looks down from +x and +y. */
@@ -308,8 +308,8 @@ export default {
       name: 'ally-raised',
       steps: [...face(SIDEWAYS), ...wrecked('loader'), { send: { type: 'link' } }, { wait: 2.5 }],
     },
-    // The tracker, a hunter, mid wind-up in front of U-7, its blade burning bright, its name over it; and called with
-    // its two crawlers, held where they came in, as played on a desktop.
+    // The tracker, a hunter, mid wind-up in front of U-7, its blade burning bright, its name over it; and called, held
+    // where it came in, as played on a desktop.
     {
       name: 'tracker-windup',
       steps: [
@@ -325,8 +325,6 @@ export default {
             const { hero, levels, levelId } = game.state;
             const enemies = levels[levelId].enemies;
             const tracker = enemies.find((e) => e.kind === 'tracker');
-            // Its two crawlers, called just after it, are sent away so the shot is the tracker's alone.
-            enemies.splice(enemies.indexOf(tracker) + 1, 2);
             const length = Math.hypot(hero.facingX, hero.facingY) || 1;
             tracker.x = tracker.prevX = hero.x + (hero.facingX / length) * 1.5;
             tracker.y = tracker.prevY = hero.y + (hero.facingY / length) * 1.5;
