@@ -47,13 +47,18 @@ describe('VirtualStick', () => {
     expect(stick.release(1)).toBe(false);
   });
 
-  it('given an origin, measures pushes from it rather than from where the press landed', () => {
-    const stick = new VirtualStick({ ...SETTINGS, origin: () => ({ x: 50, y: 50 }) });
-    stick.claims(1, touch(70, 50));
-    stick.move(1, 150, 50);
-    expect([stick.x, stick.y]).toEqual([1, 0]);
-    stick.move(1, 50, 100);
-    expect(stick.y).toBeCloseTo((0.5 - 0.2) / 0.8);
+  it('held in place, points the way the thumb slides from where it landed, however far off its middle that is', () => {
+    const stick = new VirtualStick({ ...SETTINGS, fixed: true });
+    // Landing right of the stick's middle and sliding straight up goes up from the first push, never right.
+    stick.claims(1, touch(170, 100));
+    stick.move(1, 171, 99);
+    expect(stick.active).toBe(false);
+    stick.move(1, 170, 88);
+    expect(stick.active).toBe(true);
+    expect(stick.x).toBe(0);
+    expect(stick.y).toBeLessThanOrEqual(0);
+    stick.move(1, 170, 50);
+    expect([stick.x, stick.y]).toEqual([0, -(0.5 - 0.2) / 0.8]);
   });
 
   it('takes only presses in its area, of its pointer types, one at a time', () => {
