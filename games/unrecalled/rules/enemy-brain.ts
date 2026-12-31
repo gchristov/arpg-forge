@@ -36,6 +36,8 @@ const COOLDOWN_VARIATION = 0.15;
 const FOLLOW = { near: 1.5, far: 3 };
 /** What an ally keeps in its memory while it walks back to the hero: 1 on its way, 0 once near enough. */
 const FOLLOWING = 'following';
+/** What an enemy whose blows come in runs (`EnemyType.combo`) keeps in its memory: how many of the run have landed. */
+const COMBO_BLOWS = 'comboBlows';
 
 /**
  * Who an enemy fights: the hero or one of its allies; and who one of the hero's allies fights: one of the hero's
@@ -261,7 +263,8 @@ export function goHome(turn: EnemyTurn<unknown>): void {
 /**
  * Chasing: an enemy gives up if the hero and its allies are all down, or the hero has been past its leash for the
  * leash's grace (`strayed`); an ally with no foe follows the hero instead. Otherwise its abilities act, and it winds up
- * and attacks its foe in range, backing off if it shoots, or comes on, straight while in sight, by a route if not.
+ * and attacks its foe in range, blow by blow through a run for a kind whose blows come in runs (`EnemyType.combo`),
+ * backing off if it shoots, or comes on, straight while in sight, by a route if not.
  */
 export function fight(turn: EnemyTurn<unknown>): void {
   const { state, level, enemy: e, type, dt, events, distance: d, foe } = turn;
@@ -288,10 +291,11 @@ export function fight(turn: EnemyTurn<unknown>): void {
     e.facingY = lerp(e.facingY, fy, 0.2);
     e.windUp += dt / type.windUp;
     e.swing = -1;
-    if (e.windUp >= 1) attack(state, e, type, foe!, fx, fy, events);
+    if (e.windUp >= 1) attack(state, level, e, type, foe!, fx, fy, events);
     return;
   }
   const inRange = d <= type.range + foe!.r + e.r && (!type.ranged || turn.sees);
+  if (!inRange && e.attackCooldown <= 0) endRun(state, e, type);
   if (inRange) {
     e.facingX = lerp(e.facingX, fx, 0.3);
     e.facingY = lerp(e.facingY, fy, 0.3);
@@ -309,9 +313,9 @@ function strayed({ state, enemy: e }: EnemyTurn<unknown>): boolean {
   return dist(hero.x, hero.y, e.homeX, e.homeY) > reach || dist(e.x, e.y, e.homeX, e.homeY) > reach;
 }
 
-function attack(state: GameState, e: Enemy, type: EnemyType, foe: Foe, fx: number, fy: number, events: SimEvent[]): void {
+function attack(state: GameState, level: LevelState, e: Enemy, type: EnemyType, foe: Foe, fx: number, fy: number, events: SimEvent[]): void {
   e.windUp = -1;
-  e.attackCooldown = type.cooldown * range(state.rng, 1 - COOLDOWN_VARIATION, 1 + COOLDOWN_VARIATION);
+  e.attackCooldown = cooldownAfterBlow(state, e, type);
   if (type.ranged) {
     const x = e.x + fx * SHOT_OFFSET;
     const y = e.y + fy * SHOT_OFFSET;
@@ -326,9 +330,52 @@ function attack(state: GameState, e: Enemy, type: EnemyType, foe: Foe, fx: numbe
   }
   e.swing = 0.4;
   events.push({ type: 'Swung', actorId: e.id });
-  if (dist(e.x, e.y, foe.x, foe.y) <= type.range + foe.r + e.r + MELEE_GRACE) {
-    strike(state, e, foe, enemyDamage(state, e, int(state.rng, type.damage[0], type.damage[1])), fx, fy, events);
+  const roll = () => enemyDamage(state, e, int(state.rng, type.damage[0], type.damage[1]));
+  if (type.arc === undefined) {
+    if (reaches(e, type, foe)) strike(state, e, foe, roll(), fx, fy, events);
+    return;
   }
+  const struck = sweptBy(state, level, e, type, type.arc);
+  const amount = struck.length > 0 ? roll() : 0;
+  for (const other of struck) strike(state, e, other, amount, fx, fy, events);
+}
+
+/** Whether a melee blow from `e` reaches `foe`, who may have stepped a little away as it wound up. */
+const reaches = (e: Enemy, type: EnemyType, foe: Foe): boolean => dist(e.x, e.y, foe.x, foe.y) <= type.range + foe.r + e.r + MELEE_GRACE;
+
+/** Everyone standing on the other side from `e` that its blow reaches, within `arc` radians either side of its facing. */
+function sweptBy(state: GameState, level: LevelState, e: Enemy, type: EnemyType, arc: number): Foe[] {
+  const others: Foe[] = e.ally ? level.enemies : [state.hero, ...level.allies];
+  const facing = Math.hypot(e.facingX, e.facingY) || 1;
+  const leastAhead = Math.cos(arc);
+  return others.filter((o) => {
+    if (o.dead || !reaches(e, type, o)) return false;
+    const d = dist(e.x, e.y, o.x, o.y);
+    return d === 0 || ((o.x - e.x) * e.facingX + (o.y - e.y) * e.facingY) / (d * facing) >= leastAhead;
+  });
+}
+
+/**
+ * How long until its next blow: a short gap within a run of blows (`EnemyType.combo`), counting the blow, and its kind's
+ * cooldown, varied a little, after a run's last or a single blow.
+ */
+function cooldownAfterBlow(state: GameState, e: Enemy, type: EnemyType): number {
+  if (type.combo) {
+    const landed = (e.memory[COMBO_BLOWS] ?? 0) + 1;
+    if (landed < type.combo.blows) {
+      e.memory[COMBO_BLOWS] = landed;
+      return type.combo.gapSeconds;
+    }
+    e.memory[COMBO_BLOWS] = 0;
+  }
+  return type.cooldown * range(state.rng, 1 - COOLDOWN_VARIATION, 1 + COOLDOWN_VARIATION);
+}
+
+/** A run of blows its foe has stepped out of before the next is due ends there, with the pause after a run. */
+function endRun(state: GameState, e: Enemy, type: EnemyType): void {
+  if (!type.combo || !e.memory[COMBO_BLOWS]) return;
+  e.memory[COMBO_BLOWS] = 0;
+  e.attackCooldown = type.cooldown * range(state.rng, 1 - COOLDOWN_VARIATION, 1 + COOLDOWN_VARIATION);
 }
 
 /** A blow landing on its foe: the hero, one of its allies, or, struck by an ally, one of the hero's enemies. */
