@@ -39,8 +39,8 @@ const CALL = { distances: [5.5, 5, 6], clearOfCrowds: 4, turns: 24 };
 
 /**
  * Calls a hunter of `kind` onto open floor in front of U-7 or round it (`CALL`), coming for U-7 at once: in no crowd,
- * so it never comes back, and leashed to where it was called. The machine called: none if `kind` isn't a hunter or
- * there's no room.
+ * so it never comes back, and hunting U-7 wherever it goes, never giving up or going home to heal. The machine called:
+ * none if `kind` isn't a hunter or there's no room.
  */
 export function callHunter(state: GameState, kind: string, events: SimEvent[]): Enemy | null {
   if (!isHunter(state, kind)) return null;
@@ -49,6 +49,7 @@ export function callHunter(state: GameState, kind: string, events: SimEvent[]): 
   if (!spot) return null;
   const hunter = makeEnemy(state, kind, spot.x, spot.y, ls.enemyStrength);
   hunter.mode = 'chase';
+  hunter.hunting = true;
   ls.enemies.push(hunter);
   events.push({ type: 'EnemySpawned', enemyId: hunter.id, kind: hunter.kind, x: spot.x, y: spot.y });
   return hunter;

@@ -218,6 +218,20 @@ describe('calling a hunter', () => {
     }
   });
 
+  it('hunts U-7 however far it runs, never giving up the chase or going home to heal', () => {
+    const state = emptyArena();
+    play(state, DT, [{ type: 'callHunter', kind: 'tracker' }]);
+    const [tracker] = currentLevel(state).enemies;
+    tracker!.hp = tracker!.maxHp / 2;
+    const { hero } = state;
+    const leash = state.rules.leash.distance;
+    hero.x = hero.prevX = tracker!.x + (hero.x > tracker!.x ? 1 : -1) * (leash + 6);
+    const events = play(state, 4);
+    expect(events.filter((e) => e.type === 'EnemyGaveUp')).toEqual([]);
+    expect(tracker!.mode).toBe('chase');
+    expect(tracker!.hp).toBe(tracker!.maxHp / 2);
+  });
+
   it('calls nothing for a machine that isn\'t a hunter', () => {
     const state = createGameState(unrecalledContent(), 1);
     const before = currentLevel(state).enemies.length;
