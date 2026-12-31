@@ -193,6 +193,8 @@ export type Command =
   | { type: 'wreckNearest' }
   /** Takes every machine, standing or fallen, off the level and brings every crowd back as it started. */
   | { type: 'resetCrowds' }
+  /** Calls a hunter of `kind` with its escort onto open floor near the hero. */
+  | { type: 'callHunter'; kind: string }
   /** Casts the palm blast the hero wears, its EMP, at the machine it aims at, or to burst at the ground point `at`. */
   | { type: 'palmBlast'; at?: { x: number; y: number } }
   /** Links onto the wreck nearest the hero, raising it as the hero's ally. */

@@ -1,0 +1,221 @@
+import { describe, expect, it } from 'vitest';
+import { dist } from '../../../engine/core/math';
+import { isBlocked } from '../../../engine/world/collision';
+import { unrecalledContent } from '../content/world';
+import { damageEnemy } from '../rules/combat';
+import { createGameState } from '../rules/setup';
+import { makeEnemy } from '../rules/spawning';
+import { currentLevel, type Command, type Enemy, type GameState, type SimEvent } from '../rules/state';
+import { unrecalledStep } from '../step';
+import { isCarrier } from './carriers';
+import { floorParts } from './parts';
+import { isWreck } from './wrecks';
+
+const DT = 1 / 60;
+const TRACKER = unrecalledContent().enemies.tracker!;
+
+/** Plays Unrecalled's rules for a while, sending `commands` on the first step, calling `each` after every step. */
+function play(state: GameState, seconds: number, commands: Command[] = [], each?: (events: SimEvent[]) => void): SimEvent[] {
+  const all: SimEvent[] = [];
+  for (let i = 0; i < Math.round(seconds / DT); i++) {
+    const events = unrecalledStep(state, { commands: i === 0 ? commands : [], held: null }, DT);
+    each?.(events);
+    all.push(...events);
+  }
+  return all;
+}
+
+/** The practice arena with no crowds, U-7 at its start facing east, unhurt by anything unless `hurtable`. */
+function emptyArena(hurtable = false): GameState {
+  const state = createGameState(unrecalledContent(), 1);
+  const ls = currentLevel(state);
+  ls.enemies.length = 0;
+  ls.crowds.length = 0;
+  Object.assign(state.hero, { facingX: 1, facingY: 0 });
+  if (!hurtable) state.hero.hp = state.hero.maxHp = 1e9;
+  return state;
+}
+
+/** A machine of `kind` `ahead` tiles east of U-7, coming for it, ready to strike. */
+function placed(state: GameState, kind: string, ahead: number, dy = 0): Enemy {
+  const ls = currentLevel(state);
+  const machine = makeEnemy(state, kind, state.hero.x + ahead, state.hero.y + dy, ls.enemyStrength);
+  Object.assign(machine, { mode: 'chase', attackCooldown: 0, facingX: -1, facingY: 0 });
+  ls.enemies.push(machine);
+  return machine;
+}
+
+/** When the tracker `id` starts each wind-up and each blow lands, in game seconds. */
+function blowTimes(state: GameState, tracker: Enemy, seconds: number): { windUps: number[]; blows: number[] } {
+  const windUps: number[] = [];
+  const blows: number[] = [];
+  let winding = false;
+  play(state, seconds, [], (events) => {
+    if (tracker.windUp >= 0 && !winding) windUps.push(state.time);
+    winding = tracker.windUp >= 0;
+    if (events.some((e) => e.type === 'Swung' && e.actorId === tracker.id)) blows.push(state.time);
+  });
+  return { windUps, blows };
+}
+
+const hurt = (events: SimEvent[]) => events.filter((e) => e.type === 'HeroHurt');
+
+describe('the tracker', () => {
+  it('is about four crawlers tough, tougher than a loader, and grows with U-7 as every machine does', () => {
+    const { enemies } = unrecalledContent();
+    expect(TRACKER.hp / enemies.crawler!.hp).toBeGreaterThanOrEqual(3);
+    expect(TRACKER.hp / enemies.crawler!.hp).toBeLessThanOrEqual(4);
+    expect(TRACKER.hp).toBeGreaterThan(enemies.loader!.hp);
+    const state = emptyArena();
+    const before = placed(state, 'tracker', 3).maxHp;
+    play(state, DT, [{ type: 'shiftHeroLevel', by: 2 }]);
+    expect(currentLevel(state).enemies[0]!.maxHp).toBeGreaterThan(before);
+  });
+
+  it('winds up for about half a second before each slash', () => {
+    const state = emptyArena();
+    const tracker = placed(state, 'tracker', 1.2);
+    const { windUps, blows } = blowTimes(state, tracker, 4);
+    expect(blows.length).toBeGreaterThanOrEqual(3);
+    blows.forEach((blow, i) => expect(blow - windUps[i]!).toBeCloseTo(TRACKER.windUp, 1));
+    expect(TRACKER.windUp).toBeGreaterThanOrEqual(0.4);
+    expect(TRACKER.windUp).toBeLessThanOrEqual(0.5);
+  });
+
+  it('cuts three times, then pauses before the next run', () => {
+    const state = emptyArena();
+    const tracker = placed(state, 'tracker', 1.2);
+    const { blows } = blowTimes(state, tracker, 6);
+    const gaps = blows.slice(1).map((t, i) => t - blows[i]!);
+    const withinRun = TRACKER.windUp + TRACKER.combo!.gapSeconds;
+    expect(gaps[0]).toBeCloseTo(withinRun, 1);
+    expect(gaps[1]).toBeCloseTo(withinRun, 1);
+    expect(gaps[2]).toBeGreaterThan(withinRun + 1);
+    expect(gaps[3]).toBeCloseTo(withinRun, 1);
+  });
+
+  it('ends its run early with its pause once U-7 is out of reach as the next cut is due', () => {
+    const state = emptyArena();
+    const tracker = placed(state, 'tracker', 1.2);
+    const first = blowTimes(state, tracker, TRACKER.windUp + 0.1).blows[0]!;
+    Object.assign(state.hero, { x: state.hero.x - 2.5, prevX: state.hero.x - 2.5 });
+    const { windUps } = blowTimes(state, tracker, 3);
+    expect(windUps[0]! - first).toBeGreaterThan(TRACKER.cooldown * 0.8);
+  });
+
+  it('hurts U-7 with a slash in reach, harder than a crawler bites', () => {
+    const state = emptyArena(true);
+    const tracker = placed(state, 'tracker', 1.2);
+    const { blows } = blowTimes(state, tracker, 1);
+    expect(blows).toHaveLength(1);
+    const lost = state.hero.maxHp - state.hero.hp;
+    expect(lost).toBeGreaterThan(unrecalledContent().enemies.crawler!.damage[1]);
+  });
+
+  it('misses U-7 stepping out of reach while it winds up', () => {
+    const state = emptyArena(true);
+    const tracker = placed(state, 'tracker', 1.2);
+    play(state, DT);
+    expect(tracker.windUp).toBeGreaterThanOrEqual(0);
+    const { hero } = state;
+    const events = play(state, TRACKER.windUp + 0.1, [{ type: 'walk', x: hero.x - 4, y: hero.y }]);
+    expect(events.some((e) => e.type === 'Swung' && e.actorId === tracker.id)).toBe(true);
+    expect(hurt(events)).toEqual([]);
+  });
+
+  it('sweeps an arc, cutting U-7 and its ally beside it at once', () => {
+    const state = emptyArena(true);
+    const tracker = placed(state, 'tracker', 1.2);
+    const ally = makeEnemy(state, 'crawler', state.hero.x + 0.4, state.hero.y + 0.6, 1);
+    Object.assign(ally, { ally: true, mode: 'chase', stunnedFor: 10 });
+    currentLevel(state).allies.push(ally);
+    const events = play(state, TRACKER.windUp + 0.1);
+    expect(events.some((e) => e.type === 'Swung' && e.actorId === tracker.id)).toBe(true);
+    expect(hurt(events)).toHaveLength(1);
+    expect(ally.hp).toBeLessThan(ally.maxHp);
+  });
+
+  it('always drops the plasma blade where it falls, with the arena\'s carriers off', () => {
+    const state = emptyArena();
+    play(state, DT, [{ type: 'arenaCarriers', every: 0 }]);
+    const tracker = placed(state, 'tracker', 3);
+    play(state, DT);
+    expect(isCarrier(tracker)).toBe(true);
+    damageEnemy(state, tracker, 1e6, false, 0, 0, 0, []);
+    play(state, 0.1);
+    expect(floorParts(state).map((p) => p.part)).toEqual(['plasmaBlade']);
+    expect(dist(floorParts(state)[0]!.x, floorParts(state)[0]!.y, tracker.x, tracker.y)).toBeLessThan(1.5);
+  });
+
+  it('lies as a wreck U-7 can Link onto, and rises to cut machines for it', () => {
+    const state = emptyArena();
+    const tracker = placed(state, 'tracker', 1.5);
+    play(state, DT, [{ type: 'arenaSwitch', name: 'machinesFight', on: false }]);
+    damageEnemy(state, tracker, 1e6, false, 0, 0, 0, []);
+    play(state, DT);
+    expect(isWreck(tracker)).toBe(true);
+    play(state, 2, [{ type: 'link' }]);
+    const [ally] = currentLevel(state).allies;
+    expect([ally?.kind, ally?.dead]).toEqual(['tracker', false]);
+    play(state, DT, [{ type: 'arenaSwitch', name: 'machinesFight', on: true }]);
+    const crawler = placed(state, 'crawler', 1.5, 1.5);
+    crawler.hp = crawler.maxHp = 1e6;
+    const events = play(state, 3);
+    expect(events.filter((e) => e.type === 'Swung' && e.actorId === ally!.id).length).toBeGreaterThanOrEqual(2);
+    expect(crawler.hp).toBeLessThan(crawler.maxHp);
+  });
+});
+
+describe('calling a hunter', () => {
+  it('calls the tracker and two crawlers onto open floor 5 to 6 tiles from U-7, clear of the crowds, coming for it', () => {
+    const state = createGameState(unrecalledContent(), 1);
+    const ls = currentLevel(state);
+    const before = ls.enemies.length;
+    play(state, DT, [{ type: 'callHunter', kind: 'tracker' }]);
+    const called = ls.enemies.slice(before);
+    expect(called.map((e) => e.kind)).toEqual(['tracker', 'crawler', 'crawler']);
+    const { hero } = state;
+    for (const e of called) {
+      expect(dist(e.x, e.y, hero.x, hero.y)).toBeGreaterThanOrEqual(4.8);
+      expect(dist(e.x, e.y, hero.x, hero.y)).toBeLessThanOrEqual(6.3);
+      expect(isBlocked(ls.level.map, e.x, e.y, e.r)).toBe(false);
+      for (const crowd of ls.crowds) for (const s of crowd.spawns) expect(dist(s.x, s.y, e.x, e.y)).toBeGreaterThan(4);
+      expect(e.mode).toBe('chase');
+    }
+  });
+
+  it('calls nothing for a machine that isn\'t a hunter', () => {
+    const state = createGameState(unrecalledContent(), 1);
+    const before = currentLevel(state).enemies.length;
+    play(state, DT, [{ type: 'callHunter', kind: 'crawler' }]);
+    expect(currentLevel(state).enemies.length).toBe(before);
+  });
+
+  it('brings them in no more once they fall, as they belong to no crowd', () => {
+    const state = emptyArena();
+    play(state, DT, [{ type: 'callHunter', kind: 'tracker' }]);
+    const ls = currentLevel(state);
+    for (const e of ls.enemies) damageEnemy(state, e, 1e6, false, 0, 0, 0, []);
+    play(state, 40);
+    expect(ls.enemies).toEqual([]);
+  });
+
+  it('takes them away on Reset crowds, leaving the crowds as they started', () => {
+    const state = createGameState(unrecalledContent(), 1);
+    const ls = currentLevel(state);
+    const crowdKinds = ls.enemies.map((e) => e.kind);
+    play(state, DT, [{ type: 'callHunter', kind: 'tracker' }]);
+    play(state, DT, [{ type: 'resetCrowds' }]);
+    expect(ls.enemies.map((e) => e.kind)).toEqual(crowdKinds);
+  });
+});
+
+describe('the arena\'s machines', () => {
+  it('carry no parts unless the carriers are set', () => {
+    const state = createGameState(unrecalledContent(), 1);
+    play(state, 0.5);
+    const machines = currentLevel(state).enemies;
+    expect(machines.length).toBeGreaterThan(10);
+    expect(machines.filter(isCarrier)).toEqual([]);
+  });
+});

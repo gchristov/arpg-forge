@@ -1,9 +1,11 @@
 import type { EnemyType } from '../rules/content';
 import type { CarrierSettings } from '../extensions/carriers';
+import type { HunterSettings } from '../extensions/hunters';
 
 /**
  * The machines: crawlers in packs, slow heavy loaders, and sentries that shoot from range, each fighting by the
- * standard brain and carrying a part by its own chance, either part alike.
+ * standard brain and carrying a part by its own chance, any part alike; and the hunters, tougher machines that wield a
+ * part and always drop it, called with an escort: the tracker, with the plasma blade.
  */
 export const ENEMIES: Record<string, EnemyType> = {
   crawler: {
@@ -23,4 +25,14 @@ export const ENEMIES: Record<string, EnemyType> = {
     aggro: 8, xp: 20, drops: { gold: [5, 12], healingChance: 0.25 }, radius: 0.3, groupSize: 1,
     abilities: { carrier: { chance: 0.5 } satisfies CarrierSettings },
   },
+  // About four crawlers' health. It stalks in, then cuts three times, each cut wound up for a beat long enough to step
+  // or dash out of, sweeping the arc in front of it for more than a crawler's bite, then stands a moment.
+  tracker: {
+    hp: 64, damage: [8, 12], speed: 1.9, range: 1.0, cooldown: 1.8, windUp: 0.45, combo: { blows: 3, gapSeconds: 0.25 },
+    arc: 1.05, aggro: 7, xp: 60, drops: { gold: [12, 24], healingChance: 0.4 }, radius: 0.4, groupSize: 1,
+    abilities: { hunter: { part: 'plasmaBlade', escort: ['crawler', 'crawler'] } satisfies HunterSettings },
+  },
 };
+
+/** What each hunter is called, over it while it stands. */
+export const HUNTER_NAMES: Record<string, string> = { tracker: 'Tracker' };

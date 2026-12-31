@@ -99,13 +99,30 @@ describe('the Tools panel', () => {
   it('cycles the carriers through None, 1 in 5, 1 in 3 and All, sending each', () => {
     const { sent, tools } = panel();
     const carriers = tools.actions().find((a) => a.label.startsWith('Carriers'))!;
-    const labels: string[] = [];
+    const labels = [carriers.label];
     for (let i = 0; i < 4; i++) {
       carriers.run();
       labels.push(carriers.label);
     }
-    expect(labels).toEqual(['Carriers: 1 in 3', 'Carriers: All', 'Carriers: None', 'Carriers: 1 in 5']);
-    expect(sent.map((c) => (c.type === 'arenaCarriers' ? c.every : null))).toEqual([3, 1, 0, 5]);
+    expect(labels).toEqual(['Carriers: None', 'Carriers: 1 in 5', 'Carriers: 1 in 3', 'Carriers: All', 'Carriers: None']);
+    expect(sent.map((c) => (c.type === 'arenaCarriers' ? c.every : null))).toEqual([5, 3, 1, 0]);
+  });
+
+  it('calls a tracker with its escort under Hunters', () => {
+    const { sent, tools } = panel();
+    const tracker = tools.actions().find((a) => a.label === 'Tracker')!;
+    expect(tracker.group).toBe('Hunters');
+    tracker.run();
+    expect(sent).toEqual([{ type: 'callHunter', kind: 'tracker' }]);
+  });
+
+  it('takes called hunters away on Reset all', () => {
+    const { state, action } = panel(() => {}, true);
+    const crowdKinds = currentLevel(state).enemies.map((e) => e.kind);
+    action('Tracker').run();
+    expect(currentLevel(state).enemies.some((e) => e.kind === 'tracker')).toBe(true);
+    action('Reset all').run();
+    expect(currentLevel(state).enemies.map((e) => e.kind)).toEqual(crowdKinds);
   });
 
   it('breaks the nearest machine, resets the crowds, sets U-7\'s level and drops or takes off parts by sending the arena\'s commands', () => {

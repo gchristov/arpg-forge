@@ -6,6 +6,7 @@ import { clearAllies } from './allies';
 import { currentLevel, type ArenaSwitch, type Command, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { countCarriers } from './carriers';
 import { refillEnergy } from './energy';
+import { callHunter } from './hunters';
 import { shiftHeroLevel } from './hero-level';
 import { resetPalmBlast } from './palm-blast';
 import { clearFloorParts, dropPart, PART_SLOTS, takeAllOff, type PartId } from './parts';
@@ -15,7 +16,8 @@ import { unrecalled } from './unrecalled-state';
 /**
  * The practice arena's switches and buttons, for trying fights out from `?debug`'s panel, each a command so it plays
  * out in the rules like any other: whether the machines fight back, how many carry parts, and whether U-7 and the
- * machines can't die; the machine nearest U-7 wrecked, and the crowds brought back as they started; U-7's level set up
+ * machines can't die; the machine nearest U-7 wrecked, the crowds brought back as they started (every machine called
+ * along with them gone), and a hunter called with its escort (`hunters.ts`); U-7's level set up
  * or down; parts dropped in front of U-7, taken off it (ending a cast of the palm blast) or cleared off the floor; its
  * plating broken; and its energy filled and cooled. A new game has machines fighting back, and anything can die. See EXTENSIONS.md.
  */
@@ -71,6 +73,9 @@ export function arenaCommand(state: GameState, command: Command, events: SimEven
     }
     case 'resetCrowds':
       resetArenaCrowds(state, events);
+      return true;
+    case 'callHunter':
+      callHunter(state, command.kind, events);
       return true;
     case 'dropPart': {
       if (!Object.hasOwn(PART_SLOTS, command.part)) return true;

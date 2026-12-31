@@ -14,7 +14,7 @@ import type { ArenaSwitch, GameState } from '../rules/state';
  * lying on the floor (`extensions/parts.ts`), its palm blast's cast and bolts in flight (`extensions/palm-blast.ts`), its
  * energy (`extensions/energy.ts`), the ground direction the player steers it this step, (0, 0) when not, whether the
  * arena's machines fight back (`extensions/arena-switches.ts`), and the levels that decide their carriers by count
- * rather than by chance, by level id (`extensions/carriers.ts`): the arena, one in five to start with.
+ * rather than by chance, by level id (`extensions/carriers.ts`): the arena, none to start with.
  */
 export interface UnrecalledData {
   basicAttack: BasicAttack;
@@ -32,7 +32,7 @@ export const newUnrecalledData = (): UnrecalledData => ({
   basicAttack: newBasicAttack(), combo: newCombo(), dashReadyAt: 0, parts: newParts(), palmBlast: newPalmBlast(), energy: newEnergy(),
   steer: { x: 0, y: 0 },
   arena: { machinesFight: true },
-  countedCarriers: { [ARENA]: { every: 5, counted: 0 } },
+  countedCarriers: { [ARENA]: { every: 0, counted: 0 } },
 });
 
 /** Unrecalled's own part of the state, which its content starts with `newUnrecalledData`. */
