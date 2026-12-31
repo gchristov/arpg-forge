@@ -21,6 +21,13 @@ export function findEnemy(state: GameState, id: number | null): Enemy | null {
   return currentLevel(state).enemies.find((e) => e.id === id && !e.dead) ?? null;
 }
 
+/** Whether the machine `id` on the hero's level, its enemy or its ally, is of a kind that stands its ground when hit. */
+export function standsSteady(state: GameState, id: number): boolean {
+  const ls = currentLevel(state);
+  const machine = ls.enemies.find((e) => e.id === id) ?? ls.allies.find((a) => a.id === id);
+  return machine !== undefined && state.rules.enemies[machine.kind]?.steady === true;
+}
+
 /**
  * How much further than it is an enemy straight behind the hero counts, when aiming: one beside counts half as much
  * further, so a machine a little further off ahead is chosen over one just behind.
@@ -51,7 +58,7 @@ export function aimedEnemy(state: GameState, range: number): Enemy | null {
   return best;
 }
 
-/** Damages an enemy, knocking it back along (kx, ky), and wakes it up to chase. */
+/** Damages an enemy, knocking it back along (kx, ky) unless its kind is `steady`, and wakes it up to chase. */
 export function damageEnemy(
   state: GameState,
   e: Enemy,
@@ -90,7 +97,7 @@ export function hurtEnemy(state: GameState, e: Enemy, amount: number, kx: number
   const { brain, settings } = brainOf(state, type);
   brain.hurt?.({ state, level, enemy: e, type, events, settings, memory: e.memory });
   hurtWithAbilities(state, level, e, type, events);
-  if (knockback > 0) knockBack(e, kx, ky, knockback);
+  if (knockback > 0 && !type.steady) knockBack(e, kx, ky, knockback);
   if (state.deathless.enemies && e.hp < e.maxHp * DEATHLESS_FLOOR) e.hp = e.maxHp;
   else if (e.hp <= 0) killEnemy(state, e, events);
 }

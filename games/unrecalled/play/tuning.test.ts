@@ -103,6 +103,27 @@ describe('the tuning panel', () => {
     }
   });
 
+  it('changes the tracker in its rules in place, a slash\'s damage keeping the width of its range', () => {
+    const state = createGameState(unrecalledContent(), 1);
+    const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK });
+    const tracker = tunables.filter((t) => t.group === 'Tracker');
+    const set = (label: string, value: number) => tracker.find((t) => t.label === label)!.set(value);
+    const type = state.rules.enemies.tracker!;
+    const before = structuredClone(type);
+    try {
+      set('tracker health', 200);
+      set('tracker slash damage', 20);
+      set('tracker wind-up seconds', 0.6);
+      set('tracker slash gap seconds', 0.4);
+      set('tracker pause after slashes', 1.5);
+      expect([type.hp, type.damage, type.windUp, type.combo!.gapSeconds, type.cooldown]).toEqual([200, [18, 22], 0.6, 0.4, 1.5]);
+      expect(tracker).toHaveLength(5);
+    } finally {
+      Object.assign(type.combo!, before.combo);
+      Object.assign(type, { ...before, combo: type.combo });
+    }
+  });
+
   it('changes the look of a blow, its charge, Link, each hit and the slam in place', () => {
     const state = createGameState(unrecalledContent(), 1);
     const impact: PunchImpactLook = { ...PUNCH_IMPACT };

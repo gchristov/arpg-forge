@@ -25,11 +25,12 @@ export const ENEMIES: Record<string, EnemyType> = {
     aggro: 8, xp: 20, drops: { gold: [5, 12], healingChance: 0.25 }, radius: 0.3, groupSize: 1,
     abilities: { carrier: { chance: 0.5 } satisfies CarrierSettings },
   },
-  // About four crawlers' health. It stalks in, then cuts three times, each cut wound up for a beat long enough to step
-  // or dash out of, sweeping the arc in front of it for more than a crawler's bite, then stands a moment.
+  // About two and a half loaders' health, standing its ground under blows. It stalks in, then cuts three times, each
+  // cut wound up for a beat long enough to step or dash out of, sweeping the arc in front of it for more than a
+  // crawler's bite, then stands only a moment before the next run.
   tracker: {
-    hp: 64, damage: [8, 12], speed: 1.9, range: 1.0, cooldown: 1.8, windUp: 0.45, combo: { blows: 3, gapSeconds: 0.25 },
-    arc: 1.05, aggro: 7, xp: 60, drops: { gold: [12, 24], healingChance: 0.4 }, radius: 0.4, groupSize: 1,
+    hp: 150, damage: [8, 12], speed: 1.9, range: 1.0, cooldown: 1.2, windUp: 0.45, combo: { blows: 3, gapSeconds: 0.25 },
+    arc: 1.05, steady: true, aggro: 7, xp: 60, drops: { gold: [12, 24], healingChance: 0.4 }, radius: 0.4, groupSize: 1,
     abilities: { hunter: { part: 'plasmaBlade' } satisfies HunterSettings },
   },
 };

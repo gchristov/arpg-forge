@@ -70,6 +70,8 @@ export interface EnemyType {
    * of the way it faces, rather than only on its foe.
    */
   arc?: number;
+  /** It stands its ground when hit: blows don't knock it back. */
+  steady?: boolean;
   /** Distance at which it notices the hero. */
   aggro: number;
   xp: number;

@@ -4,6 +4,7 @@ import { actorPose } from './actor-pose';
 import { allyLookOf, fallenLookOf, WORN_MODELS } from '../art/look';
 import { PX } from '../art/pixel';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
+import { standsSteady } from '../rules/combat';
 import { currentLevel, type Actor, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { PART_IDS, wears } from '../extensions/parts';
 import type { Project, WorldLabels } from '../../../engine/ui/world-labels';
@@ -107,7 +108,8 @@ export class WorldView {
           if (e.actorId === state.hero.id) renderer.playActor(String(e.actorId), 'attack', state.rules.hero.melee.swingSeconds * 1.6);
           break;
         case 'EnemyDamaged':
-          renderer.playActor(String(e.enemyId), 'hit', undefined, { yields: true });
+          // A steady machine shrugs the blow off, only flashing.
+          if (!standsSteady(state, e.enemyId)) renderer.playActor(String(e.enemyId), 'hit', undefined, { yields: true });
           this.flashes.set(e.enemyId, HIT_FLASH_SECONDS);
           renderer.shake(e.crit ? 0.18 : 0.08);
           break;

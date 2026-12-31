@@ -19,6 +19,8 @@ import type { GameState } from '../rules/state';
 
 /** The machine whose numbers the panel tunes: the loader, big and slow enough to read every hit on. */
 const TUNED_MACHINE = 'loader';
+/** The hunter whose numbers the panel tunes. */
+const TUNED_HUNTER = 'tracker';
 
 /**
  * The numbers of how fighting feels that `?debug`'s tuning panel changes live, in the state's own rules, so a change
@@ -28,7 +30,8 @@ const TUNED_MACHINE = 'loader';
  * against the jab's, how fast the core cools fighting and at rest, how
  * long after fighting it rests, and the share it unlocks again at once overheated, under Wrecks and allies how long a
  * wreck lies, the energy a machine's salvage gives, what a Link costs and from how far, and how many ally
- * slots U-7 has at level 1 and more each level, the loader, and under Crowds how far every machine
+ * slots U-7 has at level 1 and more each level, the loader, under Tracker the tracker's health (from the next one
+ * called), slash damage, wind-up, gap between slashes and pause after its run of slashes, and under Crowds how far every machine
  * chases (its leash) and for how long past it before giving up, how long a crowd wiped out waits to come back and how
  * far U-7 must be from its spots. U-7's walk speed is its
  * own, set from its rules as it starts. Under Charge, how the fist glows and crackles as it winds up (`charge`), from
@@ -62,6 +65,8 @@ export function feelTunables(
   const wrecks = wreckSettingsOf(rules.hero);
   const allies = allySettingsOf(rules.hero);
   const machine = rules.enemies[TUNED_MACHINE];
+  const hunter = rules.enemies[TUNED_HUNTER];
+  const hunterSpread = hunter ? (hunter.damage[1] - hunter.damage[0]) / 2 : 0;
   return [
     ...(attack
       ? inGroup('Attack', [
@@ -137,6 +142,20 @@ export function feelTunables(
             get: () => Math.round((machine.damage[0] + machine.damage[1]) / 2),
             set: (v: number) => (machine.damage = [v, v]),
           },
+        ])
+      : []),
+    ...(hunter?.combo
+      ? inGroup('Tracker', [
+          tunable('tracker health', hunter, 'hp', { min: 20, max: 400, step: 5 }),
+          // The middle of the range a slash's damage is rolled from, the range keeping its width.
+          {
+            label: 'tracker slash damage', min: 0, max: 60, step: 1,
+            get: () => Math.round((hunter.damage[0] + hunter.damage[1]) / 2),
+            set: (v: number) => (hunter.damage = [Math.max(0, v - hunterSpread), v + hunterSpread]),
+          },
+          tunable('tracker wind-up seconds', hunter, 'windUp', { min: 0.1, max: 1.5, step: 0.05 }),
+          tunable('tracker slash gap seconds', hunter.combo, 'gapSeconds', { min: 0, max: 1.5, step: 0.05 }),
+          tunable('tracker pause after slashes', hunter, 'cooldown', { min: 0.2, max: 4, step: 0.05 }),
         ])
       : []),
     ...inGroup('Crowds', [

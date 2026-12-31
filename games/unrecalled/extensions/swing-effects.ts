@@ -6,6 +6,7 @@ import { DustRings } from '../effects/dust-rings';
 import { FistGlow, type ArmPoint } from '../effects/fist-glow';
 import { Sparks } from '../effects/sparks';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
+import { standsSteady } from '../rules/combat';
 import { currentLevel, type SimEvent } from '../rules/state';
 import { swingUnderWay } from './basic-attack';
 import type { HitKind } from './combo';
@@ -121,11 +122,15 @@ export class SwingEffects {
       dust: (x, y, size, thickness, seconds) => dust.show(x, y, size, thickness, dustColour, seconds),
       kickView: (dirX, dirY, tiles, seconds) => renderer.kick(dirX, dirY, tiles, seconds),
       shakeView: (amount) => renderer.shake(amount),
+      // A steady machine isn't rocked by a blow.
       jolt: (id, dirX, dirY, tiles, radians, seconds) => {
+        if (standsSteady(game.state, id)) return;
         view.kick(id, dirX, dirY, tiles);
         view.tilt(id, radians, seconds);
       },
-      turn: (id, radians, seconds) => view.turn(id, radians, seconds),
+      turn: (id, radians, seconds) => {
+        if (!standsSteady(game.state, id)) view.turn(id, radians, seconds);
+      },
       flash: (id, glow, seconds) => view.flash(id, glow, seconds),
     };
     this.impact = new PunchImpact(base, hits, drawing);
