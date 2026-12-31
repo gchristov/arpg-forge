@@ -331,6 +331,22 @@ const ACTORS: Record<string, PlayActorLook> = {
   },
 };
 
+/**
+ * The Animated Mech Pack's four mechs, drawn as they come, for the look bench: one scale for all four, so they keep
+ * their sizes to each other, the smallest standing 1.3 times U-7's height and the tallest 1.6 times. Each is listed by
+ * its height as it stands at rest, in the pack's own units, since the engine fits a model's resting height to its look.
+ */
+const MECH_TILES_PER_PACK_UNIT = 0.314;
+const MECH_PACK_HEIGHTS = { george: 6.187, leela: 4.952, mike: 4.963, stan: 6.103 };
+for (const [name, packHeight] of Object.entries(MECH_PACK_HEIGHTS)) {
+  ACTORS[`mech-${name}`] = robot(
+    `mech-${name}`,
+    packHeight * MECH_TILES_PER_PACK_UNIT,
+    { idle: 'Idle', move: 'Walk', attack: 'SwordSlash', hit: 'HitRecieve_1', death: 'Death' },
+    1.5,
+  );
+}
+
 /** The parts U-7 wears that show on its body, by their ids in its look's `worn`. */
 export const WORN_MODELS: Partial<Record<PartId, string>> = { thrusters: 'thrusters' };
 
