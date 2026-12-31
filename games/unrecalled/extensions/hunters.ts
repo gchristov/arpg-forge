@@ -54,7 +54,10 @@ export function callHunter(state: GameState, kind: string, events: SimEvent[]): 
   return hunter;
 }
 
-/** A spot for a machine of `kind`, turning from the way U-7 faces a little further each way until one is clear; null if none is. */
+/**
+ * A spot for a machine of `kind`, turning from the way U-7 faces a little further each way until one is clear; null if
+ * none is.
+ */
 function spotFor(state: GameState, kind: string): { x: number; y: number } | null {
   const { hero } = state;
   const facing = Math.atan2(hero.facingY, hero.facingX);
