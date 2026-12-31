@@ -9,6 +9,8 @@ import { PX } from './art/pixel';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
 import { AIM_LOOK, CHARGE_COLOUR, CORE_COLOUR, CROWD_RETURN_LOOK, CRACK_COLOUR, EMP_LOOK, HEAT_COLOURS, FLOOR_PART, heroGlow, heroHeatGlow, VAPOUR_LOOK, LINK_CLIPS, LINK_LOOK, MACHINE_CORES, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, WRECK_LOOK, MACHINE_DEBRIS, ALLY_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
 import { BLADE_HIT, HIT_CLIPS, HIT_LOOKS, PLASMA_BLADE, SLAM } from './art/combo-look';
+import { HUNTER_LOOK } from './art/hunter-look';
+import { HUNTER_NAMES } from './content/enemies';
 import { unrecalledSounds } from './audio/sounds';
 import { PART_GAINS, PART_NAMES, PLATING_RESTORED } from './content/parts';
 import { unrecalledContent } from './content/world';
@@ -18,6 +20,7 @@ import { PartEffects } from './extensions/part-effects';
 import { PlatingEffects } from './extensions/plating-effects';
 import { PLATING_SIGNALS } from './extensions/plating';
 import { BladeEffects } from './extensions/blade-effects';
+import { HunterEffects } from './extensions/hunter-effects';
 import { EmpEffects } from './extensions/emp-effects';
 import { HeatEffects } from './extensions/heat-effects';
 import { PalmEffects } from './extensions/palm-effects';
@@ -220,6 +223,9 @@ const slamEffects = new SlamEffects(game, SLAM, PUNCH_IMPACT, HIT_LOOKS.slam, {
 const bladeEffects = new BladeEffects(game, PLASMA_BLADE, BLADE_HIT, CORE_COLOUR, CHARGE_COLOUR);
 const strike = view.lightning.strike.bind(view.lightning);
 const partEffects = new PartEffects(game, FLOOR_PART, PLASMA_BLADE, PART_NAMES, PART_RULES, strike);
+const hunterEffects = new HunterEffects(
+  game, HUNTER_LOOK, { blade: CORE_COLOUR, light: CHARGE_COLOUR }, HUNTER_NAMES, (kind) => unrecalledLook.actor(kind).height,
+);
 const platingEffects = new PlatingEffects(game, PLATING_EFFECTS, heroArmour, PART_RULES.plating);
 const linkEffects = new LinkEffects(game, CORE_COLOUR, MACHINE_CORES, LINK_LOOK, LINK_CLIPS);
 const crowdEffects = new CrowdEffects(view, CROWD_RETURN_LOOK);
@@ -373,7 +379,11 @@ game.run({
     swingEffects.draw(frameSeconds);
     slamEffects.draw(frameSeconds);
     bladeEffects.draw(frameSeconds);
+    // The parts' names and the hunters' are the world's tags this frame.
+    labels.beginTags();
     partEffects.draw(frameSeconds);
+    hunterEffects.draw(alpha, frameSeconds);
+    labels.endTags();
     platingEffects.draw(frameSeconds);
     linkEffects.draw(frameSeconds);
     allyEffects.draw(frameSeconds);

@@ -55,7 +55,8 @@ const LANDING_FLASH = { radius: 0.5, seconds: 0.2 };
  * and slowly spinning over a glowing ring with a beam of light rising from it in its colour, its name over it and a soft
  * light under it; the plasma blade as a weapon, its glowing blade coming out of a hilt, the thrusters as their model,
  * plating as a plate of armour, and the palm blast as a small ball of lightning, arcs crawling over it. Each falls in as
- * it's thrown, flashes as it lands, bursts as it's picked up, and fades out at the end of its time on the floor.
+ * it's thrown, flashes as it lands, bursts as it's picked up, and fades out at the end of its time on the floor. Its
+ * names are among the world's tags, which `main.ts` begins and ends each frame.
  */
 export class PartEffects {
   private readonly beams: LootBeam[];
@@ -130,7 +131,6 @@ export class PartEffects {
     if (arcsNow) this.untilArcs = look.orb.arcs.every;
     this.orbs.begin(frameSeconds);
     this.orbCores.begin();
-    labels.beginTags();
     for (const part of floorParts(state)) {
       if (part.levelId !== state.levelId || drawn >= this.rules.most) continue;
       floorPartPose(part, state.time, this.time, look, this.rules, pose);
@@ -151,7 +151,6 @@ export class PartEffects {
         labels.tag(project, part.x, part.y, look.label.height + pose.height, this.names[part.part], look.label.colour, look.label.size);
       }
     }
-    labels.endTags();
     this.orbs.end();
     this.orbCores.end();
     for (let k = drawn; k < this.rules.most; k++) this.beams[k]!.setVisible(false);

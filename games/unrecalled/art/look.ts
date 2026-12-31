@@ -44,7 +44,7 @@ export const WRECK_SPARK_COLOUR = 0xffa040;
  * Where a wrecked machine's core sits, by kind, for Link's hand to drain, and the warm amber its light drains in; the
  * sentry's as it lies on the floor, fallen from where it floated.
  */
-export const MACHINE_CORES: CoreLook = { colour: 0xff9a1f, heights: { crawler: 0.42, loader: 0.55, sentry: 0.2 } };
+export const MACHINE_CORES: CoreLook = { colour: 0xff9a1f, heights: { crawler: 0.42, loader: 0.55, sentry: 0.2, tracker: 0.45 } };
 /**
  * How hard U-7's fists land, in U-7's core colour: the jab's, which every hit of the combo builds on by its own look
  * (`HIT_LOOKS` in `combo-look.ts`); tuned live with `?debug`'s panel.
@@ -347,6 +347,9 @@ for (const [name, packHeight] of Object.entries(MECH_PACK_HEIGHTS)) {
   );
 }
 
+/** The tracker, a hunter, is Stan as it comes; the part it wields, its eyes and its name are drawn over it (`art/hunter-look.ts`). */
+ACTORS.tracker = ACTORS['mech-stan']!;
+
 /** The parts U-7 wears that show on its body, by their ids in its look's `worn`. */
 export const WORN_MODELS: Partial<Record<PartId, string>> = { thrusters: 'thrusters' };
 
@@ -396,7 +399,7 @@ export const ALLY_LOOK: AllyLook = {
 /** The look of a machine of `kind` fighting for U-7: its own, tinted cyan. */
 export const allyLookOf = (kind: string): string => `${kind}.ally`;
 
-for (const kind of ['crawler', 'loader', 'sentry']) {
+for (const kind of ['crawler', 'loader', 'sentry', 'tracker']) {
   const own = ACTORS[kind]!;
   ACTORS[allyLookOf(kind)] = { ...own, model: { ...own.model!, tint: ALLY_TINT } };
 }
