@@ -16,6 +16,7 @@ import { fallLean, fallLift } from './falls';
 import { Recoils } from './recoils';
 import { Tilts } from './tilts';
 import { Twists } from './twists';
+import { WreckBodies } from './wreck-bodies';
 
 const HIT_FLASH_SECONDS = 0.12;
 const HERO_FLASH_SECONDS = 0.15;
@@ -36,6 +37,8 @@ export class WorldView {
   readonly branching: BranchingLightning;
   /** Domes of energy, such as where a blow lands. */
   readonly domes: EnergyDomes;
+  /** Where fallen machines' bodies lie as drawn, for what comes off a wreck. */
+  readonly bodies: WreckBodies;
   private readonly items: GroundItems;
   /** Seconds left of each actor's hit flash, by id. */
   private readonly flashes = new Map<number, number>();
@@ -62,6 +65,10 @@ export class WorldView {
     this.lightning = new Lightning(renderer);
     this.branching = new BranchingLightning(this.lightning);
     this.domes = new EnergyDomes(renderer);
+    this.bodies = new WreckBodies(
+      { bone: (id, bone, out) => renderer.actorBone(id, bone, out), drawnId: (e) => this.drawnId(e) },
+      look.play.wreckBody,
+    );
     this.items = new GroundItems(renderer, look.play.items);
     renderer.animate({
       update: (_seconds, frameSeconds) => {
@@ -160,6 +167,7 @@ export class WorldView {
       labels.bar(this.project, lerp(a.prevX, a.x, alpha), lerp(a.prevY, a.y, alpha), (44 * scale + 6) * PX, a.hp / a.maxHp, 28 * Math.max(1, scale * 0.8) * renderer.zoom);
     }
     labels.endBars();
+    this.bodies.keepOnly(ls.enemies);
     renderer.effects.showProjectiles(state.projectiles, alpha);
     this.items.show(ls.items, performance.now() / 1000);
   }
@@ -188,6 +196,11 @@ export class WorldView {
    */
   turn(id: number, radians: number, seconds: number): void {
     this.twists.twist(id, radians, seconds);
+  }
+
+  /** The id a machine is drawn under: a flying machine that has fallen is drawn as a figure of its own. */
+  drawnId(e: Enemy): string {
+    return e.dead && this.look.actor(e.kind).hover ? fallenLookOf(String(e.id)) : String(e.id);
   }
 
   /** The models of the parts U-7 wears that show on its body. */

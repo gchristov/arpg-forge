@@ -23,6 +23,7 @@ import type { CrowdReturnLook } from '../extensions/crowd-effects';
 import type { WreckLook } from '../extensions/wreck-effects';
 import type { MachineDebrisLook } from '../extensions/debris-effects';
 import type { FallLook } from '../play/falls';
+import type { WreckBodyLook } from '../play/wreck-bodies';
 import type { AllyLook } from '../extensions/ally-effects';
 import type { PalmLook } from '../extensions/palm-effects';
 import type { HeatColours } from '../extensions/heat-colour';
@@ -417,6 +418,16 @@ const FALL: FallLook = {
 };
 
 /**
+ * Where a fallen machine's body is on its model: the Sci-Fi Essentials Kit's machines hang theirs from a bone called Body; Stan,
+ * lying at full length, is taken at its waist (Torso), about the middle of it. Stan's death clip, the longest, is over
+ * in under 1.9 s.
+ */
+const WRECK_BODY: WreckBodyLook = {
+  bone: { crawler: 'Body', loader: 'Body', sentry: 'Body', tracker: 'Torso' },
+  settleSeconds: 2,
+};
+
+/**
  * How high the sentry's model is held once it lies on the floor: its origin lies above its bottom, so its fallen look
  * keeps it that high, without a bob or a shadow.
  */
@@ -478,6 +489,7 @@ export const unrecalledLook: GameLook = {
     walkMarker: 0x9ad8e8, targetMarker: 0xff7a3a,
     items: { gold: coin(0xd8c070), healingItem: coin(0x50d070) },
     fall: FALL,
+    wreckBody: WRECK_BODY,
   },
   mood: () => PLAIN_LIGHT,
   groundColour(_kind, tx, ty) {

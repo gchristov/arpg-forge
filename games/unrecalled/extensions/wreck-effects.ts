@@ -28,11 +28,14 @@ export interface WreckLook {
 
 /**
  * Machines salvaged as they die (`wrecks.ts`), torn open in sparks and a flash, wrecks shorting out in spits of sparks
- * while they lie, and crumbling away in a puff of dust.
+ * while they lie, and crumbling away in a puff of dust, each from where the body lies as drawn (`play/wreck-bodies.ts`)
+ * rather than where the rules stand the wreck, since a death clip can carry the body away.
  */
 export class WreckEffects {
   private readonly sparks: Sparks;
   private readonly dust: DustRings;
+  /** Where a wreck's body lies, as drawn (`play/wreck-bodies.ts`), which its sparks and dust come from. */
+  private readonly body = { x: 0, y: 0 };
 
   constructor(private readonly game: Game<UnrecalledPlay>, private readonly look: WreckLook) {
     const { renderer } = game;
@@ -55,12 +58,14 @@ export class WreckEffects {
     for (const e of events) {
       if (e.type !== 'Signal') continue;
       if (e.name === WRECK_SIGNALS.salvaged) {
-        renderer.effects.flash(e.x, e.y, look.flash, look.flashColour, look.flashSeconds);
+        const { x, y } = this.bodyOf(e.enemyId, e.x, e.y);
+        renderer.effects.flash(x, y, look.flash, look.flashColour, look.flashSeconds);
         const { hero } = state;
-        const d = Math.hypot(hero.x - e.x, hero.y - e.y) || 1;
-        this.sparks.burst(e.x, e.y, look.sparkHeight, (hero.x - e.x) / d, (hero.y - e.y) / d, look.sparks, look.sparkColour, 1.2);
+        const d = Math.hypot(hero.x - x, hero.y - y) || 1;
+        this.sparks.burst(x, y, look.sparkHeight, (hero.x - x) / d, (hero.y - y) / d, look.sparks, look.sparkColour, 1.2);
       } else if (e.name === WRECK_SIGNALS.crumbled) {
-        this.dust.show(e.x, e.y, look.dustSize, 0.6, look.dustColour, look.dustSeconds);
+        const { x, y } = this.bodyOf(e.enemyId, e.x, e.y);
+        this.dust.show(x, y, look.dustSize, 0.6, look.dustColour, look.dustSeconds);
       }
     }
   }
@@ -74,7 +79,15 @@ export class WreckEffects {
       const angle = Math.random() * Math.PI * 2;
       const count = 1 + Math.floor(Math.random() * look.shortSparks);
       const height = look.sparkHeight * (0.3 + 0.7 * Math.random());
-      this.sparks.burst(e.x, e.y, height, Math.cos(angle), Math.sin(angle), count, look.sparkColour, 0.8);
+      const body = this.game.play.view.bodies.of(e, this.body);
+      this.sparks.burst(body.x, body.y, height, Math.cos(angle), Math.sin(angle), count, look.sparkColour, 0.8);
     }
+  }
+
+  /** Where the body of the machine `id` lies, or (`x`, `y`) if it's gone. */
+  private bodyOf(id: number | undefined, x: number, y: number): { x: number; y: number } {
+    const machine = currentLevel(this.game.state).enemies.find((e) => e.id === id);
+    if (!machine) return Object.assign(this.body, { x, y });
+    return this.game.play.view.bodies.of(machine, this.body);
   }
 }

@@ -20,12 +20,15 @@ export interface AllyLook {
 }
 
 /**
- * Linking onto wrecks and allies (`allies.ts`): a cyan ring under the wreck a Link press would take, and a dome of cyan
+ * Linking onto wrecks and allies (`allies.ts`): a cyan ring under the body of the wreck a Link press would take, where
+ * its death clip laid it (`play/wreck-bodies.ts`), and a dome of cyan
  * as an ally rises. Allies themselves are drawn tinted cyan by the world view.
  */
 export class AllyEffects {
   private readonly ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private time = 0;
+  /** Where the wreck's body lies, under which the ring shows. */
+  private readonly body = { x: 0, y: 0 };
 
   constructor(private readonly game: Game<UnrecalledPlay>, private readonly look: AllyLook) {
     this.ring = new THREE.Mesh(
@@ -56,7 +59,8 @@ export class AllyEffects {
     this.ring.visible = wreck !== null;
     if (wreck) {
       const pulse = Math.sin(this.time * Math.PI * 2 * look.pulseHz);
-      this.ring.position.set(wreck.x, 0.03, wreck.y);
+      const body = this.game.play.view.bodies.of(wreck, this.body);
+      this.ring.position.set(body.x, 0.03, body.y);
       this.ring.scale.setScalar(wreck.r * look.ring * (1 + pulse * look.pulse));
     }
   }

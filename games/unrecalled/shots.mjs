@@ -1,7 +1,7 @@
 // Unrecalled's look shots, taken with `./tools/browser/shots.sh games/unrecalled/shots.mjs`: U-7 close up from each
 // side, its feet, its legs, its torso, arms and head, mid-move, wearing each part, the palm blast's charge, bolt and
 // burst and the machines it stuns, the parts on the floor, the arena as played on a phone and a desktop, U-7 warm and
-// overheated, the HUD with U-7 overheated and low, metal shards off machines punched and knocked down, a sentry crashed to the floor, a wreck and the ally Linking onto it raises, and the tracker mid wind-up and called.
+// overheated, the HUD with U-7 overheated and low, metal shards off machines punched and knocked down, a sentry crashed to the floor, a wreck and the ally Linking onto it raises, the tracker mid wind-up and called, and wrecks shorting out from where their bodies lie.
 // The format is tools/browser/shot-list.ts's. Page functions run in the page, so each uses only what it's given.
 
 /** Ways U-7 can face, in tiles across the floor: the camera looks down from +x and +y. */
@@ -112,6 +112,22 @@ const wrecked = (kind) => [
   },
   { send: { type: 'attackNearest' } },
   { wait: 1.2 },
+];
+
+/**
+ * Waits for a wreck's death clip to end, then has every wreck short out each frame, by making the page's random numbers
+ * come round a short cycle that passes the wrecks' chance to spark.
+ */
+const shorting = [
+  { wait: 1.5 },
+  {
+    run: () => {
+      const cycle = [0, 0.15, 0.4, 0.6, 0.85, 0.3];
+      let k = 0;
+      Math.random = () => cycle[k++ % cycle.length];
+    },
+  },
+  { wait: 0.4 },
 ];
 
 /** Brings a machine of `kind` in front of U-7 and punches it `times` times, each press once the last has landed. */
@@ -348,6 +364,33 @@ export default {
       name: 'ally-phone',
       viewport: { width: 390, height: 844 },
       steps: [touch, ...face(SIDEWAYS), ...wrecked('loader'), { send: { type: 'link' } }, { wait: 2.5 }],
+    },
+    // A crawler's and the tracker's wrecks once their death clips are over, shorting out from where their bodies lie,
+    // the crawler with the Link ring under it. Last, as they make the page's random numbers spark every frame.
+    { name: 'wreck-sparks-crawler', steps: [...closeUp({ pitch: 45, closeness: 2.2 }), ...face(SIDEWAYS), ...wrecked('crawler'), ...shorting] },
+    {
+      name: 'wreck-sparks-tracker',
+      steps: [
+        ...closeUp({ pitch: 45, closeness: 1.8 }), ...face(SIDEWAYS),
+        { send: { type: 'arenaSwitch', name: 'machinesFight', on: false } },
+        { send: { type: 'callHunter', kind: 'tracker' } },
+        { wait: 1 },
+        {
+          run: (game) => {
+            const { hero, levels, levelId } = game.state;
+            const tracker = levels[levelId].enemies.find((e) => e.kind === 'tracker' && !e.dead);
+            const length = Math.hypot(hero.facingX, hero.facingY) || 1;
+            tracker.x = tracker.prevX = hero.x + (hero.facingX / length) * 1.6;
+            tracker.y = tracker.prevY = hero.y + (hero.facingY / length) * 1.6;
+            Object.assign(tracker, { hp: 1, facingX: hero.facingX / length, facingY: hero.facingY / length });
+          },
+        },
+        { send: { type: 'attackNearest' } },
+        { wait: 0.6 },
+        // U-7 steps back, out of the way of the body as it falls.
+        ...face(AWAY),
+        ...shorting,
+      ],
     },
   ],
 };
