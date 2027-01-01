@@ -5,6 +5,7 @@ import { allyLookOf, fallenLookOf, WORN_MODELS } from '../art/look';
 import { PX } from '../art/pixel';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { standsSteady } from '../rules/combat';
+import { blowsLanded } from '../rules/enemy-brain';
 import { currentLevel, type Actor, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { PART_IDS, wears } from '../extensions/parts';
 import type { Project, WorldLabels } from '../../../engine/ui/world-labels';
@@ -262,10 +263,16 @@ export class WorldView {
     for (const a of ls.allies) this.animateWindUp(a);
   }
 
+  /** The animation of an enemy's next blow: its look's for that place in its run, or its attack. */
+  private attackAnimation(e: Enemy): string {
+    const attacks = this.look.actor(e.kind).runAttacks;
+    return attacks?.length ? attacks[blowsLanded(e) % attacks.length]! : 'attack';
+  }
+
   private animateWindUp(e: Enemy): void {
     if (e.windUp >= 0 && !this.windingUp.has(e.id)) {
       this.windingUp.add(e.id);
-      this.renderer.playActor(String(e.id), 'attack', (this.state.rules.enemies[e.kind]?.windUp ?? 0.4) * 1.8);
+      this.renderer.playActor(String(e.id), this.attackAnimation(e), (this.state.rules.enemies[e.kind]?.windUp ?? 0.4) * 1.8);
     } else if (e.windUp < 0) this.windingUp.delete(e.id);
   }
 }

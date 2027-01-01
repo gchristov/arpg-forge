@@ -350,11 +350,15 @@ for (const [name, packHeight] of Object.entries(MECH_PACK_HEIGHTS)) {
 
 /**
  * The tracker, a hunter, is Stan as it comes, grown to twice U-7's height so it looms as a heavy machine, with the
- * pack's jump for its leap; the part it wields, its eyes and its name are drawn over it (`art/hunter-look.ts`).
+ * pack's jump for its leap and its three cuts a slash, a thrust (the pack's punch, with the blade arm) and a slash again;
+ * the part it wields, its eyes and its name are drawn over it (`art/hunter-look.ts`).
  */
-ACTORS.tracker = robot(
-  'mech-stan', 2.4, { idle: 'Idle', move: 'Walk', attack: 'SwordSlash', hit: 'HitRecieve_1', death: 'Death', leap: 'Jump' }, 1.9,
-);
+ACTORS.tracker = {
+  ...robot('mech-stan', 2.4, {
+    idle: 'Idle', move: 'Walk', attack: 'SwordSlash', thrust: 'Punch', hit: 'HitRecieve_1', death: 'Death', leap: 'Jump',
+  }, 1.9),
+  runAttacks: ['attack', 'thrust', 'attack'],
+};
 
 /** The parts U-7 wears that show on its body, by their ids in its look's `worn`. */
 export const WORN_MODELS: Partial<Record<PartId, string>> = { thrusters: 'thrusters' };

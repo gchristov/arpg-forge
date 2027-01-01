@@ -6,6 +6,7 @@ import { damageEnemy } from '../rules/combat';
 import { createGameState } from '../rules/setup';
 import { makeEnemy } from '../rules/spawning';
 import { currentLevel, type Command, type Enemy, type GameState, type SimEvent } from '../rules/state';
+import { blowsLanded } from '../rules/enemy-brain';
 import { unrecalledStep } from '../step';
 import { canLinkOnto, freeAllySlot, linkableWreck } from './allies';
 import { isCarrier } from './carriers';
@@ -146,6 +147,19 @@ describe('the tracker', () => {
     const events = play(state, TRACKER.windUp + 0.1, [{ type: 'walk', x: hero.x - 4, y: hero.y }]);
     expect(events.some((e) => e.type === 'Swung' && e.actorId === tracker.id)).toBe(true);
     expect(hurt(events)).toEqual([]);
+  });
+
+  it('counts its blows through a run, so each can look its own, and starts again with the next run', () => {
+    const state = emptyArena();
+    const tracker = placed(state, 'tracker', 1.2);
+    const places: number[] = [];
+    let winding = false;
+    for (let i = 0; i < Math.round(6 / DT); i++) {
+      play(state, DT);
+      if (tracker.windUp >= 0 && !winding) places.push(blowsLanded(tracker));
+      winding = tracker.windUp >= 0;
+    }
+    expect(places.slice(0, 4)).toEqual([0, 1, 2, 0]);
   });
 
   it('keeps the aim it wound up with, missing U-7 stepping round to its side within reach', () => {

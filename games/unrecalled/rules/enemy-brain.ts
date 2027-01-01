@@ -377,6 +377,9 @@ function endRun(state: GameState, e: Enemy, type: EnemyType): void {
   e.attackCooldown = type.cooldown * range(state.rng, 1 - COOLDOWN_VARIATION, 1 + COOLDOWN_VARIATION);
 }
 
+/** How many blows of its run (`EnemyType.combo`) an enemy has landed so far, so 0 for the first. */
+export const blowsLanded = (e: Enemy): number => e.memory[COMBO_BLOWS] ?? 0;
+
 /** Whether an enemy is partway through a run of blows (`EnemyType.combo`): one or more landed, more to come. */
 export const inRun = (e: Enemy): boolean => (e.memory[COMBO_BLOWS] ?? 0) > 0;
 

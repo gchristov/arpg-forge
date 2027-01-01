@@ -22,6 +22,11 @@ export interface PlayLook {
 export interface PlayActorLook extends ActorLook {
   /** Body size relative to an ordinary actor, 1 if not given: taps reach further and labels sit higher on bigger ones. */
   scale?: number;
+  /**
+   * The animations its blows play through a run of blows (`EnemyType.combo`), by their place in the run, so the blows of
+   * a run differ; every blow plays `attack` if not given.
+   */
+  runAttacks?: readonly string[];
   /** A light the actor carries, such as a lantern or a glowing eye, which fades as it dies. */
   light?: { colour: number; radius: number; intensity: number };
 }
