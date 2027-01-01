@@ -22,6 +22,8 @@ export interface HeavyStepLook {
   planted: number;
   dust: { size: number; thickness: number; seconds: number };
   shake: number;
+  /** A single jolt of the view as the foot lands, `tiles` right by U-7, easing back over `seconds`: the thud of the step. */
+  jolt: { tiles: number; seconds: number };
   reach: number;
 }
 
@@ -104,7 +106,12 @@ export class HeavySteps {
     const { x, y } = foot[down];
     this.dust.show(x, y, look.dust.size, look.dust.thickness, this.dustColour, look.dust.seconds);
     const { hero } = state;
-    const shake = stepShake(look.shake, look.reach, Math.hypot(hero.x - e.x, hero.y - e.y));
-    if (shake > 0) renderer.shake(shake);
+    const distance = Math.hypot(hero.x - e.x, hero.y - e.y);
+    const shake = stepShake(look.shake, look.reach, distance);
+    if (shake <= 0) return;
+    renderer.shake(shake);
+    // Down the way the camera looks along the map, so the view dips once with the foot: the beat of the step, which a
+    // shake's jitter alone blurs.
+    renderer.kick(1, 1, stepShake(look.jolt.tiles, look.reach, distance), look.jolt.seconds);
   }
 }

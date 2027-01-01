@@ -51,6 +51,7 @@ export const HEAVY_STEPS: HeavyStepLook = {
   lifted: 0.06,
   planted: 0.015,
   dust: { size: 0.7, thickness: 0.45, seconds: 0.45 },
-  shake: 0.4,
+  shake: 0.2,
+  jolt: { tiles: 0.06, seconds: 0.16 },
   reach: 10,
 };
