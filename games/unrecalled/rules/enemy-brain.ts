@@ -15,8 +15,6 @@ const WANDER_RADIUS = 2.5;
 const WANDER_SPEED_SHARE = 0.35;
 /** How far enemies chase when a game doesn't say: until lured 16 tiles from home, or the hero is that far from it. */
 export const DEFAULT_LEASH: LeashRules = { distance: 16, graceSeconds: 0 };
-/** Returning enemies heal this share of their health a second. */
-const RETURN_HEAL_SHARE = 0.25;
 const RETURN_REPATH_SECONDS = 1.5;
 const CHASE_REPATH_SECONDS = 0.6;
 /** Ranged enemies back away when the hero is closer than this. */
@@ -239,13 +237,12 @@ export function wander(turn: EnemyTurn<unknown>): void {
 }
 
 /**
- * Walks home, healing on the way, paying the hero no heed unless hit; once home, it's whole again and idle, noticing the
- * hero afresh.
+ * Walks home, paying the hero no heed unless hit; once home, it's idle, noticing the hero afresh. It keeps its damage:
+ * running off buys time, not a fresh machine.
  */
 export function goHome(turn: EnemyTurn<unknown>): void {
   const { enemy: e, type, dt } = turn;
   const { map } = turn.level.level;
-  e.hp = Math.min(e.maxHp, e.hp + e.maxHp * RETURN_HEAL_SHARE * dt);
   e.repathTimer -= dt;
   if (!e.path || e.repathTimer <= 0) {
     e.path = planRoute(map, e, { x: e.homeX, y: e.homeY });
@@ -253,7 +250,6 @@ export function goHome(turn: EnemyTurn<unknown>): void {
   }
   if ((!turn.rooted && followPath(map, e, type.speed, dt)) || dist(e.x, e.y, e.homeX, e.homeY) < 0.4) {
     e.mode = 'idle';
-    e.hp = e.maxHp;
     e.path = null;
     e.wanderX = e.x;
     e.wanderY = e.y;
