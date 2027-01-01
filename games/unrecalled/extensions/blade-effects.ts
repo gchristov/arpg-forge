@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Game } from '../../../engine/game/game';
-import { BladeTrail } from '../effects/blade-trail';
+import { BladeSwish, sweepsNow, type SwishLook } from '../effects/blade-swish';
 import type { ArmPoint } from '../effects/fist-glow';
 import { PlasmaBlade } from '../effects/plasma-blade';
 import { softGlow } from '../effects/soft-glow';
@@ -24,8 +24,8 @@ import { ForkedLightning } from './forked-lightning';
  * - `snapOut` and `foldIn`: how long it takes to snap out and to fold away.
  * - `flash`: the burst of light at the fist as it snaps out: how big, how bright on top of the blade, and how long.
  * - `light`: how far its light reaches round it and how strong it is.
- * - `trail`: the ribbon it sweeps as it swings: how long it fades over, how bright, and from what share of the way up
- *   the blade to its tip, its light falling away inwards from the tip (`falloff`, steeper the higher, as in
+ * - `trail`: the swish it sweeps as it swings (`BladeSwish`): how long it fades over, how bright, and from what share of
+ *   the way up the blade to its tip, its light falling away inwards from the tip (`falloff`, steeper the higher, as in
  *   `effects/blade-trail.ts`).
  */
 export interface PlasmaBladeLook {
@@ -39,7 +39,7 @@ export interface PlasmaBladeLook {
   foldIn: number;
   flash: { size: number; brightness: number; seconds: number };
   light: { reach: number; intensity: number };
-  trail: { seconds: number; brightness: number; from: number; falloff: number };
+  trail: SwishLook;
 }
 
 /**
@@ -78,7 +78,7 @@ const SLASH_FLASH_SECONDS = 0.05;
  */
 export class BladeEffects {
   private readonly blade: PlasmaBlade;
-  private readonly trail: BladeTrail;
+  private readonly swish: BladeSwish;
   private readonly snap: BladeSnap;
   private readonly flash = new THREE.Sprite(softGlow(0xffffff));
   private readonly sparks: Sparks;
@@ -87,9 +87,6 @@ export class BladeEffects {
   private readonly hand: ArmPoint = { x: 0, y: 0, h: 0 };
   private readonly base: ArmPoint = { x: 0, y: 0, h: 0 };
   private readonly tip: ArmPoint = { x: 0, y: 0, h: 0 };
-  private readonly inner: ArmPoint = { x: 0, y: 0, h: 0 };
-  /** The blade swing the trail was last left by, so each swing's sweep starts a ribbon of its own. */
-  private swept: Swing | null = null;
 
   constructor(
     private readonly game: Pick<Game<UnrecalledPlay>, 'renderer' | 'state'> & { play: { view: Pick<WorldView, 'lightning' | 'flash'> } },
@@ -100,7 +97,7 @@ export class BladeEffects {
   ) {
     const { renderer } = game;
     this.blade = new PlasmaBlade(renderer);
-    this.trail = new BladeTrail(renderer, look.trail.seconds, look.trail.falloff);
+    this.swish = new BladeSwish(renderer, look.trail);
     this.snap = new BladeSnap(game.state.hero.id, look.snapOut, look.foldIn, look.flash.seconds);
     this.flash.visible = false;
     renderer.add(this.flash);
@@ -112,7 +109,7 @@ export class BladeEffects {
       setAllVisible: (visible) => {
         if (visible) return;
         this.blade.hide();
-        this.trail.hide();
+        this.swish.hide();
         this.flash.visible = false;
       },
     });
@@ -136,7 +133,7 @@ export class BladeEffects {
     if (!found || out <= 0) {
       this.blade.hide();
       this.flash.visible = false;
-      this.trail.update(frameSeconds, this.colour, look.trail.brightness);
+      this.swish.fade(frameSeconds, this.colour);
       return;
     }
     this.placeBlade(look.length * snap.reach * out);
@@ -147,17 +144,7 @@ export class BladeEffects {
     );
     renderer.glow((this.base.x + this.tip.x) / 2, (this.base.y + this.tip.y) / 2, look.light.reach, this.chargeColour, look.light.intensity * out * (1 + flash));
     this.showFlash(flash);
-    const sweep = this.sweeping();
-    if (sweep !== this.swept) this.trail.break();
-    this.swept = sweep;
-    if (sweep) {
-      const along = look.trail.from;
-      this.inner.x = this.base.x + (this.tip.x - this.base.x) * along;
-      this.inner.y = this.base.y + (this.tip.y - this.base.y) * along;
-      this.inner.h = this.base.h + (this.tip.h - this.base.h) * along;
-      this.trail.leave(this.inner, this.tip);
-    }
-    this.trail.update(frameSeconds, this.colour, look.trail.brightness);
+    this.swish.draw(frameSeconds, this.sweeping(), this.base, this.tip, this.colour);
   }
 
   /** The blade from `from` of the way up the forearm, `length` along it, or as far as the floor if that's nearer. */
@@ -181,8 +168,7 @@ export class BladeEffects {
   private sweeping(): Swing | null {
     const swing = swingUnderWay(this.game.state);
     if (!swing || !swing.hit.blade) return null;
-    const { seconds, hit } = swing;
-    return seconds >= hit.windUp * TRAIL_WINDOW.from && seconds <= hit.windUp + TRAIL_WINDOW.after ? swing : null;
+    return sweepsNow(swing.seconds, swing.hit.windUp, TRAIL_WINDOW) ? swing : null;
   }
 
   private showFlash(flash: number): void {
