@@ -54,10 +54,9 @@ export class Footfalls {
   }
 }
 
-/** How hard a step `distance` tiles from U-7 shakes the view: `shake` right by it, easing off to nothing at `reach`. */
+/** How hard a step `distance` tiles from U-7 shakes the view: `shake` right by it, falling off evenly to nothing at `reach`. */
 export function stepShake(shake: number, reach: number, distance: number): number {
-  const near = Math.max(0, 1 - distance / reach);
-  return shake * near * near;
+  return shake * Math.max(0, 1 - distance / reach);
 }
 
 /**

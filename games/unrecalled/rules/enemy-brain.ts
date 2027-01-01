@@ -34,6 +34,12 @@ const COOLDOWN_VARIATION = 0.15;
 const FOLLOW = { near: 1.5, far: 3 };
 /** What an ally keeps in its memory while it walks back to the hero: 1 on its way, 0 once near enough. */
 const FOLLOWING = 'following';
+/** Seconds of a blow's follow-through an enemy still has to stand through (`EnemyType.followThrough`), in its memory. */
+const FOLLOWING_THROUGH = 'followingThrough';
+
+/** Whether an enemy is still following through its last blow, doing nothing else until it has. */
+export const followingThrough = (e: Enemy): boolean => (e.memory[FOLLOWING_THROUGH] ?? 0) > 0;
+
 /** What an enemy whose blows come in runs (`EnemyType.combo`) keeps in its memory: how many of the run have landed. */
 const COMBO_BLOWS = 'comboBlows';
 
@@ -278,6 +284,11 @@ export function fight(turn: EnemyTurn<unknown>): void {
       return;
     }
   }
+  if (followingThrough(e)) {
+    e.memory[FOLLOWING_THROUGH] = Math.max(0, e.memory[FOLLOWING_THROUGH]! - dt);
+    e.moving = false;
+    return;
+  }
   const fx = (foe!.x - e.x) / (d || 1);
   const fy = (foe!.y - e.y) / (d || 1);
   fightWithAbilities(state, level, e, type, d, turn.sees, dt, events);
@@ -316,6 +327,7 @@ function attack(state: GameState, level: LevelState, e: Enemy, type: EnemyType, 
   e.windUp = -1;
   const power = type.combo && blowsLanded(e) + 1 >= type.combo.blows ? type.combo.finisher ?? 1 : 1;
   e.attackCooldown = cooldownAfterBlow(state, e, type);
+  if (type.followThrough) e.memory[FOLLOWING_THROUGH] = type.followThrough;
   if (type.ranged) {
     const x = e.x + fx * SHOT_OFFSET;
     const y = e.y + fy * SHOT_OFFSET;

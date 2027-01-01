@@ -4,7 +4,7 @@ import { isBlocked } from '../../../engine/world/collision';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 import { hurtAlly, hurtHero } from '../rules/combat';
 import { enemyDamage } from '../rules/enemy-strength';
-import { fight, forgetRun, goHome, keepTime, notice, sense, type EnemyBrain, type EnemyTurn } from '../rules/enemy-brain';
+import { fight, followingThrough, forgetRun, goHome, keepTime, notice, sense, type EnemyBrain, type EnemyTurn } from '../rules/enemy-brain';
 import type { Enemy } from '../rules/state';
 
 /**
@@ -115,12 +115,12 @@ function setPhase(memory: Record<string, number>, phase: LeapPhase | null): void
 }
 
 /**
- * Whether it can leap at its foe now: off its wait, not winding up a blow, its foe in its sight at middle range, with
+ * Whether it can leap at its foe now: off its wait, not winding up or following through a blow, its foe in its sight at middle range, with
  * open floor for its body where its foe stands and nothing in the way there.
  */
 function canLeap(turn: EnemyTurn<LeapSettings>): boolean {
   const { enemy: e, foe, settings, distance, level } = turn;
-  if (e.ally || !foe || !turn.sees || turn.rooted || e.windUp >= 0 || leapCooldown(e) > 0) return false;
+  if (e.ally || !foe || !turn.sees || turn.rooted || e.windUp >= 0 || followingThrough(e) || leapCooldown(e) > 0) return false;
   if (distance < settings.minRange || distance > settings.maxRange) return false;
   const { map } = level.level;
   return !isBlocked(map, foe.x, foe.y, e.r) && hasLineOfSight(map, e.x, e.y, foe.x, foe.y, e.r);

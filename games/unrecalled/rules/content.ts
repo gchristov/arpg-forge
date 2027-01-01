@@ -72,6 +72,11 @@ export interface EnemyType {
   arc?: number;
   /** It stands its ground when hit: blows don't knock it back. */
   steady?: boolean;
+  /**
+   * Seconds it stands through each blow's follow-through after it lands, doing nothing else, not walking, turning, winding
+   * up or leaping, so one move finishes before the next starts; none if not given.
+   */
+  followThrough?: number;
   /** It turns at most this many radians a second, a heavy machine slow to come round; as fast as it likes if not given. */
   turnSpeed?: number;
   /** Distance at which it notices the hero. */
