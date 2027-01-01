@@ -261,6 +261,22 @@ describe('ActorFigure bones', () => {
     expect(at.z).toBeCloseTo(4);
     expect(f.bonePosition('tail', at)).toBe(false);
   });
+
+  it('gives its bone\'s whole transform, so a point in the bone\'s own space turns with the actor', () => {
+    const f = figure();
+    f.root.position.set(3, 0, 4);
+    f.root.rotation.y = Math.PI / 2;
+    f.update(1 / 60);
+    const matrix = new THREE.Matrix4();
+    expect(f.boneMatrix('bone', matrix)).toBe(true);
+    const bone = new THREE.Vector3();
+    f.bonePosition('bone', bone);
+    const ahead = new THREE.Vector3(0, 0, 1).applyMatrix4(matrix).sub(bone);
+    // Turned a quarter round the vertical, the bone's own forward points along the world's x.
+    expect(ahead.x).toBeGreaterThan(0);
+    expect(ahead.z).toBeCloseTo(0);
+    expect(f.boneMatrix('tail', matrix)).toBe(false);
+  });
 });
 
 describe('ActorFigure without its model', () => {

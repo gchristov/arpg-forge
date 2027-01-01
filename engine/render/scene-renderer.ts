@@ -326,6 +326,15 @@ export class SceneRenderer {
     return true;
   }
 
+  /**
+   * An actor's bone named `bone` as a transform into the world, in the scene's own axes (`y` up), as of the last frame
+   * drawn, into `out`, for placing something on the part the bone carries, turning and tilting with it; false if the
+   * actor isn't shown or has no such bone.
+   */
+  actorBoneMatrix(id: string, bone: string, out: THREE.Matrix4): boolean {
+    return this.actors.get(id)?.boneMatrix(bone, out) ?? false;
+  }
+
   /** Plays a one-off clip on an actor, by the game's name for it (`ActorFigure.play`). */
   playActor(id: string, name: string, seconds?: number, options?: { clip?: string; yields?: boolean }): void {
     this.actors.get(id)?.play(name, seconds, options);
