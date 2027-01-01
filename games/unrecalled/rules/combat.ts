@@ -4,6 +4,8 @@ import { isSolidAt } from '../../../engine/world/tile-map';
 import { regrowEnemies } from './enemy-strength';
 import { hurtWithAbilities, leastHealthWithAbilities } from './abilities';
 import { brainOf } from './enemy-brain';
+import { kindNow } from './moves/phases';
+import { breakEnemyMove } from './moves/runner';
 import { guardedDamage } from './hero-guards';
 import { heroUnharmed } from './hero-moves';
 import { knockBack } from './knockback';
@@ -19,6 +21,13 @@ const PROJECTILE_HIT_RADIUS = 0.45;
 export function findEnemy(state: GameState, id: number | null): Enemy | null {
   if (id === null) return null;
   return currentLevel(state).enemies.find((e) => e.id === id && !e.dead) ?? null;
+}
+
+/** Whether the machine `id` on the hero's level, its enemy or its ally, is of a kind that stands its ground when hit. */
+export function standsSteady(state: GameState, id: number): boolean {
+  const ls = currentLevel(state);
+  const machine = ls.enemies.find((e) => e.id === id) ?? ls.allies.find((a) => a.id === id);
+  return machine !== undefined && kindNow(state, machine).steady === true;
 }
 
 /**
@@ -51,7 +60,7 @@ export function aimedEnemy(state: GameState, range: number): Enemy | null {
   return best;
 }
 
-/** Damages an enemy, knocking it back along (kx, ky), and wakes it up to chase. */
+/** Damages an enemy, knocking it back along (kx, ky) unless its kind is `steady`, and wakes it up to chase. */
 export function damageEnemy(
   state: GameState,
   e: Enemy,
@@ -85,12 +94,15 @@ export function hurtEnemy(state: GameState, e: Enemy, amount: number, kx: number
   if (e.dead) return;
   e.hp -= damageDealt(state, e, amount, events);
   if (e.mode === 'idle' || e.mode === 'return') e.mode = 'chase';
-  const type = state.rules.enemies[e.kind]!;
+  const type = kindNow(state, e);
   const level = currentLevel(state);
   const { brain, settings } = brainOf(state, type);
   brain.hurt?.({ state, level, enemy: e, type, events, settings, memory: e.memory });
   hurtWithAbilities(state, level, e, type, events);
-  if (knockback > 0) knockBack(e, kx, ky, knockback);
+  if (knockback > 0 && !type.steady) {
+    knockBack(e, kx, ky, knockback);
+    breakEnemyMove(state, e, 'knockBack', events);
+  }
   if (state.deathless.enemies && e.hp < e.maxHp * DEATHLESS_FLOOR) e.hp = e.maxHp;
   else if (e.hp <= 0) killEnemy(state, e, events);
 }
@@ -100,7 +112,7 @@ export function killEnemy(state: GameState, e: Enemy, events: SimEvent[]): void 
   e.dead = true;
   e.deadFor = 0;
   e.hp = 0;
-  e.windUp = -1;
+  breakEnemyMove(state, e, 'death', events);
   const type = state.rules.enemies[e.kind]!;
   gainXp(state, type.xp, events);
   dropEnemyLoot(state, e.kind, e.x, e.y);
@@ -136,7 +148,7 @@ export function hurtAlly(state: GameState, ally: Enemy, amount: number, events: 
   ally.hp = 0;
   ally.dead = true;
   ally.deadFor = 0;
-  ally.windUp = -1;
+  breakEnemyMove(state, ally, 'death', events);
   ally.moving = false;
   events.push({ type: 'AllyDestroyed', allyId: ally.id, kind: ally.kind, x: ally.x, y: ally.y });
 }

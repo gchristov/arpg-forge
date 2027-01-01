@@ -9,6 +9,8 @@ import { PX } from './art/pixel';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
 import { AIM_LOOK, CHARGE_COLOUR, CORE_COLOUR, CROWD_RETURN_LOOK, CRACK_COLOUR, EMP_LOOK, HEAT_COLOURS, FLOOR_PART, heroGlow, heroHeatGlow, VAPOUR_LOOK, LINK_CLIPS, LINK_LOOK, MACHINE_CORES, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, WRECK_LOOK, MACHINE_DEBRIS, ALLY_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
 import { BLADE_HIT, HIT_CLIPS, HIT_LOOKS, PLASMA_BLADE, SLAM } from './art/combo-look';
+import { HEAVY_STEPS, HUNTER_LOOK, LANDING_FLASH_COLOUR, TRACKER_LEAP } from './art/hunter-look';
+import { HUNTER_NAMES } from './content/enemies';
 import { unrecalledSounds } from './audio/sounds';
 import { PART_GAINS, PART_NAMES, PLATING_RESTORED } from './content/parts';
 import { unrecalledContent } from './content/world';
@@ -18,6 +20,9 @@ import { PartEffects } from './extensions/part-effects';
 import { PlatingEffects } from './extensions/plating-effects';
 import { PLATING_SIGNALS } from './extensions/plating';
 import { BladeEffects } from './extensions/blade-effects';
+import { HunterEffects } from './extensions/hunter-effects';
+import { HeavySteps } from './extensions/heavy-steps';
+import { LeapEffects } from './extensions/leap-effects';
 import { EmpEffects } from './extensions/emp-effects';
 import { HeatEffects } from './extensions/heat-effects';
 import { PalmEffects } from './extensions/palm-effects';
@@ -220,6 +225,9 @@ const slamEffects = new SlamEffects(game, SLAM, PUNCH_IMPACT, HIT_LOOKS.slam, {
 const bladeEffects = new BladeEffects(game, PLASMA_BLADE, BLADE_HIT, CORE_COLOUR, CHARGE_COLOUR);
 const strike = view.lightning.strike.bind(view.lightning);
 const partEffects = new PartEffects(game, FLOOR_PART, PLASMA_BLADE, PART_NAMES, PART_RULES, strike);
+const hunterEffects = new HunterEffects(
+  game, HUNTER_LOOK, { blade: CORE_COLOUR, light: CHARGE_COLOUR }, HUNTER_NAMES, (kind) => unrecalledLook.actor(kind).height,
+);
 const platingEffects = new PlatingEffects(game, PLATING_EFFECTS, heroArmour, PART_RULES.plating);
 const linkEffects = new LinkEffects(game, CORE_COLOUR, MACHINE_CORES, LINK_LOOK, LINK_CLIPS);
 const crowdEffects = new CrowdEffects(view, CROWD_RETURN_LOOK);
@@ -227,6 +235,12 @@ const wreckEffects = new WreckEffects(game, WRECK_LOOK);
 const debrisEffects = new DebrisEffects(game, MACHINE_DEBRIS, (kind) => unrecalledLook.actor(kind));
 const fallEffects = new FallEffects(game, unrecalledLook.play.fall, (kind) => unrecalledLook.actor(kind), debrisEffects.shed.bind(debrisEffects));
 const allyEffects = new AllyEffects(game, ALLY_LOOK);
+const leapEffects = new LeapEffects(game, TRACKER_LEAP, {
+  dust: PUNCH_DUST_COLOUR, flash: LANDING_FLASH_COLOUR, cracks: CRACK_COLOUR, crackGlow: LANDING_FLASH_COLOUR,
+}, debrisEffects.shed.bind(debrisEffects));
+const heavySteps = new HeavySteps(
+  game, HEAVY_STEPS, PUNCH_DUST_COLOUR, (e) => e.moving || game.play.view.turnSteps.wasTurning(e.id),
+);
 const empEffects = new EmpEffects(game, EMP_LOOK);
 const palmEffects = new PalmEffects(game, strike, PALM_LOOK, {
   hit: HIT_LOOKS.punch, look: PUNCH_CHARGE, colour: CHARGE_COLOUR,
@@ -316,6 +330,7 @@ function react(events: SimEvent[]): void {
   wreckEffects.react(events);
   debrisEffects.react(events);
   allyEffects.react(events);
+  leapEffects.react(events);
   for (const e of events) {
     switch (e.type) {
       case 'EnemyDamaged': {
@@ -373,12 +388,18 @@ game.run({
     swingEffects.draw(frameSeconds);
     slamEffects.draw(frameSeconds);
     bladeEffects.draw(frameSeconds);
+    // The parts' names and the hunters' are the world's tags this frame.
+    labels.beginTags();
     partEffects.draw(frameSeconds);
+    hunterEffects.draw(alpha, frameSeconds);
+    labels.endTags();
     platingEffects.draw(frameSeconds);
     linkEffects.draw(frameSeconds);
     allyEffects.draw(frameSeconds);
     wreckEffects.draw(frameSeconds);
     fallEffects.draw();
+    leapEffects.draw(frameSeconds);
+    heavySteps.draw();
     empEffects.draw(frameSeconds);
     palmEffects.draw(alpha, frameSeconds);
     thrusters.draw(state.hero.move?.name === DASH_MOVE, frameSeconds, glowOnFloor);

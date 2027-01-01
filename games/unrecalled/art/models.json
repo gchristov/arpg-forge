@@ -17,6 +17,11 @@
       "zip": "https://opengameart.org/sites/default/files/universal_animation_library_2standard.zip",
       "sha256": "ec0e40d6d78fe9aaad59e322f40865a8675c22f0745e291622e54520391a9217"
     },
+    "mechs": {
+      "zip": "https://opengameart.org/sites/default/files/animated_mech_pack_-_march_2021.zip",
+      "sha256": "14102eade586a04191fc96a4bf52bc511b91d3e90d76a87e8e621095b8d0ea26",
+      "textures": "Animated Mech Pack - March 2021/Textures"
+    },
     "people": {
       "made": "games/unrecalled/art/people/make.sh"
     }
@@ -1144,6 +1149,54 @@
       "name": "wall-band-outer",
       "pack": "megakit",
       "path": "Modular SciFi MegaKit[Standard]/glTF/Walls/WallBand_Corner_Square_Outer.gltf",
+      "textures": {
+        "maxSize": 1024
+      }
+    },
+    {
+      "name": "mech-george",
+      "pack": "mechs",
+      "path": "Animated Mech Pack - March 2021/FBX/George.fbx",
+      "animations": ["Idle", "Walk", "Run", "SwordSlash", "Punch", "Kick", "Shoot", "HitRecieve_1", "HitRecieve_2", "Death"],
+      "paint": {
+        "George_Texture": { "metalness": 0, "roughness": 1 }
+      },
+      "textures": {
+        "maxSize": 1024
+      }
+    },
+    {
+      "name": "mech-leela",
+      "pack": "mechs",
+      "path": "Animated Mech Pack - March 2021/FBX/Leela.fbx",
+      "animations": ["Idle", "Walk", "Run", "SwordSlash", "Punch", "Kick", "Shoot", "HitRecieve_1", "HitRecieve_2", "Death"],
+      "paint": {
+        "Leela_Texture": { "metalness": 0, "roughness": 1 }
+      },
+      "textures": {
+        "maxSize": 1024
+      }
+    },
+    {
+      "name": "mech-mike",
+      "pack": "mechs",
+      "path": "Animated Mech Pack - March 2021/FBX/Mike.fbx",
+      "animations": ["Idle", "Walk", "Run", "SwordSlash", "Punch", "Kick", "Shoot", "HitRecieve_1", "HitRecieve_2", "Death"],
+      "paint": {
+        "Mike_Texture": { "metalness": 0, "roughness": 1 }
+      },
+      "textures": {
+        "maxSize": 1024
+      }
+    },
+    {
+      "name": "mech-stan",
+      "pack": "mechs",
+      "path": "Animated Mech Pack - March 2021/FBX/Stan.fbx",
+      "animations": ["Idle", "Walk", "Run", "SwordSlash", "Punch", "Kick", "Shoot", "HitRecieve_1", "HitRecieve_2", "Death", "Jump"],
+      "paint": {
+        "Stan_Texture": { "metalness": 0, "roughness": 1 }
+      },
       "textures": {
         "maxSize": 1024
       }

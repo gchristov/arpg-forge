@@ -1,11 +1,13 @@
 import { dist, lerp } from '../../../engine/core/math';
-import { keepTime, sense, type EnemyTurn } from '../rules/enemy-brain';
+import { sense } from '../rules/enemy-brain';
+import { enemyTurn, hold, keepUp } from '../rules/moves/runner';
 import { killEnemy } from '../rules/combat';
 import { resetCrowds } from '../rules/crowds';
 import { clearAllies } from './allies';
 import { currentLevel, type ArenaSwitch, type Command, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { countCarriers } from './carriers';
 import { refillEnergy } from './energy';
+import { callHunter } from './hunters';
 import { shiftHeroLevel } from './hero-level';
 import { resetPalmBlast } from './palm-blast';
 import { clearFloorParts, dropPart, PART_SLOTS, takeAllOff, type PartId } from './parts';
@@ -15,7 +17,8 @@ import { unrecalled } from './unrecalled-state';
 /**
  * The practice arena's switches and buttons, for trying fights out from `?debug`'s panel, each a command so it plays
  * out in the rules like any other: whether the machines fight back, how many carry parts, and whether U-7 and the
- * machines can't die; the machine nearest U-7 wrecked, and the crowds brought back as they started; U-7's level set up
+ * machines can't die; the machine nearest U-7 wrecked, the crowds brought back as they started (every machine called
+ * along with them gone), and a hunter called (`hunters.ts`); U-7's level set up
  * or down; parts dropped in front of U-7, taken off it (ending a cast of the palm blast) or cleared off the floor; its
  * plating broken; and its energy filled and cooled. A new game has machines fighting back, and anything can die. See EXTENSIONS.md.
  */
@@ -72,6 +75,9 @@ export function arenaCommand(state: GameState, command: Command, events: SimEven
     case 'resetCrowds':
       resetArenaCrowds(state, events);
       return true;
+    case 'callHunter':
+      callHunter(state, command.kind, events);
+      return true;
     case 'dropPart': {
       if (!Object.hasOwn(PART_SLOTS, command.part)) return true;
       const { hero } = state;
@@ -125,9 +131,9 @@ function resetArenaCrowds(state: GameState, events: SimEvent[]): void {
 }
 
 /**
- * Machines that don't fight back, in place of their brains, once a step: each stands where it is, facing the nearest of
- * U-7 and its allies, and drops
- * any blow it was winding up; it's still knocked back, stunned and flinches when hit. The fallen lie as they would.
+ * Machines that don't fight back, in place of their brains, once a step: each stands where it is in its `held` move,
+ * facing the nearest of U-7 and its allies, breaking off the move it was in, such as a blow it was winding up; it's still
+ * knocked back, stunned and flinches when hit. The fallen lie as they would.
  */
 export function holdMachines(state: GameState, dt: number, events: SimEvent[]): void {
   const level = currentLevel(state);
@@ -136,14 +142,10 @@ export function holdMachines(state: GameState, dt: number, events: SimEvent[]): 
       enemy.deadFor += dt;
       continue;
     }
-    const type = state.rules.enemies[enemy.kind]!;
-    const turn: EnemyTurn<unknown> = {
-      state, level, enemy, type, dt, events, settings: undefined, memory: enemy.memory, foe: null, distance: 0, sees: false,
-      rooted: false,
-    };
-    if (!keepTime(turn)) continue;
+    const turn = enemyTurn(state, level, enemy, dt, events);
+    if (!keepUp(turn)) continue;
     sense(turn);
-    enemy.windUp = -1;
+    hold(turn);
     // Ready to swing once fighting resumes, but no more than ready, so held machines don't all swing at once.
     enemy.attackCooldown = Math.max(enemy.attackCooldown, 0);
     enemy.path = null;

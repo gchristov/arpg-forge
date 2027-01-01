@@ -3,6 +3,7 @@ import type { Rng } from '../../../engine/core/rng';
 import type { Level } from './level';
 import type { Behaviours } from './behaviours';
 import type { Container, Crowd, CrowdReturnRules, EnemyType, HeroRules, LeashRules } from './content';
+import type { Move } from './moves/move';
 import type { Walker } from './walking';
 
 export interface Actor extends Walker {
@@ -54,9 +55,8 @@ export interface Enemy extends Actor {
   maxHp: number;
   mode: EnemyMode;
   attackCooldown: number;
-  /** Progress through the wind-up of an attack from 0 to 1, or -1 when not attacking. */
-  windUp: number;
-  swing: Swing;
+  /** The one move it's in (`moves/runner.ts`). */
+  move: Move;
   wanderTimer: number;
   wanderX: number;
   wanderY: number;
@@ -193,6 +193,8 @@ export type Command =
   | { type: 'wreckNearest' }
   /** Takes every machine, standing or fallen, off the level and brings every crowd back as it started. */
   | { type: 'resetCrowds' }
+  /** Calls a hunter of `kind` onto open floor near the hero. */
+  | { type: 'callHunter'; kind: string }
   /** Casts the palm blast the hero wears, its EMP, at the machine it aims at, or to burst at the ground point `at`. */
   | { type: 'palmBlast'; at?: { x: number; y: number } }
   /** Links onto the wreck nearest the hero, raising it as the hero's ally. */

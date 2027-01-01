@@ -192,8 +192,9 @@ describe('energy', () => {
     overheat(state);
     play(state, 1);
     const x = state.hero.x;
-    play(state, 0.5, [{ type: 'walk', x: x + 3, y: 5.5 }]);
-    expect(state.hero.x).toBeGreaterThan(x + 1);
+    // Away from the machine it's been fighting, which stands its ground.
+    play(state, 0.5, [{ type: 'walk', x: x - 3, y: state.hero.y }]);
+    expect(state.hero.x).toBeLessThan(x - 1);
   });
 
   it('cools slowly while U-7 fights and faster once it hasn\'t for a while', () => {

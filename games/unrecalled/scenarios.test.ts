@@ -167,14 +167,15 @@ describe('the arena\'s crowds', () => {
     return { state, crawlers, east, y };
   }
 
-  it('give up once U-7 runs past their leash, walk home and heal to full', () => {
+  it('give up once U-7 runs past their leash and walk home, hurt as U-7 left them', () => {
     const { state, crawlers, east, y } = besideThePair();
     const leash = state.rules.leash.distance;
+    for (const e of crawlers) e.hp = e.maxHp / 2;
     const ran = play(state, 6, [{ type: 'walk', x: east + leash + 4, y }]);
     expect(ran.filter((e) => e.type === 'EnemyGaveUp').map((e) => e.type === 'EnemyGaveUp' && e.enemyId).sort()).toEqual(crawlers.map((e) => e.id).sort());
     play(state, 10);
     for (const e of crawlers) {
-      expect([e.mode, e.hp]).toEqual(['idle', e.maxHp]);
+      expect([e.mode, e.hp]).toEqual(['idle', e.maxHp / 2]);
       expect(dist(e.x, e.y, e.homeX, e.homeY)).toBeLessThan(2.5 * Math.SQRT2 + 0.5);
     }
   });

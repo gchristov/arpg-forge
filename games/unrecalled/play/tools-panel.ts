@@ -15,7 +15,7 @@ const SWITCHES = Object.keys(SWITCH_LABELS) as ArenaSwitch[];
 
 /**
  * How many machines carry a part, cycled through by the Carriers button, each as every how manyth machine does
- * (`arenaCarriers`) and what the button says: 1 in 5 to start with.
+ * (`arenaCarriers`) and what the button says: None to start with.
  */
 export const CARRIER_RATES: ReadonlyArray<{ every: number; label: string }> = [
   { every: 0, label: 'None' },
@@ -23,7 +23,7 @@ export const CARRIER_RATES: ReadonlyArray<{ every: number; label: string }> = [
   { every: 3, label: '1 in 3' },
   { every: 1, label: 'All' },
 ];
-const FIRST_CARRIER_RATE = 1;
+const FIRST_CARRIER_RATE = 0;
 
 /** The HUD's looks to try, by name, the first as the page starts, and showing one. */
 export interface HudStyles {
@@ -34,7 +34,7 @@ export interface HudStyles {
 /**
  * `?debug`'s Tools panel for setting the arena up to try a fight out, its buttons sending the arena's own commands
  * (`extensions/arena-switches.ts`): under Machines, breaking the nearest and bringing every crowd back as it started;
- * under U-7, its level up and down;
+ * under Hunters, a tracker called; under U-7, its level up and down;
  * under Gear, the plasma blade, the thrusters, plating or the palm blast dropped on the floor in front of U-7, the
  * plating it wears broken, and every part it wears taken off; under Switches, how many machines carry parts and the
  * arena's switches; under HUD, its style, flipping between the looks to try (`HudStyles`); under Feel, the feel presets, then the feel knobs and the camera's sliders (`CameraTools`); and at its
@@ -89,6 +89,7 @@ export class ToolsPanel {
     return [
       { label: 'Wreck nearest', group: 'Machines', run: () => this.send({ type: 'wreckNearest' }) },
       { label: 'Reset crowds', group: 'Machines', run: () => this.send({ type: 'resetCrowds' }) },
+      { label: 'Tracker', group: 'Hunters', run: () => this.send({ type: 'callHunter', kind: 'tracker' }) },
       { label: 'Level up', group: 'U-7', run: () => this.send({ type: 'shiftHeroLevel', by: 1 }) },
       { label: 'Level down', group: 'U-7', run: () => this.send({ type: 'shiftHeroLevel', by: -1 }) },
       { label: 'Drop blade', group: 'Gear', run: () => this.send({ type: 'dropPart', part: 'plasmaBlade' }) },

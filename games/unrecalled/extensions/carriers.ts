@@ -1,6 +1,7 @@
 import { unrecalled } from './unrecalled-state';
 import { chance, pick } from '../../../engine/core/rng';
 import { currentLevel, type Enemy, type GameState, type SimEvent } from '../rules/state';
+import { wieldedPart } from './hunters';
 import { dropPart, PART_IDS, type PartId } from './parts';
 
 /** How likely a machine of a kind is to carry a part, by its `carrier` settings in its `abilities`. */
@@ -53,7 +54,8 @@ export function countCarriers(state: GameState, levelId: string, every: number):
  * Decides which machines carry a part as they appear: once a step, after the machines have moved, every standing
  * machine on U-7's level not yet decided for carries one if its kind can, by count where the level counts them
  * (`UnrecalledData.countedCarriers`) and otherwise by its kind's chance, and which part, any of `PART_IDS` alike, each
- * with the rules' random numbers. While machines can't die (`GameState.deathless`), or the level counts every machine
+ * with the rules' random numbers. A hunter (`hunters.ts`) always carries the part it wields, whatever the count says,
+ * and no other. While machines can't die (`GameState.deathless`), or the level counts every machine
  * as a carrier, every one carries a part, and gets it back once it's taken. A machine that falls still carrying its
  * part drops it where it falls, if its wreck (`wrecks.ts`) hasn't popped it out already as U-7 salvaged it.
  */
@@ -65,8 +67,13 @@ export function markCarriers(state: GameState, events: SimEvent[]): void {
       if (e.memory[CARRIES] === 1 && e.remainsFor <= 0) dropCarriedPart(state, e, e.x, e.y, events);
       continue;
     }
-    const settings = carrierSettingsOf(state, e.kind);
     const was = e.memory[CARRIES];
+    const wielded = wieldedPart(state, e.kind);
+    if (wielded) {
+      if (was === undefined) [e.memory[CARRIES], e.memory[CARRIED]] = [1, PART_IDS.indexOf(wielded)];
+      continue;
+    }
+    const settings = carrierSettingsOf(state, e.kind);
     if (every && settings) e.memory[CARRIES] = 1;
     else if (was === undefined) {
       e.memory[CARRIES] = settings !== undefined && (counted ? nextCounted(counted) : chance(state.rng, settings.chance)) ? 1 : 0;

@@ -59,12 +59,27 @@ describe('checkContent', () => {
 
   it('finds an enemy kind with a brain no game has made available, or more than one brain', () => {
     const c = room();
-    c.brains = { calm: { update: () => {} } };
+    c.brains = { calm: { choose: () => 'wait' } };
     c.enemies = { ...c.enemies, brute: { ...c.enemies.brute!, brain: { dreamy: {} } }, shooter: { ...c.enemies.shooter!, brain: { calm: {}, dreamy: {} } } };
     expect(checkContent(c)).toEqual(expect.arrayContaining([
       'enemy "brute" has unknown brain "dreamy"',
       'enemy "shooter" has more than one brain',
     ]));
+  });
+
+  it('finds an enemy\'s blow reaching no further than its own body, and a blow none of its moves is called', () => {
+    const c = room();
+    const brute = c.enemies.brute!;
+    c.enemies = {
+      ...c.enemies,
+      brute: { ...brute, attacks: { strike: { reach: brute.radius - 0.01, grace: 0 }, jab: { reach: 1, grace: 0 } } },
+      lord: { ...c.enemies.lord!, attacks: { strike: { reach: 0, grace: 0 } } },
+    };
+    expect(checkContent(c)).toEqual([
+      'enemy "brute" "strike" reaches no further than its own body',
+      'enemy "brute" has an attack "jab" none of its blows is called',
+      'enemy "lord" "strike" reaches no further than its own body',
+    ]);
   });
 
   it('finds a melee attack no game has made available, or more than one', () => {

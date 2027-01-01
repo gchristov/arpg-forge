@@ -12,10 +12,11 @@ export interface StickSettings {
   /** Whether a press starting at this screen point is the stick's. */
   area(x: number, y: number): boolean;
   /**
-   * Where the stick stays, on screen, for one that never moves: pushes are measured from here rather than from where the
-   * press landed, and its base isn't placed. Without it, the stick appears where a press lands.
+   * Whether the stick stays where the game's stylesheet draws it rather than appearing where a press lands. Pushes are
+   * measured from where the press landed either way, so a thumb landing off the stick's middle goes the way it slides
+   * from the first push.
    */
-  origin?(): { x: number; y: number };
+  fixed?: boolean;
 }
 
 /** The game's elements for the stick: its base, placed where the press started, and its knob, moved as it's pushed. */
@@ -25,8 +26,8 @@ export interface StickView {
 }
 
 /**
- * An on-screen stick that appears where a press lands in its area and is pushed by dragging from there, or, given an
- * `origin`, stays put there and is pushed from it. It reports a
+ * An on-screen stick that appears where a press lands in its area, or stays put if `fixed`, and is pushed by dragging
+ * from where the press landed. It reports a
  * direction in screen space (x to the right, y down) up to length 1. A press that doesn't move past `tapSlop` is handed
  * back as a tap when it ends, so its area can still be tapped. Given a view, it adds `active` to the base while pushed,
  * places the base with `left` and `top` and the knob with `transform`, and clears them again when let go, so the
@@ -61,9 +62,8 @@ export class VirtualStick implements PressClaim {
     const { pointerTypes, area } = this.settings;
     if (this.pressId !== null || !pointerTypes.includes(press.pointerType) || !area(press.x, press.y)) return false;
     this.pressId = id;
-    const origin = this.settings.origin?.();
-    this.startX = origin ? origin.x : press.x;
-    this.startY = origin ? origin.y : press.y;
+    this.startX = press.x;
+    this.startY = press.y;
     return true;
   }
 
@@ -97,7 +97,7 @@ export class VirtualStick implements PressClaim {
   private show(): void {
     if (!this.view) return;
     const { base } = this.view;
-    if (!this.settings.origin) {
+    if (!this.settings.fixed) {
       base.style.left = `${this.startX}px`;
       base.style.top = `${this.startY}px`;
     }

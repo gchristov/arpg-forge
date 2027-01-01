@@ -78,7 +78,7 @@ export const U7_FIGHTING = {
     most: 70, perLevel: 7, fistHits: { punch: 4, hook: 6, slam: 10 }, bladeHit: 12, palmBlast: 45, dash: 4,
     spentPower: 0.5, spentSlowdown: 1.25, fightingCooling: 0, restingCooling: 12, restAfter: 0.7, unlockAt: 0.33,
   } satisfies EnergySettings,
-  wrecks: { seconds: 15, salvageEnergy: 15 } satisfies WreckSettings,
+  wrecks: { seconds: 15, salvageEnergy: 15, partThrow: 1.8 } satisfies WreckSettings,
   allies: { slots: 1, perLevel: 0, linkEnergy: 55, linkReach: 3 } satisfies AllySettings,
 };
 

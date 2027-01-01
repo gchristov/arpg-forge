@@ -295,6 +295,20 @@ export class ActorFigure {
     return true;
   }
 
+  /**
+   * The model's bone named `bone` as a transform into the world, as of the last frame drawn, into `out`: a point in the
+   * bone's own space, such as a spot on the part it carries, goes to where it is in the world; false if the model has
+   * no such bone, as when its model isn't there.
+   */
+  boneMatrix(bone: string, out: THREE.Matrix4): boolean {
+    if (!this.bones.has(bone)) this.bones.set(bone, this.model?.getObjectByName(bone) ?? null);
+    const found = this.bones.get(bone);
+    if (!found) return false;
+    found.updateWorldMatrix(true, false);
+    out.copy(found.matrixWorld);
+    return true;
+  }
+
   /** Names of the animations currently showing, for tests and debugging. */
   activeAnimations(): string[] {
     return [...this.actions]

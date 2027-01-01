@@ -23,6 +23,7 @@ import type { CrowdReturnLook } from '../extensions/crowd-effects';
 import type { WreckLook } from '../extensions/wreck-effects';
 import type { MachineDebrisLook } from '../extensions/debris-effects';
 import type { FallLook } from '../play/falls';
+import type { WreckBodyLook } from '../play/wreck-bodies';
 import type { AllyLook } from '../extensions/ally-effects';
 import type { PalmLook } from '../extensions/palm-effects';
 import type { HeatColours } from '../extensions/heat-colour';
@@ -44,7 +45,7 @@ export const WRECK_SPARK_COLOUR = 0xffa040;
  * Where a wrecked machine's core sits, by kind, for Link's hand to drain, and the warm amber its light drains in; the
  * sentry's as it lies on the floor, fallen from where it floated.
  */
-export const MACHINE_CORES: CoreLook = { colour: 0xff9a1f, heights: { crawler: 0.42, loader: 0.55, sentry: 0.2 } };
+export const MACHINE_CORES: CoreLook = { colour: 0xff9a1f, heights: { crawler: 0.42, loader: 0.55, sentry: 0.2, tracker: 0.45 } };
 /**
  * How hard U-7's fists land, in U-7's core colour: the jab's, which every hit of the combo builds on by its own look
  * (`HIT_LOOKS` in `combo-look.ts`); tuned live with `?debug`'s panel.
@@ -190,6 +191,12 @@ const robot = (
   model: { name, animator: ANIMATOR, animations, matchPace: 'move' },
 });
 
+/**
+ * An ordinary machine's blow, with no follow-through in the rules: its attack clip plays over 1.8 times its wind-up, the
+ * blow landing a little past the clip's middle, and runs on under whatever it does next.
+ */
+const BLOW_RUNS_ON = { attack: { stretch: 1.8 } };
+
 /** The look the thrusters lie on the floor with, as an actor of their own. */
 const FLOOR_THRUSTERS = 'part.thrusters';
 
@@ -323,11 +330,60 @@ const ACTORS: Record<string, PlayActorLook> = {
     height: 0.28, radius: 0.15,
     model: { name: 'thrusters', animator: ANIMATOR, animations: {}, dress: thrusters.dressLying },
   },
-  crawler: robot('crawler', 0.6, { idle: 'Idle', move: 'Run', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 0.8),
-  loader: { ...robot('loader', 1.0, { idle: 'Idle', move: 'Walk', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 1.3) },
+  crawler: { ...robot('crawler', 0.6, { idle: 'Idle', move: 'Run', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 0.8), moveClips: BLOW_RUNS_ON },
+  loader: { ...robot('loader', 1.0, { idle: 'Idle', move: 'Walk', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 1.3), moveClips: BLOW_RUNS_ON },
   sentry: {
     ...robot('sentry', 0.75, { idle: 'Idle', attack: 'Attack', hit: 'Hit' }),
+    moveClips: BLOW_RUNS_ON,
     hover: { height: 0.8, bob: { height: 0.07, rate: 0.35 }, shadow: { size: 1.4, colour: 0x000000, opacity: 0.45 } },
+  },
+};
+
+/**
+ * The Animated Mech Pack's four mechs, drawn as they come, for the look bench: one scale for all four, so they keep
+ * their sizes to each other, the smallest standing 1.3 times U-7's height and the tallest 1.6 times. Each is listed by
+ * its height as it stands at rest, in the pack's own units, since the engine fits a model's resting height to its look.
+ */
+const MECH_TILES_PER_PACK_UNIT = 0.314;
+const MECH_PACK_HEIGHTS = { george: 6.187, leela: 4.952, mike: 4.963, stan: 6.103 };
+for (const [name, packHeight] of Object.entries(MECH_PACK_HEIGHTS)) {
+  ACTORS[`mech-${name}`] = robot(
+    `mech-${name}`,
+    packHeight * MECH_TILES_PER_PACK_UNIT,
+    { idle: 'Idle', move: 'Walk', attack: 'SwordSlash', hit: 'HitRecieve_1', death: 'Death' },
+    1.5,
+  );
+}
+
+/**
+ * The tracker, a hunter, is Stan as it comes, grown to twice U-7's height so it looms as a heavy machine, with the
+ * pack's jump for its leap and its two cuts a slash and a heavier thrust (the pack's punch, with the blade arm), each
+ * played over its whole move, the follow-through included; the part it wields, its eyes and its name are drawn over it
+ * (`art/hunter-look.ts`).
+ */
+ACTORS.tracker = {
+  ...robot('mech-stan', 2.4, {
+    idle: 'Idle', move: 'Walk', slash: 'SwordSlash', thrust: 'Punch', hit: 'HitRecieve_1', death: 'Death', leap: 'Jump',
+  }, 1.9),
+  // The jump leaves the floor about 0.33 s into its 1.125 s and is down again by 0.67 s: its crouch is played over the
+  // rules' crouch, its time off the floor over their flight and its landing over their recovery.
+  // Each cut's blow lands 0.56 of the way through its move (its wind-up over its wind-up and follow-through), and is
+  // played so that moment is where its clip's blade is furthest ahead: 0.48 of the way through the slash, as the blade
+  // crosses its front, and 0.62 through the thrust, at full stretch.
+  moveClips: {
+    slash: { stretch: 0.56 / 0.48 },
+    thrust: { stretch: 0.56 / 0.62 },
+    leapCrouch: { clip: 'leap', to: 0.3 },
+    leapFlight: { clip: 'leap', from: 0.3, to: 0.6 },
+    leapLand: { clip: 'leap', from: 0.6 },
+  },
+  turnPace: 0.9,
+  // It cuts at its own chest height, twice U-7's, so it bends into each cut, the blade's tip coming down to U-7's
+  // chest at the blow, where each cut's reach is measured with it (`content/enemies.ts`): fully bent from a little
+  // before the blow, straightening through the follow-through.
+  moveLeans: {
+    slash: { lean: 0.35, rise: [0.2, 0.46], fall: [0.68, 0.98] },
+    thrust: { lean: 0.45, rise: [0.2, 0.46], fall: [0.68, 0.98] },
   },
 };
 
@@ -380,7 +436,7 @@ export const ALLY_LOOK: AllyLook = {
 /** The look of a machine of `kind` fighting for U-7: its own, tinted cyan. */
 export const allyLookOf = (kind: string): string => `${kind}.ally`;
 
-for (const kind of ['crawler', 'loader', 'sentry']) {
+for (const kind of ['crawler', 'loader', 'sentry', 'tracker']) {
   const own = ACTORS[kind]!;
   ACTORS[allyLookOf(kind)] = { ...own, model: { ...own.model!, tint: ALLY_TINT } };
 }
@@ -395,6 +451,16 @@ export const fallenLookOf = (look: string): string => `${look}.fallen`;
 const FALL: FallLook = {
   seconds: 0.35, tip: 0.3, landingWindow: 0.5,
   dustSize: 1.1, dustColour: PUNCH_DUST_COLOUR, dustSeconds: 0.5, shards: 4,
+};
+
+/**
+ * Where a fallen machine's body is on its model: the Sci-Fi Essentials Kit's machines hang theirs from a bone called Body; Stan,
+ * lying at full length, is taken at its waist (Torso), about the middle of it. Stan's death clip, the longest, is over
+ * in under 1.9 s.
+ */
+const WRECK_BODY: WreckBodyLook = {
+  bone: { crawler: 'Body', loader: 'Body', sentry: 'Body', tracker: 'Torso' },
+  settleSeconds: 2,
 };
 
 /**
@@ -459,6 +525,11 @@ export const unrecalledLook: GameLook = {
     walkMarker: 0x9ad8e8, targetMarker: 0xff7a3a,
     items: { gold: coin(0xd8c070), healingItem: coin(0x50d070) },
     fall: FALL,
+    wreckBody: WRECK_BODY,
+    // Well over its jump clip's own height at the top, so it rises high and comes crashing down, not a hop.
+    leapArc: 1.3,
+    // Bent well forward, coiled, so the leap that follows reads as sprung from it.
+    leapCrouch: { lean: 0.35, seconds: 0.35 },
   },
   mood: () => PLAIN_LIGHT,
   groundColour(_kind, tx, ty) {

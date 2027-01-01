@@ -1,7 +1,9 @@
 // Unrecalled's look shots, taken with `./tools/browser/shots.sh games/unrecalled/shots.mjs`: U-7 close up from each
 // side, its feet, its legs, its torso, arms and head, mid-move, wearing each part, the palm blast's charge, bolt and
 // burst and the machines it stuns, the parts on the floor, the arena as played on a phone and a desktop, U-7 warm and
-// overheated, the HUD with U-7 overheated and low, metal shards off machines punched and knocked down, a sentry crashed to the floor, and a wreck and the ally Linking onto it raises.
+// overheated, the HUD with U-7 overheated and low, metal shards off machines punched and knocked down, a sentry crashed to the floor, a wreck and the ally Linking onto it raises, the tracker mid wind-up from the front and the side, slashing,
+// each cut landing on U-7,
+// called, scanning U-7, leaping and stalking, and wrecks shorting out from where their bodies lie.
 // The format is tools/browser/shot-list.ts's. Page functions run in the page, so each uses only what it's given.
 
 /** Ways U-7 can face, in tiles across the floor: the camera looks down from +x and +y. */
@@ -113,6 +115,66 @@ const wrecked = (kind) => [
   { send: { type: 'attackNearest' } },
   { wait: 1.2 },
 ];
+
+/**
+ * Waits for a wreck's death clip to end, then has every wreck short out each frame, by making the page's random numbers
+ * come round a short cycle that passes the wrecks' chance to spark.
+ */
+const shorting = [
+  { wait: 1.5 },
+  {
+    run: () => {
+      const cycle = [0, 0.15, 0.4, 0.6, 0.85, 0.3];
+      let k = 0;
+      Math.random = () => cycle[k++ % cycle.length];
+    },
+  },
+  { wait: 0.4 },
+];
+
+/**
+ * A tracker called, alone, across the screen from U-7, which can't die, held still past the flash it arrives in, the
+ * camera as `changes` says and the HUD hidden.
+ */
+const calledTracker = (changes) => [
+  { send: { type: 'resetCrowds' } },
+  ...closeUp(changes), ...face(SIDEWAYS),
+  { send: { type: 'arenaSwitch', name: 'heroDeathless', on: true } },
+  { send: { type: 'arenaSwitch', name: 'machinesFight', on: false } },
+  { wait: 0.1 },
+  { send: { type: 'callHunter', kind: 'tracker' } },
+  { wait: 1 },
+];
+
+/**
+ * U-7 facing `direction`, close up, and a tracker called and put `distance` tiles in front of it, facing it, its leap
+ * held off, let loose to cut at it at once: its run's first cut, or its second with `thrust`.
+ */
+const trackerInFront = (direction, distance = 1.5, thrust = false) => [
+  ...closeUp({ pitch: 40, closeness: 2.4 }), ...face(direction),
+  { send: { type: 'arenaSwitch', name: 'heroDeathless', on: true } },
+  { send: { type: 'arenaSwitch', name: 'machinesFight', on: false } },
+  { send: { type: 'callHunter', kind: 'tracker' } },
+  // Past the flash it arrives in.
+  { wait: 1 },
+  {
+    run: (game, { distance, thrust }) => {
+      const { hero, levels, levelId } = game.state;
+      const enemies = levels[levelId].enemies;
+      const tracker = enemies.find((e) => e.kind === 'tracker');
+      const length = Math.hypot(hero.facingX, hero.facingY) || 1;
+      tracker.x = tracker.prevX = hero.x + (hero.facingX / length) * distance;
+      tracker.y = tracker.prevY = hero.y + (hero.facingY / length) * distance;
+      Object.assign(tracker, { facingX: -hero.facingX / length, facingY: -hero.facingY / length, attackCooldown: 0 });
+      Object.assign(tracker.memory, { leapCooldown: 60, comboBlows: thrust ? 1 : 0 });
+    },
+    arg: { distance, thrust },
+  },
+  { send: { type: 'arenaSwitch', name: 'machinesFight', on: true } },
+];
+
+/** A tracker called, then let loose, leaping at U-7 at once from where it came in. */
+const leapingTracker = [...calledTracker({ pitch: 45, closeness: 1.5 }), { send: { type: 'arenaSwitch', name: 'machinesFight', on: true } }];
 
 /** Brings a machine of `kind` in front of U-7 and punches it `times` times, each press once the last has landed. */
 const punched = (kind, times) => [
@@ -300,6 +362,16 @@ export default {
     // its shards falling from where it floats.
     { name: 'debris-hits', steps: [...closeUp({ pitch: 45, closeness: 2.2 }), ...face(SIDEWAYS), ...punched('loader', 3), { wait: 0.3 }] },
     { name: 'debris-death', steps: [...closeUp({ pitch: 45, closeness: 2.2 }), ...face(SIDEWAYS), ...wrecked('sentry').slice(0, -1), { wait: 0.9 }] },
+    // Two crawlers and a loader let loose on U-7 from in front of it, coming in and striking, each blow's clip playing.
+    {
+      name: 'crowd-fight',
+      steps: [
+        ...closeUp({ pitch: 50, closeness: 1.6 }), ...face(SIDEWAYS), ...bring('loader', 1), ...bring('crawler', 2),
+        { send: { type: 'arenaSwitch', name: 'heroDeathless', on: true } },
+        { send: { type: 'arenaSwitch', name: 'machinesFight', on: true } },
+        { wait: 0.6 },
+      ],
+    },
     // A sentry knocked down, crashed to the floor as its wreck.
     { name: 'sentry-fallen', steps: [...closeUp({ pitch: 45, closeness: 2.2 }), ...face(SIDEWAYS), ...wrecked('sentry')] },
     { name: 'wreck-countdown', steps: [...face(SIDEWAYS), ...wrecked('loader'), { wait: 2.5 }] },
@@ -308,10 +380,73 @@ export default {
       name: 'ally-raised',
       steps: [...face(SIDEWAYS), ...wrecked('loader'), { send: { type: 'link' } }, { wait: 2.5 }],
     },
+    // The tracker, a hunter, mid wind-up in front of U-7, its blade burning bright, its name over it, its eyes on its
+    // lenses: facing the camera, with U-7 facing away, and seen from the side, with U-7 facing across the screen; its
+    // slash sweeping its blade past U-7 with the swish it leaves; and called, held where it came in, as played on a
+    // desktop.
+    { name: 'tracker-windup', steps: [...trackerInFront(AWAY), { wait: 0.3 }] },
+    { name: 'tracker-side', steps: [...trackerInFront(SIDEWAYS), { wait: 0.3 }] },
+    { name: 'tracker-slash', steps: [...trackerInFront(AWAY), { wait: 0.75 }] },
+    // Each cut at the moment it lands, the tracker stood just inside where it steps in to for it, the blade's tip
+    // reaching U-7's middle: seen from the side, with U-7 facing across the screen.
+    { name: 'tracker-slash-hit', steps: [...trackerInFront(SIDEWAYS, 2.45), { wait: 0.7 }] },
+    { name: 'tracker-thrust-hit', steps: [...trackerInFront(SIDEWAYS, 3.15, true), { wait: 0.7 }] },
+    {
+      name: 'tracker-called',
+      viewport: { width: 1440, height: 900 },
+      steps: [
+        // Called the way U-7 faces, across the screen, the camera drawn back to show them.
+        camera({ closeness: 1.5 }), ...face(SIDEWAYS), { send: { type: 'arenaSwitch', name: 'machinesFight', on: false } }, { wait: 0.1 },
+        { send: { type: 'callHunter', kind: 'tracker' } }, { wait: 1 },
+      ],
+    },
+    // The tracker leaping at U-7 from where it's called, as played on a desktop: its eyes' red beam scanning U-7,
+    // settling on it; crouched with the red mark on the floor
+    // round U-7 where it will land, then landing on it; and stalking in with its blade away, its leap held off.
+    { name: 'tracker-scan', viewport: { width: 1440, height: 900 }, steps: [...leapingTracker, { wait: 0.35 }] },
+    { name: 'tracker-leap-mark', viewport: { width: 1440, height: 900 }, steps: [...leapingTracker, { wait: 0.9 }] },
+    { name: 'tracker-leap-land', viewport: { width: 1440, height: 900 }, steps: [...leapingTracker, { wait: 1.7 }] },
+    {
+      name: 'tracker-stalk',
+      viewport: { width: 1440, height: 900 },
+      steps: [
+        ...calledTracker({ pitch: 40, closeness: 1.8 }),
+        { run: (game) => (game.state.levels[game.state.levelId].enemies.find((e) => e.kind === 'tracker').memory.leapCooldown = 60) },
+        { send: { type: 'arenaSwitch', name: 'machinesFight', on: true } },
+        { wait: 1.6 },
+      ],
+    },
     {
       name: 'ally-phone',
       viewport: { width: 390, height: 844 },
       steps: [touch, ...face(SIDEWAYS), ...wrecked('loader'), { send: { type: 'link' } }, { wait: 2.5 }],
+    },
+    // A crawler's and the tracker's wrecks once their death clips are over, shorting out from where their bodies lie,
+    // the crawler with the Link ring under it. Last, as they make the page's random numbers spark every frame.
+    { name: 'wreck-sparks-crawler', steps: [...closeUp({ pitch: 45, closeness: 2.2 }), ...face(SIDEWAYS), ...wrecked('crawler'), ...shorting] },
+    {
+      name: 'wreck-sparks-tracker',
+      steps: [
+        ...closeUp({ pitch: 45, closeness: 1.8 }), ...face(SIDEWAYS),
+        { send: { type: 'arenaSwitch', name: 'machinesFight', on: false } },
+        { send: { type: 'callHunter', kind: 'tracker' } },
+        { wait: 1 },
+        {
+          run: (game) => {
+            const { hero, levels, levelId } = game.state;
+            const tracker = levels[levelId].enemies.find((e) => e.kind === 'tracker' && !e.dead);
+            const length = Math.hypot(hero.facingX, hero.facingY) || 1;
+            tracker.x = tracker.prevX = hero.x + (hero.facingX / length) * 1.6;
+            tracker.y = tracker.prevY = hero.y + (hero.facingY / length) * 1.6;
+            Object.assign(tracker, { hp: 1, facingX: hero.facingX / length, facingY: hero.facingY / length });
+          },
+        },
+        { send: { type: 'attackNearest' } },
+        { wait: 0.6 },
+        // U-7 steps back, out of the way of the body as it falls.
+        ...face(AWAY),
+        ...shorting,
+      ],
     },
   ],
 };

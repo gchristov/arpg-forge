@@ -124,7 +124,8 @@ export function attackAgain(state: GameState): boolean {
 /**
  * The stick's feel, measured on the screen's shorter side so it suits a thumb on a phone and on a tablet. It stays put
  * in the bottom left corner, where `theme.css` draws it (mirroring Attack in the bottom right), and is pushed all the
- * way by a thumb's short slide from its middle; a press anywhere round it, out to `STICK_AREA` times its radius, takes it.
+ * way by a thumb's short slide from wherever it landed; a press anywhere round it, out to `STICK_AREA` times its radius,
+ * takes it.
  */
 export const STICK: StickSettings = {
   get radius() {
@@ -137,7 +138,7 @@ export const STICK: StickSettings = {
     const { x: cx, y: cy } = stickMiddle();
     return Math.hypot(x - cx, y - cy) <= STICK.radius * STICK_AREA;
   },
-  origin: () => stickMiddle(),
+  fixed: true,
 };
 
 /** How far round the stick a press takes it, as a share of its radius. */

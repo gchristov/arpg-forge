@@ -9,10 +9,13 @@ import { gainEnergy } from './energy';
  * - `seconds`: a wreck lies where the machine fell this long, to Link onto, then crumbles away.
  * - `salvageEnergy`: as a machine dies, U-7 salvages it at once, wherever U-7 is and whoever brought it down: its core
  *   gains this much, never past full, and a carrier's part pops out where it fell.
+ * - `partThrow`: the part flies this many tiles from where the machine fell, away from U-7, so it lands out of U-7's
+ *   reach and U-7 walks over to take it rather than wearing it at once from where it fought.
  */
 export interface WreckSettings {
   seconds: number;
   salvageEnergy: number;
+  partThrow: number;
 }
 
 /** The wrecks' name in U-7's rules' `systems`. */
@@ -50,7 +53,13 @@ const linkedWreck = (state: GameState): number | null => state.hero.move?.target
  */
 function salvage(state: GameState, settings: WreckSettings, machine: Enemy, events: SimEvent[]): void {
   const gained = gainEnergy(state, settings.salvageEnergy);
-  if (partCarried(machine)) dropCarriedPart(state, machine, machine.x, machine.y, events);
+  if (partCarried(machine)) {
+    const { hero } = state;
+    const away = Math.hypot(machine.x - hero.x, machine.y - hero.y) || 1;
+    const x = machine.x + ((machine.x - hero.x) / away) * settings.partThrow;
+    const y = machine.y + ((machine.y - hero.y) / away) * settings.partThrow;
+    dropCarriedPart(state, machine, x, y, events);
+  }
   events.push({
     type: 'Signal', name: WRECK_SIGNALS.salvaged, x: machine.x, y: machine.y, enemyId: machine.id, kind: machine.kind,
     actorId: state.hero.id, amount: gained,

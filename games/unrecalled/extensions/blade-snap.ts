@@ -5,10 +5,10 @@ import { COMBO_SIGNALS } from './combo';
 const OUT_BY = 0.85;
 
 /**
- * How far U-7's plasma blade is out, for the look only, from the rules' `bladeOut` and `bladeIn` signals: it comes out
- * over `outSeconds` with a flash, or sooner if the wind-up it comes out in (the signal's `seconds`) is too short to
- * have it out by the blow, and folds back in over `inSeconds`, keeping the reach it came out with (the signal's
- * `scale`) as it folds.
+ * How far a plasma blade is out, for the look only: U-7's from the rules' `bladeOut` and `bladeIn` signals, or any
+ * wielder's as its look says (`snapOut`, `foldIn`). It comes out over `outSeconds` with a flash, or sooner if the
+ * wind-up it comes out in (the signal's `seconds`) is too short to have it out by the blow, and folds back in over
+ * `inSeconds`, keeping the reach it came out with (the signal's `scale`) as it folds.
  */
 export class BladeSnap {
   private target = 0;
@@ -17,9 +17,9 @@ export class BladeSnap {
   private shown = 0;
   private flashLeft = 0;
 
-  /** `heroId` is U-7's; only its blade snaps. */
+  /** `ownerId` is the wielder's; only signals from it move the blade. */
   constructor(
-    private readonly heroId: number,
+    private readonly ownerId: number,
     private readonly outSeconds: number,
     private readonly inSeconds: number,
     private readonly flashSeconds: number,
@@ -29,19 +29,33 @@ export class BladeSnap {
   react(events: readonly SimEvent[]): 'out' | 'in' | null {
     let changed: 'out' | 'in' | null = null;
     for (const e of events) {
-      if (e.type !== 'Signal' || e.actorId !== this.heroId) continue;
+      if (e.type !== 'Signal' || e.actorId !== this.ownerId) continue;
       if (e.name === COMBO_SIGNALS.bladeOut) {
-        this.target = 1;
-        this.outFor = e.seconds !== undefined ? Math.min(this.outSeconds, e.seconds * OUT_BY) : this.outSeconds;
-        this.flashLeft = this.flashSeconds;
-        this.outReach = e.scale ?? 1;
+        this.snapOut(e.seconds, e.scale);
         changed = 'out';
       } else if (e.name === COMBO_SIGNALS.bladeIn) {
-        this.target = 0;
+        this.foldIn();
         changed = 'in';
       }
     }
     return changed;
+  }
+
+  /** Snaps the blade out with a flash, reaching `reach` times its usual length, out by the blow `windUp` seconds on if given. */
+  snapOut(windUp?: number, reach = 1): void {
+    this.target = 1;
+    this.outFor = windUp !== undefined ? Math.min(this.outSeconds, windUp * OUT_BY) : this.outSeconds;
+    this.flashLeft = this.flashSeconds;
+    this.outReach = reach;
+  }
+
+  foldIn(): void {
+    this.target = 0;
+  }
+
+  /** Whether the blade is out or on its way out, rather than folded or folding away. */
+  get drawn(): boolean {
+    return this.target > 0;
   }
 
   advance(frameSeconds: number): void {

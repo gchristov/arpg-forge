@@ -98,6 +98,8 @@ export class LinkEffects {
   private handStrength = 0;
   private readonly hand = { x: 0, y: 0, h: 0 };
   private readonly core = { x: 0, y: 0, h: CORE_HEIGHT };
+  /** Where the wreck's body lies, found afresh each frame. */
+  private readonly body = { x: 0, y: 0 };
   private readonly joints: Point[] = DRAIN_PATH.map(() => ({ x: 0, y: 0, h: 0 }));
   private readonly lightning: ForkedLightning;
   private readonly sparks: Sparks;
@@ -200,14 +202,16 @@ export class LinkEffects {
     this.drawHand(frameSeconds, driving ? undefined : target, pulse, drain !== null);
     this.ring.visible = Boolean(target);
     if (!target) return;
-    this.ring.position.set(target.x, 0.03, target.y);
+    // Round the body as it lies, which its death clip may have carried away from where the wreck stands.
+    const body = this.game.play.view.bodies.of(target, this.body);
+    this.ring.position.set(body.x, 0.03, body.y);
     this.ring.scale.setScalar(target.r * RING_SPREAD * (1 + pulse * RING_PULSE));
-    renderer.glow(target.x, target.y, 1.4, this.colour, LINKED_GLOW);
+    renderer.glow(body.x, body.y, 1.4, this.colour, LINKED_GLOW);
     this.untilCurrent -= frameSeconds;
     if (!drain || this.untilCurrent > 0) return;
     this.untilCurrent = CURRENT_SECONDS;
-    this.core.x = target.x;
-    this.core.y = target.y;
+    this.core.x = body.x;
+    this.core.y = body.y;
     this.core.h = coreHeight(this.cores, target.kind);
     const { colour } = this.cores;
     this.lightning.bolt(this.hand, this.core, colour, CURRENT_SECONDS * 1.6);

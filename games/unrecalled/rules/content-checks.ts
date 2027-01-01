@@ -1,7 +1,8 @@
 import { behavioursOf } from './behaviours';
 import { dist, type Vec2 } from '../../../engine/core/math';
 import { inBounds, tileIndex, type TileMap } from '../../../engine/world/tile-map';
-import type { Crowd, GameContent, LevelContent } from './content';
+import type { Crowd, EnemyType, GameContent, LevelContent } from './content';
+import { MOVES } from './moves/names';
 
 /**
  * Mistakes in a game's content that the rules would only show in play: a missing start level, an enemy kind with no
@@ -30,6 +31,7 @@ export function checkContent(content: GameContent): string[] {
       }
       problems.push(...(ability?.check?.(settings, content) ?? []).map((p) => `enemy "${kind}"'s ${name}: ${p}`));
     }
+    problems.push(...checkAttacks(type).map((p) => `enemy "${kind}" ${p}`));
     const brains = Object.entries(type.brain ?? {});
     if (brains.length > 1) problems.push(`enemy "${kind}" has more than one brain`);
     for (const [name, settings] of brains) {
@@ -46,6 +48,20 @@ export function checkContent(content: GameContent): string[] {
   }
   if (content.enemyGrowthPerHeroLevel !== undefined && content.enemyGrowthPerHeroLevel < 0) {
     problems.push('enemies weaken as the hero levels up');
+  }
+  return problems;
+}
+
+/**
+ * An enemy kind's own blows (`attacks`) that none of its blows is called, or whose weapon doesn't reach past its own
+ * body, so it could never touch a foe it stands against.
+ */
+function checkAttacks(type: EnemyType): string[] {
+  const problems: string[] = [];
+  const blows = type.combo?.names?.length ? type.combo.names : [MOVES.strike];
+  for (const [name, attack] of Object.entries(type.attacks ?? {})) {
+    if (!blows.includes(name)) problems.push(`has an attack "${name}" none of its blows is called`);
+    if (!(attack.reach > 0) || attack.reach < type.radius) problems.push(`"${name}" reaches no further than its own body`);
   }
   return problems;
 }

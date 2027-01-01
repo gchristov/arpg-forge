@@ -5,7 +5,7 @@ import { arena, OPEN_ROOM, run, withBehaviours } from './testing';
 describe('behaviours', () => {
   it("belong to each game's state, so two games using the same name each run their own", () => {
     const heard: string[] = [];
-    const shout = (word: string): EnemyBrain => ({ update: () => void heard.push(word) });
+    const shout = (word: string): EnemyBrain => ({ choose: () => (heard.push(word), 'stand') });
     const game = (word: string) => {
       const state = withBehaviours(arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'dummy', x: 9.5, y: 5.5 }]), {
         brains: { shout: shout(word) },
