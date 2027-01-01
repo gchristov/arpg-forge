@@ -6,12 +6,13 @@ import { damageEnemy } from '../rules/combat';
 import { createGameState } from '../rules/setup';
 import { makeEnemy } from '../rules/spawning';
 import { currentLevel, type Command, type Enemy, type GameState, type SimEvent } from '../rules/state';
-import { blowsLanded } from '../rules/enemy-brain';
+import { blowsLanded, windingUp } from '../rules/moves/strike';
 import { unrecalledStep } from '../step';
 import { canLinkOnto, freeAllySlot, linkableWreck } from './allies';
 import { isCarrier } from './carriers';
 import { floorParts } from './parts';
 import { isWreck } from './wrecks';
+import { LEAP_CLIPS } from './leap';
 
 const DT = 1 / 60;
 const TRACKER = unrecalledContent().enemies.tracker!;
@@ -53,8 +54,8 @@ function blowTimes(state: GameState, tracker: Enemy, seconds: number): { windUps
   const blows: number[] = [];
   let winding = false;
   play(state, seconds, [], (events) => {
-    if (tracker.windUp >= 0 && !winding) windUps.push(state.time);
-    winding = tracker.windUp >= 0;
+    if (windingUp(tracker) && !winding) windUps.push(state.time);
+    winding = windingUp(tracker);
     if (events.some((e) => e.type === 'Swung' && e.actorId === tracker.id)) blows.push(state.time);
   });
   return { windUps, blows };
@@ -90,7 +91,7 @@ describe('the tracker', () => {
     const tracker = placed(state, 'tracker', 1.2);
     let swung = false;
     play(state, TRACKER.windUp + 0.1, [], (events) => {
-      if (tracker.windUp >= 0) damageEnemy(state, tracker, 1, false, 1, 0, 0.7, []);
+      if (windingUp(tracker)) damageEnemy(state, tracker, 1, false, 1, 0, 0.7, []);
       swung ||= events.some((e) => e.type === 'Swung' && e.actorId === tracker.id);
     });
     expect(swung).toBe(true);
@@ -141,7 +142,7 @@ describe('the tracker', () => {
     const state = emptyArena(true);
     const tracker = placed(state, 'tracker', 1.2);
     play(state, DT);
-    expect(tracker.windUp).toBeGreaterThanOrEqual(0);
+    expect(windingUp(tracker)).toBe(true);
     const { hero } = state;
     const events = play(state, TRACKER.windUp + 0.1, [{ type: 'walk', x: hero.x - 4, y: hero.y }]);
     expect(events.some((e) => e.type === 'Swung' && e.actorId === tracker.id)).toBe(true);
@@ -171,7 +172,7 @@ describe('the tracker', () => {
     const from = { x: tracker.x, y: tracker.y };
     play(state, TRACKER.followThrough! - (state.time - landed) - 0.05);
     expect([tracker.x, tracker.y]).toEqual([from.x, from.y]);
-    expect(tracker.windUp).toBe(-1);
+    expect(windingUp(tracker)).toBe(false);
     play(state, 0.5);
     expect(tracker.x).not.toBe(from.x);
   });
@@ -183,8 +184,8 @@ describe('the tracker', () => {
     let winding = false;
     for (let i = 0; i < Math.round(6 / DT); i++) {
       play(state, DT);
-      if (tracker.windUp >= 0 && !winding) places.push(blowsLanded(tracker));
-      winding = tracker.windUp >= 0;
+      if (windingUp(tracker) && !winding) places.push(blowsLanded(tracker));
+      winding = windingUp(tracker);
     }
     expect(places.slice(0, 4)).toEqual([0, 1, 0, 1]);
   });
@@ -204,10 +205,10 @@ describe('the tracker', () => {
     const tracker = placed(state, 'tracker', 1.2);
     Object.assign(tracker, { facingX: 1, facingY: 0 });
     play(state, DT);
-    expect(tracker.windUp).toBe(-1);
+    expect(windingUp(tracker)).toBe(false);
     let first = -1;
     play(state, 3, [], () => {
-      if (first < 0 && tracker.windUp >= 0) first = state.time;
+      if (first < 0 && windingUp(tracker)) first = state.time;
     });
     expect(first).toBeGreaterThan(0);
     const facing = Math.hypot(tracker.facingX, tracker.facingY);
@@ -219,7 +220,7 @@ describe('the tracker', () => {
     const state = emptyArena(true);
     const tracker = placed(state, 'tracker', 1.2);
     play(state, DT);
-    expect(tracker.windUp).toBeGreaterThanOrEqual(0);
+    expect(windingUp(tracker)).toBe(true);
     const { hero } = state;
     hero.x = hero.prevX = tracker.x;
     hero.y = hero.prevY = tracker.y + 1.1;
@@ -277,6 +278,74 @@ describe('the tracker', () => {
     expect(linkableWreck(state)).toBe(crawler);
     play(state, 2, [{ type: 'link' }]);
     expect(currentLevel(state).allies.map((a) => a.kind)).toEqual(['crawler']);
+  });
+});
+
+describe('the tracker\'s moves', () => {
+  interface Seen { name: string; clip: string | null; startedAt: number; length: number; open: boolean }
+
+  /**
+   * U-7 circling the tracker at `radius` tiles, `turnRate` radians a second, over open floor, for `seconds`; each move
+   * the tracker starts, and where U-7 stood, as an angle off the tracker's facing, as each blow started.
+   */
+  function circled(radius: (t: number) => number, turnRate: number, seconds: number): { moves: Seen[]; blowsOff: number[] } {
+    const state = emptyArena();
+    const tracker = placed(state, 'tracker', radius(0));
+    const moves: Seen[] = [];
+    const blowsOff: number[] = [];
+    const { map } = currentLevel(state).level;
+    let angle = Math.PI;
+    play(state, seconds, [], () => {
+      noteMove();
+      angle += turnRate * DT;
+      const r = radius(state.time);
+      const x = tracker.x + Math.cos(angle) * r;
+      const y = tracker.y + Math.sin(angle) * r;
+      if (!isBlocked(map, x, y, state.hero.r)) Object.assign(state.hero, { x, y, prevX: x, prevY: y, path: null });
+    });
+    return { moves, blowsOff };
+
+    function noteMove(): void {
+      const { move } = tracker;
+      if (move.startedAt === moves.at(-1)?.startedAt && move.name === moves.at(-1)?.name) return;
+      moves.push({ name: move.name, clip: move.clip, startedAt: move.startedAt, length: move.length, open: move.open });
+      if (move.name !== 'slash' && move.name !== 'thrust') return;
+      const to = Math.atan2(state.hero.y - tracker.y, state.hero.x - tracker.x);
+      const facing = Math.atan2(tracker.facingY, tracker.facingX);
+      blowsOff.push(Math.abs(Math.atan2(Math.sin(to - facing), Math.cos(to - facing))));
+    }
+  }
+
+  /** In reach for three seconds, then at middle range for three, and so on. */
+  const nearThenFar = (t: number) => (Math.floor(t / 3) % 2 === 0 ? 1.3 : 4.5);
+
+  it('never starts a new move before the one it\'s in has run its full length, unless it\'s open-ended', () => {
+    const { moves } = circled(nearThenFar, 0.8, 18);
+    expect(new Set(moves.map((m) => m.name))).toEqual(new Set(['slash', 'thrust', 'wait', 'turn', 'walk', 'aim', 'crouch', 'flight', 'recover']));
+    for (let k = 1; k < moves.length; k++) {
+      const [was, now] = [moves[k - 1]!, moves[k]!];
+      if (!was.open) expect(now.startedAt, `${was.name} then ${now.name}`).toBeGreaterThanOrEqual(was.startedAt + was.length - 1e-6);
+    }
+  });
+
+  it('turns to U-7 circling it, starting each blow only facing U-7, never striking at the air', () => {
+    // Circled slower than it comes round, and faster, so U-7 only now and then passes in front of it.
+    for (const turnRate of [0.8, TRACKER.turnSpeed! * 1.5]) {
+      const { moves, blowsOff } = circled(() => 1.3, turnRate, 10);
+      const turns = moves.filter((m) => m.name === 'turn').length;
+      expect(turns, `${turnRate} rad/s`).toBeGreaterThan(0);
+      expect(blowsOff.length).toBeGreaterThan(0);
+      for (const off of blowsOff) expect(off).toBeLessThanOrEqual(TRACKER.arc! / 2 + 1e-6);
+    }
+  });
+
+  it('plays each move\'s own clip, and the base pose for its open-ended moves', () => {
+    const { moves } = circled(nearThenFar, 0.8, 18);
+    const clips = Object.fromEntries(moves.map((m) => [m.name, m.clip]));
+    expect(clips).toEqual({
+      walk: null, wait: null, turn: null, aim: null,
+      slash: 'slash', thrust: 'thrust', crouch: LEAP_CLIPS.crouch, flight: LEAP_CLIPS.flight, recover: LEAP_CLIPS.land,
+    });
   });
 });
 

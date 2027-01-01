@@ -7,6 +7,7 @@ import { createGameState } from '../rules/setup';
 import { makeEnemy } from '../rules/spawning';
 import { currentLevel, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { unrecalledStep } from '../step';
+import { striking, windingUp } from '../rules/moves/strike';
 import { wieldsNow } from './hunters';
 import { leapCooldown, leapPhase, leapSpot, LEAP_SIGNALS, type LeapSettings } from './leap';
 
@@ -203,12 +204,12 @@ describe('the tracker\'s leap', () => {
     expect(leapPhase(machine)).toBe('recover');
     play(state, LEAP.recover - 0.1);
     expect(leapPhase(machine)).toBe('recover');
-    expect(machine.windUp).toBe(-1);
+    expect(windingUp(machine)).toBe(false);
     play(state, 0.2);
     expect(leapPhase(machine)).toBeNull();
     play(state, 0.1);
     // U-7 is right by it: the slashes follow.
-    expect(machine.windUp).toBeGreaterThanOrEqual(0);
+    expect(windingUp(machine)).toBe(true);
   });
 
   it('waits its cooldown after landing before leaping again', () => {
@@ -219,8 +220,8 @@ describe('the tracker\'s leap', () => {
     play(state, LEAP.cooldown + 3, (events) => {
       if (landed < 0 && signals(events, LEAP_SIGNALS.landed).length) landed = state.time;
       if (landed >= 0 && signals(events, LEAP_SIGNALS.crouched).length && again < 0) again = state.time;
-      // From its landing on, U-7 keeps to middle range, in its sight.
-      if (landed >= 0 && leapPhase(machine) === null) keepAtMiddleRange(state, machine);
+      // From its landing on, U-7 keeps to middle range, in its sight, so the move it picks as its recovery ends is no slash.
+      if (landed >= 0 && leapPhase(machine) !== 'crouch' && leapPhase(machine) !== 'flight') keepAtMiddleRange(state, machine);
     });
     expect(again - landed).toBeGreaterThanOrEqual(LEAP.cooldown - DT);
     expect(again - landed).toBeLessThan(LEAP.cooldown + 0.1);
@@ -237,6 +238,37 @@ describe('the tracker\'s leap', () => {
     expect(signals(events, LEAP_SIGNALS.broken)).toHaveLength(1);
     expect(leapPhase(machine)).toBeNull();
     expect(leapCooldown(machine)).toBeGreaterThan(LEAP.cooldown - 0.1);
+  });
+
+  it('always crouches its full length before it leaves the floor, whatever U-7 does meanwhile', () => {
+    const state = emptyArena();
+    const machine = tracker(state, 4.5);
+    const crouches: number[] = [];
+    let crouchedAt = -1;
+    play(state, 20, () => {
+      if (machine.move.name === 'crouch' && crouchedAt < 0) crouchedAt = machine.move.startedAt;
+      if (machine.move.name !== 'crouch' && crouchedAt >= 0) {
+        expect(machine.move.name).toBe('flight');
+        crouches.push(machine.move.startedAt - crouchedAt);
+        crouchedAt = -1;
+      }
+      // U-7 keeps to middle range, stepping round it even as it crouches.
+      if (leapPhase(machine) !== 'flight') keepAtMiddleRange(state, machine);
+    });
+    expect(crouches.length).toBeGreaterThanOrEqual(3);
+    for (const seconds of crouches) expect(seconds).toBeGreaterThanOrEqual(LEAP.windUp - 1e-6);
+  });
+
+  it('holds its crouch past its length until it faces the spot, if knocked off its aim', () => {
+    const state = emptyArena();
+    const machine = tracker(state, 4.5);
+    play(state, DT);
+    expect(machine.move.name).toBe('crouch');
+    Object.assign(machine, { facingX: 0, facingY: 1 });
+    play(state, LEAP.windUp);
+    expect(machine.move.name).toBe('crouch');
+    playUntil(state, () => machine.move.name === 'flight');
+    expect(machine.move.name).toBe('flight');
   });
 
   it('is the same leap from the same seed', () => {
@@ -269,7 +301,7 @@ describe('a hunter\'s blade', () => {
     const out: boolean[] = [];
     const pausing: boolean[] = [];
     play(state, 3, () => {
-      const attacking = machine.windUp >= 0 || machine.swing >= 0;
+      const attacking = striking(machine);
       if (attacking) out.push(wieldsNow(machine));
       // In its pause after a run: no blow wound up or swinging, and the next not due yet.
       if (!attacking && machine.attackCooldown > 0.5) pausing.push(wieldsNow(machine));
