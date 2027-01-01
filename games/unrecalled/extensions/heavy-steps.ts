@@ -74,6 +74,8 @@ export class HeavySteps {
     private readonly game: Pick<Game<UnrecalledPlay>, 'renderer' | 'state'>,
     private readonly look: HeavyStepLook,
     private readonly dustColour: number,
+    /** Whether a machine is stepping, walking or turning on the spot, so a foot coming down lands heavily. */
+    private readonly stepping: (e: Enemy) => boolean = (e) => e.moving,
   ) {
     const { renderer } = game;
     const dust = new DustRings(renderer);
@@ -98,8 +100,8 @@ export class HeavySteps {
     const id = String(e.id);
     if (!renderer.actorBone(id, look.feet[0], foot[0]) || !renderer.actorBone(id, look.feet[1], foot[1])) return;
     const down = this.footfalls.track(e.id, foot[0].h, foot[1].h);
-    // Only a walking step lands heavily; a leap lands on its own.
-    if (down === null || !e.moving || leapPhase(e)) return;
+    // Only a step lands heavily; a leap lands on its own.
+    if (down === null || !this.stepping(e) || leapPhase(e)) return;
     const { x, y } = foot[down];
     this.dust.show(x, y, look.dust.size, look.dust.thickness, this.dustColour, look.dust.seconds);
     const { hero } = state;

@@ -17,6 +17,7 @@ import { fallLean, fallLift } from './falls';
 import { Recoils } from './recoils';
 import { Tilts } from './tilts';
 import { Twists } from './twists';
+import { TurnSteps } from './turn-steps';
 import { WreckBodies } from './wreck-bodies';
 import { flightProgress } from '../extensions/leap';
 
@@ -32,6 +33,9 @@ const KICK_SECONDS = 0.08;
  * bars, lights, projectiles, markers, hit flashes and screen shake, with the game's own lightning, domes of energy and
  * things on the ground for its effects to use. Sounds, text and the HUD are left to `main.ts`.
  */
+/** Seconds a heavy machine keeps stepping after its facing last changed, so its steps don't stutter between rules' steps. */
+const TURN_STEP_HOLD = 0.2;
+
 export class WorldView {
   /** Lightning strokes, for anything of the game's that crackles. */
   readonly lightning: Lightning;
@@ -49,6 +53,9 @@ export class WorldView {
   /** Enemies seen winding up an attack, so each wind-up starts its attack animation once. */
   private readonly windingUp = new Set<number>();
   private stepSeconds = 1 / 60;
+  private frameSeconds = 1 / 60;
+  /** Heavy machines turning on the spot, stepping round rather than spinning (`PlayActorLook.turnPace`). */
+  readonly turnSteps = new TurnSteps(TURN_STEP_HOLD);
   /** Actors jolted, such as a machine by a blow. */
   private readonly kicks = new Recoils(KICK_SECONDS);
   /** Actors rocked by a blow. */
@@ -151,6 +158,7 @@ export class WorldView {
     this.twists.advance(frameSeconds);
     const ls = currentLevel(state);
     this.stepSeconds = stepSeconds;
+    this.frameSeconds = frameSeconds;
     this.drawActor(state.hero, alpha, 1, state.hero.kind, this.wornModels());
     labels.beginBars();
     for (const e of ls.enemies) {
@@ -241,7 +249,9 @@ export class WorldView {
     const drawnAs = falling ? fallenLookOf(kind) : kind;
     const look = this.look.actor(drawnAs);
     const { light } = look;
-    const pose = actorPose(look, actor.moving, Boolean(actor.dead), speed);
+    const turning = look.turnPace !== undefined && !actor.dead && !actor.moving
+      && this.turnSteps.turning(actor.id, actor.facingX, actor.facingY, this.frameSeconds);
+    const pose = actorPose(look, actor.moving || turning, Boolean(actor.dead), turning ? look.turnPace! : speed);
     const facing = this.twists.turned(actor.id, actor.facingX, actor.facingY);
     this.renderer.setActor(
       falling ? fallenLookOf(String(actor.id)) : String(actor.id), drawnAs, x, y, facing.x, facing.y,

@@ -80,12 +80,12 @@ describe('the tracker\'s leap', () => {
     expect(signals(events, LEAP_SIGNALS.crouched)).toEqual([
       expect.objectContaining({ x, y, radius: LEAP.radius, seconds: LEAP.windUp, actorId: machine.id }),
     ]);
-    expect(LEAP.minRange).toBeGreaterThanOrEqual(2.5);
-    expect(LEAP.maxRange).toBeLessThanOrEqual(6.5);
+    expect(LEAP.minRange).toBeGreaterThanOrEqual(2);
+    expect(LEAP.maxRange).toBeLessThanOrEqual(7.5);
   });
 
   it('walks in rather than leaping from too near or too far', () => {
-    for (const [ahead, seconds] of [[1.2, 0.5], [2.5, 0.5], [6.6, DT]] as const) {
+    for (const [ahead, seconds] of [[1.2, 0.5], [LEAP.minRange - 0.3, 0.5], [LEAP.maxRange + 0.6, DT]] as const) {
       const state = emptyArena();
       const machine = tracker(state, ahead);
       const events = play(state, seconds);
@@ -190,8 +190,8 @@ describe('the tracker\'s leap', () => {
     });
     expect(again - landed).toBeGreaterThanOrEqual(LEAP.cooldown - DT);
     expect(again - landed).toBeLessThan(LEAP.cooldown + 0.1);
-    expect(LEAP.cooldown).toBeGreaterThanOrEqual(5);
-    expect(LEAP.cooldown).toBeLessThanOrEqual(6);
+    expect(LEAP.cooldown).toBeGreaterThanOrEqual(3);
+    expect(LEAP.cooldown).toBeLessThanOrEqual(4.5);
   });
 
   it('breaks its crouch off when stunned, leaping no more until its cooldown is over', () => {
@@ -219,7 +219,7 @@ describe('the tracker\'s leap', () => {
 describe('a hunter\'s blade', () => {
   it('stays away while it stalks, comes out for its leap and goes away as it recovers', () => {
     const state = emptyArena();
-    const machine = tracker(state, 6.6);
+    const machine = tracker(state, LEAP.maxRange + 0.6);
     play(state, 0.2);
     expect(machine.moving).toBe(true);
     expect(wieldsNow(machine)).toBe(false);

@@ -358,6 +358,7 @@ ACTORS.tracker = {
     idle: 'Idle', move: 'Walk', attack: 'SwordSlash', thrust: 'Punch', hit: 'HitRecieve_1', death: 'Death', leap: 'Jump',
   }, 1.9),
   runAttacks: ['attack', 'thrust'],
+  turnPace: 0.9,
 };
 
 /** The parts U-7 wears that show on its body, by their ids in its look's `worn`. */

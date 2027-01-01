@@ -27,6 +27,11 @@ export interface PlayActorLook extends ActorLook {
    * a run differ; every blow plays `attack` if not given.
    */
   runAttacks?: readonly string[];
+  /**
+   * A heavy machine turning on the spot steps its feet round, its move clip played at this pace in tiles a second,
+   * rather than spinning on them; it turns standing still if not given.
+   */
+  turnPace?: number;
   /** A light the actor carries, such as a lantern or a glowing eye, which fades as it dies. */
   light?: { colour: number; radius: number; intensity: number };
 }

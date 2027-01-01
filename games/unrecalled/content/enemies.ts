@@ -35,7 +35,7 @@ export const ENEMIES: Record<string, EnemyType> = {
     arc: 1.05, steady: true, turnSpeed: 1.6, aggro: 7, xp: 60, drops: { gold: [12, 24], healingChance: 0.4 }, radius: 0.45, groupSize: 1,
     brain: {
       leap: {
-        minRange: 3, maxRange: 6, windUp: 0.65, flight: 0.5, recover: 0.8, cooldown: 5.5, damage: [16, 22], radius: 1.3,
+        minRange: 2.5, maxRange: 7, windUp: 0.65, flight: 0.5, recover: 0.8, cooldown: 3.5, damage: [16, 22], radius: 1.3,
       } satisfies LeapSettings,
     },
     abilities: { hunter: { part: 'plasmaBlade' } satisfies HunterSettings },

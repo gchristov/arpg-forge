@@ -238,7 +238,9 @@ const allyEffects = new AllyEffects(game, ALLY_LOOK);
 const leapEffects = new LeapEffects(game, TRACKER_LEAP, {
   dust: PUNCH_DUST_COLOUR, flash: LANDING_FLASH_COLOUR, cracks: CRACK_COLOUR, crackGlow: LANDING_FLASH_COLOUR,
 }, debrisEffects.shed.bind(debrisEffects));
-const heavySteps = new HeavySteps(game, HEAVY_STEPS, PUNCH_DUST_COLOUR);
+const heavySteps = new HeavySteps(
+  game, HEAVY_STEPS, PUNCH_DUST_COLOUR, (e) => e.moving || game.play.view.turnSteps.wasTurning(e.id),
+);
 const empEffects = new EmpEffects(game, EMP_LOOK);
 const palmEffects = new PalmEffects(game, strike, PALM_LOOK, {
   hit: HIT_LOOKS.punch, look: PUNCH_CHARGE, colour: CHARGE_COLOUR,
