@@ -188,7 +188,7 @@ const robot = (
   scale = 1,
 ): PlayActorLook => ({
   height, radius: 0.3 * scale, scale,
-  model: { name, animator: ANIMATOR, animations, matchPace: 'move' },
+  model: { name, animator: ANIMATOR, animations, matchPace: animations.charge ? ['move', 'charge'] : ['move'] },
 });
 
 /**
@@ -321,7 +321,7 @@ const ACTORS: Record<string, PlayActorLook> = {
           dress: thrusters.dressWorn,
         },
       },
-      matchPace: 'move',
+      matchPace: ['move'],
       dress: dressHero,
     },
   },

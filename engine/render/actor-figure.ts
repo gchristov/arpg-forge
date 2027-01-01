@@ -25,8 +25,11 @@ export interface ActorPose {
 
 type FlashableMaterial = THREE.Material & { emissive?: THREE.Color };
 
-/** Each look's measured walking pace. Measuring plays the clip through, too slow to repeat for every spawn. */
-const PACES = new WeakMap<ActorLook, number | null>();
+/**
+ * Each look's measured paces, by the game's name for each `matchPace` clip. Measuring plays the clip through, too slow
+ * to repeat for every spawn.
+ */
+const PACES = new WeakMap<ActorLook, Map<string, number | null>>();
 
 /**
  * How one actor is drawn: an animated model from the library. It blends between the looping clips the game picks,
@@ -57,8 +60,11 @@ export class ActorFigure {
   private base: THREE.AnimationAction | null = null;
   /** The one-off clip playing over the base, if any. */
   private moment: THREE.AnimationAction | null = null;
-  /** Tiles a second the move animation carries the actor at its normal speed, or null if it couldn't be measured. */
-  private readonly movePace: number | null = null;
+  /**
+   * Tiles a second each `matchPace` clip carries the actor at its normal speed, by the game's name for it, or null if it
+   * couldn't be measured.
+   */
+  private paces = new Map<string, number | null>();
   /** What's in its hand, where it rests in the hand, and how many of the hand's own units make a tile. */
   private held: AttachedProp | null = null;
   /** What it wears now, by the game's name for each. */
@@ -120,12 +126,16 @@ export class ActorFigure {
       // quaternions dozens of times a frame per character, and nothing reads a bone's angles, so skip that work.
       if (o instanceof THREE.Bone) o.quaternion._onChange(() => {});
     });
-    const { matchPace, animations, animator } = look.model;
-    const moveClip = matchPace === undefined ? undefined : template.animations.find((c) => c.name === animations[matchPace]);
-    if (moveClip) {
-      if (!PACES.has(look)) PACES.set(look, walkPace(model, moveClip));
-      this.movePace = PACES.get(look)!;
+    const { matchPace = [], animations, animator } = look.model;
+    if (!PACES.has(look)) {
+      const measured = new Map<string, number | null>();
+      for (const name of matchPace) {
+        const clip = template.animations.find((c) => c.name === animations[name]);
+        if (clip) measured.set(name, walkPace(model, clip));
+      }
+      PACES.set(look, measured);
     }
+    this.paces = PACES.get(look)!;
     this.animator = animator;
     this.mixer = new THREE.AnimationMixer(model);
     for (const clip of template.animations) this.actions.set(clip.name, this.mixer.clipAction(clip));
@@ -141,8 +151,8 @@ export class ActorFigure {
 
   /**
    * Sets the ongoing pose. A one-off already playing carries on over the new base clip unless the pose interrupts it.
-   * With the look's `matchPace`, that clip plays faster or slower to match `speed`, so its feet don't slide over the
-   * ground.
+   * A base clip in the look's `matchPace` plays faster or slower to match `speed`, by its own measured pace, so its feet
+   * don't slide over the ground.
    */
   pose(pose: ActorPose): void {
     this.lean = pose.lean ?? 0;
@@ -151,10 +161,10 @@ export class ActorFigure {
     this.setBase(pose.base, Boolean(pose.holdLast), Boolean(pose.interrupt));
     // Already in this base clip, as when casting while walking: it takes over rather than the one-off sliding along.
     if (pose.interrupt && this.moment && this.base) this.runOutOf(this.moment);
-    const paced = this.look.model.matchPace;
-    const clip = paced === undefined ? undefined : this.action(paced);
-    if (clip && pose.speed && this.movePace && this.animator) {
-      clip.timeScale = THREE.MathUtils.clamp(pose.speed / this.movePace, ...this.animator.paceRange);
+    const pace = this.paces.get(pose.base);
+    const clip = pace ? this.action(pose.base) : undefined;
+    if (clip && pose.speed && pace && this.animator) {
+      clip.timeScale = THREE.MathUtils.clamp(pose.speed / pace, ...this.animator.paceRange);
     }
   }
 
