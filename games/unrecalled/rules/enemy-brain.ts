@@ -283,8 +283,11 @@ export function fight(turn: EnemyTurn<unknown>): void {
   fightWithAbilities(state, level, e, type, d, turn.sees, dt, events);
 
   if (e.windUp >= 0) {
-    e.facingX = lerp(e.facingX, fx, 0.2);
-    e.facingY = lerp(e.facingY, fy, 0.2);
+    // A sweeping blow is aimed as its wind-up starts and committed to, so stepping round it escapes it.
+    if (type.arc === undefined) {
+      e.facingX = lerp(e.facingX, fx, 0.2);
+      e.facingY = lerp(e.facingY, fy, 0.2);
+    }
     e.windUp += dt / type.windUp;
     e.swing = -1;
     if (e.windUp >= 1) attack(state, level, e, type, foe!, fx, fy, events);

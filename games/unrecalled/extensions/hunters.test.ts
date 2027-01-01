@@ -148,6 +148,19 @@ describe('the tracker', () => {
     expect(hurt(events)).toEqual([]);
   });
 
+  it('keeps the aim it wound up with, missing U-7 stepping round to its side within reach', () => {
+    const state = emptyArena(true);
+    const tracker = placed(state, 'tracker', 1.2);
+    play(state, DT);
+    expect(tracker.windUp).toBeGreaterThanOrEqual(0);
+    const { hero } = state;
+    hero.x = hero.prevX = tracker.x;
+    hero.y = hero.prevY = tracker.y + 1.1;
+    const events = play(state, TRACKER.windUp + 0.05);
+    expect(events.some((e) => e.type === 'Swung' && e.actorId === tracker.id)).toBe(true);
+    expect(hurt(events)).toEqual([]);
+  });
+
   it('sweeps an arc, cutting U-7 and its ally beside it at once', () => {
     const state = emptyArena(true);
     const tracker = placed(state, 'tracker', 1.2);
