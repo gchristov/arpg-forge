@@ -49,7 +49,7 @@ describe('a machine dying', () => {
     expect(signalNames(play(state, 5))).not.toContain(WRECK_SIGNALS.salvaged);
   });
 
-  it('pops a carrier\'s part out onto the floor where it fell, which U-7 wears only once it walks to it', () => {
+  it('throws a carrier\'s part out onto the floor past where it fell, which U-7 wears only once it walks to it', () => {
     const { state, machines: [brute] } = wreckArena([{ kind: 'brute', x: 9, y: 5.5 }]);
     const part = partCarried(brute!) as PartId;
     expect(part).not.toBeNull();
@@ -59,9 +59,22 @@ describe('a machine dying', () => {
     play(state, 2);
     expect(floorParts(state).map((p) => p.part)).toEqual([part]);
     expect(wears(state, part)).toBe(false);
-    play(state, 4, [{ type: 'walk', x: 8.2, y: 5.5 }]);
+    const [lying] = floorParts(state);
+    play(state, 4, [{ type: 'walk', x: lying!.x, y: lying!.y }]);
     expect(wears(state, part)).toBe(true);
     expect(floorParts(state)).toEqual([]);
+  });
+});
+
+describe('a part thrown from a wreck', () => {
+  it('lands out of U-7\'s reach, even when U-7 fought at the machine\'s side, so U-7 walks over to take it', () => {
+    const { state, machines: [brute] } = wreckArena([{ kind: 'brute', x: 6.3, y: 5.5 }]);
+    const part = partCarried(brute!) as PartId;
+    kill(state, brute!);
+    play(state, 2);
+    expect(wears(state, part)).toBe(false);
+    const [lying] = floorParts(state);
+    expect(lying!.x).toBeGreaterThan(brute!.x);
   });
 });
 

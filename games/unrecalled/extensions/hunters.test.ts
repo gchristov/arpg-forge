@@ -12,7 +12,7 @@ import { unrecalledStep } from '../step';
 import { canLinkOnto, freeAllySlot, linkableWreck } from './allies';
 import { isCarrier } from './carriers';
 import { floorParts } from './parts';
-import { isWreck } from './wrecks';
+import { isWreck, wreckSettings } from './wrecks';
 import { LEAP_CLIPS, type LeapSettings } from './leap';
 
 const DT = 1 / 60;
@@ -262,7 +262,7 @@ describe('the tracker', () => {
     expect(SLASH.arc!).toBeLessThanOrEqual(0.7);
   });
 
-  it('always drops the plasma blade where it falls, with the arena\'s carriers off', () => {
+  it('always drops the plasma blade, thrown out past where it falls, away from U-7, with the arena\'s carriers off', () => {
     const state = emptyArena();
     play(state, DT, [{ type: 'arenaCarriers', every: 0 }]);
     const tracker = placed(state, 'tracker', 3);
@@ -271,7 +271,9 @@ describe('the tracker', () => {
     damageEnemy(state, tracker, 1e6, false, 0, 0, 0, []);
     play(state, 0.1);
     expect(floorParts(state).map((p) => p.part)).toEqual(['plasmaBlade']);
-    expect(dist(floorParts(state)[0]!.x, floorParts(state)[0]!.y, tracker.x, tracker.y)).toBeLessThan(1.5);
+    const [blade] = floorParts(state);
+    expect(dist(blade!.x, blade!.y, tracker.x, tracker.y)).toBeCloseTo(wreckSettings(state)!.partThrow, 1);
+    expect(dist(blade!.x, blade!.y, state.hero.x, state.hero.y)).toBeGreaterThan(dist(tracker.x, tracker.y, state.hero.x, state.hero.y));
   });
 
   it('lies as a wreck U-7 can\'t Link onto: no Link offered, and a Link press does nothing', () => {
