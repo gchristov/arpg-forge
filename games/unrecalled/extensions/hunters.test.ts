@@ -232,13 +232,28 @@ describe('the tracker', () => {
   it('sweeps an arc, cutting U-7 and its ally beside it at once', () => {
     const state = emptyArena(true);
     const tracker = placed(state, 'tracker', 1.2);
-    const ally = makeEnemy(state, 'crawler', state.hero.x + 0.4, state.hero.y + 0.6, 1);
+    const ally = makeEnemy(state, 'crawler', state.hero.x + 0.4, state.hero.y + 0.4, 1);
     Object.assign(ally, { ally: true, mode: 'chase', stunnedFor: 10 });
     currentLevel(state).allies.push(ally);
     const events = play(state, TRACKER.windUp + 0.1);
     expect(events.some((e) => e.type === 'Swung' && e.actorId === tracker.id)).toBe(true);
     expect(hurt(events)).toHaveLength(1);
     expect(ally.hp).toBeLessThan(ally.maxHp);
+  });
+
+  it('misses U-7 well off to its side, its cut only as wide as it looks', () => {
+    const state = emptyArena(true);
+    const tracker = placed(state, 'tracker', 1.2);
+    play(state, DT);
+    expect(tracker.move.name).toBe('slash');
+    const { hero } = state;
+    // About 50° off the way it faces, in reach: outside its cut.
+    hero.x = hero.prevX = tracker.x - 0.8;
+    hero.y = hero.prevY = tracker.y + 0.95;
+    const events = play(state, TRACKER.windUp + 0.05);
+    expect(events.some((e) => e.type === 'Swung' && e.actorId === tracker.id)).toBe(true);
+    expect(hurt(events)).toEqual([]);
+    expect(TRACKER.arc!).toBeLessThanOrEqual(0.7);
   });
 
   it('always drops the plasma blade where it falls, with the arena\'s carriers off', () => {
