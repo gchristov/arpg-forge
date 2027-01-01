@@ -1,7 +1,7 @@
 // Unrecalled's look shots, taken with `./tools/browser/shots.sh games/unrecalled/shots.mjs`: U-7 close up from each
 // side, its feet, its legs, its torso, arms and head, mid-move, wearing each part, the palm blast's charge, bolt and
 // burst and the machines it stuns, the parts on the floor, the arena as played on a phone and a desktop, U-7 warm and
-// overheated, the HUD with U-7 overheated and low, metal shards off machines punched and knocked down, a sentry crashed to the floor, a wreck and the ally Linking onto it raises, the tracker mid wind-up and called, and wrecks shorting out from where their bodies lie.
+// overheated, the HUD with U-7 overheated and low, metal shards off machines punched and knocked down, a sentry crashed to the floor, a wreck and the ally Linking onto it raises, the tracker mid wind-up, called, leaping and stalking, and wrecks shorting out from where their bodies lie.
 // The format is tools/browser/shot-list.ts's. Page functions run in the page, so each uses only what it's given.
 
 /** Ways U-7 can face, in tiles across the floor: the camera looks down from +x and +y. */
@@ -129,6 +129,23 @@ const shorting = [
   },
   { wait: 0.4 },
 ];
+
+/**
+ * A tracker called, alone, across the screen from U-7, which can't die, held still past the flash it arrives in, the
+ * camera as `changes` says and the HUD hidden.
+ */
+const calledTracker = (changes) => [
+  { send: { type: 'resetCrowds' } },
+  ...closeUp(changes), ...face(SIDEWAYS),
+  { send: { type: 'arenaSwitch', name: 'heroDeathless', on: true } },
+  { send: { type: 'arenaSwitch', name: 'machinesFight', on: false } },
+  { wait: 0.1 },
+  { send: { type: 'callHunter', kind: 'tracker' } },
+  { wait: 1 },
+];
+
+/** A tracker called, then let loose, leaping at U-7 at once from where it came in. */
+const leapingTracker = [...calledTracker({ pitch: 45, closeness: 1.5 }), { send: { type: 'arenaSwitch', name: 'machinesFight', on: true } }];
 
 /** Brings a machine of `kind` in front of U-7 and punches it `times` times, each press once the last has landed. */
 const punched = (kind, times) => [
@@ -358,6 +375,20 @@ export default {
         // Called the way U-7 faces, across the screen, the camera drawn back to show them.
         camera({ closeness: 1.5 }), ...face(SIDEWAYS), { send: { type: 'arenaSwitch', name: 'machinesFight', on: false } }, { wait: 0.1 },
         { send: { type: 'callHunter', kind: 'tracker' } }, { wait: 1 },
+      ],
+    },
+    // The tracker leaping at U-7 from where it's called, as played on a desktop: crouched with the red mark on the floor
+    // round U-7 where it will land, then landing on it; and stalking in with its blade away, its leap held off.
+    { name: 'tracker-leap-mark', viewport: { width: 1440, height: 900 }, steps: [...leapingTracker, { wait: 0.4 }] },
+    { name: 'tracker-leap-land', viewport: { width: 1440, height: 900 }, steps: [...leapingTracker, { wait: 1.2 }] },
+    {
+      name: 'tracker-stalk',
+      viewport: { width: 1440, height: 900 },
+      steps: [
+        ...calledTracker({ pitch: 40, closeness: 1.8 }),
+        { run: (game) => (game.state.levels[game.state.levelId].enemies.find((e) => e.kind === 'tracker').memory.leapCooldown = 60) },
+        { send: { type: 'arenaSwitch', name: 'machinesFight', on: true } },
+        { wait: 1.6 },
       ],
     },
     {
