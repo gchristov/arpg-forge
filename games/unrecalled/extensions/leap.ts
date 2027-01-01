@@ -16,7 +16,9 @@ import type { Enemy } from '../rules/state';
  *
  * - `minRange` and `maxRange`: it leaps at a foe in its sight this far away, centre to centre, once `cooldown` has
  *   passed since it last landed.
- * - `windUp`: it crouches this long first, the spot it will land on fixed as it starts: where its foe stood then.
+ * - `scan`: it first stands this long, its eyes scanning its foe, then locks on: the spot it will land on is fixed
+ *   where its foe stands at the scan's end.
+ * - `windUp`: then it crouches this long, straight from the scan.
  * - `flight`: it flies to that spot along an arc in this long.
  * - `damage` and `radius`: landing, it hurts everyone on its foe's side standing within `radius` of the spot, each by
  *   the same roll from `damage`, grown by its strength as a blow is.
@@ -25,6 +27,7 @@ import type { Enemy } from '../rules/state';
 export interface LeapSettings {
   minRange: number;
   maxRange: number;
+  scan: number;
   windUp: number;
   flight: number;
   recover: number;
@@ -38,14 +41,14 @@ export const LEAP = 'leap';
 
 /**
  * The signals a leap sends, each from the machine (`actorId`), at the spot it lands on (`x`, `y`), `radius` round:
- * as it crouches (`crouched`, `seconds` until it leaves the floor), as it leaves the floor (`leapt`, `seconds` until
+ * as its scan locks on and it crouches (`crouched`, `seconds` until it leaves the floor), as it leaves the floor (`leapt`, `seconds` until
  * it lands, the way it flies in `dirX` and `dirY`), as it lands (`landed`), and when a crouch is broken off, such as by
  * a stun (`broken`).
  */
 export const LEAP_SIGNALS = { crouched: 'leapCrouched', leapt: 'leapt', landed: 'leapLanded', broken: 'leapBroken' } as const;
 
-/** The leap's moves, in order: turning on the spot to aim, crouching, flying and recovering. */
-export const LEAP_MOVES = { aim: 'aim', crouch: 'crouch', flight: 'flight', recover: 'recover' } as const;
+/** The leap's moves, in order: turning on the spot to aim, scanning its foe, crouching, flying and recovering. */
+export const LEAP_MOVES = { aim: 'aim', scan: 'scan', crouch: 'crouch', flight: 'flight', recover: 'recover' } as const;
 
 /** Where a machine is in a leap once it has started: its crouch, its flight (landing at its end) and its recovery. */
 export type LeapPhase = 'crouch' | 'flight' | 'recover';
@@ -57,7 +60,10 @@ export type LeapPhase = 'crouch' | 'flight' | 'recover';
 export const LEAP_CLIPS = { crouch: 'leapCrouch', flight: 'leapFlight', land: 'leapLand' } as const;
 
 /** What a leaping machine keeps in its memory: where it left from and where it lands, and how long until it can leap again. */
-const MEMORY = { fromX: 'leapFromX', fromY: 'leapFromY', toX: 'leapToX', toY: 'leapToY', cooldown: 'leapCooldown' } as const;
+const MEMORY = {
+  fromX: 'leapFromX', fromY: 'leapFromY', toX: 'leapToX', toY: 'leapToY', cooldown: 'leapCooldown',
+  scanX: 'leapScanX', scanY: 'leapScanY',
+} as const;
 /** How quickly it turns to face the spot as it crouches, and its foe as it aims and recovers: the share of the way each step. */
 const TURN = 0.15;
 /** A flight is over once this little of it is left, so steps adding up short of it in floating point don't run one over. */
@@ -91,21 +97,34 @@ export function flightProgress(e: Enemy, x: number, y: number): number {
   return length > 0 ? Math.min(1, dist(m[MEMORY.fromX]!, m[MEMORY.fromY]!, x, y) / length) : 1;
 }
 
+/**
+ * How a machine scanning its foe before a leap is getting on: how far through its scan, from 0 to 1, and where its foe
+ * stood this step; null if it isn't scanning.
+ */
+export function scanOf(e: Enemy): { progress: number; x: number; y: number } | null {
+  const { move, memory } = e;
+  if (e.dead || move.type !== LEAP_MOVES.scan) return null;
+  return {
+    progress: move.length > 0 ? Math.min(1, move.seconds / move.length) : 1, x: memory[MEMORY.scanX]!, y: memory[MEMORY.scanY]!,
+  };
+}
+
 /** Seconds until a machine can leap again; 0 once it can. */
 export const leapCooldown = (e: Enemy): number => e.memory[MEMORY.cooldown] ?? 0;
 
 /**
  * The leaping brain: the standard brain, except that while chasing it leaps at its foe from middle range when it can
- * (`LeapSettings`), turning on the spot to face its foe first (`aim`), then crouching, flying and recovering, each
- * following the one before. A stun breaks a crouch off, with the wait before the next leap; nothing stops it once it
- * has left the floor. On the hero's side it never leaps.
+ * (`LeapSettings`), turning on the spot to face its foe first (`aim`), then scanning it, locking on, crouching, flying
+ * and recovering, each following the one before as one movement. A stun breaks a scan or a crouch off, with the wait
+ * before the next leap; nothing stops it once it has left the floor. On the hero's side it never leaps.
  */
 export const LEAP_BRAIN: EnemyBrain<LeapSettings> = {
   choose(turn) {
     const last = turn.enemy.move.type;
+    if (last === LEAP_MOVES.scan && canLock(turn)) return LEAP_MOVES.crouch;
     if (last === LEAP_MOVES.crouch) return LEAP_MOVES.flight;
     if (last === LEAP_MOVES.flight) return LEAP_MOVES.recover;
-    if (canLeap(turn)) return facesWithin(turn.enemy, turn.foe!, AIMED) ? LEAP_MOVES.crouch : LEAP_MOVES.aim;
+    if (canLeap(turn)) return facesWithin(turn.enemy, turn.foe!, AIMED) ? LEAP_MOVES.scan : LEAP_MOVES.aim;
     return chooseStandard(turn as EnemyTurn<unknown>);
   },
   keepTime({ enemy: e, memory, dt }) {
@@ -113,6 +132,7 @@ export const LEAP_BRAIN: EnemyBrain<LeapSettings> = {
   },
   moves: {
     [LEAP_MOVES.aim]: { start: () => ({ clip: null }), run: aim },
+    [LEAP_MOVES.scan]: { start: startScan, run: scan, broken: breakOff },
     [LEAP_MOVES.crouch]: { start: startCrouch, run: crouch, broken: breakOff },
     [LEAP_MOVES.flight]: { start: leaveTheFloor, run: fly, holds: () => true },
     [LEAP_MOVES.recover]: {
@@ -124,6 +144,7 @@ export const LEAP_BRAIN: EnemyBrain<LeapSettings> = {
     ...(s.minRange > s.maxRange ? ['leaps from further than it leaps to'] : []),
     ...(s.damage[0] > s.damage[1] ? ['its least damage is over its most'] : []),
     ...(s.windUp <= 0 || s.flight <= 0 ? ['needs a wind-up and a flight'] : []),
+    ...(s.scan < 0 ? ['scans for less than no time'] : []),
   ],
 };
 
@@ -137,6 +158,34 @@ function canLeap(turn: EnemyTurn<LeapSettings>): boolean {
   if (distance < settings.minRange || distance > settings.maxRange) return false;
   const { map } = level.level;
   return !isBlocked(map, foe.x, foe.y, e.r) && hasLineOfSight(map, e.x, e.y, foe.x, foe.y, e.r);
+}
+
+/** Whether it can lock on to where its foe stands now: open floor for its body there and nothing in the way. */
+function canLock({ enemy: e, foe, level }: EnemyTurn<LeapSettings>): boolean {
+  const { map } = level.level;
+  return !!foe && !isBlocked(map, foe.x, foe.y, e.r) && hasLineOfSight(map, e.x, e.y, foe.x, foe.y, e.r);
+}
+
+/**
+ * Its wait for the next leap starts as it scans, so a scan it can't lock on at, its foe gone or out of reach behind a
+ * wall, isn't tried again at once; landing starts the wait afresh.
+ */
+function startScan(turn: EnemyTurn<LeapSettings>): MoveStart {
+  const { memory, settings } = turn;
+  memory[MEMORY.cooldown] = settings.cooldown;
+  forgetRun(turn.enemy);
+  return { clip: null, length: settings.scan };
+}
+
+/** Standing where it is, its eyes on its foe, keeping turned to it. */
+function scan(turn: EnemyTurn<LeapSettings>): void {
+  const { enemy: e, foe, memory } = turn;
+  e.path = null;
+  e.moving = false;
+  if (!foe) return;
+  memory[MEMORY.scanX] = foe.x;
+  memory[MEMORY.scanY] = foe.y;
+  face(e, foe.x - e.x, foe.y - e.y);
 }
 
 /** Standing where it is, it turns to face its foe before it will crouch to leap at them. */
@@ -168,9 +217,11 @@ function crouch(turn: EnemyTurn<LeapSettings>, move: Move): void {
   if (move.seconds + dt >= move.length && !facesWithin(e, to, AIMED)) move.length += dt;
 }
 
-/** A crouch broken off, such as by a stun: no leap, and the full wait before the next. */
-function breakOff({ enemy: e, memory, settings, events }: AbilityContext<LeapSettings>): void {
+/** A scan or a crouch broken off, such as by a stun: no leap, and the full wait before the next. */
+function breakOff({ enemy: e, memory, settings, events }: AbilityContext<LeapSettings>, move: Move): void {
   memory[MEMORY.cooldown] = settings.cooldown;
+  // Nothing is marked on the floor before the lock.
+  if (move.type === LEAP_MOVES.scan) return;
   events.push({ type: 'Signal', name: LEAP_SIGNALS.broken, x: memory[MEMORY.toX]!, y: memory[MEMORY.toY]!, actorId: e.id });
 }
 

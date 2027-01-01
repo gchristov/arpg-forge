@@ -360,7 +360,7 @@ describe('the tracker\'s moves', () => {
   it('plays each move\'s own clip, and the base pose for its open-ended moves', () => {
     const { moves } = circled(nearThenFar, 0.8, 18);
     const own: Record<string, string | null> = {
-      walk: null, wait: null, turn: null, aim: null,
+      walk: null, wait: null, turn: null, aim: null, scan: null,
       slash: 'slash', thrust: 'thrust', crouch: LEAP_CLIPS.crouch, flight: LEAP_CLIPS.flight, recover: LEAP_CLIPS.land,
     };
     expect(moves.length).toBeGreaterThan(0);

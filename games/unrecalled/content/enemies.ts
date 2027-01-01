@@ -28,14 +28,14 @@ export const ENEMIES: Record<string, EnemyType> = {
   },
   // About two and a half loaders' health, standing its ground under blows. It stalks in slowly, then cuts three times,
   // each cut wound up for a beat long enough to step or dash out of, sweeping the arc in front of it for more than a
-  // crawler's bite, then stands only a moment before the next run. From middle range it leaps instead, crouching long
-  // enough to step out of the spot it will land on, coming down harder than a cut, then standing a moment, open.
+  // crawler's bite, then stands only a moment before the next run. From middle range it leaps instead, scanning U-7 a
+  // moment and locking on, then crouching long enough to step out of the spot it will land on, coming down harder than a cut, then standing a moment, open.
   tracker: {
     hp: 150, damage: [8, 12], speed: 1.5, range: 1.0, cooldown: 1.2, windUp: 0.7, combo: { blows: 2, gapSeconds: 0.55, finisher: 1.8, names: ['slash', 'thrust'] }, followThrough: 0.55,
     arc: 0.6, steady: true, turnSpeed: 2.6, aggro: 7, xp: 60, drops: { gold: [12, 24], healingChance: 0.4 }, radius: 0.45, groupSize: 1,
     brain: {
       leap: {
-        minRange: 2.5, maxRange: 7, windUp: 0.65, flight: 0.5, recover: 0.8, cooldown: 3.5, damage: [16, 22], radius: 1.3,
+        minRange: 2.5, maxRange: 7, scan: 0.5, windUp: 0.65, flight: 0.5, recover: 0.8, cooldown: 3.5, damage: [16, 22], radius: 1.3,
       } satisfies LeapSettings,
     },
     abilities: { hunter: { part: 'plasmaBlade' } satisfies HunterSettings },

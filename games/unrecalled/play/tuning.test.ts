@@ -119,7 +119,7 @@ describe('the tuning panel', () => {
       set('tracker pause after slashes', 1.5);
       set('tracker turn speed', 3);
       expect([type.hp, type.damage, type.windUp, type.combo!.gapSeconds, type.cooldown, type.turnSpeed]).toEqual([200, [18, 22], 0.6, 0.4, 1.5, 3]);
-      expect(tracker).toHaveLength(13);
+      expect(tracker).toHaveLength(14);
     } finally {
       Object.assign(type.combo!, before.combo);
       Object.assign(type, { ...before, combo: type.combo, brain: type.brain });
@@ -135,11 +135,13 @@ describe('the tuning panel', () => {
     try {
       set('tracker leap from tiles', 2);
       set('tracker leap to tiles', 7);
+      set('tracker scan seconds', 0.8);
       set('tracker leap wind-up seconds', 0.9);
       set('tracker leap cooldown seconds', 8);
       set('tracker leap damage', 30);
       set('tracker leap radius tiles', 1.6);
-      expect([leap.minRange, leap.maxRange, leap.windUp, leap.cooldown, leap.damage, leap.radius]).toEqual([2, 7, 0.9, 8, [27, 33], 1.6]);
+      expect([leap.minRange, leap.maxRange, leap.scan, leap.windUp, leap.cooldown, leap.damage, leap.radius])
+        .toEqual([2, 7, 0.8, 0.9, 8, [27, 33], 1.6]);
     } finally {
       Object.assign(leap, before);
     }

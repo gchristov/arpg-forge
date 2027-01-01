@@ -33,7 +33,7 @@ const TUNED_HUNTER = 'tracker';
  * wreck lies, the energy a machine's salvage gives, what a Link costs and from how far, and how many ally
  * slots U-7 has at level 1 and more each level, the loader, under Tracker the tracker's health (from the next one
  * called), slash damage, wind-up, gap between slashes, the second cut's power, pause after its run and turn speed, and its leap's range (from
- * and to), wind-up, cooldown, damage and radius, and under Crowds how far every machine
+ * and to), scan, wind-up, cooldown, damage and radius, and under Crowds how far every machine
  * chases (its leash) and for how long past it before giving up, how long a crowd wiped out waits to come back and how
  * far U-7 must be from its spots. U-7's walk speed is its
  * own, set from its rules as it starts. Under Charge, how the fist glows and crackles as it winds up (`charge`), from
@@ -175,6 +175,7 @@ export function feelTunables(
             ? [
                 tunable('tracker leap from tiles', leap, 'minRange', { min: 1, max: 8, step: 0.25 }),
                 tunable('tracker leap to tiles', leap, 'maxRange', { min: 1, max: 10, step: 0.25 }),
+                tunable('tracker scan seconds', leap, 'scan', { min: 0, max: 1.5, step: 0.05 }),
                 tunable('tracker leap wind-up seconds', leap, 'windUp', { min: 0.2, max: 1.5, step: 0.05 }),
                 tunable('tracker leap cooldown seconds', leap, 'cooldown', { min: 1, max: 15, step: 0.5 }),
                 // The middle of the range a landing's damage is rolled from, the range keeping its width.

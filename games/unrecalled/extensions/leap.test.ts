@@ -9,11 +9,13 @@ import { currentLevel, type Enemy, type GameState, type SimEvent } from '../rule
 import { unrecalledStep } from '../step';
 import { striking, windingUp } from '../rules/moves/strike';
 import { wieldsNow } from './hunters';
-import { leapCooldown, leapPhase, leapSpot, LEAP_SIGNALS, type LeapSettings } from './leap';
+import { leapCooldown, leapPhase, leapSpot, LEAP_SIGNALS, scanOf, type LeapSettings } from './leap';
 
 const DT = 1 / 60;
 const LEAP = unrecalledContent().enemies.tracker!.brain!.leap as LeapSettings;
 const SLASH = unrecalledContent().enemies.tracker!.damage;
+/** Seconds from a tracker's first step facing U-7 at middle range to the step its scan locks on and it crouches. */
+const LOCK = DT + LEAP.scan;
 
 /** Plays Unrecalled's rules for `seconds`, calling `each` after every step. */
 function play(state: GameState, seconds: number, each?: (events: SimEvent[]) => void): SimEvent[] {
@@ -72,11 +74,15 @@ const signals = (events: SimEvent[], name: string) => events.filter((e) => e.typ
 const hurt = (events: SimEvent[]) => events.filter((e) => e.type === 'HeroHurt');
 
 describe('the tracker\'s leap', () => {
-  it('leaps at U-7 from middle range, crouching first, marking where U-7 stands', () => {
+  it('leaps at U-7 from middle range, scanning it first, then crouching, marking where U-7 stands', () => {
     const state = emptyArena();
     const machine = tracker(state, 4.5);
     const { x, y } = state.hero;
-    const events = play(state, DT);
+    expect(signals(play(state, DT), LEAP_SIGNALS.crouched)).toEqual([]);
+    expect(scanOf(machine)).toEqual({ progress: expect.closeTo(DT / LEAP.scan, 5), x, y });
+    expect(leapPhase(machine)).toBeNull();
+    const events = play(state, LEAP.scan);
+    expect(scanOf(machine)).toBeNull();
     expect(leapPhase(machine)).toBe('crouch');
     expect(signals(events, LEAP_SIGNALS.crouched)).toEqual([
       expect.objectContaining({ x, y, radius: LEAP.radius, seconds: LEAP.windUp, actorId: machine.id }),
@@ -123,17 +129,56 @@ describe('the tracker\'s leap', () => {
     for (const [ahead, seconds] of [[1.2, 0.5], [LEAP.minRange - 0.3, 0.5], [LEAP.maxRange + 0.6, DT]] as const) {
       const state = emptyArena();
       const machine = tracker(state, ahead);
-      const events = play(state, seconds);
+      let scanned = false;
+      const events = play(state, seconds, () => (scanned ||= scanOf(machine) !== null));
+      expect(scanned, `${ahead} tiles`).toBe(false);
       expect(signals(events, LEAP_SIGNALS.crouched), `${ahead} tiles`).toEqual([]);
       expect(leapPhase(machine)).toBeNull();
     }
   });
 
-  it('lands where U-7 stood as it crouched, however U-7 moves after', () => {
+  it('goes from its aim through its scan, crouch, flight and recovery as one movement, each in full', () => {
+    const state = emptyArena();
+    const machine = tracker(state, 4.5);
+    Object.assign(machine, { facingX: 0, facingY: 1 });
+    const moves: { name: string; startedAt: number }[] = [];
+    play(state, 4, () => {
+      if (moves.at(-1)?.startedAt !== machine.move.startedAt) moves.push({ name: machine.move.name, startedAt: machine.move.startedAt });
+    });
+    const names = moves.map((m) => m.name);
+    const from = names.indexOf('scan');
+    expect(names.slice(from - 1, from + 5)).toEqual(['aim', 'scan', 'crouch', 'flight', 'recover', names[from + 4]]);
+    const lasted = (k: number) => moves[from + k + 1]!.startedAt - moves[from + k]!.startedAt;
+    expect(lasted(0)).toBeCloseTo(LEAP.scan, 5);
+    expect(lasted(1)).toBeCloseTo(LEAP.windUp, 5);
+    expect(lasted(2)).toBeCloseTo(LEAP.flight, 5);
+    expect(lasted(3)).toBeCloseTo(LEAP.recover, 5);
+  });
+
+  it('locks on where U-7 stands at the end of its scan, marking it then, however U-7 moved during the scan', () => {
     const state = emptyArena();
     const machine = tracker(state, 4.5);
     const { x, y } = state.hero;
     play(state, DT);
+    moveHero(state, x, y + 0.6);
+    play(state, LEAP.scan / 2);
+    moveHero(state, x, y + 1.2);
+    let marked: SimEvent[] = [];
+    let markedAt = -1;
+    const events = play(state, LEAP.scan / 2 + DT, (step) => {
+      if (markedAt < 0 && signals(step, LEAP_SIGNALS.crouched).length) [marked, markedAt] = [signals(step, LEAP_SIGNALS.crouched), state.time];
+    });
+    expect(marked).toEqual([expect.objectContaining({ x, y: y + 1.2 })]);
+    expect(markedAt).toBeCloseTo(LOCK, 5);
+    expect(leapSpot(machine)).toEqual({ x, y: y + 1.2 });
+    expect(signals(events, LEAP_SIGNALS.crouched)).toHaveLength(1);
+  });
+
+  it('lands where U-7 stood at the lock, however U-7 moves after', () => {
+    const state = emptyArena();
+    const machine = tracker(state, 4.5);
+    const { x, y } = state.hero;
+    play(state, LOCK);
     moveHero(state, x, y + 3);
     const events = play(state, LEAP.windUp + LEAP.flight);
     const [landed] = signals(events, LEAP_SIGNALS.landed);
@@ -149,6 +194,7 @@ describe('the tracker\'s leap', () => {
     play(state, 2, (events) => {
       for (const e of events) if (e.type === 'Signal' && e.actorId === machine.id) times[e.name] ??= state.time;
     });
+    expect(times[LEAP_SIGNALS.crouched]!).toBeCloseTo(LOCK, 5);
     expect(times[LEAP_SIGNALS.leapt]! - times[LEAP_SIGNALS.crouched]!).toBeCloseTo(LEAP.windUp, 1);
     expect(times[LEAP_SIGNALS.landed]! - times[LEAP_SIGNALS.leapt]!).toBeCloseTo(LEAP.flight, 1);
   });
@@ -156,7 +202,7 @@ describe('the tracker\'s leap', () => {
   it('hurts U-7 standing in the mark, harder than a slash', () => {
     const state = emptyArena(true);
     tracker(state, 4.5);
-    const events = play(state, DT + LEAP.windUp + LEAP.flight);
+    const events = play(state, LOCK + LEAP.windUp + LEAP.flight);
     expect(hurt(events)).toHaveLength(1);
     expect(state.hero.maxHp - state.hero.hp).toBeGreaterThan(SLASH[1]);
     expect(LEAP.radius).toBeGreaterThanOrEqual(1.2);
@@ -167,7 +213,7 @@ describe('the tracker\'s leap', () => {
     const state = emptyArena(true);
     tracker(state, 4.5);
     const { x, y } = state.hero;
-    play(state, DT);
+    play(state, LOCK);
     moveHero(state, x, y + LEAP.radius * 0.8);
     const events = play(state, LEAP.windUp + LEAP.flight);
     expect(hurt(events)).toHaveLength(1);
@@ -177,7 +223,7 @@ describe('the tracker\'s leap', () => {
     const state = emptyArena(true);
     const machine = tracker(state, 4.5);
     const { x, y } = state.hero;
-    play(state, DT);
+    play(state, LOCK);
     moveHero(state, x, y + LEAP.radius + 0.5);
     const events = play(state, LEAP.windUp + LEAP.flight);
     expect(signals(events, LEAP_SIGNALS.landed)).toHaveLength(1);
@@ -193,14 +239,14 @@ describe('the tracker\'s leap', () => {
     const ally = makeEnemy(state, 'crawler', x - 0.3, y + 0.5, 1);
     Object.assign(ally, { ally: true, mode: 'chase', stunnedFor: 10 });
     currentLevel(state).allies.push(ally);
-    play(state, DT + LEAP.windUp + LEAP.flight);
+    play(state, LOCK + LEAP.windUp + LEAP.flight);
     expect(ally.hp).toBeLessThan(ally.maxHp);
   });
 
   it('stands open for its recovery after landing, then fights on', () => {
     const state = emptyArena();
     const machine = tracker(state, 4.5);
-    play(state, DT + LEAP.windUp + LEAP.flight);
+    play(state, LOCK + LEAP.windUp + LEAP.flight);
     expect(leapPhase(machine)).toBe('recover');
     play(state, LEAP.recover - 0.1);
     expect(leapPhase(machine)).toBe('recover');
@@ -219,9 +265,9 @@ describe('the tracker\'s leap', () => {
     let again = -1;
     play(state, LEAP.cooldown + 3, (events) => {
       if (landed < 0 && signals(events, LEAP_SIGNALS.landed).length) landed = state.time;
-      if (landed >= 0 && signals(events, LEAP_SIGNALS.crouched).length && again < 0) again = state.time;
+      if (landed >= 0 && scanOf(machine) && again < 0) again = state.time;
       // From its landing on, U-7 keeps to middle range, in its sight, so the move it picks as its recovery ends is no slash.
-      if (landed >= 0 && leapPhase(machine) !== 'crouch' && leapPhase(machine) !== 'flight') keepAtMiddleRange(state, machine);
+      if (landed >= 0 && !scanOf(machine) && leapPhase(machine) !== 'crouch' && leapPhase(machine) !== 'flight') keepAtMiddleRange(state, machine);
     });
     expect(again - landed).toBeGreaterThanOrEqual(LEAP.cooldown - DT);
     expect(again - landed).toBeLessThan(LEAP.cooldown + 0.1);
@@ -229,10 +275,24 @@ describe('the tracker\'s leap', () => {
     expect(LEAP.cooldown).toBeLessThanOrEqual(4.5);
   });
 
+  it('breaks its scan off when stunned, marking nothing and leaping no more until its cooldown is over', () => {
+    const state = emptyArena();
+    const machine = tracker(state, 4.5);
+    play(state, LEAP.scan / 2);
+    machine.stunnedFor = 0.3;
+    const events = play(state, DT);
+    expect(scanOf(machine)).toBeNull();
+    expect(leapCooldown(machine)).toBeGreaterThan(LEAP.cooldown - 0.1);
+    expect(signals(events, LEAP_SIGNALS.broken)).toEqual([]);
+    const after = play(state, 1);
+    expect(signals(after, LEAP_SIGNALS.crouched)).toEqual([]);
+    expect(leapPhase(machine)).toBeNull();
+  });
+
   it('breaks its crouch off when stunned, leaping no more until its cooldown is over', () => {
     const state = emptyArena();
     const machine = tracker(state, 4.5);
-    play(state, DT);
+    play(state, LOCK);
     machine.stunnedFor = 0.3;
     const events = play(state, DT);
     expect(signals(events, LEAP_SIGNALS.broken)).toHaveLength(1);
@@ -262,7 +322,7 @@ describe('the tracker\'s leap', () => {
   it('holds its crouch past its length until it faces the spot, if knocked off its aim', () => {
     const state = emptyArena();
     const machine = tracker(state, 4.5);
-    play(state, DT);
+    play(state, LOCK);
     expect(machine.move.name).toBe('crouch');
     // Turned right round, further than it comes back round in its crouch's length.
     Object.assign(machine, { facingX: 1, facingY: 0 });

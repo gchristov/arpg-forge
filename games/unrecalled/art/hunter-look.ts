@@ -7,7 +7,8 @@ import { ALLY_TINT } from './look';
 /**
  * A hunter's own look over its model: the plasma blade it wields drawn as U-7's is, out of its right forearm only as it
  * attacks, snapping out and folding away as U-7's does, longer for its size, burning brighter and whiter as each blow
- * winds up; its eyes glowing red, cyan once on U-7's side; and its name over it in a warm red.
+ * winds up; its eyes glowing red, cyan once on U-7's side, scanning U-7 with a red beam before it leaps and flashing as
+ * they lock on; and its name over it in a warm red.
  */
 export const HUNTER_LOOK: HunterLook = {
   blade: {
@@ -19,6 +20,13 @@ export const HUNTER_LOOK: HunterLook = {
   eyes: {
     head: 'Head', top: 'Head_end', up: 1.05, ahead: 0.3, apart: 0.16, size: 0.13, colour: 0xff2a1a, allyColour: ALLY_TINT,
     light: { radius: 0.9, intensity: 0.45 },
+  },
+  // Its scan before a leap: a thin red fan from each eye to a line the height of U-7, sweeping across it and settling
+  // on it in the first half of the scan, then the eyes flash as it locks on.
+  scan: {
+    foot: 0.05, top: 1.2, nearer: 0.15, sweep: 0.55, settle: 0.55, fadeIn: 0.15, line: 2.5, fan: 0.14,
+    light: { radius: 0.8, intensity: 0.6 },
+    lock: { seconds: 0.25, size: 2.2, white: 0.5, light: { radius: 1.4, intensity: 1.2 } },
   },
   name: { above: 0.3, colour: '#ff9a80', allyColour: '#8ae8ff', size: 13 },
 };

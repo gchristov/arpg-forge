@@ -1,7 +1,7 @@
 // Unrecalled's look shots, taken with `./tools/browser/shots.sh games/unrecalled/shots.mjs`: U-7 close up from each
 // side, its feet, its legs, its torso, arms and head, mid-move, wearing each part, the palm blast's charge, bolt and
 // burst and the machines it stuns, the parts on the floor, the arena as played on a phone and a desktop, U-7 warm and
-// overheated, the HUD with U-7 overheated and low, metal shards off machines punched and knocked down, a sentry crashed to the floor, a wreck and the ally Linking onto it raises, the tracker mid wind-up, called, leaping and stalking, and wrecks shorting out from where their bodies lie.
+// overheated, the HUD with U-7 overheated and low, metal shards off machines punched and knocked down, a sentry crashed to the floor, a wreck and the ally Linking onto it raises, the tracker mid wind-up, called, scanning U-7, leaping and stalking, and wrecks shorting out from where their bodies lie.
 // The format is tools/browser/shot-list.ts's. Page functions run in the page, so each uses only what it's given.
 
 /** Ways U-7 can face, in tiles across the floor: the camera looks down from +x and +y. */
@@ -387,10 +387,12 @@ export default {
         { send: { type: 'callHunter', kind: 'tracker' } }, { wait: 1 },
       ],
     },
-    // The tracker leaping at U-7 from where it's called, as played on a desktop: crouched with the red mark on the floor
+    // The tracker leaping at U-7 from where it's called, as played on a desktop: its eyes' red beam scanning U-7,
+    // settling on it; crouched with the red mark on the floor
     // round U-7 where it will land, then landing on it; and stalking in with its blade away, its leap held off.
-    { name: 'tracker-leap-mark', viewport: { width: 1440, height: 900 }, steps: [...leapingTracker, { wait: 0.4 }] },
-    { name: 'tracker-leap-land', viewport: { width: 1440, height: 900 }, steps: [...leapingTracker, { wait: 1.2 }] },
+    { name: 'tracker-scan', viewport: { width: 1440, height: 900 }, steps: [...leapingTracker, { wait: 0.35 }] },
+    { name: 'tracker-leap-mark', viewport: { width: 1440, height: 900 }, steps: [...leapingTracker, { wait: 0.9 }] },
+    { name: 'tracker-leap-land', viewport: { width: 1440, height: 900 }, steps: [...leapingTracker, { wait: 1.7 }] },
     {
       name: 'tracker-stalk',
       viewport: { width: 1440, height: 900 },
