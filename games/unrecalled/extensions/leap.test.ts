@@ -8,7 +8,7 @@ import { makeEnemy } from '../rules/spawning';
 import { currentLevel, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { unrecalledStep } from '../step';
 import { wieldsNow } from './hunters';
-import { leapCooldown, leapPhase, LEAP_SIGNALS, type LeapSettings } from './leap';
+import { leapCooldown, leapPhase, leapSpot, LEAP_SIGNALS, type LeapSettings } from './leap';
 
 const DT = 1 / 60;
 const LEAP = unrecalledContent().enemies.tracker!.brain!.leap as LeapSettings;
@@ -82,6 +82,27 @@ describe('the tracker\'s leap', () => {
     ]);
     expect(LEAP.minRange).toBeGreaterThanOrEqual(2);
     expect(LEAP.maxRange).toBeLessThanOrEqual(7.5);
+  });
+
+  it('turns to face U-7 on the spot before it crouches, and leaves the floor only facing where it lands', () => {
+    const state = emptyArena();
+    const machine = tracker(state, 4.5);
+    Object.assign(machine, { facingX: 0, facingY: 1 });
+    const from = { x: machine.x, y: machine.y };
+    expect(signals(play(state, DT), LEAP_SIGNALS.crouched)).toEqual([]);
+    expect([machine.x, machine.y]).toEqual([from.x, from.y]);
+    let leapt: SimEvent | undefined;
+    let aim = 0;
+    play(state, 4, (events) => {
+      const event = signals(events, LEAP_SIGNALS.leapt)[0];
+      if (!event || leapt) return;
+      leapt = event;
+      const spot = leapSpot(machine)!;
+      const d = Math.hypot(spot.x - machine.x, spot.y - machine.y);
+      aim = ((spot.x - machine.x) * machine.facingX + (spot.y - machine.y) * machine.facingY) / (d * Math.hypot(machine.facingX, machine.facingY));
+    });
+    expect(leapt).toBeDefined();
+    expect(aim).toBeGreaterThanOrEqual(Math.cos(Math.PI / 18) - 1e-6);
   });
 
   it('walks in rather than leaping from too near or too far', () => {

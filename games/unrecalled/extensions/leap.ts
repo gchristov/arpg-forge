@@ -54,6 +54,13 @@ const MEMORY = {
 const TURN = 0.15;
 /** A phase is over once this little of it is left, so steps adding up short of it in floating point don't run one over. */
 const EPSILON = 1e-6;
+/**
+ * How nearly it must face its foe to start a leap, and the spot to leave the floor: the cosines of 45° and 10°. Turned
+ * further off, it turns on the spot first, and stays crouched until it faces the spot, so it never leaps one way while
+ * looking another.
+ */
+const READY = Math.cos(Math.PI / 4);
+const AIMED = Math.cos(Math.PI / 18);
 
 /** Where a machine is in a leap, or null if it isn't leaping. */
 export function leapPhase(e: Enemy): LeapPhase | null {
@@ -99,7 +106,7 @@ export const LEAP_BRAIN: EnemyBrain<LeapSettings> = {
     if (e.mode === 'idle' && e.hunting && !turn.state.hero.dead) e.mode = 'chase';
     if (e.mode === 'idle') return notice(turn);
     if (e.mode === 'return') return goHome(turn);
-    if (canLeap(turn)) return startLeap(turn);
+    if (canLeap(turn)) return facing(e, turn.foe!, READY) ? startLeap(turn) : turnTo(turn, turn.foe!);
     fight(turn);
   },
   check: (s) => [
@@ -142,13 +149,13 @@ function startLeap(turn: EnemyTurn<LeapSettings>): void {
   });
 }
 
-/** Crouching, it turns to the spot, then leaves the floor. */
+/** Crouching, it turns to the spot, then leaves the floor, once it has crouched its time and faces the spot. */
 function crouch(turn: EnemyTurn<LeapSettings>): void {
   const { enemy: e, memory, settings, dt, events } = turn;
   const to = leapSpot(e)!;
   face(e, to.x - e.x, to.y - e.y);
   memory[MEMORY.seconds]! += dt;
-  if (memory[MEMORY.seconds]! < settings.windUp - EPSILON) return;
+  if (memory[MEMORY.seconds]! < settings.windUp - EPSILON || !facing(e, to, AIMED)) return;
   setPhase(memory, 'flight');
   memory[MEMORY.fromX] = e.x;
   memory[MEMORY.fromY] = e.y;
@@ -199,6 +206,20 @@ function breakOff(turn: EnemyTurn<LeapSettings>): void {
   setPhase(memory, null);
   memory[MEMORY.cooldown] = settings.cooldown;
   events.push({ type: 'Signal', name: LEAP_SIGNALS.broken, x: to.x, y: to.y, actorId: e.id });
+}
+
+/** Standing where it is, it turns to face `to` before it will leap at it. */
+function turnTo(turn: EnemyTurn<LeapSettings>, to: { x: number; y: number }): void {
+  const { enemy: e } = turn;
+  e.moving = false;
+  e.path = null;
+  face(e, to.x - e.x, to.y - e.y);
+}
+
+/** Whether it faces `to` to within the angle whose cosine is `within`. */
+function facing(e: Enemy, to: { x: number; y: number }, within: number): boolean {
+  const d = Math.hypot(to.x - e.x, to.y - e.y) * (Math.hypot(e.facingX, e.facingY) || 1);
+  return d < 1e-6 || ((to.x - e.x) * e.facingX + (to.y - e.y) * e.facingY) / d >= within;
 }
 
 function face(e: Enemy, dx: number, dy: number): void {
