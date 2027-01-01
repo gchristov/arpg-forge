@@ -264,7 +264,8 @@ describe('the tracker\'s leap', () => {
     const machine = tracker(state, 4.5);
     play(state, DT);
     expect(machine.move.name).toBe('crouch');
-    Object.assign(machine, { facingX: 0, facingY: 1 });
+    // Turned right round, further than it comes back round in its crouch's length.
+    Object.assign(machine, { facingX: 1, facingY: 0 });
     play(state, LEAP.windUp);
     expect(machine.move.name).toBe('crouch');
     playUntil(state, () => machine.move.name === 'flight');

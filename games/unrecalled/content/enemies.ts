@@ -32,7 +32,7 @@ export const ENEMIES: Record<string, EnemyType> = {
   // enough to step out of the spot it will land on, coming down harder than a cut, then standing a moment, open.
   tracker: {
     hp: 150, damage: [8, 12], speed: 1.5, range: 1.0, cooldown: 1.2, windUp: 0.7, combo: { blows: 2, gapSeconds: 0.55, finisher: 1.8, names: ['slash', 'thrust'] }, followThrough: 0.55,
-    arc: 1.05, steady: true, turnSpeed: 1.6, aggro: 7, xp: 60, drops: { gold: [12, 24], healingChance: 0.4 }, radius: 0.45, groupSize: 1,
+    arc: 1.05, steady: true, turnSpeed: 2.6, aggro: 7, xp: 60, drops: { gold: [12, 24], healingChance: 0.4 }, radius: 0.45, groupSize: 1,
     brain: {
       leap: {
         minRange: 2.5, maxRange: 7, windUp: 0.65, flight: 0.5, recover: 0.8, cooldown: 3.5, damage: [16, 22], radius: 1.3,

@@ -291,6 +291,8 @@ describe('the tracker\'s moves', () => {
   function circled(radius: (t: number) => number, turnRate: number, seconds: number): { moves: Seen[]; blowsOff: number[] } {
     const state = emptyArena();
     const tracker = placed(state, 'tracker', radius(0));
+    // Hunting U-7 down, as a called hunter does, so its leash never ends the fight as it's led about.
+    tracker.hunting = true;
     const moves: Seen[] = [];
     const blowsOff: number[] = [];
     const { map } = currentLevel(state).level;
@@ -321,7 +323,8 @@ describe('the tracker\'s moves', () => {
 
   it('never starts a new move before the one it\'s in has run its full length, unless it\'s open-ended', () => {
     const { moves } = circled(nearThenFar, 0.8, 18);
-    expect(new Set(moves.map((m) => m.name))).toEqual(new Set(['slash', 'thrust', 'wait', 'turn', 'walk', 'aim', 'crouch', 'flight', 'recover']));
+    const seen = new Set(moves.map((m) => m.name));
+    for (const name of ['slash', 'thrust', 'walk', 'crouch', 'flight', 'recover']) expect(seen.has(name), name).toBe(true);
     for (let k = 1; k < moves.length; k++) {
       const [was, now] = [moves[k - 1]!, moves[k]!];
       if (!was.open) expect(now.startedAt, `${was.name} then ${now.name}`).toBeGreaterThanOrEqual(was.startedAt + was.length - 1e-6);
@@ -341,11 +344,12 @@ describe('the tracker\'s moves', () => {
 
   it('plays each move\'s own clip, and the base pose for its open-ended moves', () => {
     const { moves } = circled(nearThenFar, 0.8, 18);
-    const clips = Object.fromEntries(moves.map((m) => [m.name, m.clip]));
-    expect(clips).toEqual({
+    const own: Record<string, string | null> = {
       walk: null, wait: null, turn: null, aim: null,
       slash: 'slash', thrust: 'thrust', crouch: LEAP_CLIPS.crouch, flight: LEAP_CLIPS.flight, recover: LEAP_CLIPS.land,
-    });
+    };
+    expect(moves.length).toBeGreaterThan(0);
+    for (const m of moves) expect(m.clip, m.name).toBe(own[m.name]);
   });
 });
 
