@@ -42,14 +42,15 @@ export const LANDING_FLASH_COLOUR = 0xffb070;
 
 /**
  * The tracker's heavy steps (`extensions/heavy-steps.ts`): each foot (the pack's leg targets, which its walk clip lifts
- * about 0.15 tiles at this size) coming down raises a small puff of dust and shakes the view, enough to feel close by,
- * to nothing 8 tiles off.
+ * about 0.14 tiles at this size) coming down raises a small puff of dust and jolts the view once, enough to feel close
+ * by, to nothing 10 tiles off. A foot counts as down only within 0.003 tiles of the floor: measured in the browser, a
+ * looser mark fired the thud about a tenth of a second before the foot met the floor.
  */
 export const HEAVY_STEPS: HeavyStepLook = {
   kinds: ['tracker'],
   feet: ['FootL', 'FootR'],
   lifted: 0.06,
-  planted: 0.015,
+  planted: 0.003,
   dust: { size: 0.7, thickness: 0.45, seconds: 0.45 },
   shake: 0.2,
   jolt: { tiles: 0.06, seconds: 0.16 },
