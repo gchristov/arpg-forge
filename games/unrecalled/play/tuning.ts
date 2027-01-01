@@ -6,6 +6,7 @@ import type { DashSettings } from '../extensions/dash';
 import { energySettingsOf } from '../extensions/energy';
 import type { HitLook, HitLooks } from '../extensions/hit-looks';
 import { LEAP, type LeapSettings } from '../extensions/leap';
+import { SKIRMISH, type SkirmishSettings } from '../extensions/skirmish';
 import type { LinkSettings } from '../extensions/link';
 import type { LinkLook } from '../extensions/link-effects';
 import { palmBlastSettingsOf } from '../extensions/palm-blast';
@@ -16,12 +17,14 @@ import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 import type { SlamLook } from '../extensions/slam-effects';
 import type { ThrusterLook } from '../extensions/thruster-fans';
+import type { EnemyType } from '../rules/content';
 import type { GameState } from '../rules/state';
 
 /** The machine whose numbers the panel tunes: the loader, big and slow enough to read every hit on. */
 const TUNED_MACHINE = 'loader';
-/** The hunter whose numbers the panel tunes. */
+/** The hunters whose numbers the panel tunes. */
 const TUNED_HUNTER = 'tracker';
+const TUNED_SKIRMISHER = 'lancer';
 
 /**
  * The numbers of how fighting feels that `?debug`'s tuning panel changes live, in the state's own rules, so a change
@@ -34,7 +37,8 @@ const TUNED_HUNTER = 'tracker';
  * slots U-7 has at level 1 and more each level, the loader, under Tracker the tracker's health (from the next one
  * called), slash damage, wind-up, gap between slashes, the second cut's power, pause after its run, each cut's reach
  * (the slash's and the thrust's) and turn speed, and its leap's range (from
- * and to), scan, wind-up, cooldown, damage and radius, and under Crowds how far every machine
+ * and to), scan, wind-up, cooldown, damage and radius, under Lancer the lancer's numbers (`lancerTunables`), and under
+ * Crowds how far every machine
  * chases (its leash) and for how long past it before giving up, how long a crowd wiped out waits to come back and how
  * far U-7 must be from its spots. U-7's walk speed is its
  * own, set from its rules as it starts. Under Charge, how the fist glows and crackles as it winds up (`charge`), from
@@ -72,6 +76,8 @@ export function feelTunables(
   const hunterSpread = hunter ? (hunter.damage[1] - hunter.damage[0]) / 2 : 0;
   const leap = hunter?.brain?.[LEAP] as LeapSettings | undefined;
   const leapSpread = leap ? (leap.damage[1] - leap.damage[0]) / 2 : 0;
+  const lancer = rules.enemies[TUNED_SKIRMISHER];
+  const skirmish = lancer?.brain?.[SKIRMISH] as SkirmishSettings | undefined;
   return [
     ...(attack
       ? inGroup('Attack', [
@@ -193,6 +199,7 @@ export function feelTunables(
             : []),
         ])
       : []),
+    ...(lancer && skirmish ? inGroup('Lancer', lancerTunables(lancer, skirmish)) : []),
     ...inGroup('Crowds', [
       tunable('leash distance', rules.leash, 'distance', { min: 3, max: 30, step: 0.5 }),
       tunable('give-up grace seconds', rules.leash, 'graceSeconds', { min: 0, max: 5, step: 0.1 }),
@@ -443,4 +450,47 @@ export class FeelKnobs {
       setting.set(setting.step >= 1 ? Math.round(scaled) : scaled);
     }
   }
+}
+
+/**
+ * The lancer's numbers: its health (from the next one called), close blows' damage, reach and turn speed; its charge's
+ * range from and to, wind-up, speed, overshoot, damage, knock-back, recovery and cooldown; and its pull-back's trigger
+ * distance, distance, time and cooldown.
+ */
+function lancerTunables(lancer: EnemyType, { charge, pullBack }: SkirmishSettings): Tunable[] {
+  // The middle of the range a blow's or the charge's damage is rolled from, the range keeping its width.
+  const middle = (label: string, holder: { damage: [number, number] }, max: number): Tunable => {
+    const spread = (holder.damage[1] - holder.damage[0]) / 2;
+    return {
+      label, min: 0, max, step: 1,
+      get: () => Math.round((holder.damage[0] + holder.damage[1]) / 2),
+      set: (v: number) => (holder.damage = [Math.max(0, v - spread), v + spread]),
+    };
+  };
+  return [
+    tunable('lancer health', lancer, 'hp', { min: 20, max: 400, step: 5 }),
+    middle('lancer punch and kick damage', lancer, 40),
+    tunable('lancer punch and kick wind-up seconds', lancer, 'windUp', { min: 0.1, max: 1.5, step: 0.05 }),
+    ...Object.entries(lancer.attacks ?? {}).map(([name, attack]) =>
+      tunable(`lancer ${name} reach tiles`, attack, 'reach', { min: 0.5, max: 3, step: 0.05 })),
+    {
+      label: 'lancer turn speed', min: 0.5, max: 12, step: 0.1,
+      get: () => lancer.turnSpeed ?? 12,
+      set: (v: number) => (lancer.turnSpeed = v),
+    },
+    tunable('lancer walk speed', lancer, 'speed', { min: 0.5, max: 5, step: 0.1 }),
+    tunable('lancer charge from tiles', charge, 'minRange', { min: 1, max: 10, step: 0.25 }),
+    tunable('lancer charge to tiles', charge, 'maxRange', { min: 1, max: 12, step: 0.25 }),
+    tunable('lancer charge wind-up seconds', charge, 'windUp', { min: 0.1, max: 1.5, step: 0.05 }),
+    tunable('lancer charge speed', charge, 'speed', { min: 1, max: 15, step: 0.25 }),
+    tunable('lancer charge overshoot tiles', charge, 'overshoot', { min: 0, max: 5, step: 0.25 }),
+    middle('lancer charge damage', charge, 60),
+    tunable('lancer charge knock-back tiles', charge, 'knockBack', { min: 0, max: 4, step: 0.1 }),
+    tunable('lancer charge recovery seconds', charge, 'recover', { min: 0, max: 3, step: 0.05 }),
+    tunable('lancer charge cooldown seconds', charge, 'cooldown', { min: 0.5, max: 15, step: 0.5 }),
+    tunable('lancer pull-back within tiles', pullBack, 'near', { min: 0.5, max: 5, step: 0.25 }),
+    tunable('lancer pull-back tiles', pullBack, 'distance', { min: 0.5, max: 6, step: 0.25 }),
+    tunable('lancer pull-back seconds', pullBack, 'seconds', { min: 0.1, max: 1.5, step: 0.05 }),
+    tunable('lancer pull-back cooldown seconds', pullBack, 'cooldown', { min: 0.5, max: 15, step: 0.5 }),
+  ];
 }

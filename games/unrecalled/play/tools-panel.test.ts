@@ -116,6 +116,14 @@ describe('the Tools panel', () => {
     expect(sent).toEqual([{ type: 'callHunter', kind: 'tracker' }]);
   });
 
+  it('calls a lancer under Hunters', () => {
+    const { sent, tools } = panel();
+    const lancer = tools.actions().find((a) => a.label === 'Lancer')!;
+    expect(lancer.group).toBe('Hunters');
+    lancer.run();
+    expect(sent).toEqual([{ type: 'callHunter', kind: 'lancer' }]);
+  });
+
   it('takes called hunters away on Reset all', () => {
     const { state, action } = panel(() => {}, true);
     const crowdKinds = currentLevel(state).enemies.map((e) => e.kind);

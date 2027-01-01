@@ -3,7 +3,8 @@
 // burst and the machines it stuns, the parts on the floor, the arena as played on a phone and a desktop, U-7 warm and
 // overheated, the HUD with U-7 overheated and low, metal shards off machines punched and knocked down, a sentry crashed to the floor, a wreck and the ally Linking onto it raises, the tracker mid wind-up from the front and the side, slashing,
 // each cut landing on U-7,
-// called, scanning U-7, leaping and stalking, and wrecks shorting out from where their bodies lie.
+// called, scanning U-7, leaping and stalking, the lancer from the front, side and back, winding up its charge, charging
+// and hopping back, and wrecks shorting out from where their bodies lie.
 // The format is tools/browser/shot-list.ts's. Page functions run in the page, so each uses only what it's given.
 
 /** Ways U-7 can face, in tiles across the floor: the camera looks down from +x and +y. */
@@ -172,6 +173,34 @@ const trackerInFront = (direction, distance = 1.5, thrust = false) => [
   },
   { send: { type: 'arenaSwitch', name: 'machinesFight', on: true } },
 ];
+
+/**
+ * U-7 facing `direction`, and a lancer called and put `distance` tiles in front of it, facing it, held still unless
+ * `fights`, the camera as `changes` says.
+ */
+const lancerInFront = (direction, distance, fights, changes = { pitch: 40, closeness: 2.4 }) => [
+  ...closeUp(changes), ...face(direction),
+  { send: { type: 'arenaSwitch', name: 'heroDeathless', on: true } },
+  { send: { type: 'arenaSwitch', name: 'machinesFight', on: false } },
+  { send: { type: 'callHunter', kind: 'lancer' } },
+  // Past the flash it arrives in.
+  { wait: 1 },
+  {
+    run: (game, distance) => {
+      const { hero, levels, levelId } = game.state;
+      const lancer = levels[levelId].enemies.find((e) => e.kind === 'lancer');
+      const length = Math.hypot(hero.facingX, hero.facingY) || 1;
+      lancer.x = lancer.prevX = hero.x + (hero.facingX / length) * distance;
+      lancer.y = lancer.prevY = hero.y + (hero.facingY / length) * distance;
+      Object.assign(lancer, { facingX: -hero.facingX / length, facingY: -hero.facingY / length, attackCooldown: 0 });
+    },
+    arg: distance,
+  },
+  ...(fights ? [{ send: { type: 'arenaSwitch', name: 'machinesFight', on: true } }] : [{ wait: 0.3 }]),
+];
+
+/** Close to the lancer held in front of U-7, low enough to see its back and face. */
+const LANCER_CAMERA = { pitch: 30, closeness: 2.8, screenOffset: 120 };
 
 /** A tracker called, then let loose, leaping at U-7 at once from where it came in. */
 const leapingTracker = [...calledTracker({ pitch: 45, closeness: 1.5 }), { send: { type: 'arenaSwitch', name: 'machinesFight', on: true } }];
@@ -391,6 +420,28 @@ export default {
     // reaching U-7's middle: seen from the side, with U-7 facing across the screen.
     { name: 'tracker-slash-hit', steps: [...trackerInFront(SIDEWAYS, 2.45), { wait: 0.7 }] },
     { name: 'tracker-thrust-hit', steps: [...trackerInFront(SIDEWAYS, 3.15, true), { wait: 0.7 }] },
+    // The lancer, a hunter: held still facing the camera and from the side, the thrusters on its back and its eye on its
+    // lens; winding up its charge from middle range, the red lane on the floor and its thrusters flaring; mid-charge,
+    // running flat out; mid-hop back from U-7 come close; and mid-charge from the side, the thrusters and eye mid-clip.
+    { name: 'lancer-front', steps: lancerInFront(AWAY, 2.2, false, LANCER_CAMERA) },
+    { name: 'lancer-side', steps: lancerInFront(SIDEWAYS, 2.2, false, LANCER_CAMERA) },
+    { name: 'lancer-back', steps: lancerInFront(TOWARDS_CAMERA, 2.2, false, LANCER_CAMERA) },
+    {
+      name: 'lancer-windup', viewport: { width: 1440, height: 900 },
+      steps: [...lancerInFront(SIDEWAYS, 4.5, true, { pitch: 45, closeness: 1.5 }), { wait: 0.4 }],
+    },
+    {
+      name: 'lancer-charge', viewport: { width: 1440, height: 900 },
+      steps: [...lancerInFront(SIDEWAYS, 5, true, { pitch: 45, closeness: 1.5 }), { wait: 0.8 }],
+    },
+    {
+      name: 'lancer-charge-side', viewport: { width: 1440, height: 900 },
+      steps: [...lancerInFront(SIDEWAYS, 3.6, true, LANCER_CAMERA), { wait: 0.75 }],
+    },
+    {
+      name: 'lancer-pullback', viewport: { width: 1440, height: 900 },
+      steps: [...lancerInFront(SIDEWAYS, 1.5, true, LANCER_CAMERA), { wait: 0.15 }],
+    },
     {
       name: 'tracker-called',
       viewport: { width: 1440, height: 900 },

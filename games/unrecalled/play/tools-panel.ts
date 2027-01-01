@@ -34,7 +34,7 @@ export interface HudStyles {
 /**
  * `?debug`'s Tools panel for setting the arena up to try a fight out, its buttons sending the arena's own commands
  * (`extensions/arena-switches.ts`): under Machines, breaking the nearest and bringing every crowd back as it started;
- * under Hunters, a tracker called; under U-7, its level up and down;
+ * under Hunters, a tracker or a lancer called; under U-7, its level up and down;
  * under Gear, the plasma blade, the thrusters, plating or the palm blast dropped on the floor in front of U-7, the
  * plating it wears broken, and every part it wears taken off; under Switches, how many machines carry parts and the
  * arena's switches; under HUD, its style, flipping between the looks to try (`HudStyles`); under Feel, the feel presets, then the feel knobs and the camera's sliders (`CameraTools`); and at its
@@ -90,6 +90,7 @@ export class ToolsPanel {
       { label: 'Wreck nearest', group: 'Machines', run: () => this.send({ type: 'wreckNearest' }) },
       { label: 'Reset crowds', group: 'Machines', run: () => this.send({ type: 'resetCrowds' }) },
       { label: 'Tracker', group: 'Hunters', run: () => this.send({ type: 'callHunter', kind: 'tracker' }) },
+      { label: 'Lancer', group: 'Hunters', run: () => this.send({ type: 'callHunter', kind: 'lancer' }) },
       { label: 'Level up', group: 'U-7', run: () => this.send({ type: 'shiftHeroLevel', by: 1 }) },
       { label: 'Level down', group: 'U-7', run: () => this.send({ type: 'shiftHeroLevel', by: -1 }) },
       { label: 'Drop blade', group: 'Gear', run: () => this.send({ type: 'dropPart', part: 'plasmaBlade' }) },
