@@ -17,7 +17,7 @@ export const HUNTER_LOOK: HunterLook = {
     windUp: { brightness: 1.6, white: 0.35, glow: 0.9, light: 1.5 },
   },
   eyes: {
-    head: 'Head', top: 'Head_end', up: 0.85, ahead: 0.3, size: 0.25, colour: 0xff2a1a, allyColour: ALLY_TINT,
+    head: 'Head', top: 'Head_end', up: 1.05, ahead: 0.3, apart: 0.16, size: 0.13, colour: 0xff2a1a, allyColour: ALLY_TINT,
     light: { radius: 0.9, intensity: 0.45 },
   },
   name: { above: 0.3, colour: '#ff9a80', allyColour: '#8ae8ff', size: 13 },

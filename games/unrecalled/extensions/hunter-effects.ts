@@ -18,8 +18,9 @@ import { hunterSettingsOf, wieldsNow } from './hunters';
  *   its hand (how big, how bright on top of the blade and how long) as the hunter winds up to attack, and folds away
  *   over `foldSeconds` once it's done (`wieldsNow`), and brightens as each blow winds up (`windUp`: more
  *   brightness, more white, a wider glow and more light, at the blow).
- * - `eyes`: a glow where its eyes are, `up` of the way from its head bone (`head`) to the bone at its top (`top`) and
- *   `ahead` in front, `size` across, red, or cyan once on U-7's side, with a little of its light on what's round it.
+ * - `eyes`: a glow on each of its two eyes, `up` of the way from its head bone (`head`) to the bone at its top (`top`),
+ *   `ahead` in front and `apart` from each other across its face, each `size` across, red, or cyan once on U-7's side,
+ *   with a little of their light on what's round it.
  * - `name`: its name, `above` its look's height, in its colour, or cyan once on U-7's side, at `size` pixels.
  */
 export interface HunterLook {
@@ -30,7 +31,7 @@ export interface HunterLook {
     windUp: { brightness: number; white: number; glow: number; light: number };
   };
   eyes: {
-    head: string; top: string; up: number; ahead: number; size: number; colour: number; allyColour: number;
+    head: string; top: string; up: number; ahead: number; apart: number; size: number; colour: number; allyColour: number;
     light: { radius: number; intensity: number };
   };
   name: { above: number; colour: string; allyColour: string; size: number };
@@ -40,7 +41,7 @@ export interface HunterLook {
 interface Pieces {
   blade: PlasmaBlade;
   flash: THREE.Sprite;
-  eyes: THREE.Sprite;
+  eyes: readonly [THREE.Sprite, THREE.Sprite];
 }
 
 /** What's kept of each hunter drawn: its pieces, how far its blade is out, and whether it's drawn this frame. */
@@ -84,7 +85,7 @@ export class HunterEffects {
       if (d.seen) continue;
       d.blade.hide();
       d.flash.visible = false;
-      d.eyes.visible = false;
+      for (const eye of d.eyes) eye.visible = false;
       this.spare.push({ blade: d.blade, flash: d.flash, eyes: d.eyes });
       this.drawn.delete(id);
     }
@@ -122,11 +123,15 @@ export class HunterEffects {
 
   private newPieces(): Pieces {
     const { renderer } = this.game;
-    const eyes = new THREE.Sprite(softGlow(0xffffff));
-    // Laid over what's behind rather than added to it, so red still reads over the white of a head.
-    eyes.material.blending = THREE.NormalBlending;
-    eyes.visible = false;
-    renderer.add(eyes);
+    const eye = () => {
+      const sprite = new THREE.Sprite(softGlow(0xffffff));
+      // Laid over what's behind rather than added to it, so red still reads over the white of a head.
+      sprite.material.blending = THREE.NormalBlending;
+      sprite.visible = false;
+      renderer.add(sprite);
+      return sprite;
+    };
+    const eyes = [eye(), eye()] as const;
     const flash = new THREE.Sprite(softGlow(0xffffff));
     flash.visible = false;
     renderer.add(flash);
@@ -188,24 +193,29 @@ export class HunterEffects {
     d.flash.visible = true;
   }
 
-  /** The glow of its eyes, in front of its head, the way it faces. */
+  /** The glow of its two eyes, side by side on the front of its head, the way it faces. */
   private drawEyes(e: Enemy, d: Drawn, x: number, y: number): void {
     const { renderer } = this.game;
     const { eyes } = this.look;
     const id = String(e.id);
     if (!renderer.actorBone(id, eyes.head, this.head) || !renderer.actorBone(id, eyes.top, this.top)) {
-      d.eyes.visible = false;
+      for (const eye of d.eyes) eye.visible = false;
       return;
     }
     const facing = Math.hypot(e.facingX, e.facingY) || 1;
-    const ex = lerp(this.head.x, this.top.x, eyes.up) + (e.facingX / facing) * eyes.ahead;
-    const ey = lerp(this.head.y, this.top.y, eyes.up) + (e.facingY / facing) * eyes.ahead;
+    const [fx, fy] = [e.facingX / facing, e.facingY / facing];
+    const ex = lerp(this.head.x, this.top.x, eyes.up) + fx * eyes.ahead;
+    const ey = lerp(this.head.y, this.top.y, eyes.up) + fy * eyes.ahead;
     const eh = lerp(this.head.h, this.top.h, eyes.up);
     const colour = e.ally ? eyes.allyColour : eyes.colour;
-    d.eyes.position.set(ex, eh, ey);
-    d.eyes.scale.setScalar(eyes.size);
-    d.eyes.material.color.set(colour);
-    d.eyes.visible = true;
+    d.eyes.forEach((eye, side) => {
+      // Across its face: to one side of the way it faces, then the other.
+      const across = (side === 0 ? -0.5 : 0.5) * eyes.apart;
+      eye.position.set(ex - fy * across, eh, ey + fx * across);
+      eye.scale.setScalar(eyes.size);
+      eye.material.color.set(colour);
+      eye.visible = true;
+    });
     renderer.glow(x, y, eyes.light.radius, colour, eyes.light.intensity);
   }
 }
