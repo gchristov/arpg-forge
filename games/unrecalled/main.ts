@@ -9,7 +9,8 @@ import { PX } from './art/pixel';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
 import { AIM_LOOK, CHARGE_COLOUR, CORE_COLOUR, CROWD_RETURN_LOOK, CRACK_COLOUR, EMP_LOOK, HEAT_COLOURS, FLOOR_PART, heroGlow, heroHeatGlow, VAPOUR_LOOK, LINK_CLIPS, LINK_LOOK, MACHINE_CORES, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, WRECK_LOOK, MACHINE_DEBRIS, ALLY_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
 import { BLADE_HIT, HIT_CLIPS, HIT_LOOKS, PLASMA_BLADE, SLAM } from './art/combo-look';
-import { HEAVY_STEPS, HUNTER_LOOK, LANDING_FLASH_COLOUR, TRACKER_LEAP } from './art/hunter-look';
+import { LANCER_CHARGE_LANE, HEAVY_STEPS, HUNTER_LOOKS, LANDING_FLASH_COLOUR, TRACKER_LEAP } from './art/hunter-look';
+import { ChargeEffects } from './extensions/charge-effects';
 import { HUNTER_NAMES } from './content/enemies';
 import { unrecalledSounds } from './audio/sounds';
 import { PART_GAINS, PART_NAMES, PLATING_RESTORED } from './content/parts';
@@ -21,6 +22,7 @@ import { PlatingEffects } from './extensions/plating-effects';
 import { PLATING_SIGNALS } from './extensions/plating';
 import { BladeEffects } from './extensions/blade-effects';
 import { HunterEffects } from './extensions/hunter-effects';
+import { burnsThrusters } from './extensions/skirmish';
 import { HeavySteps } from './extensions/heavy-steps';
 import { LeapEffects } from './extensions/leap-effects';
 import { EmpEffects } from './extensions/emp-effects';
@@ -226,7 +228,7 @@ const bladeEffects = new BladeEffects(game, PLASMA_BLADE, BLADE_HIT, CORE_COLOUR
 const strike = view.lightning.strike.bind(view.lightning);
 const partEffects = new PartEffects(game, FLOOR_PART, PLASMA_BLADE, PART_NAMES, PART_RULES, strike);
 const hunterEffects = new HunterEffects(
-  game, HUNTER_LOOK, { blade: CORE_COLOUR, light: CHARGE_COLOUR }, HUNTER_NAMES, (kind) => unrecalledLook.actor(kind).height,
+  game, HUNTER_LOOKS, { blade: CORE_COLOUR, light: CHARGE_COLOUR }, HUNTER_NAMES, (kind) => unrecalledLook.actor(kind).height,
 );
 const platingEffects = new PlatingEffects(game, PLATING_EFFECTS, heroArmour, PART_RULES.plating);
 const linkEffects = new LinkEffects(game, CORE_COLOUR, MACHINE_CORES, LINK_LOOK, LINK_CLIPS);
@@ -241,12 +243,19 @@ const leapEffects = new LeapEffects(game, TRACKER_LEAP, {
 const heavySteps = new HeavySteps(
   game, HEAVY_STEPS, PUNCH_DUST_COLOUR, (e) => e.moving || game.play.view.turnSteps.wasTurning(e.id),
 );
+const chargeEffects = new ChargeEffects(game, LANCER_CHARGE_LANE);
 const empEffects = new EmpEffects(game, EMP_LOOK);
 const palmEffects = new PalmEffects(game, strike, PALM_LOOK, {
   hit: HIT_LOOKS.punch, look: PUNCH_CHARGE, colour: CHARGE_COLOUR,
 });
 const heatEffects = new HeatEffects(game, heroHeatGlow, VAPOUR_LOOK);
 const glowOnFloor = game.renderer.glow.bind(game.renderer);
+/** Whether the thrusters on the actor `wearer` burn: U-7's as it dashes, a machine's as it charges or hops back. */
+const thrustersBurning = (wearer: string): boolean => {
+  if (wearer === String(state.hero.id)) return state.hero.move?.name === DASH_MOVE;
+  const machine = currentLevel(state).enemies.find((e) => String(e.id) === wearer);
+  return machine !== undefined && burnsThrusters(machine);
+};
 
 /** Unrecalled's sounds for the rules' events. */
 function playSounds(events: SimEvent[]): void {
@@ -399,10 +408,11 @@ game.run({
     wreckEffects.draw(frameSeconds);
     fallEffects.draw();
     leapEffects.draw(frameSeconds);
+    chargeEffects.draw(frameSeconds);
     heavySteps.draw();
     empEffects.draw(frameSeconds);
     palmEffects.draw(alpha, frameSeconds);
-    thrusters.draw(state.hero.move?.name === DASH_MOVE, frameSeconds, glowOnFloor);
+    thrusters.draw(thrustersBurning, frameSeconds, glowOnFloor);
     // U-7's light is its core's, so it goes out with the core when U-7 falls, and warms as the core heats.
     const lit = heroGlow.draw(state.hero.dead, frameSeconds);
     game.renderer.dimViewerLight(lit * heatEffects.draw(lit, frameSeconds));

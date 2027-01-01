@@ -22,6 +22,7 @@ import { Twists } from './twists';
 import { stepsRound, TurnSteps } from './turn-steps';
 import { WreckBodies } from './wreck-bodies';
 import { crouchedFor, flightProgress } from '../extensions/leap';
+import { wieldedPart } from '../extensions/hunters';
 
 const HIT_FLASH_SECONDS = 0.12;
 const HERO_FLASH_SECONDS = 0.15;
@@ -167,7 +168,7 @@ export class WorldView {
     this.drawActor(state.hero, alpha, 1, state.hero.kind, this.wornModels());
     labels.beginBars();
     for (const e of ls.enemies) {
-      this.drawActor(e, alpha, e.dead ? wreckOpacity(e) : 1, machineLook(e), undefined, this.leapLift(e, alpha), e.move);
+      this.drawActor(e, alpha, e.dead ? wreckOpacity(e) : 1, machineLook(e), this.machineWears(e), this.leapLift(e, alpha), e.move);
       const scale = this.scaleOf(e.kind);
       const x = lerp(e.prevX, e.x, alpha);
       const y = lerp(e.prevY, e.y, alpha);
@@ -219,6 +220,16 @@ export class WorldView {
     return e.dead && this.look.actor(e.kind).hover ? fallenLookOf(String(e.id)) : String(e.id);
   }
 
+  /**
+   * The model of the part a hunter wields that shows on its body while it stands, such as the lancer's thrusters, if its
+   * look has one; none once it has fallen and the part has come off.
+   */
+  private machineWears(e: Enemy): readonly string[] | undefined {
+    const part = e.dead ? null : wieldedPart(this.state, e.kind);
+    const model = part ? WORN_MODELS[part] : undefined;
+    return model && this.look.actor(machineLook(e)).model?.worn?.[model] ? [model] : undefined;
+  }
+
   /** The models of the parts U-7 wears that show on its body. */
   private wornModels(): readonly string[] {
     const { wearing } = this;
@@ -266,7 +277,11 @@ export class WorldView {
     const look = this.look.actor(drawnAs);
     const { light } = look;
     const turning = stepsRound(look, actor, committed, () => this.turnSteps.turning(actor.id, actor.facingX, actor.facingY, this.frameSeconds));
-    const pose = turning ? { base: 'move', speed: look.turnPace! } : actorPose(look, actor.moving && !committed, Boolean(actor.dead), speed);
+    const pose = turning
+      ? { base: 'move', speed: look.turnPace! }
+      : move?.pose && !actor.dead
+        ? { base: move.pose, interrupt: true, busy: true, speed }
+        : actorPose(look, actor.moving && !committed, Boolean(actor.dead), speed);
     const facing = this.twists.turned(actor.id, actor.facingX, actor.facingY);
     const id = falling ? fallenLookOf(String(actor.id)) : String(actor.id);
     this.renderer.setActor(

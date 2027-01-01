@@ -300,6 +300,8 @@ export class SceneRenderer {
     let figure = this.actors.get(id);
     if (!figure) {
       figure = new ActorFigure(this.look.actor(kind), this.models);
+      // Named by its id, so what a game puts on it, such as a worn model's dressing, can tell whose it is.
+      figure.root.name = id;
       figure.root.traverse((o) => this.lightUp(o));
       this.actors.set(id, figure);
       this.scene.add(figure.root);
