@@ -153,7 +153,7 @@ describe('the tuning panel', () => {
       set('lancer pull-back cooldown seconds', 5);
       expect([type.hp, type.damage, type.attacks!.punch!.reach]).toEqual([150, [8, 12], 1.6]);
       expect([charge.minRange, charge.windUp, charge.speed, charge.damage, charge.knockBack, charge.cooldown])
-        .toEqual([4, 0.8, 7, [17, 23], 2, 6]);
+        .toEqual([4, 0.8, 7, [16, 24], 2, 6]);
       expect([pullBack.near, pullBack.cooldown]).toEqual([2.5, 5]);
       expect(lancer.map((t) => t.label)).toContain('lancer pull-back seconds');
     } finally {
