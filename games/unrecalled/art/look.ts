@@ -502,6 +502,8 @@ export const unrecalledLook: GameLook = {
     wreckBody: WRECK_BODY,
     // Well over its jump clip's own height at the top, so it rises high and comes crashing down, not a hop.
     leapArc: 1.3,
+    // Bent well forward, coiled, so the leap that follows reads as sprung from it.
+    leapCrouch: { lean: 0.35, seconds: 0.35 },
   },
   mood: () => PLAIN_LIGHT,
   groundColour(_kind, tx, ty) {

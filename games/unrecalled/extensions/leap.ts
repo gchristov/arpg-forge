@@ -67,6 +67,9 @@ export function leapPhase(e: Enemy): LeapPhase | null {
   return PHASES[(e.memory[MEMORY.phase] ?? 0) - 1] ?? null;
 }
 
+/** Seconds a machine has been crouching for its leap, or 0 if it isn't crouching. */
+export const crouchedFor = (e: Enemy): number => (leapPhase(e) === 'crouch' ? e.memory[MEMORY.seconds] ?? 0 : 0);
+
 /** Where a leaping machine will land, or null if it isn't leaping. */
 export function leapSpot(e: Enemy): { x: number; y: number } | null {
   return leapPhase(e) ? { x: e.memory[MEMORY.toX]!, y: e.memory[MEMORY.toY]! } : null;

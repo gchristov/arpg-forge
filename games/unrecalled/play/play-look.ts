@@ -16,6 +16,11 @@ export interface PlayLook {
   wreckBody: WreckBodyLook;
   /** How much higher than its clip carries it a leaping machine flies at the top of its flight, in tiles (`extensions/leap.ts`). */
   leapArc: number;
+  /**
+   * How a leaping machine crouches before it leaves the floor, on top of its clip's own crouch: leaning forward to
+   * `lean` radians over its first `seconds` of crouching, sprung back as it leaves the floor.
+   */
+  leapCrouch: { lean: number; seconds: number };
 }
 
 /** What the game's play draws of an actor on top of the engine's look of it. */
