@@ -73,7 +73,7 @@ export const ENEMIES: Record<string, EnemyType> = {
       skirmish: {
         // It charges only from further off than it hops back from, so it never charges where it would hop.
         charge: {
-          minRange: 3.5, maxRange: 7, windUp: 0.6, speed: 5.5, overshoot: 1.5, damage: [14, 20], knockBack: 1.2, recover: 0.8,
+          minRange: 3.5, maxRange: 7, windUp: 0.6, speed: 9, overshoot: 1.5, damage: [14, 20], knockBack: 1.2, recover: 0.8,
           cooldown: 4.5,
         },
         pullBack: { near: 2, distance: 3, seconds: 0.35, cooldown: 4 },

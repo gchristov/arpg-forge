@@ -37,11 +37,11 @@ function emptyArena(): GameState {
 }
 
 describe('the lancer', () => {
-  it('is tougher than a loader and less tough than the tracker, charging hard at nearly three times its walk', () => {
+  it('is tougher than a loader and less tough than the tracker, charging hard at over four times its walk', () => {
     expect(LANCER.hp).toBeGreaterThan(ENEMIES.loader!.hp);
     expect(LANCER.hp).toBeLessThan(ENEMIES.tracker!.hp);
-    expect(SKIRMISH.charge.speed / LANCER.speed).toBeGreaterThanOrEqual(2.5);
-    expect(SKIRMISH.charge.speed / LANCER.speed).toBeLessThanOrEqual(3);
+    expect(SKIRMISH.charge.speed / LANCER.speed).toBeGreaterThanOrEqual(4);
+    expect(SKIRMISH.charge.speed / LANCER.speed).toBeLessThanOrEqual(5);
     expect(SKIRMISH.charge.damage[0]).toBeGreaterThan(LANCER.damage[1]);
     expect(SKIRMISH.pullBack.near).toBeLessThan(SKIRMISH.charge.minRange);
   });
