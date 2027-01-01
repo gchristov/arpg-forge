@@ -374,6 +374,14 @@ function endRun(state: GameState, e: Enemy, type: EnemyType): void {
   e.attackCooldown = type.cooldown * range(state.rng, 1 - COOLDOWN_VARIATION, 1 + COOLDOWN_VARIATION);
 }
 
+/** Whether an enemy is partway through a run of blows (`EnemyType.combo`): one or more landed, more to come. */
+export const inRun = (e: Enemy): boolean => (e.memory[COMBO_BLOWS] ?? 0) > 0;
+
+/** Drops a run of blows partway through, such as for another attack, with no pause after it. */
+export function forgetRun(e: Enemy): void {
+  e.memory[COMBO_BLOWS] = 0;
+}
+
 /** A blow landing on its foe: the hero, one of its allies, or, struck by an ally, one of the hero's enemies. */
 function strike(state: GameState, e: Enemy, foe: Foe, amount: number, fx: number, fy: number, events: SimEvent[]): void {
   if (foe === state.hero) hurtHero(state, amount, events);

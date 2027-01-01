@@ -2,8 +2,10 @@ import { dist } from '../../../engine/core/math';
 import { isBlocked } from '../../../engine/world/collision';
 import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 import type { EnemyAbility } from '../rules/abilities';
+import { inRun } from '../rules/enemy-brain';
 import { makeEnemy } from '../rules/spawning';
 import { currentLevel, type Enemy, type GameState, type SimEvent } from '../rules/state';
+import { leapPhase } from './leap';
 import { PART_IDS, type PartId } from './parts';
 
 /**
@@ -30,6 +32,16 @@ export const isHunter = (state: GameState, kind: string): boolean => hunterSetti
 
 /** The part a machine of `kind` wields, if it's a hunter. */
 export const wieldedPart = (state: GameState, kind: string): PartId | null => hunterSettingsOf(state, kind)?.part ?? null;
+
+/**
+ * Whether a hunter has its part out, for its look: while it winds up a blow and strikes, through a run of blows, and
+ * while it crouches for a leap and flies; put away as a run's pause or a leap's recovery begins, and while it stalks.
+ */
+export const wieldsNow = (e: Enemy): boolean => {
+  if (e.dead) return false;
+  const leap = leapPhase(e);
+  return e.windUp >= 0 || e.swing >= 0 || inRun(e) || leap === 'crouch' || leap === 'flight';
+};
 
 /**
  * Where a hunter is called to: open floor `distances` tiles from U-7, the nearest first, in sight of it and further than

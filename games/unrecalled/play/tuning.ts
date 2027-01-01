@@ -5,6 +5,7 @@ import type { ArmourCoatLook } from '../extensions/armour-coat';
 import type { DashSettings } from '../extensions/dash';
 import { energySettingsOf } from '../extensions/energy';
 import type { HitLook, HitLooks } from '../extensions/hit-looks';
+import { LEAP, type LeapSettings } from '../extensions/leap';
 import type { LinkSettings } from '../extensions/link';
 import type { LinkLook } from '../extensions/link-effects';
 import { palmBlastSettingsOf } from '../extensions/palm-blast';
@@ -31,7 +32,8 @@ const TUNED_HUNTER = 'tracker';
  * long after fighting it rests, and the share it unlocks again at once overheated, under Wrecks and allies how long a
  * wreck lies, the energy a machine's salvage gives, what a Link costs and from how far, and how many ally
  * slots U-7 has at level 1 and more each level, the loader, under Tracker the tracker's health (from the next one
- * called), slash damage, wind-up, gap between slashes and pause after its run of slashes, and under Crowds how far every machine
+ * called), slash damage, wind-up, gap between slashes and pause after its run of slashes, and its leap's range (from
+ * and to), wind-up, cooldown, damage and radius, and under Crowds how far every machine
  * chases (its leash) and for how long past it before giving up, how long a crowd wiped out waits to come back and how
  * far U-7 must be from its spots. U-7's walk speed is its
  * own, set from its rules as it starts. Under Charge, how the fist glows and crackles as it winds up (`charge`), from
@@ -67,6 +69,8 @@ export function feelTunables(
   const machine = rules.enemies[TUNED_MACHINE];
   const hunter = rules.enemies[TUNED_HUNTER];
   const hunterSpread = hunter ? (hunter.damage[1] - hunter.damage[0]) / 2 : 0;
+  const leap = hunter?.brain?.[LEAP] as LeapSettings | undefined;
+  const leapSpread = leap ? (leap.damage[1] - leap.damage[0]) / 2 : 0;
   return [
     ...(attack
       ? inGroup('Attack', [
@@ -156,6 +160,21 @@ export function feelTunables(
           tunable('tracker wind-up seconds', hunter, 'windUp', { min: 0.1, max: 1.5, step: 0.05 }),
           tunable('tracker slash gap seconds', hunter.combo, 'gapSeconds', { min: 0, max: 1.5, step: 0.05 }),
           tunable('tracker pause after slashes', hunter, 'cooldown', { min: 0.2, max: 4, step: 0.05 }),
+          ...(leap
+            ? [
+                tunable('tracker leap from tiles', leap, 'minRange', { min: 1, max: 8, step: 0.25 }),
+                tunable('tracker leap to tiles', leap, 'maxRange', { min: 1, max: 10, step: 0.25 }),
+                tunable('tracker leap wind-up seconds', leap, 'windUp', { min: 0.2, max: 1.5, step: 0.05 }),
+                tunable('tracker leap cooldown seconds', leap, 'cooldown', { min: 1, max: 15, step: 0.5 }),
+                // The middle of the range a landing's damage is rolled from, the range keeping its width.
+                {
+                  label: 'tracker leap damage', min: 0, max: 80, step: 1,
+                  get: () => Math.round((leap.damage[0] + leap.damage[1]) / 2),
+                  set: (v: number) => (leap.damage = [Math.max(0, v - leapSpread), v + leapSpread]),
+                },
+                tunable('tracker leap radius tiles', leap, 'radius', { min: 0.5, max: 3, step: 0.05 }),
+              ]
+            : []),
         ])
       : []),
     ...inGroup('Crowds', [

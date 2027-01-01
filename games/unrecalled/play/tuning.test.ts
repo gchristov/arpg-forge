@@ -5,6 +5,7 @@ import { FLOOR_PART, LINK_LOOK, PLATING_ARMOUR, PUNCH_CHARGE, PUNCH_IMPACT, THRU
 import { unrecalledContent } from '../content/world';
 import { BASIC_ATTACK, type BasicAttackSettings } from '../extensions/basic-attack';
 import { energySettingsOf } from '../extensions/energy';
+import type { LeapSettings } from '../extensions/leap';
 import { LINK_MOVE, type LinkSettings } from '../extensions/link';
 import type { LinkLook } from '../extensions/link-effects';
 import { palmBlastSettings } from '../extensions/palm-blast';
@@ -117,10 +118,29 @@ describe('the tuning panel', () => {
       set('tracker slash gap seconds', 0.4);
       set('tracker pause after slashes', 1.5);
       expect([type.hp, type.damage, type.windUp, type.combo!.gapSeconds, type.cooldown]).toEqual([200, [18, 22], 0.6, 0.4, 1.5]);
-      expect(tracker).toHaveLength(5);
+      expect(tracker).toHaveLength(11);
     } finally {
       Object.assign(type.combo!, before.combo);
-      Object.assign(type, { ...before, combo: type.combo });
+      Object.assign(type, { ...before, combo: type.combo, brain: type.brain });
+    }
+  });
+
+  it('changes the tracker\'s leap in its rules in place, its damage keeping the width of its range', () => {
+    const state = createGameState(unrecalledContent(), 1);
+    const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK });
+    const set = (label: string, value: number) => tunables.find((t) => t.group === 'Tracker' && t.label === label)!.set(value);
+    const leap = state.rules.enemies.tracker!.brain!.leap as LeapSettings;
+    const before = structuredClone(leap);
+    try {
+      set('tracker leap from tiles', 2);
+      set('tracker leap to tiles', 7);
+      set('tracker leap wind-up seconds', 0.9);
+      set('tracker leap cooldown seconds', 8);
+      set('tracker leap damage', 30);
+      set('tracker leap radius tiles', 1.6);
+      expect([leap.minRange, leap.maxRange, leap.windUp, leap.cooldown, leap.damage, leap.radius]).toEqual([2, 7, 0.9, 8, [27, 33], 1.6]);
+    } finally {
+      Object.assign(leap, before);
     }
   });
 

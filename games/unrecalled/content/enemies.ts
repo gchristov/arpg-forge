@@ -1,6 +1,7 @@
 import type { EnemyType } from '../rules/content';
 import type { CarrierSettings } from '../extensions/carriers';
 import type { HunterSettings } from '../extensions/hunters';
+import type { LeapSettings } from '../extensions/leap';
 
 /**
  * The machines: crawlers in packs, slow heavy loaders, and sentries that shoot from range, each fighting by the
@@ -25,12 +26,18 @@ export const ENEMIES: Record<string, EnemyType> = {
     aggro: 8, xp: 20, drops: { gold: [5, 12], healingChance: 0.25 }, radius: 0.3, groupSize: 1,
     abilities: { carrier: { chance: 0.5 } satisfies CarrierSettings },
   },
-  // About two and a half loaders' health, standing its ground under blows. It stalks in, then cuts three times, each
-  // cut wound up for a beat long enough to step or dash out of, sweeping the arc in front of it for more than a
-  // crawler's bite, then stands only a moment before the next run.
+  // About two and a half loaders' health, standing its ground under blows. It stalks in slowly, then cuts three times,
+  // each cut wound up for a beat long enough to step or dash out of, sweeping the arc in front of it for more than a
+  // crawler's bite, then stands only a moment before the next run. From middle range it leaps instead, crouching long
+  // enough to step out of the spot it will land on, coming down harder than a cut, then standing a moment, open.
   tracker: {
-    hp: 150, damage: [8, 12], speed: 1.9, range: 1.0, cooldown: 1.2, windUp: 0.45, combo: { blows: 3, gapSeconds: 0.25 },
-    arc: 1.05, steady: true, aggro: 7, xp: 60, drops: { gold: [12, 24], healingChance: 0.4 }, radius: 0.4, groupSize: 1,
+    hp: 150, damage: [8, 12], speed: 1.5, range: 1.0, cooldown: 1.2, windUp: 0.45, combo: { blows: 3, gapSeconds: 0.25 },
+    arc: 1.05, steady: true, aggro: 7, xp: 60, drops: { gold: [12, 24], healingChance: 0.4 }, radius: 0.45, groupSize: 1,
+    brain: {
+      leap: {
+        minRange: 3, maxRange: 6, windUp: 0.65, flight: 0.5, recover: 0.8, cooldown: 5.5, damage: [16, 22], radius: 1.3,
+      } satisfies LeapSettings,
+    },
     abilities: { hunter: { part: 'plasmaBlade' } satisfies HunterSettings },
   },
 };
