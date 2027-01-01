@@ -67,6 +67,21 @@ describe('checkContent', () => {
     ]));
   });
 
+  it('finds an enemy\'s blow reaching no further than its own body, and a blow none of its moves is called', () => {
+    const c = room();
+    const brute = c.enemies.brute!;
+    c.enemies = {
+      ...c.enemies,
+      brute: { ...brute, attacks: { strike: { reach: brute.radius - 0.01, grace: 0 }, jab: { reach: 1, grace: 0 } } },
+      lord: { ...c.enemies.lord!, attacks: { strike: { reach: 0, grace: 0 } } },
+    };
+    expect(checkContent(c)).toEqual([
+      'enemy "brute" "strike" reaches no further than its own body',
+      'enemy "brute" has an attack "jab" none of its blows is called',
+      'enemy "lord" "strike" reaches no further than its own body',
+    ]);
+  });
+
   it('finds a melee attack no game has made available, or more than one', () => {
     const c = room();
     c.hero = { ...c.hero, melee: { ...c.hero.melee, attack: { cut: {} } } };

@@ -32,7 +32,8 @@ const TUNED_HUNTER = 'tracker';
  * long after fighting it rests, and the share it unlocks again at once overheated, under Wrecks and allies how long a
  * wreck lies, the energy a machine's salvage gives, what a Link costs and from how far, and how many ally
  * slots U-7 has at level 1 and more each level, the loader, under Tracker the tracker's health (from the next one
- * called), slash damage, wind-up, gap between slashes, the second cut's power, pause after its run and turn speed, and its leap's range (from
+ * called), slash damage, wind-up, gap between slashes, the second cut's power, pause after its run, each cut's reach
+ * (the slash's and the thrust's) and turn speed, and its leap's range (from
  * and to), scan, wind-up, cooldown, damage and radius, and under Crowds how far every machine
  * chases (its leash) and for how long past it before giving up, how long a crowd wiped out waits to come back and how
  * far U-7 must be from its spots. U-7's walk speed is its
@@ -165,6 +166,9 @@ export function feelTunables(
             set: (v: number) => (hunter.combo!.finisher = v),
           },
           tunable('tracker pause after slashes', hunter, 'cooldown', { min: 0.2, max: 4, step: 0.05 }),
+          // How far ahead of its middle each cut's blade reaches as it lands: it steps in to there before it cuts.
+          ...Object.entries(hunter.attacks ?? {}).map(([name, attack]) =>
+            tunable(`tracker ${name} reach tiles`, attack, 'reach', { min: 0.5, max: 4, step: 0.05 })),
           // Radians a second it can come round; the tracker's kind always gives one.
           {
             label: 'tracker turn speed', min: 0.5, max: 12, step: 0.1,

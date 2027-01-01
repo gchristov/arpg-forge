@@ -2,6 +2,7 @@ import type { ActorLook, Look } from '../../../engine/render/look';
 import type { ItemLook } from '../effects/ground-items';
 import type { FallLook } from './falls';
 import type { MoveClipLook } from './move-clips';
+import type { MoveLean } from './move-leans';
 import type { WreckBodyLook } from './wreck-bodies';
 
 /** What the game's play draws on top of the engine's look: markers and things on the ground. */
@@ -33,6 +34,8 @@ export interface PlayActorLook extends ActorLook {
    * stretched whole over its move.
    */
   moveClips?: Readonly<Record<string, MoveClipLook>>;
+  /** How it leans forward into its moves, by the clip names its moves give, on top of their clips (`move-leans.ts`). */
+  moveLeans?: Readonly<Record<string, MoveLean>>;
   /**
    * A heavy machine turning on the spot steps its feet round, its move clip played at this pace in tiles a second,
    * rather than spinning on them; it turns standing still if not given.

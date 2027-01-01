@@ -118,11 +118,15 @@ describe('the tuning panel', () => {
       set('tracker slash gap seconds', 0.4);
       set('tracker pause after slashes', 1.5);
       set('tracker turn speed', 3);
+      set('tracker slash reach tiles', 1.8);
+      set('tracker thrust reach tiles', 2.9);
       expect([type.hp, type.damage, type.windUp, type.combo!.gapSeconds, type.cooldown, type.turnSpeed]).toEqual([200, [18, 22], 0.6, 0.4, 1.5, 3]);
-      expect(tracker).toHaveLength(14);
+      expect([type.attacks!.slash!.reach, type.attacks!.thrust!.reach]).toEqual([1.8, 2.9]);
+      expect(tracker).toHaveLength(16);
     } finally {
       Object.assign(type.combo!, before.combo);
-      Object.assign(type, { ...before, combo: type.combo, brain: type.brain });
+      for (const [name, attack] of Object.entries(before.attacks!)) Object.assign(type.attacks![name]!, attack);
+      Object.assign(type, { ...before, combo: type.combo, attacks: type.attacks, brain: type.brain });
     }
   });
 

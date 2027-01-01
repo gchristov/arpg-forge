@@ -367,12 +367,24 @@ ACTORS.tracker = {
   }, 1.9),
   // The jump leaves the floor about 0.33 s into its 1.125 s and is down again by 0.67 s: its crouch is played over the
   // rules' crouch, its time off the floor over their flight and its landing over their recovery.
+  // Each cut's blow lands 0.56 of the way through its move (its wind-up over its wind-up and follow-through), and is
+  // played so that moment is where its clip's blade is furthest ahead: 0.48 of the way through the slash, as the blade
+  // crosses its front, and 0.62 through the thrust, at full stretch.
   moveClips: {
+    slash: { stretch: 0.56 / 0.48 },
+    thrust: { stretch: 0.56 / 0.62 },
     leapCrouch: { clip: 'leap', to: 0.3 },
     leapFlight: { clip: 'leap', from: 0.3, to: 0.6 },
     leapLand: { clip: 'leap', from: 0.6 },
   },
   turnPace: 0.9,
+  // It cuts at its own chest height, twice U-7's, so it bends into each cut, the blade's tip coming down to U-7's
+  // chest at the blow, where each cut's reach is measured with it (`content/enemies.ts`): fully bent from a little
+  // before the blow, straightening through the follow-through.
+  moveLeans: {
+    slash: { lean: 0.35, rise: [0.2, 0.46], fall: [0.68, 0.98] },
+    thrust: { lean: 0.45, rise: [0.2, 0.46], fall: [0.68, 0.98] },
+  },
 };
 
 /** The parts U-7 wears that show on its body, by their ids in its look's `worn`. */

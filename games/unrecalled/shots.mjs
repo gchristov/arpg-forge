@@ -2,6 +2,7 @@
 // side, its feet, its legs, its torso, arms and head, mid-move, wearing each part, the palm blast's charge, bolt and
 // burst and the machines it stuns, the parts on the floor, the arena as played on a phone and a desktop, U-7 warm and
 // overheated, the HUD with U-7 overheated and low, metal shards off machines punched and knocked down, a sentry crashed to the floor, a wreck and the ally Linking onto it raises, the tracker mid wind-up from the front and the side, slashing,
+// each cut landing on U-7,
 // called, scanning U-7, leaping and stalking, and wrecks shorting out from where their bodies lie.
 // The format is tools/browser/shot-list.ts's. Page functions run in the page, so each uses only what it's given.
 
@@ -146,10 +147,10 @@ const calledTracker = (changes) => [
 ];
 
 /**
- * U-7 facing `direction`, close up, and a tracker called and put 1.5 tiles in front of it, facing it, let loose to cut
- * at it at once.
+ * U-7 facing `direction`, close up, and a tracker called and put `distance` tiles in front of it, facing it, its leap
+ * held off, let loose to cut at it at once: its run's first cut, or its second with `thrust`.
  */
-const trackerInFront = (direction) => [
+const trackerInFront = (direction, distance = 1.5, thrust = false) => [
   ...closeUp({ pitch: 40, closeness: 2.4 }), ...face(direction),
   { send: { type: 'arenaSwitch', name: 'heroDeathless', on: true } },
   { send: { type: 'arenaSwitch', name: 'machinesFight', on: false } },
@@ -157,15 +158,17 @@ const trackerInFront = (direction) => [
   // Past the flash it arrives in.
   { wait: 1 },
   {
-    run: (game) => {
+    run: (game, { distance, thrust }) => {
       const { hero, levels, levelId } = game.state;
       const enemies = levels[levelId].enemies;
       const tracker = enemies.find((e) => e.kind === 'tracker');
       const length = Math.hypot(hero.facingX, hero.facingY) || 1;
-      tracker.x = tracker.prevX = hero.x + (hero.facingX / length) * 1.5;
-      tracker.y = tracker.prevY = hero.y + (hero.facingY / length) * 1.5;
-      Object.assign(tracker, { facingX: -hero.facingX, facingY: -hero.facingY, attackCooldown: 0 });
+      tracker.x = tracker.prevX = hero.x + (hero.facingX / length) * distance;
+      tracker.y = tracker.prevY = hero.y + (hero.facingY / length) * distance;
+      Object.assign(tracker, { facingX: -hero.facingX / length, facingY: -hero.facingY / length, attackCooldown: 0 });
+      Object.assign(tracker.memory, { leapCooldown: 60, comboBlows: thrust ? 1 : 0 });
     },
+    arg: { distance, thrust },
   },
   { send: { type: 'arenaSwitch', name: 'machinesFight', on: true } },
 ];
@@ -384,6 +387,10 @@ export default {
     { name: 'tracker-windup', steps: [...trackerInFront(AWAY), { wait: 0.3 }] },
     { name: 'tracker-side', steps: [...trackerInFront(SIDEWAYS), { wait: 0.3 }] },
     { name: 'tracker-slash', steps: [...trackerInFront(AWAY), { wait: 0.75 }] },
+    // Each cut at the moment it lands, the tracker stood just inside where it steps in to for it, the blade's tip
+    // reaching U-7's middle: seen from the side, with U-7 facing across the screen.
+    { name: 'tracker-slash-hit', steps: [...trackerInFront(SIDEWAYS, 2.45), { wait: 0.7 }] },
+    { name: 'tracker-thrust-hit', steps: [...trackerInFront(SIDEWAYS, 3.15, true), { wait: 0.7 }] },
     {
       name: 'tracker-called',
       viewport: { width: 1440, height: 900 },

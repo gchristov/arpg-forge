@@ -3,6 +3,7 @@ import { hasLineOfSight } from '../../../engine/world/line-of-sight';
 import type { AbilityContext } from './abilities';
 import type { EnemyType, GameContent, LeashRules } from './content';
 import { slide } from './knockback';
+import { attackOf, closeTo, nextBlow } from './moves/attacks';
 import type { MoveType } from './moves/move';
 import { MOVES } from './moves/names';
 import type { Enemy, GameState, Hero, LevelState, SimEvent } from './state';
@@ -70,7 +71,8 @@ export interface EnemyBrain<Settings = never> {
 
 /**
  * The standard brain: idle, it wanders near home until it sees the hero or an ally of theirs; chasing, it walks after
- * the nearest of them and strikes, once its blow is due, coming round first if its blow sweeps, until it gives up;
+ * the nearest of them until its next blow reaches them and strikes, once its blow is due, coming round first if its
+ * blow sweeps, until it gives up;
  * then it goes home, paying them no heed. On the hero's side it fights the nearest enemy it sees and otherwise follows
  * the hero, never giving up or going home.
  */
@@ -85,14 +87,20 @@ export function chooseStandard(turn: EnemyTurn<unknown>): string {
   if (!inReach(turn)) return MOVES.walk;
   if (e.attackCooldown > 0) return MOVES.wait;
   // A sweeping blow waits until it has come round to face its foe, rather than cutting at the air behind it.
-  if (type.arc !== undefined && !facesWithin(e, foe, type.arc / 2)) return MOVES.turn;
+  const { arc } = attackOf(type, nextBlow(e, type));
+  if (arc !== undefined && !facesWithin(e, foe, arc / 2)) return MOVES.turn;
   return MOVES.strike;
 }
 
-/** Whether its foe is within its reach, and, for a kind that shoots, in its sight. */
+/**
+ * Whether its foe is within its reach: near enough for its next blow's weapon to reach as far into them as it's
+ * meant to (`closeTo`), or, for a kind that shoots, in range and in its sight.
+ */
 export function inReach(turn: EnemyTurn<unknown>): boolean {
   const { enemy: e, type, foe, distance } = turn;
-  return foe !== null && distance <= type.range + foe.r + e.r && (!type.ranged || turn.sees);
+  if (!foe) return false;
+  if (type.ranged) return distance <= type.range + foe.r + e.r && turn.sees;
+  return distance <= closeTo(attackOf(type, nextBlow(e, type)), foe.r);
 }
 
 /** Whether `e` faces `to` to within `angle` radians. */

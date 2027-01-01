@@ -5,12 +5,25 @@ import { Ground, Prop } from './content/tiles';
 import { unrecalledContent } from './content/world';
 import { ARENA } from './levels/arena';
 import { LEAP, LEAP_CLIPS } from './extensions/leap';
+import { attackOf } from './rules/moves/attacks';
+import { MOVES } from './rules/moves/names';
 
 const content = unrecalledContent();
 
 describe('Unrecalled content', () => {
   it('passes the rules\' content checks', () => {
     expect(checkContent(content)).toEqual([]);
+  });
+
+  it('gives every machine\'s every blow a reach past its own body', () => {
+    for (const [kind, type] of Object.entries(content.enemies)) {
+      if (type.ranged) continue;
+      for (const name of type.combo?.names ?? [MOVES.strike]) {
+        const { reach } = attackOf(type, name);
+        expect(reach, `${kind} ${name}`).toBeGreaterThan(0);
+        expect(reach, `${kind} ${name}`).toBeGreaterThanOrEqual(type.radius);
+      }
+    }
   });
 
   it('draws the arena\'s walls, floor and props with models that were built', () => {

@@ -51,7 +51,10 @@ export interface EnemyType {
   damage: Range;
   /** Tiles a second. */
   speed: number;
-  /** Attack reach in tiles, on top of both bodies' radii. */
+  /**
+   * Attack reach in tiles, on top of both bodies' radii: how far it shoots, and the reach of a melee blow that doesn't
+   * give its own in `attacks`.
+   */
   range: number;
   /** Attacks with projectiles from a distance, and backs away when the hero gets close. */
   ranged?: boolean;
@@ -69,9 +72,15 @@ export interface EnemyType {
   combo?: { blows: number; gapSeconds: number; finisher?: number; names?: string[] };
   /**
    * Its melee blow sweeps an arc: it lands on everyone on its foe's side within reach and this many radians either side
-   * of the way it faces, rather than only on its foe.
+   * of the way it faces, rather than only on its foe. For a blow that doesn't give its own in `attacks`.
    */
   arc?: number;
+  /**
+   * Its melee blows' own reach, arc and aim, by each blow's move name (a name in `combo.names`, or `strike`), such as
+   * a blade's, measured from where the blade is in its clip as the blow lands. A blow not given here reaches `range`
+   * past its body and sweeps `arc`.
+   */
+  attacks?: Record<string, EnemyAttack>;
   /** It stands its ground when hit: blows don't knock it back or break the move it's in. */
   steady?: boolean;
   /** Seconds it stands through each blow's follow-through after it lands, the end of its strike; none if not given. */
@@ -98,6 +107,27 @@ export interface EnemyType {
   drops: { gold: Range; healingChance: number; extraHealingItems?: number };
   /** The phases it fights in as its health falls, such as a boss's, in order; as given throughout if none. */
   phases?: EnemyPhase[];
+}
+
+/**
+ * One melee blow of an enemy kind, where its weapon is as the blow lands and how it aims:
+ * - `reach`: how far ahead of its middle its weapon reaches, in tiles, such as a blade's tip in its clip at the blow.
+ * - `depth`: how far into its foe's body the weapon is to reach, as a share of the way to its foe's middle: it steps in
+ *   until it does before it strikes; 0, the weapon meeting its foe's skin, if not given.
+ * - `grace`: how far past `reach` a foe's body still counts as struck, in tiles, so a near miss lands.
+ * - `arc`: radians either side of the way it faces that the blow sweeps, landing on everyone on its foe's side within
+ *   reach; only on its foe if not given. It comes round to face its foe within half of it before it strikes.
+ * - `arcGrace`: radians past `arc` still struck, so a near miss at its edge lands; none if not given.
+ * - `track`: the share of its wind-up it turns to follow its foe through, holding its aim for the rest, so a late
+ *   step aside escapes it; all of it if not given.
+ */
+export interface EnemyAttack {
+  reach: number;
+  depth?: number;
+  grace: number;
+  arc?: number;
+  arcGrace?: number;
+  track?: number;
 }
 
 /**

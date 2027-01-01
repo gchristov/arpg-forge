@@ -32,10 +32,20 @@ export const ENEMIES: Record<string, EnemyType> = {
   // moment and locking on, then crouching long enough to step out of the spot it will land on, coming down harder than a cut, then standing a moment, open.
   tracker: {
     hp: 150, damage: [8, 12], speed: 1.5, range: 1.0, cooldown: 1.2, windUp: 0.7, combo: { blows: 2, gapSeconds: 0.55, finisher: 1.8, names: ['slash', 'thrust'] }, followThrough: 0.55,
-    arc: 0.6, steady: true, turnSpeed: 2.6, aggro: 7, xp: 60, drops: { gold: [12, 24], healingChance: 0.4 }, radius: 0.45, groupSize: 1,
+    // Each cut's reach is where its blade's tip is as it lands, measured from `mech-stan.glb` at the tracker's height,
+    // bent into the cut as its look bends it, at the moment of its clip the blow is played at (`art/look.ts`;
+    // `tools/assets/weapon-reach.mjs`): the slash's 2.49 tiles ahead and 0.81 up, crossing its front, and the thrust's
+    // 3.20 ahead and 0.85 up, straight ahead, both at U-7's chest. It steps in until the tip reaches U-7's middle,
+    // follows U-7 round through the first 55% of the wind-up, then holds its aim.
+    attacks: {
+      slash: { reach: 2.5, depth: 1, grace: 0.15, arc: 0.6, arcGrace: 0.08, track: 0.55 },
+      thrust: { reach: 3.2, depth: 1, grace: 0.15, arc: 0.15, arcGrace: 0.08, track: 0.55 },
+    },
+    steady: true, turnSpeed: 2.6, aggro: 7, xp: 60, drops: { gold: [12, 24], healingChance: 0.4 }, radius: 0.45, groupSize: 1,
     brain: {
+      // It leaps only from further off than its longest cut reaches, so it never leaps where it would cut.
       leap: {
-        minRange: 2.5, maxRange: 7, scan: 0.5, windUp: 0.65, flight: 0.5, recover: 0.8, cooldown: 3.5, damage: [16, 22], radius: 1.3,
+        minRange: 3.5, maxRange: 7, scan: 0.5, windUp: 0.65, flight: 0.5, recover: 0.8, cooldown: 3.5, damage: [16, 22], radius: 1.3,
       } satisfies LeapSettings,
     },
     abilities: { hunter: { part: 'plasmaBlade' } satisfies HunterSettings },

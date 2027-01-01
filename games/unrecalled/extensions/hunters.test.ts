@@ -6,16 +6,21 @@ import { damageEnemy } from '../rules/combat';
 import { createGameState } from '../rules/setup';
 import { makeEnemy } from '../rules/spawning';
 import { currentLevel, type Command, type Enemy, type GameState, type SimEvent } from '../rules/state';
-import { blowsLanded, windingUp } from '../rules/moves/strike';
+import { blowsLanded } from '../rules/moves/attacks';
+import { windingUp } from '../rules/moves/strike';
 import { unrecalledStep } from '../step';
 import { canLinkOnto, freeAllySlot, linkableWreck } from './allies';
 import { isCarrier } from './carriers';
 import { floorParts } from './parts';
 import { isWreck } from './wrecks';
-import { LEAP_CLIPS } from './leap';
+import { LEAP_CLIPS, type LeapSettings } from './leap';
 
 const DT = 1 / 60;
 const TRACKER = unrecalledContent().enemies.tracker!;
+const SLASH = TRACKER.attacks!.slash!;
+const THRUST = TRACKER.attacks!.thrust!;
+/** Seconds into a cut's wind-up it holds its aim from. */
+const LOCKS_AT = SLASH.track! * TRACKER.windUp;
 
 /** Plays Unrecalled's rules for a while, sending `commands` on the first step, calling `each` after every step. */
 function play(state: GameState, seconds: number, commands: Command[] = [], each?: (events: SimEvent[]) => void): SimEvent[] {
@@ -168,7 +173,8 @@ describe('the tracker', () => {
     });
     expect(landed).toBeGreaterThan(0);
     const { hero } = state;
-    hero.x = hero.prevX = tracker.x - 2.2;
+    // Out of reach of its next cut, the thrust, and too near to leap.
+    hero.x = hero.prevX = tracker.x - (THRUST.reach + 0.15);
     const from = { x: tracker.x, y: tracker.y };
     play(state, TRACKER.followThrough! - (state.time - landed) - 0.05);
     expect([tracker.x, tracker.y]).toEqual([from.x, from.y]);
@@ -216,10 +222,10 @@ describe('the tracker', () => {
     expect(tracker.facingX / facing).toBeCloseTo(towards, 0);
   });
 
-  it('keeps the aim it wound up with, missing U-7 stepping round to its side within reach', () => {
+  it('holds the aim it has locked, missing U-7 stepping round to its side within reach late in the wind-up', () => {
     const state = emptyArena(true);
     const tracker = placed(state, 'tracker', 1.2);
-    play(state, DT);
+    play(state, LOCKS_AT + 0.05);
     expect(windingUp(tracker)).toBe(true);
     const { hero } = state;
     hero.x = hero.prevX = tracker.x;
@@ -244,16 +250,16 @@ describe('the tracker', () => {
   it('misses U-7 well off to its side, its cut only as wide as it looks', () => {
     const state = emptyArena(true);
     const tracker = placed(state, 'tracker', 1.2);
-    play(state, DT);
+    play(state, LOCKS_AT + 0.05);
     expect(tracker.move.name).toBe('slash');
     const { hero } = state;
-    // About 50° off the way it faces, in reach: outside its cut.
+    // About 50° off the way it faces, in reach, once it has locked its aim: outside its cut.
     hero.x = hero.prevX = tracker.x - 0.8;
     hero.y = hero.prevY = tracker.y + 0.95;
     const events = play(state, TRACKER.windUp + 0.05);
     expect(events.some((e) => e.type === 'Swung' && e.actorId === tracker.id)).toBe(true);
     expect(hurt(events)).toEqual([]);
-    expect(TRACKER.arc!).toBeLessThanOrEqual(0.7);
+    expect(SLASH.arc!).toBeLessThanOrEqual(0.7);
   });
 
   it('always drops the plasma blade where it falls, with the arena\'s carriers off', () => {
@@ -293,6 +299,85 @@ describe('the tracker', () => {
     expect(linkableWreck(state)).toBe(crawler);
     play(state, 2, [{ type: 'link' }]);
     expect(currentLevel(state).allies.map((a) => a.kind)).toEqual(['crawler']);
+  });
+});
+
+describe('the tracker\'s cuts', () => {
+  /** The tracker, its leap put off, `ahead` tiles east of U-7, facing it, its next cut the thrust if `thrust`. */
+  function facing(state: GameState, ahead: number, thrust = false): Enemy {
+    const tracker = placed(state, 'tracker', ahead);
+    tracker.memory.leapCooldown = 60;
+    if (thrust) tracker.memory.comboBlows = 1;
+    return tracker;
+  }
+
+  /** How far the tracker stands from U-7 as it starts winding up its next cut, and which it is. */
+  function windsUpAt(state: GameState, tracker: Enemy): { name: string; distance: number } {
+    for (let i = 0; i < 3 / DT && !windingUp(tracker); i++) play(state, DT);
+    expect(windingUp(tracker)).toBe(true);
+    return { name: tracker.move.name, distance: dist(tracker.x, tracker.y, state.hero.x, state.hero.y) };
+  }
+
+  /** A cut's blow, U-7 moved to `place` as the tracker has held its aim; whether it was hurt, and that it swung. */
+  function cutWith(place: (tracker: Enemy) => { x: number; y: number }, thrust = false, at = LOCKS_AT + 0.05): boolean {
+    const state = emptyArena(true);
+    const tracker = facing(state, 1.2, thrust);
+    play(state, at);
+    expect(windingUp(tracker)).toBe(true);
+    const { x, y } = place(tracker);
+    Object.assign(state.hero, { x, y, prevX: x, prevY: y });
+    const events = play(state, TRACKER.windUp - at + 0.05);
+    expect(events.some((e) => e.type === 'Swung' && e.actorId === tracker.id)).toBe(true);
+    return hurt(events).length > 0;
+  }
+
+  /** `distance` tiles straight ahead of the tracker, the way it faces. */
+  const ahead = (distance: number) => (t: Enemy) => {
+    const length = Math.hypot(t.facingX, t.facingY);
+    return { x: t.x + (t.facingX / length) * distance, y: t.y + (t.facingY / length) * distance };
+  };
+
+  it('gives each cut its own reach and arc, the thrust reaching further and narrower than the slash', () => {
+    expect(THRUST.reach).toBeGreaterThan(SLASH.reach);
+    expect(THRUST.arc!).toBeLessThan(SLASH.arc!);
+    expect(SLASH.reach).toBeGreaterThan(TRACKER.range + TRACKER.radius);
+  });
+
+  it('steps in until the blade\'s tip reaches U-7\'s middle for the cut it\'s about to make, and no nearer', () => {
+    const state = emptyArena();
+    const tracker = facing(state, (TRACKER.brain!.leap as LeapSettings).minRange - 0.1);
+    const slash = windsUpAt(state, tracker);
+    expect(slash.name).toBe('slash');
+    expect(slash.distance).toBeLessThanOrEqual(SLASH.reach + 1e-6);
+    expect(slash.distance).toBeGreaterThan(SLASH.reach - 0.1);
+    play(state, TRACKER.windUp + 0.05);
+    // Backed off past the slash's reach as it lands, but within the thrust's: the thrust comes from there.
+    const back = (SLASH.reach + THRUST.reach) / 2;
+    Object.assign(state.hero, { x: tracker.x - back, prevX: tracker.x - back, y: tracker.y, prevY: tracker.y });
+    const thrust = windsUpAt(state, tracker);
+    expect(thrust.name).toBe('thrust');
+    expect(thrust.distance).toBeCloseTo(back, 5);
+  });
+
+  it('lands a blow with the tip at the measured reach, or a little past it within the grace, and misses clearly past it', () => {
+    for (const [thrust, attack] of [[false, SLASH], [true, THRUST]] as const) {
+      const r = unrecalledContent().hero.radius;
+      expect(cutWith(ahead(attack.reach), thrust), 'at its middle').toBe(true);
+      expect(cutWith(ahead(attack.reach + r), thrust), 'at its skin').toBe(true);
+      expect(cutWith(ahead(attack.reach + r + attack.grace * 0.8), thrust), 'within the grace').toBe(true);
+      expect(cutWith(ahead(attack.reach + r + attack.grace + 0.2), thrust), 'clearly past').toBe(false);
+    }
+  });
+
+  it('follows U-7 stepping aside early in its wind-up, cutting it, but holds its aim once locked, a late step escaping', () => {
+    // About 50° round from where it faces, at the slash's reach: outside its cut unless it turns to follow.
+    const aside = (t: Enemy) => ({ x: t.x - Math.cos(0.87) * SLASH.reach, y: t.y + Math.sin(0.87) * SLASH.reach });
+    expect(cutWith(aside, false, 0.05)).toBe(true);
+    expect(cutWith(aside, false, LOCKS_AT + 0.05)).toBe(false);
+    // The thrust's narrow point escapes a smaller late step aside.
+    const step = (t: Enemy) => ({ x: t.x - THRUST.reach, y: t.y + 0.75 });
+    expect(cutWith(step, true, 0.05)).toBe(true);
+    expect(cutWith(step, true, LOCKS_AT + 0.05)).toBe(false);
   });
 });
 
@@ -353,7 +438,7 @@ describe('the tracker\'s moves', () => {
       const turns = moves.filter((m) => m.name === 'turn').length;
       expect(turns, `${turnRate} rad/s`).toBeGreaterThan(0);
       expect(blowsOff.length).toBeGreaterThan(0);
-      for (const off of blowsOff) expect(off).toBeLessThanOrEqual(TRACKER.arc! / 2 + 1e-6);
+      for (const off of blowsOff) expect(off).toBeLessThanOrEqual(SLASH.arc! / 2 + 1e-6);
     }
   });
 

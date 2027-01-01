@@ -16,6 +16,7 @@ import { Lightning } from '../effects/lightning';
 import { fallLean, fallLift } from './falls';
 import { MoveClips } from './move-clips';
 import { Recoils } from './recoils';
+import { moveLean } from './move-leans';
 import { Tilts } from './tilts';
 import { Twists } from './twists';
 import { stepsRound, TurnSteps } from './turn-steps';
@@ -273,7 +274,8 @@ export class WorldView {
       {
         ...pose,
         interrupt: Boolean(pose.interrupt) || this.moveClips.cut(actor.id),
-        lean: (pose.lean ?? 0) + this.tilts.of(actor.id) + (falling ? fallLean(fall, deadFor) : 0) + this.crouchLean(actor),
+        lean: (pose.lean ?? 0) + this.tilts.of(actor.id) + (falling ? fallLean(fall, deadFor) : 0) + this.crouchLean(actor)
+          + (move && !actor.dead ? moveLean(move, look.moveLeans) : 0),
         flash: this.brightFlashes.get(actor.id)?.glow ?? ((this.flashes.get(actor.id) ?? 0) > 0 ? HIT_GLOW : 0), fade,
         ...(falling ? { lift: fallLift(fall, (hover?.height ?? 0) - (look.hover?.height ?? 0), deadFor) } : lift > 0 ? { lift } : {}),
         ...(wearing ? { wearing } : {}),
