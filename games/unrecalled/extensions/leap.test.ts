@@ -105,6 +105,19 @@ describe('the tracker\'s leap', () => {
     expect(aim).toBeGreaterThanOrEqual(Math.cos(Math.PI / 18) - 1e-6);
   });
 
+  it('stops walking as it crouches, coming on from further off, so its crouch plays out', () => {
+    const state = emptyArena();
+    const machine = tracker(state, LEAP.maxRange + 1.5);
+    let crouching = false;
+    playUntil(state, () => {
+      crouching = leapPhase(machine) === 'crouch';
+      return crouching;
+    });
+    expect(machine.moving).toBe(false);
+    play(state, LEAP.windUp / 2);
+    expect([leapPhase(machine), machine.moving]).toEqual(['crouch', false]);
+  });
+
   it('walks in rather than leaping from too near or too far', () => {
     for (const [ahead, seconds] of [[1.2, 0.5], [LEAP.minRange - 0.3, 0.5], [LEAP.maxRange + 0.6, DT]] as const) {
       const state = emptyArena();

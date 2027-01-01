@@ -55,11 +55,10 @@ const TURN = 0.15;
 /** A phase is over once this little of it is left, so steps adding up short of it in floating point don't run one over. */
 const EPSILON = 1e-6;
 /**
- * How nearly it must face its foe to start a leap, and the spot to leave the floor: the cosines of 45° and 10°. Turned
- * further off, it turns on the spot first, and stays crouched until it faces the spot, so it never leaps one way while
- * looking another.
+ * How nearly it must face its foe to start a leap, and the spot to leave the floor: the cosine of 10°. Turned further
+ * off, it stops and turns on the spot first, so its crouch plays out in full, facing where it lands, the same length
+ * every time, and it never leaps one way while looking another.
  */
-const READY = Math.cos(Math.PI / 4);
 const AIMED = Math.cos(Math.PI / 18);
 
 /** Where a machine is in a leap, or null if it isn't leaping. */
@@ -109,7 +108,7 @@ export const LEAP_BRAIN: EnemyBrain<LeapSettings> = {
     if (e.mode === 'idle' && e.hunting && !turn.state.hero.dead) e.mode = 'chase';
     if (e.mode === 'idle') return notice(turn);
     if (e.mode === 'return') return goHome(turn);
-    if (canLeap(turn)) return facing(e, turn.foe!, READY) ? startLeap(turn) : turnTo(turn, turn.foe!);
+    if (canLeap(turn)) return facing(e, turn.foe!, AIMED) ? startLeap(turn) : turnTo(turn, turn.foe!);
     fight(turn);
   },
   check: (s) => [
@@ -143,6 +142,8 @@ function startLeap(turn: EnemyTurn<LeapSettings>): void {
   memory[MEMORY.fromY] = e.y;
   memory[MEMORY.toX] = foe!.x;
   memory[MEMORY.toY] = foe!.y;
+  // It stops dead to crouch: still walking, its steps would cut the crouch short.
+  e.moving = false;
   e.path = null;
   e.windUp = -1;
   forgetRun(e);
@@ -156,6 +157,7 @@ function startLeap(turn: EnemyTurn<LeapSettings>): void {
 function crouch(turn: EnemyTurn<LeapSettings>): void {
   const { enemy: e, memory, settings, dt, events } = turn;
   const to = leapSpot(e)!;
+  e.moving = false;
   face(e, to.x - e.x, to.y - e.y);
   memory[MEMORY.seconds]! += dt;
   if (memory[MEMORY.seconds]! < settings.windUp - EPSILON || !facing(e, to, AIMED)) return;
