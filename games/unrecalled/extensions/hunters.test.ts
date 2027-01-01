@@ -199,6 +199,22 @@ describe('the tracker', () => {
     expect(turned).toBeGreaterThan(0);
   });
 
+  it('comes round to face U-7 before it winds up, rather than cutting at the air behind it', () => {
+    const state = emptyArena();
+    const tracker = placed(state, 'tracker', 1.2);
+    Object.assign(tracker, { facingX: 1, facingY: 0 });
+    play(state, DT);
+    expect(tracker.windUp).toBe(-1);
+    let first = -1;
+    play(state, 3, [], () => {
+      if (first < 0 && tracker.windUp >= 0) first = state.time;
+    });
+    expect(first).toBeGreaterThan(0);
+    const facing = Math.hypot(tracker.facingX, tracker.facingY);
+    const towards = (state.hero.x - tracker.x) / Math.hypot(state.hero.x - tracker.x, state.hero.y - tracker.y);
+    expect(tracker.facingX / facing).toBeCloseTo(towards, 0);
+  });
+
   it('keeps the aim it wound up with, missing U-7 stepping round to its side within reach', () => {
     const state = emptyArena(true);
     const tracker = placed(state, 'tracker', 1.2);

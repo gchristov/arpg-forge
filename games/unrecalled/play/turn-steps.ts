@@ -33,8 +33,8 @@ export class TurnSteps {
 
 /**
  * Whether a machine should step its feet round as it turns on the spot: a heavy one (`turnPace` in its look), standing,
- * alive and turning, and not winding up or swinging a blow, which its attack clip shows instead; stepping then would cut
- * the blow's clip short, so it would land without a swing to be seen.
+ * alive and turning, and not winding up or swinging a blow, which its attack clip shows instead. Its steps play under
+ * any clip playing once, so they never cut one short.
  */
 export function stepsRound(
   look: { turnPace?: number },

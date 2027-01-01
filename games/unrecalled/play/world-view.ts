@@ -258,7 +258,8 @@ export class WorldView {
     const look = this.look.actor(drawnAs);
     const { light } = look;
     const turning = stepsRound(look, actor, () => this.turnSteps.turning(actor.id, actor.facingX, actor.facingY, this.frameSeconds));
-    const pose = actorPose(look, actor.moving || turning, Boolean(actor.dead), turning ? look.turnPace! : speed);
+    // Stepping round plays under whatever it's doing, never cutting short a blow, a crouch or a landing.
+    const pose = turning ? { base: 'move', speed: look.turnPace! } : actorPose(look, actor.moving, Boolean(actor.dead), speed);
     const facing = this.twists.turned(actor.id, actor.facingX, actor.facingY);
     this.renderer.setActor(
       falling ? fallenLookOf(String(actor.id)) : String(actor.id), drawnAs, x, y, facing.x, facing.y,

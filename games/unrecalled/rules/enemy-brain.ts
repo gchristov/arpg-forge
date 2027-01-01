@@ -310,7 +310,8 @@ export function fight(turn: EnemyTurn<unknown>): void {
     e.facingX = lerp(e.facingX, fx, 0.3);
     e.facingY = lerp(e.facingY, fy, 0.3);
     if (type.ranged && d < KITE_DISTANCE && !turn.rooted) steerTowards(map, e, e.x - fx, e.y - fy, type.speed * KITE_SPEED_SHARE, dt);
-    if (e.attackCooldown <= 0) e.windUp = 0;
+    // A sweeping blow waits until it has come round to face its foe, rather than cutting at the air behind it.
+    if (e.attackCooldown <= 0 && (type.arc === undefined || facesWithin(e, fx, fy, type.arc / 2))) e.windUp = 0;
     return;
   }
   if (!turn.rooted) comeOn(turn, foe!, type.speed);
@@ -350,6 +351,12 @@ function attack(state: GameState, level: LevelState, e: Enemy, type: EnemyType, 
   const struck = sweptBy(state, level, e, type, type.arc);
   const amount = struck.length > 0 ? roll() : 0;
   for (const other of struck) strike(state, e, other, amount, fx, fy, events);
+}
+
+/** Whether `e` faces the way (`fx`, `fy`), a unit vector, to within `angle` radians. */
+function facesWithin(e: Enemy, fx: number, fy: number, angle: number): boolean {
+  const facing = Math.hypot(e.facingX, e.facingY) || 1;
+  return (e.facingX * fx + e.facingY * fy) / facing >= Math.cos(angle);
 }
 
 /** Whether a melee blow from `e` reaches `foe`, who may have stepped a little away as it wound up. */
