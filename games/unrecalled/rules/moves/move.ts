@@ -13,6 +13,8 @@ export interface Move {
   name: string;
   /** The clip it plays once over its length, by the look's name for it; null to show the base pose, idling or walking. */
   clip: string | null;
+  /** With no clip, the pose its look holds, looped, in place of idling or walking, such as running flat out in a charge. */
+  pose?: string;
   /** Seconds it has run. */
   seconds: number;
   /** Seconds it lasts; for an open-ended move, seconds until its next decision point. */
@@ -37,6 +39,7 @@ export type BreakCause = 'stun' | 'knockBack' | 'hit' | 'fightOver' | 'held' | '
 export interface MoveStart {
   name?: string;
   clip: string | null;
+  pose?: string;
   length?: number;
 }
 

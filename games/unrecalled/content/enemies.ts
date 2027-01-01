@@ -2,11 +2,12 @@ import type { EnemyType } from '../rules/content';
 import type { CarrierSettings } from '../extensions/carriers';
 import type { HunterSettings } from '../extensions/hunters';
 import type { LeapSettings } from '../extensions/leap';
+import type { SkirmishSettings } from '../extensions/skirmish';
 
 /**
  * The machines: crawlers in packs, slow heavy loaders, and sentries that shoot from range, each fighting by the
  * standard brain and carrying a part by its own chance, any part alike; and the hunters, tougher machines that wield a
- * part and always drop it: the tracker, with the plasma blade.
+ * part and always drop it: the tracker, with the plasma blade, and the lancer, with the thrusters.
  */
 export const ENEMIES: Record<string, EnemyType> = {
   crawler: {
@@ -50,7 +51,37 @@ export const ENEMIES: Record<string, EnemyType> = {
     },
     abilities: { hunter: { part: 'plasmaBlade' } satisfies HunterSettings },
   },
+  // Between a loader and the tracker in health, a hit-and-run skirmisher on the thrusters. From middle range it lines up
+  // on U-7, winds up with its thrusters flaring long enough to step aside, then blasts along a line fixed as it wound
+  // up, a little past where U-7 stood, at nearly three times its walk, hitting hard and knocking U-7 back, and stands
+  // open a moment. Come close, it hops back out of reach, but only every few seconds; caught with its hop spent, it
+  // punches and kicks.
+  lancer: {
+    hp: 110, damage: [6, 10], speed: 2, range: 1.0, cooldown: 1.1, windUp: 0.45,
+    combo: { blows: 2, gapSeconds: 0.35, names: ['punch', 'kick'] }, followThrough: 0.3,
+    // Each blow's reach is where its fist or foot is as it lands, measured from `mech-george.glb` at the lancer's height
+    // at the moment of its clip the blow is played at (`art/look.ts`; `tools/assets/weapon-reach.mjs`): the punch's
+    // fist 1.46 tiles ahead and 0.87 up, bent forward into it as its look bends it, the kick's foot 1.42 ahead and 0.70
+    // up, both at U-7's chest. It steps in until they reach half way into U-7 and follows U-7 round through the first
+    // 60% of the wind-up.
+    attacks: {
+      punch: { reach: 1.45, depth: 0.5, grace: 0.15, arc: 0.3, arcGrace: 0.08, track: 0.6 },
+      kick: { reach: 1.4, depth: 0.5, grace: 0.15, arc: 0.3, arcGrace: 0.08, track: 0.6 },
+    },
+    steady: true, turnSpeed: 4, aggro: 8, xp: 45, drops: { gold: [10, 20], healingChance: 0.35 }, radius: 0.4, groupSize: 1,
+    brain: {
+      skirmish: {
+        // It charges only from further off than it hops back from, so it never charges where it would hop.
+        charge: {
+          minRange: 3.5, maxRange: 7, windUp: 0.6, speed: 5.5, overshoot: 1.5, damage: [14, 20], knockBack: 1.2, recover: 0.8,
+          cooldown: 4.5,
+        },
+        pullBack: { near: 2, distance: 3, seconds: 0.35, cooldown: 4 },
+      } satisfies SkirmishSettings,
+    },
+    abilities: { hunter: { part: 'thrusters' } satisfies HunterSettings },
+  },
 };
 
 /** What each hunter is called, over it while it stands. */
-export const HUNTER_NAMES: Record<string, string> = { tracker: 'Tracker' };
+export const HUNTER_NAMES: Record<string, string> = { tracker: 'Tracker', lancer: 'Lancer' };
