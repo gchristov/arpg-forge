@@ -9,7 +9,7 @@ import { PX } from './art/pixel';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
 import { AIM_LOOK, CHARGE_COLOUR, CORE_COLOUR, CROWD_RETURN_LOOK, CRACK_COLOUR, EMP_LOOK, HEAT_COLOURS, FLOOR_PART, heroGlow, heroHeatGlow, VAPOUR_LOOK, LINK_CLIPS, LINK_LOOK, MACHINE_CORES, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, WRECK_LOOK, MACHINE_DEBRIS, ALLY_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
 import { BLADE_HIT, HIT_CLIPS, HIT_LOOKS, PLASMA_BLADE, SLAM } from './art/combo-look';
-import { LANCER_CHARGE_LANE, HEAVY_STEPS, HUNTER_LOOKS, LANDING_FLASH_COLOUR, TRACKER_LEAP } from './art/hunter-look';
+import { LANCER_CHARGE_DUST, LANCER_CHARGE_LANE, HEAVY_STEPS, HUNTER_LOOKS, LANDING_FLASH_COLOUR, TRACKER_LEAP } from './art/hunter-look';
 import { ChargeEffects } from './extensions/charge-effects';
 import { HUNTER_NAMES } from './content/enemies';
 import { unrecalledSounds } from './audio/sounds';
@@ -243,7 +243,7 @@ const leapEffects = new LeapEffects(game, TRACKER_LEAP, {
 const heavySteps = new HeavySteps(
   game, HEAVY_STEPS, PUNCH_DUST_COLOUR, (e) => e.moving || game.play.view.turnSteps.wasTurning(e.id),
 );
-const chargeEffects = new ChargeEffects(game, LANCER_CHARGE_LANE);
+const chargeEffects = new ChargeEffects(game, LANCER_CHARGE_LANE, LANCER_CHARGE_DUST, PUNCH_DUST_COLOUR);
 const empEffects = new EmpEffects(game, EMP_LOOK);
 const palmEffects = new PalmEffects(game, strike, PALM_LOOK, {
   hit: HIT_LOOKS.punch, look: PUNCH_CHARGE, colour: CHARGE_COLOUR,

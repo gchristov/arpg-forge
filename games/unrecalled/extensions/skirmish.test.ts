@@ -9,7 +9,7 @@ import { arena, DT, OPEN_ROOM, run, TEST_ENEMIES, TEST_HERO, withBehaviours } fr
 import { burnsThrusters, SKIRMISH, SKIRMISH_BRAIN, type SkirmishSettings } from './skirmish';
 
 const CHARGE: ChargeSettings = {
-  minRange: 3, maxRange: 7, windUp: 0.6, speed: 6, overshoot: 1.5, damage: [15, 15], knockBack: 1, recover: 0.8, cooldown: 5,
+  minRange: 3, maxRange: 7, windUp: 0.6, speed: 6, overshoot: 1.5, skid: 0, damage: [15, 15], knockBack: 1, recover: 0.8, cooldown: 5,
 };
 const PULL_BACK: HopSettings = { near: 2, distance: 3, seconds: 0.35, cooldown: 4 };
 
@@ -178,6 +178,22 @@ describe('a skirmisher\'s pull-back', () => {
     expect(machine.x - from).toBeCloseTo(PULL_BACK.distance, 1);
     expect(state.time).toBeLessThanOrEqual(PULL_BACK.seconds + 3 * DT);
     expect(machine.facingX).toBeLessThan(-0.9);
+  });
+
+  it('cornered, a wall right behind it, hops away another open way rather than into the wall, still facing U-7', () => {
+    // A wall across the room just east of it, where straight back from U-7 would take it.
+    const rows = OPEN_ROOM.map((row) => `${row.slice(0, 8)}#${row.slice(9)}`);
+    const { state, machine } = skirmish(1.5, rows);
+    const events = run(state, DT);
+    expect(hopping(machine)).toBe(true);
+    const [hop] = signals(events, HOP_SIGNAL);
+    expect(hop && hop.type === 'Signal' && hop.dirX! < 0.9).toBe(true);
+    const fromY = machine.y;
+    run(state, DT);
+    // Facing back at U-7 as it set off, not the way it goes.
+    expect(machine.facingX).toBeLessThan(-0.9);
+    playUntil(state, () => !hopping(machine));
+    expect(Math.abs(machine.y - fromY)).toBeGreaterThan(PULL_BACK.distance * 0.6);
   });
 
   it('doesn\'t hop with U-7 further off than its reach', () => {

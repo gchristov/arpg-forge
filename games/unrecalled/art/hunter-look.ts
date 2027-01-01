@@ -1,3 +1,4 @@
+import type { ChargeDustLook } from '../extensions/charge-effects';
 import type { HeavyStepLook } from '../extensions/heavy-steps';
 import type { HunterLook } from '../extensions/hunter-effects';
 import type { LeapLook } from '../extensions/leap-effects';
@@ -77,6 +78,9 @@ export const TRACKER_LEAP: LeapLook = {
  * runs.
  */
 export const LANCER_CHARGE_LANE: MarkLook = { ...TRACKER_LEAP.mark, edgeWidth: 0.08 };
+
+/** The dust the lancer kicks up as it charges: small quick puffs where it runs, bigger and thicker as it skids to a stop. */
+export const LANCER_CHARGE_DUST: ChargeDustLook = { every: 0.06, size: 1.1, thickness: 0.7, seconds: 0.7, skid: 1.8 };
 
 /** The hot orange-white of the flash on the floor as the tracker lands. */
 export const LANDING_FLASH_COLOUR = 0xffb070;

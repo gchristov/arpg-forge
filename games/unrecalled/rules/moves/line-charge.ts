@@ -21,7 +21,8 @@ import { forgetRun } from './strike';
  * - `minRange` and `maxRange`: it charges at a foe in its sight this far away, centre to centre, once `cooldown` has
  *   passed since it last began a wind-up.
  * - `windUp`: it stands this long, the line fixed as it starts.
- * - `speed`: it charges this fast, `overshoot` past where its foe stood, or until a wall stops it.
+ * - `speed`: it charges this fast, `overshoot` past where its foe stood, or until a wall stops it, skidding to a stop
+ *   over its last `skid` of it, slowing to a quarter of its speed, rather than halting dead.
  * - `damage`: what it deals each one in its path, grown by its strength as a blow is, knocking them `knockBack` along
  *   the line.
  * - `recover`: it stands this long after the charge, open, before fighting on.
@@ -32,6 +33,7 @@ export interface ChargeSettings {
   windUp: number;
   speed: number;
   overshoot: number;
+  skid: number;
   damage: [number, number];
   knockBack: number;
   recover: number;
@@ -63,7 +65,7 @@ export type ChargePhase = 'windUp' | 'charge' | 'recover';
 /** What a charging machine keeps in its memory: its line, how far it has left to go, and its wait for the next. */
 const MEMORY = {
   fromX: 'chargeFromX', fromY: 'chargeFromY', dirX: 'chargeDirX', dirY: 'chargeDirY', length: 'chargeLength',
-  left: 'chargeLeft', cooldown: 'chargeCooldown',
+  left: 'chargeLeft', skid: 'chargeSkid', cooldown: 'chargeCooldown',
 } as const;
 /** Kept for each one it has struck this charge, by their id, so it strikes each once. */
 const STRUCK = 'chargeStruck';
@@ -73,6 +75,8 @@ const CONTACT = 0.15;
 const AIMED = Math.PI / 18;
 /** How quickly it turns to its foe as it aims: the share of the way each step. */
 const TURN = 0.2;
+/** The least share of its speed a charge slows to as it skids to a stop. */
+const SKID_SLOWEST = 0.25;
 /** A charge is over once this little of it is left, so steps adding up short of it in floating point don't run one over. */
 const EPSILON = 1e-6;
 
@@ -106,6 +110,19 @@ export function chargeLine(
     halfWidth: e.r + CONTACT,
     progress: phase === 'charge' || e.move.length <= 0 ? 1 : Math.min(1, e.move.seconds / e.move.length),
   };
+}
+
+/** How far into its skid a charging machine is, from 0 as it starts skidding to 1 as it stops; 0 if it isn't skidding. */
+export function chargeSkid(e: Enemy): number {
+  const skid = e.memory[MEMORY.skid] ?? 0;
+  if (chargePhase(e) !== 'charge' || skid <= 0) return 0;
+  const left = e.memory[MEMORY.left] ?? 0;
+  return left >= skid ? 0 : 1 - left / skid;
+}
+
+/** The share of its full speed a charge goes at with `left` of it to go: all of it, then slowing over its skid. */
+export function chargePace(left: number, skid: number): number {
+  return skid > 0 && left < skid ? Math.max(SKID_SLOWEST, left / skid) : 1;
 }
 
 /** Seconds until a machine can charge again; 0 once it can. */
@@ -219,6 +236,7 @@ function setOff(turn: EnemyTurn<unknown>, s: ChargeSettings): MoveStart {
   // It sets off from where it stands now, along its line, as far as the line's end.
   const length = Math.max(0, memory[MEMORY.length]! - dist(e.x, e.y, memory[MEMORY.fromX]!, memory[MEMORY.fromY]!));
   memory[MEMORY.left] = length;
+  memory[MEMORY.skid] = s.skid;
   events.push({
     type: 'Signal', name: CHARGE_SIGNALS.started, x: e.x, y: e.y, actorId: e.id, seconds: length / s.speed,
     dirX: memory[MEMORY.dirX], dirY: memory[MEMORY.dirY],
@@ -237,7 +255,7 @@ function charge(turn: EnemyTurn<unknown>, move: Move, s: ChargeSettings): void {
   e.facingX = dirX;
   e.facingY = dirY;
   e.path = null;
-  const stride = Math.min(memory[MEMORY.left]!, s.speed * dt);
+  const stride = Math.min(memory[MEMORY.left]!, s.speed * chargePace(memory[MEMORY.left]!, s.skid) * dt);
   const x = e.x + dirX * stride;
   const y = e.y + dirY * stride;
   if (isBlocked(level.level.map, x, y, e.r)) {
