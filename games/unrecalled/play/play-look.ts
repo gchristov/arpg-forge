@@ -14,6 +14,8 @@ export interface PlayLook {
   fall: FallLook;
   /** Where a fallen machine's body is found on its model. */
   wreckBody: WreckBodyLook;
+  /** How much higher than its clip carries it a leaping machine flies at the top of its flight, in tiles (`extensions/leap.ts`). */
+  leapArc: number;
 }
 
 /** What the game's play draws of an actor on top of the engine's look of it. */

@@ -6,16 +6,18 @@ import { PlasmaBlade } from '../effects/plasma-blade';
 import { softGlow } from '../effects/soft-glow';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
 import { currentLevel, type Enemy } from '../rules/state';
-import { hunterSettingsOf } from './hunters';
+import { BladeSnap } from './blade-snap';
+import { hunterSettingsOf, wieldsNow } from './hunters';
 
 /**
  * How a hunter looks on top of its model, for the look only, in tiles and seconds:
  *
  * - `blade`: the plasma blade it wields, out of its right forearm from the bone `elbow` towards `hand`, from `from` of
  *   the way along it and `length` past there, drawn as U-7's is (`PlasmaBlade`): its core and glow widths, how far its
- *   core is turned to white, how bright it burns and its light; it snaps out over `snapSeconds` as the hunter comes to
- *   fight and folds away once it stops, and brightens as each blow winds up (`windUp`: more brightness, more white, a
- *   wider glow and more light, at the blow).
+ *   core is turned to white, how bright it burns and its light; it snaps out over `snapSeconds` with a `flash` at
+ *   its hand (how big, how bright on top of the blade and how long) as the hunter winds up to attack, and folds away
+ *   over `foldSeconds` once it's done (`wieldsNow`), and brightens as each blow winds up (`windUp`: more
+ *   brightness, more white, a wider glow and more light, at the blow).
  * - `eyes`: a glow where its eyes are, `up` of the way from its head bone (`head`) to the bone at its top (`top`) and
  *   `ahead` in front, `size` across, red, or cyan once on U-7's side, with a little of its light on what's round it.
  * - `name`: its name, `above` its look's height, in its colour, or cyan once on U-7's side, at `size` pixels.
@@ -23,7 +25,8 @@ import { hunterSettingsOf } from './hunters';
 export interface HunterLook {
   blade: {
     elbow: string; hand: string; from: number; length: number; core: number; glow: number; white: number; brightness: number;
-    light: { reach: number; intensity: number }; snapSeconds: number;
+    light: { reach: number; intensity: number }; snapSeconds: number; foldSeconds: number;
+    flash: { size: number; brightness: number; seconds: number };
     windUp: { brightness: number; white: number; glow: number; light: number };
   };
   eyes: {
@@ -33,15 +36,16 @@ export interface HunterLook {
   name: { above: number; colour: string; allyColour: string; size: number };
 }
 
-/** A hunter's blade and eye glow, made once and kept for the next hunter once its own is gone. */
+/** A hunter's blade, the flash at its hand and its eye glow, made once and kept for the next hunter once its own is gone. */
 interface Pieces {
   blade: PlasmaBlade;
+  flash: THREE.Sprite;
   eyes: THREE.Sprite;
 }
 
-/** What's kept of each hunter drawn: its pieces, how far its blade is out, from 0 to 1, and whether it's drawn this frame. */
+/** What's kept of each hunter drawn: its pieces, how far its blade is out, and whether it's drawn this frame. */
 interface Drawn extends Pieces {
-  out: number;
+  snap: BladeSnap;
   seen: boolean;
 }
 
@@ -79,8 +83,9 @@ export class HunterEffects {
     for (const [id, d] of this.drawn) {
       if (d.seen) continue;
       d.blade.hide();
+      d.flash.visible = false;
       d.eyes.visible = false;
-      this.spare.push({ blade: d.blade, eyes: d.eyes });
+      this.spare.push({ blade: d.blade, flash: d.flash, eyes: d.eyes });
       this.drawn.delete(id);
     }
   }
@@ -91,9 +96,10 @@ export class HunterEffects {
     d.seen = true;
     const x = lerp(e.prevX, e.x, alpha);
     const y = lerp(e.prevY, e.y, alpha);
-    const fighting = e.mode === 'chase';
-    const snap = frameSeconds / Math.max(1e-3, this.look.blade.snapSeconds);
-    d.out = Math.min(1, Math.max(0, d.out + (fighting ? snap : -snap)));
+    const wields = wieldsNow(e);
+    if (wields && !d.snap.drawn) d.snap.snapOut();
+    else if (!wields && d.snap.drawn) d.snap.foldIn();
+    d.snap.advance(frameSeconds);
     this.drawBlade(e, d);
     this.drawEyes(e, d, x, y);
     const { name } = this.look;
@@ -107,7 +113,8 @@ export class HunterEffects {
   private drawnFor(id: number): Drawn {
     let d = this.drawn.get(id);
     if (!d) {
-      d = { ...(this.spare.pop() ?? this.newPieces()), out: 0, seen: true };
+      const { snapSeconds, foldSeconds, flash } = this.look.blade;
+      d = { ...(this.spare.pop() ?? this.newPieces()), snap: new BladeSnap(id, snapSeconds, foldSeconds, flash.seconds), seen: true };
       this.drawn.set(id, d);
     }
     return d;
@@ -120,16 +127,24 @@ export class HunterEffects {
     eyes.material.blending = THREE.NormalBlending;
     eyes.visible = false;
     renderer.add(eyes);
-    return { blade: new PlasmaBlade(renderer), eyes };
+    const flash = new THREE.Sprite(softGlow(0xffffff));
+    flash.visible = false;
+    renderer.add(flash);
+    return { blade: new PlasmaBlade(renderer), flash, eyes };
   }
 
-  /** The blade out along its forearm, as far as it has snapped out, brighter the further its blow has wound up. */
+  /**
+   * The blade out along its forearm, as far as it has snapped out, flashing as it snaps out, brighter the further its
+   * blow has wound up.
+   */
   private drawBlade(e: Enemy, d: Drawn): void {
     const { renderer } = this.game;
     const { blade } = this.look;
     const id = String(e.id);
-    if (d.out <= 0 || !renderer.actorBone(id, blade.elbow, this.elbow) || !renderer.actorBone(id, blade.hand, this.hand)) {
+    const out = d.snap.extension;
+    if (out <= 0 || !renderer.actorBone(id, blade.elbow, this.elbow) || !renderer.actorBone(id, blade.hand, this.hand)) {
       d.blade.hide();
+      d.flash.visible = false;
       return;
     }
     const { elbow, hand, base, tip } = this;
@@ -140,20 +155,37 @@ export class HunterEffects {
     base.x = elbow.x + dx * blade.from;
     base.y = elbow.y + dy * blade.from;
     base.h = elbow.h + dh * blade.from;
-    const reach = (arm * (1 - blade.from) + blade.length) * d.out;
+    const reach = (arm * (1 - blade.from) + blade.length) * out;
     tip.x = base.x + (dx / arm) * reach;
     tip.y = base.y + (dy / arm) * reach;
     tip.h = Math.max(0.03, base.h + (dh / arm) * reach);
     const charge = Math.max(0, e.windUp);
+    const flash = d.snap.flash;
     const { windUp } = blade;
     d.blade.show(
-      base, tip, blade.core * (1 + charge * windUp.glow * 0.5), blade.glow * (1 + charge * windUp.glow), this.colours.blade,
-      Math.min(1, blade.white + charge * windUp.white), blade.brightness * (1 + charge * windUp.brightness),
+      base, tip, blade.core * (1 + charge * windUp.glow * 0.5 + flash), blade.glow * (1 + charge * windUp.glow + flash),
+      this.colours.blade, Math.min(1, blade.white + charge * windUp.white + flash),
+      blade.brightness * (1 + charge * windUp.brightness + flash * blade.flash.brightness),
     );
     renderer.glow(
       (base.x + tip.x) / 2, (base.y + tip.y) / 2, blade.light.reach, this.colours.light,
-      blade.light.intensity * d.out * (1 + charge * windUp.light),
+      blade.light.intensity * out * (1 + charge * windUp.light + flash),
     );
+    this.showFlash(d, flash);
+  }
+
+  /** The burst of light at its hand as the blade snaps out, as U-7's does. */
+  private showFlash(d: Drawn, flash: number): void {
+    if (flash <= 0) {
+      d.flash.visible = false;
+      return;
+    }
+    const { hand } = this;
+    const look = this.look.blade.flash;
+    d.flash.position.set(hand.x, hand.h, hand.y);
+    d.flash.scale.setScalar(look.size * (0.4 + 0.6 * flash));
+    d.flash.material.color.set(this.colours.light).multiplyScalar(look.brightness * flash);
+    d.flash.visible = true;
   }
 
   /** The glow of its eyes, in front of its head, the way it faces. */

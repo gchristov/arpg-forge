@@ -17,6 +17,7 @@ import { Recoils } from './recoils';
 import { Tilts } from './tilts';
 import { Twists } from './twists';
 import { WreckBodies } from './wreck-bodies';
+import { flightProgress } from '../extensions/leap';
 
 const HIT_FLASH_SECONDS = 0.12;
 const HERO_FLASH_SECONDS = 0.15;
@@ -152,7 +153,7 @@ export class WorldView {
     this.drawActor(state.hero, alpha, 1, state.hero.kind, this.wornModels());
     labels.beginBars();
     for (const e of ls.enemies) {
-      this.drawActor(e, alpha, e.dead ? wreckOpacity(e) : 1, machineLook(e));
+      this.drawActor(e, alpha, e.dead ? wreckOpacity(e) : 1, machineLook(e), undefined, this.leapLift(e, alpha));
       const scale = this.scaleOf(e.kind);
       const x = lerp(e.prevX, e.x, alpha);
       const y = lerp(e.prevY, e.y, alpha);
@@ -214,8 +215,15 @@ export class WorldView {
     return wearing;
   }
 
+  /** How high a leaping machine flies over the floor, on top of its leap clip, along an arc over its flight. */
+  private leapLift(e: Enemy, alpha: number): number {
+    const along = flightProgress(e, lerp(e.prevX, e.x, alpha), lerp(e.prevY, e.y, alpha));
+    return this.look.play.leapArc * 4 * along * (1 - along);
+  }
+
   private drawActor(
     actor: Actor & { dead?: boolean; deadFor?: number }, alpha: number, fade = 1, kind = actor.kind, wearing?: readonly string[],
+    lift = 0,
   ): void {
     let x = lerp(actor.prevX, actor.x, alpha);
     let y = lerp(actor.prevY, actor.y, alpha);
@@ -240,7 +248,7 @@ export class WorldView {
         ...pose,
         lean: (pose.lean ?? 0) + this.tilts.of(actor.id) + (falling ? fallLean(fall, deadFor) : 0),
         flash: this.brightFlashes.get(actor.id)?.glow ?? ((this.flashes.get(actor.id) ?? 0) > 0 ? HIT_GLOW : 0), fade,
-        ...(falling ? { lift: fallLift(fall, (hover?.height ?? 0) - (look.hover?.height ?? 0), deadFor) } : {}),
+        ...(falling ? { lift: fallLift(fall, (hover?.height ?? 0) - (look.hover?.height ?? 0), deadFor) } : lift > 0 ? { lift } : {}),
         ...(wearing ? { wearing } : {}),
       },
     );

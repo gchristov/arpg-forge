@@ -1,22 +1,58 @@
+import type { HeavyStepLook } from '../extensions/heavy-steps';
 import type { HunterLook } from '../extensions/hunter-effects';
+import type { LeapLook } from '../extensions/leap-effects';
 import { PLASMA_BLADE } from './combo-look';
 import { ALLY_TINT } from './look';
 
 /**
- * A hunter's own look over its model: the plasma blade it wields drawn as U-7's is, out of its right forearm, a little
- * longer for its size, burning brighter and whiter as each blow winds up; its eyes glowing red, cyan once on U-7's side;
- * and its name over it in a warm red.
+ * A hunter's own look over its model: the plasma blade it wields drawn as U-7's is, out of its right forearm only as it
+ * attacks, snapping out and folding away as U-7's does, longer for its size, burning brighter and whiter as each blow
+ * winds up; its eyes glowing red, cyan once on U-7's side; and its name over it in a warm red.
  */
 export const HUNTER_LOOK: HunterLook = {
   blade: {
-    elbow: 'LowerArmR', hand: 'PalmIR', from: 0.45, length: 1.1,
+    elbow: 'LowerArmR', hand: 'PalmIR', from: 0.45, length: 1.35,
     core: PLASMA_BLADE.core, glow: PLASMA_BLADE.glow, white: PLASMA_BLADE.white, brightness: PLASMA_BLADE.brightness,
-    light: PLASMA_BLADE.light, snapSeconds: PLASMA_BLADE.snapOut,
+    light: PLASMA_BLADE.light, snapSeconds: PLASMA_BLADE.snapOut, foldSeconds: PLASMA_BLADE.foldIn, flash: PLASMA_BLADE.flash,
     windUp: { brightness: 1.6, white: 0.35, glow: 0.9, light: 1.5 },
   },
   eyes: {
-    head: 'Head', top: 'Head_end', up: 0.85, ahead: 0.25, size: 0.2, colour: 0xff2a1a, allyColour: ALLY_TINT,
+    head: 'Head', top: 'Head_end', up: 0.85, ahead: 0.3, size: 0.25, colour: 0xff2a1a, allyColour: ALLY_TINT,
     light: { radius: 0.9, intensity: 0.45 },
   },
   name: { above: 0.3, colour: '#ff9a80', allyColour: '#8ae8ff', size: 13 },
+};
+
+/**
+ * The tracker's leap (`extensions/leap-effects.ts`): a red mark on the floor where it will land, pulsing, filling in
+ * from its middle as the landing comes; the pack's jump, its crouch stretched over the wind-up and its time off the
+ * floor over the flight; and a blade slam on landing that shakes the view harder than U-7's own slam, with a wide ring
+ * of dust, shards, cracks and a hot flash on the floor.
+ */
+export const TRACKER_LEAP: LeapLook = {
+  mark: { colour: 0xff3020, edgeOpacity: 0.85, fillOpacity: 0.32, edgeWidth: 0.1, pulseRate: 3 },
+  // The jump clip leaves the floor about 0.33 s into its 1.125 s and is down again by 0.67 s.
+  clip: { name: 'leap', takeOff: 0.3, land: 0.6 },
+  landing: {
+    dust: 3.6, dustThickness: 1.4, dustSeconds: 0.8, shards: 10, cracks: 0.8, crackSeconds: 3, shake: 0.75,
+    light: { reach: 1.8, intensity: 2.2, seconds: 0.35 },
+  },
+};
+
+/** The hot orange-white of the flash on the floor as the tracker lands. */
+export const LANDING_FLASH_COLOUR = 0xffb070;
+
+/**
+ * The tracker's heavy steps (`extensions/heavy-steps.ts`): each foot (the pack's leg targets, which its walk clip lifts
+ * about 0.15 tiles at this size) coming down raises a small puff of dust and shakes the view, enough to feel close by,
+ * to nothing 8 tiles off.
+ */
+export const HEAVY_STEPS: HeavyStepLook = {
+  kinds: ['tracker'],
+  feet: ['FootL', 'FootR'],
+  lifted: 0.06,
+  planted: 0.015,
+  dust: { size: 0.7, thickness: 0.45, seconds: 0.45 },
+  shake: 0.14,
+  reach: 8,
 };

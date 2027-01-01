@@ -348,8 +348,13 @@ for (const [name, packHeight] of Object.entries(MECH_PACK_HEIGHTS)) {
   );
 }
 
-/** The tracker, a hunter, is Stan as it comes; the part it wields, its eyes and its name are drawn over it (`art/hunter-look.ts`). */
-ACTORS.tracker = ACTORS['mech-stan']!;
+/**
+ * The tracker, a hunter, is Stan as it comes, grown to twice U-7's height so it looms as a heavy machine, with the
+ * pack's jump for its leap; the part it wields, its eyes and its name are drawn over it (`art/hunter-look.ts`).
+ */
+ACTORS.tracker = robot(
+  'mech-stan', 2.4, { idle: 'Idle', move: 'Walk', attack: 'SwordSlash', hit: 'HitRecieve_1', death: 'Death', leap: 'Jump' }, 1.9,
+);
 
 /** The parts U-7 wears that show on its body, by their ids in its look's `worn`. */
 export const WORN_MODELS: Partial<Record<PartId, string>> = { thrusters: 'thrusters' };
@@ -490,6 +495,8 @@ export const unrecalledLook: GameLook = {
     items: { gold: coin(0xd8c070), healingItem: coin(0x50d070) },
     fall: FALL,
     wreckBody: WRECK_BODY,
+    // A little over its jump clip's own height at the top, so a leap across the floor reads as a leap, not a hop.
+    leapArc: 0.35,
   },
   mood: () => PLAIN_LIGHT,
   groundColour(_kind, tx, ty) {
