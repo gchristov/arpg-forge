@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { lerp } from '../../../engine/core/math';
 import type { Game } from '../../../engine/game/game';
+import { viewDirectionOf } from '../../../engine/render/camera-lens';
 import type { ArmPoint } from '../effects/fist-glow';
+import { BladeSwish, sweepsNow, type SwishLook, type SwishWindow } from '../effects/blade-swish';
 import { PlasmaBlade } from '../effects/plasma-blade';
 import { ScanBeam, scanDown, scanStrength, scanWidth, type BeamPoint } from '../effects/scan-beam';
 import { softGlow } from '../effects/soft-glow';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
-import { windUpShare } from '../rules/moves/strike';
+import { blowAt, windUpShare } from '../rules/moves/strike';
 import { currentLevel, type Enemy } from '../rules/state';
 import { BladeSnap } from './blade-snap';
 import { hunterSettingsOf, wieldsNow } from './hunters';
@@ -21,15 +23,19 @@ import { crouchedFor, scanOf } from './leap';
  *   its hand (how big, how bright on top of the blade and how long) as the hunter winds up to attack, and folds away
  *   over `foldSeconds` once it's done (`wieldsNow`), and brightens as each blow winds up (`windUp`: more
  *   brightness, more white, a wider glow and more light, at the blow).
- * - `eyes`: a glow on each of its two eyes, `up` of the way from its head bone (`head`) to the bone at its top (`top`),
- *   `ahead` in front and `apart` from each other across its face, each `size` across, red, or cyan once on U-7's side,
- *   with a little of their light on what's round it.
- * - `scan`: as it scans its foe before a leap, a thin fan of light from each eye, in the eyes' colour, to a level line
- *   through its foe, `width` either side of its middle, that reads it from `top` high down to `foot` over the first
- *   `sweep` of the scan (`scanDown`), then closes in on its middle, `lockAt` high, as it locks on (`scanWidth`), fading
- *   in over the first `fadeIn` of it, the line `line` bright and the fan `fan`; with a glow on the floor under it
- *   (`light`). As it locks on, its eyes flash: `size` times as big, `white` of the way to white
- *   and a glow of `light` round it, easing off over `seconds`.
+ * - `eyes`: a glow on each of its two eye lenses, at `lenses`, points in the own space of the bone that carries its head
+ *   (`bone`), so they turn and tilt with its head in every clip, drawn `nearer` the camera than the lens so its face
+ *   doesn't cut into them, each `size` across, red, or cyan once on U-7's side, with a little of their light on what's
+ *   round it.
+ *   Each blow it sweeps leaves a `swish` behind the blade, as U-7's does (`BladeSwish`), from `from` of the way into
+ *   its wind-up to `after` seconds past the blow.
+ * - `scan`: as it scans its foe before a leap, a thin fan of light from each eye, in the eyes' colour, through a level
+ *   line across its foe, `width` either side of its middle, and on past it until it has gone `reach` times as far,
+ *   `brightness` bright at the eye and fading to nothing along its length (`fade`, steeper the higher); it reads its foe
+ *   from `top` high down to `foot` over the first `sweep` of the scan (`scanDown`), then closes in on its middle,
+ *   `lockAt` high, as it locks on (`scanWidth`), fading in over the first `fadeIn` of it; with a glow on the floor under
+ *   its foe (`light`). As it locks on, its eyes flash: `size` times as big, `white` of the way to white and a glow of
+ *   `light` round it, easing off over `seconds`.
  * - `name`: its name, `above` its look's height, in its colour, or cyan once on U-7's side, at `size` pixels.
  */
 export interface HunterLook {
@@ -38,23 +44,32 @@ export interface HunterLook {
     light: { reach: number; intensity: number }; snapSeconds: number; foldSeconds: number;
     flash: { size: number; brightness: number; seconds: number };
     windUp: { brightness: number; white: number; glow: number; light: number };
+    swish: SwishLook & SwishWindow;
   };
   eyes: {
-    head: string; top: string; up: number; ahead: number; apart: number; size: number; colour: number; allyColour: number;
+    bone: string; lenses: readonly [LensPoint, LensPoint]; nearer: number; size: number; colour: number; allyColour: number;
     light: { radius: number; intensity: number };
   };
   scan: {
-    foot: number; top: number; width: number; lockAt: number; sweep: number; fadeIn: number; line: number; fan: number;
+    foot: number; top: number; width: number; lockAt: number; sweep: number; fadeIn: number; reach: number;
+    brightness: number; fade: number;
     light: { radius: number; intensity: number };
     lock: { seconds: number; size: number; white: number; light: { radius: number; intensity: number } };
   };
   name: { above: number; colour: string; allyColour: string; size: number };
 }
 
-/** A hunter's blade, the flash at its hand and its eye glow, made once and kept for the next hunter once its own is gone. */
+/** A point in a bone's own space: across (`x`), up (`y`) and forward (`z`), in the bone's own units. */
+export type LensPoint = readonly [number, number, number];
+
+/**
+ * A hunter's blade, the flash at its hand, the swish it sweeps, its eye glow and its scan, made once and kept for the
+ * next hunter once its own is gone.
+ */
 interface Pieces {
   blade: PlasmaBlade;
   flash: THREE.Sprite;
+  swish: BladeSwish;
   eyes: readonly [THREE.Sprite, THREE.Sprite];
   scan: ScanBeam;
 }
@@ -65,13 +80,13 @@ interface Drawn extends Pieces {
   seen: boolean;
 }
 
+/** Each of the map's axes' share of a step across the screen, the camera looking down the map's diagonal. */
+const ACROSS_SCREEN = Math.SQRT1_2;
+
 /**
  * Draws each standing hunter's own look (`HunterLook`), its own or U-7's ally: the part it wields, its eyes and its
  * name, with its name kept among the world's tags, which `main.ts` begins and ends each frame.
  */
-/** Each of the map's axes' share of a step across the screen, the camera looking down the map's diagonal. */
-const ACROSS_SCREEN = Math.SQRT1_2;
-
 export class HunterEffects {
   /** Each hunter drawn, by id, from as it first shows until it's gone. */
   private readonly drawn = new Map<number, Drawn>();
@@ -81,8 +96,9 @@ export class HunterEffects {
   private readonly hand: ArmPoint = { x: 0, y: 0, h: 0 };
   private readonly base: ArmPoint = { x: 0, y: 0, h: 0 };
   private readonly tip: ArmPoint = { x: 0, y: 0, h: 0 };
-  private readonly head: ArmPoint = { x: 0, y: 0, h: 0 };
-  private readonly top: ArmPoint = { x: 0, y: 0, h: 0 };
+  private readonly head = new THREE.Matrix4();
+  private readonly lens = new THREE.Vector3();
+  private readonly toCamera = new THREE.Vector3();
   private readonly eyeAt: readonly [BeamPoint, BeamPoint] = [{ x: 0, y: 0, h: 0 }, { x: 0, y: 0, h: 0 }];
   private readonly lineFrom: BeamPoint = { x: 0, y: 0, h: 0 };
   private readonly lineTo: BeamPoint = { x: 0, y: 0, h: 0 };
@@ -107,9 +123,10 @@ export class HunterEffects {
       if (d.seen) continue;
       d.blade.hide();
       d.flash.visible = false;
+      d.swish.hide();
       for (const eye of d.eyes) eye.visible = false;
       d.scan.hide();
-      this.spare.push({ blade: d.blade, flash: d.flash, eyes: d.eyes, scan: d.scan });
+      this.spare.push({ blade: d.blade, flash: d.flash, swish: d.swish, eyes: d.eyes, scan: d.scan });
       this.drawn.delete(id);
     }
   }
@@ -124,7 +141,7 @@ export class HunterEffects {
     if (wields && !d.snap.drawn) d.snap.snapOut();
     else if (!wields && d.snap.drawn) d.snap.foldIn();
     d.snap.advance(frameSeconds);
-    this.drawBlade(e, d);
+    this.drawBlade(e, d, frameSeconds);
     const eyes = this.drawEyes(e, d, x, y);
     this.drawScan(e, d, eyes);
     const { name } = this.look;
@@ -159,14 +176,17 @@ export class HunterEffects {
     const flash = new THREE.Sprite(softGlow(0xffffff));
     flash.visible = false;
     renderer.add(flash);
-    return { blade: new PlasmaBlade(renderer), flash, eyes, scan: new ScanBeam(renderer, eyes.length) };
+    return {
+      blade: new PlasmaBlade(renderer), flash, swish: new BladeSwish(renderer, this.look.blade.swish), eyes,
+      scan: new ScanBeam(renderer, eyes.length),
+    };
   }
 
   /**
    * The blade out along its forearm, as far as it has snapped out, flashing as it snaps out, brighter the further its
-   * blow has wound up.
+   * blow has wound up, and the swish it leaves through each blow.
    */
-  private drawBlade(e: Enemy, d: Drawn): void {
+  private drawBlade(e: Enemy, d: Drawn, frameSeconds: number): void {
     const { renderer } = this.game;
     const { blade } = this.look;
     const id = String(e.id);
@@ -174,6 +194,7 @@ export class HunterEffects {
     if (out <= 0 || !renderer.actorBone(id, blade.elbow, this.elbow) || !renderer.actorBone(id, blade.hand, this.hand)) {
       d.blade.hide();
       d.flash.visible = false;
+      d.swish.fade(frameSeconds, this.colours.blade);
       return;
     }
     const { elbow, hand, base, tip } = this;
@@ -201,6 +222,13 @@ export class HunterEffects {
       blade.light.intensity * out * (1 + charge * windUp.light + flash),
     );
     this.showFlash(d, flash);
+    d.swish.draw(frameSeconds, this.sweeping(e), base, tip, this.colours.blade);
+  }
+
+  /** The blow it's sweeping its blade through now, by when its move started, if any. */
+  private sweeping(e: Enemy): number | null {
+    const at = blowAt(e);
+    return at >= 0 && sweepsNow(e.move.seconds, at, this.look.blade.swish) ? e.move.startedAt : null;
   }
 
   /** The burst of light at its hand as the blade snaps out, as U-7's does. */
@@ -218,44 +246,44 @@ export class HunterEffects {
   }
 
   /**
-   * The glow of its two eyes, side by side on the front of its head, the way it faces, flashing as a scan locks on.
-   * Whether they're drawn, their places kept in `eyeAt`.
+   * The glow of its two eyes, on its lenses wherever its head is turned, flashing as a scan locks on. Whether they're
+   * drawn, their places kept in `eyeAt`.
    */
   private drawEyes(e: Enemy, d: Drawn, x: number, y: number): boolean {
     const { renderer } = this.game;
     const { eyes } = this.look;
-    const id = String(e.id);
-    if (!renderer.actorBone(id, eyes.head, this.head) || !renderer.actorBone(id, eyes.top, this.top)) {
+    if (!renderer.actorBoneMatrix(String(e.id), eyes.bone, this.head)) {
       for (const eye of d.eyes) eye.visible = false;
       return false;
     }
-    const facing = Math.hypot(e.facingX, e.facingY) || 1;
-    const [fx, fy] = [e.facingX / facing, e.facingY / facing];
-    const ex = lerp(this.head.x, this.top.x, eyes.up) + fx * eyes.ahead;
-    const ey = lerp(this.head.y, this.top.y, eyes.up) + fy * eyes.ahead;
-    const eh = lerp(this.head.h, this.top.h, eyes.up);
     const colour = e.ally ? eyes.allyColour : eyes.colour;
     const { lock } = this.look.scan;
     const crouched = crouchedFor(e);
     const flash = crouched > 0 && crouched < lock.seconds ? 1 - crouched / lock.seconds : 0;
-    d.eyes.forEach((eye, side) => {
-      // Across its face: to one side of the way it faces, then the other.
-      const across = (side === 0 ? -0.5 : 0.5) * eyes.apart;
+    const toCamera = viewDirectionOf(renderer.cameraSettings, this.toCamera);
+    for (let side = 0; side < d.eyes.length; side++) {
+      const eye = d.eyes[side]!;
+      const lens = this.lens.fromArray(eyes.lenses[side]!).applyMatrix4(this.head);
       const at = this.eyeAt[side]!;
-      at.x = ex - fy * across;
-      at.y = ey + fx * across;
-      at.h = eh;
-      eye.position.set(at.x, at.h, at.y);
+      at.x = lens.x;
+      at.y = lens.z;
+      at.h = lens.y;
+      // Drawn nearer the camera along the way it looks, which leaves it on the lens on screen, so the rim round the
+      // lens and the face round it don't cut into the glow; a lens turned away stays hidden behind the head.
+      eye.position.copy(lens).addScaledVector(toCamera, eyes.nearer);
       eye.scale.setScalar(eyes.size * (1 + (lock.size - 1) * flash));
       eye.material.color.set(colour).lerp(this.white, lock.white * flash);
       eye.visible = true;
-    });
+    }
     renderer.glow(x, y, eyes.light.radius, colour, eyes.light.intensity);
     if (flash > 0) renderer.glow(x, y, lock.light.radius, colour, lock.light.intensity * flash);
     return true;
   }
 
-  /** Its scan before a leap: a fan of light from each eye to a line sweeping across its foe and settling on it. */
+  /**
+   * Its scan before a leap: a fan of light from each eye through a line sweeping down its foe and on past it, settling
+   * on its middle.
+   */
   private drawScan(e: Enemy, d: Drawn, eyesDrawn: boolean): void {
     const scan = scanOf(e);
     if (!scan || !eyesDrawn) {
@@ -278,7 +306,7 @@ export class HunterEffects {
     lineFrom.h = lineTo.h = h;
     const strength = scanStrength(scan.progress, look.fadeIn);
     const colour = e.ally ? this.look.eyes.allyColour : this.look.eyes.colour;
-    d.scan.show(this.eyeAt, lineFrom, lineTo, colour, strength, look.line, look.fan);
+    d.scan.show(this.eyeAt, lineFrom, lineTo, look.reach, colour, strength * look.brightness, look.fade);
     this.game.renderer.glow(scan.x, scan.y, look.light.radius, colour, look.light.intensity * strength);
   }
 }

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { scanDown, scanStrength, scanWidth } from './scan-beam';
+import { beyond, scanDown, scanStrength, scanWidth } from './scan-beam';
+
+describe('beyond', () => {
+  it('carries a beam on past what it passes through, on the same line, the given times as far', () => {
+    const eye = { x: 0, y: 0, h: 2 };
+    const out = { x: 0, y: 0, h: 0 };
+    expect(beyond(eye, { x: 2, y: 1, h: 1 }, 2, out)).toEqual({ x: 4, y: 2, h: 0 });
+    expect(beyond(eye, { x: 2, y: 1, h: 1 }, 1, out)).toEqual({ x: 2, y: 1, h: 1 });
+  });
+});
 
 describe('scanDown', () => {
   it('reads from the top down to the bottom over its sweep, easing in and out, then stays at the bottom', () => {

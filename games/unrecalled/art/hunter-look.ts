@@ -16,15 +16,22 @@ export const HUNTER_LOOK: HunterLook = {
     core: PLASMA_BLADE.core, glow: PLASMA_BLADE.glow, white: PLASMA_BLADE.white, brightness: PLASMA_BLADE.brightness,
     light: PLASMA_BLADE.light, snapSeconds: PLASMA_BLADE.snapOut, foldSeconds: PLASMA_BLADE.foldIn, flash: PLASMA_BLADE.flash,
     windUp: { brightness: 1.6, white: 0.35, glow: 0.9, light: 1.5 },
+    // U-7's swish, lingering a little longer behind the bigger, slower blade, swept from half way into each cut's
+    // wind-up, where the pack's clips start the swing, to just past the blow.
+    swish: { ...PLASMA_BLADE.trail, seconds: 0.22, from: 0.5, after: 0.15 },
   },
   eyes: {
-    head: 'Head', top: 'Head_end', up: 1.05, ahead: 0.3, apart: 0.16, size: 0.13, colour: 0xff2a1a, allyColour: ALLY_TINT,
+    // Stan's two round lenses, measured from `mech-stan.glb`: their glass is centred 0.064 either side of its middle,
+    // 0.668 up and 0.135 forward in the model's own units, and these are those points in its head bone's own space.
+    bone: 'Head', lenses: [[0.274, 0.465, 0.299], [-0.274, 0.465, 0.299]], nearer: 0.1,
+    size: 0.13, colour: 0xff2a1a, allyColour: ALLY_TINT,
     light: { radius: 0.9, intensity: 0.45 },
   },
-  // Its scan before a leap: a thin red fan from each eye to a line the height of U-7, sweeping across it and settling
-  // on it in the first half of the scan, then the eyes flash as it locks on.
+  // Its scan before a leap: a thin red fan from each eye through U-7 and on past it, twice as far as U-7, fading out
+  // along its length, reading U-7 from head to foot over most of the scan and closing onto its middle, then the eyes
+  // flash as it locks on.
   scan: {
-    foot: 0.02, top: 1.3, width: 0.38, lockAt: 0.75, sweep: 0.7, fadeIn: 0.12, line: 2.5, fan: 0.14,
+    foot: 0.02, top: 1.3, width: 0.38, lockAt: 0.75, sweep: 0.7, fadeIn: 0.12, reach: 2, brightness: 0.4, fade: 1.5,
     light: { radius: 0.8, intensity: 0.6 },
     lock: { seconds: 0.25, size: 2.2, white: 0.5, light: { radius: 1.4, intensity: 1.2 } },
   },

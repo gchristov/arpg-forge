@@ -7,7 +7,7 @@ import { createGameState } from '../rules/setup';
 import { makeEnemy } from '../rules/spawning';
 import { currentLevel, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { unrecalledStep } from '../step';
-import { striking, windingUp } from '../rules/moves/strike';
+import { blowAt, striking, windingUp } from '../rules/moves/strike';
 import { wieldsNow } from './hunters';
 import { leapCooldown, leapPhase, leapSpot, LEAP_SIGNALS, scanOf, type LeapSettings } from './leap';
 
@@ -371,5 +371,20 @@ describe('a hunter\'s blade', () => {
     expect(out.every(Boolean)).toBe(true);
     expect(pausing.length).toBeGreaterThan(0);
     expect(pausing.some(Boolean)).toBe(false);
+  });
+
+  it('lands each cut as far into its move as `blowAt` says, for its swish to sweep round the blow, and has none out of a cut', () => {
+    const state = emptyArena();
+    const machine = tracker(state, 1.2);
+    const landed: { seconds: number; due: number }[] = [];
+    play(state, 3, (events) => {
+      if (!striking(machine)) {
+        expect(blowAt(machine)).toBe(-1);
+        return;
+      }
+      if (events.some((e) => e.type === 'Swung' && e.actorId === machine.id)) landed.push({ seconds: machine.move.seconds, due: blowAt(machine) });
+    });
+    expect(landed.length).toBeGreaterThan(1);
+    for (const { seconds, due } of landed) expect(seconds).toBeCloseTo(due, 1);
   });
 });

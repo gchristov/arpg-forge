@@ -66,6 +66,11 @@ export function windUpShare(e: Enemy): number {
   return e.move.seconds / blowAt;
 }
 
+/** How many seconds into its strike an enemy's blow lands; -1 if it isn't striking. */
+export function blowAt(e: Enemy): number {
+  return striking(e) ? e.memory[MEMORY.blowAt] ?? 0 : -1;
+}
+
 /** Whether an enemy is in a strike, winding up, landing or following its blow through. */
 export const striking = (e: Enemy): boolean => !e.dead && e.move.type === MOVES.strike;
 
