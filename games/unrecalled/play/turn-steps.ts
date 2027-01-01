@@ -33,15 +33,10 @@ export class TurnSteps {
 
 /**
  * Whether a machine should step its feet round as it turns on the spot: a heavy one (`turnPace` in its look), standing,
- * alive and turning, and not winding up or swinging a blow, which its attack clip shows instead. Its steps play under
- * any clip playing once, so they never cut one short.
+ * alive and turning, in a move that shows its base pose; in a move with a clip of its own (`ownClip`), such as a blow, a
+ * crouch or a landing, it shows its clip instead.
  */
-export function stepsRound(
-  look: { turnPace?: number },
-  actor: { dead?: boolean; moving: boolean; swing?: number; windUp?: number },
-  turning: () => boolean,
-): boolean {
-  if (look.turnPace === undefined || actor.dead || actor.moving) return false;
-  if ((actor.windUp ?? -1) >= 0 || (actor.swing ?? -1) >= 0) return false;
+export function stepsRound(look: { turnPace?: number }, actor: { dead?: boolean; moving: boolean }, ownClip: boolean, turning: () => boolean): boolean {
+  if (look.turnPace === undefined || actor.dead || actor.moving || ownClip) return false;
   return turning();
 }

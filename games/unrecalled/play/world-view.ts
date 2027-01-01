@@ -5,7 +5,7 @@ import { allyLookOf, fallenLookOf, WORN_MODELS } from '../art/look';
 import { PX } from '../art/pixel';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { standsSteady } from '../rules/combat';
-import { blowsLanded } from '../rules/enemy-brain';
+import type { Move } from '../rules/moves/move';
 import { currentLevel, type Actor, type Enemy, type GameState, type SimEvent } from '../rules/state';
 import { PART_IDS, wears } from '../extensions/parts';
 import type { Project, WorldLabels } from '../../../engine/ui/world-labels';
@@ -14,6 +14,7 @@ import { EnergyDomes } from '../effects/energy-domes';
 import { GroundItems } from '../effects/ground-items';
 import { Lightning } from '../effects/lightning';
 import { fallLean, fallLift } from './falls';
+import { MoveClips } from './move-clips';
 import { Recoils } from './recoils';
 import { Tilts } from './tilts';
 import { Twists } from './twists';
@@ -50,8 +51,8 @@ export class WorldView {
   private readonly flashes = new Map<number, number>();
   /** Brighter flashes over the hit flash, such as a machine struck by a blow: the light each adds and its seconds left. */
   private readonly brightFlashes = new Map<number, { glow: number; left: number }>();
-  /** Enemies seen winding up an attack, so each wind-up starts its attack animation once. */
-  private readonly windingUp = new Set<number>();
+  /** Each machine's move's clip, played as the move starts (`rules/moves/runner.ts`). */
+  private readonly moveClips: MoveClips;
   private stepSeconds = 1 / 60;
   private frameSeconds = 1 / 60;
   /** Heavy machines turning on the spot, stepping round rather than spinning (`PlayActorLook.turnPace`). */
@@ -79,6 +80,10 @@ export class WorldView {
       look.play.wreckBody,
     );
     this.items = new GroundItems(renderer, look.play.items);
+    this.moveClips = new MoveClips({
+      play: (id, clip, seconds) => renderer.playActor(id, clip, seconds),
+      retime: (id, seconds) => renderer.retimeActor(id, seconds),
+    });
     renderer.animate({
       update: (_seconds, frameSeconds) => {
         this.lightning.update(frameSeconds);
@@ -144,7 +149,6 @@ export class WorldView {
    */
   draw(alpha: number, frameSeconds: number, stepSeconds: number): void {
     const { renderer, state, labels } = this;
-    this.animateWindUps();
     for (const [id, left] of this.flashes) {
       if (left - frameSeconds <= 0) this.flashes.delete(id);
       else this.flashes.set(id, left - frameSeconds);
@@ -162,7 +166,7 @@ export class WorldView {
     this.drawActor(state.hero, alpha, 1, state.hero.kind, this.wornModels());
     labels.beginBars();
     for (const e of ls.enemies) {
-      this.drawActor(e, alpha, e.dead ? wreckOpacity(e) : 1, machineLook(e), undefined, this.leapLift(e, alpha));
+      this.drawActor(e, alpha, e.dead ? wreckOpacity(e) : 1, machineLook(e), undefined, this.leapLift(e, alpha), e.move);
       const scale = this.scaleOf(e.kind);
       const x = lerp(e.prevX, e.x, alpha);
       const y = lerp(e.prevY, e.y, alpha);
@@ -171,12 +175,13 @@ export class WorldView {
       }
     }
     for (const a of ls.allies) {
-      this.drawActor(a, alpha, a.dead ? Math.max(0, 1 - a.deadFor) : 1, allyLookOf(a.kind));
+      this.drawActor(a, alpha, a.dead ? Math.max(0, 1 - a.deadFor) : 1, allyLookOf(a.kind), undefined, 0, a.move);
       if (a.dead || a.hp >= a.maxHp) continue;
       const scale = this.scaleOf(a.kind);
       labels.bar(this.project, lerp(a.prevX, a.x, alpha), lerp(a.prevY, a.y, alpha), (44 * scale + 6) * PX, a.hp / a.maxHp, 28 * Math.max(1, scale * 0.8) * renderer.zoom);
     }
     labels.endBars();
+    this.moveClips.endFrame();
     this.bodies.keepOnly(ls.enemies);
     renderer.effects.showProjectiles(state.projectiles, alpha);
     this.items.show(ls.items, performance.now() / 1000);
@@ -239,9 +244,11 @@ export class WorldView {
   }
 
   private drawActor(
-    actor: Actor & { dead?: boolean; deadFor?: number; windUp?: number; swing?: number }, alpha: number, fade = 1, kind = actor.kind, wearing?: readonly string[],
-    lift = 0,
+    actor: Actor & { dead?: boolean; deadFor?: number }, alpha: number, fade = 1, kind = actor.kind, wearing?: readonly string[],
+    lift = 0, move?: Move,
   ): void {
+    // A machine in a move with a clip of its own plays it through, never cut short by stepping round or walking.
+    const committed = !actor.dead && move?.clip != null;
     let x = lerp(actor.prevX, actor.x, alpha);
     let y = lerp(actor.prevY, actor.y, alpha);
     const kick = this.kicks.offset(actor.id);
@@ -257,14 +264,15 @@ export class WorldView {
     const drawnAs = falling ? fallenLookOf(kind) : kind;
     const look = this.look.actor(drawnAs);
     const { light } = look;
-    const turning = stepsRound(look, actor, () => this.turnSteps.turning(actor.id, actor.facingX, actor.facingY, this.frameSeconds));
-    // Stepping round plays under whatever it's doing, never cutting short a blow, a crouch or a landing.
-    const pose = turning ? { base: 'move', speed: look.turnPace! } : actorPose(look, actor.moving, Boolean(actor.dead), speed);
+    const turning = stepsRound(look, actor, committed, () => this.turnSteps.turning(actor.id, actor.facingX, actor.facingY, this.frameSeconds));
+    const pose = turning ? { base: 'move', speed: look.turnPace! } : actorPose(look, actor.moving && !committed, Boolean(actor.dead), speed);
     const facing = this.twists.turned(actor.id, actor.facingX, actor.facingY);
+    const id = falling ? fallenLookOf(String(actor.id)) : String(actor.id);
     this.renderer.setActor(
-      falling ? fallenLookOf(String(actor.id)) : String(actor.id), drawnAs, x, y, facing.x, facing.y,
+      id, drawnAs, x, y, facing.x, facing.y,
       {
         ...pose,
+        interrupt: Boolean(pose.interrupt) || this.moveClips.cut(actor.id),
         lean: (pose.lean ?? 0) + this.tilts.of(actor.id) + (falling ? fallLean(fall, deadFor) : 0) + this.crouchLean(actor),
         flash: this.brightFlashes.get(actor.id)?.glow ?? ((this.flashes.get(actor.id) ?? 0) > 0 ? HIT_GLOW : 0), fade,
         ...(falling ? { lift: fallLift(fall, (hover?.height ?? 0) - (look.hover?.height ?? 0), deadFor) } : lift > 0 ? { lift } : {}),
@@ -272,26 +280,7 @@ export class WorldView {
       },
     );
     if (light && fade > 0) this.renderer.glow(x, y, light.radius, light.colour, light.intensity * fade);
-  }
-
-  /** Starts an enemy's attack animation as its wind-up begins, timed so the blow lands as the attack does. */
-  private animateWindUps(): void {
-    const ls = currentLevel(this.state);
-    for (const e of ls.enemies) this.animateWindUp(e);
-    for (const a of ls.allies) this.animateWindUp(a);
-  }
-
-  /** The animation of an enemy's next blow: its look's for that place in its run, or its attack. */
-  private attackAnimation(e: Enemy): string {
-    const attacks = this.look.actor(e.kind).runAttacks;
-    return attacks?.length ? attacks[blowsLanded(e) % attacks.length]! : 'attack';
-  }
-
-  private animateWindUp(e: Enemy): void {
-    if (e.windUp >= 0 && !this.windingUp.has(e.id)) {
-      this.windingUp.add(e.id);
-      this.renderer.playActor(String(e.id), this.attackAnimation(e), (this.state.rules.enemies[e.kind]?.windUp ?? 0.4) * 1.8);
-    } else if (e.windUp < 0) this.windingUp.delete(e.id);
+    if (move && !actor.dead) this.moveClips.follow(actor.id, move, look.moveClips);
   }
 }
 

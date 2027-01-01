@@ -4,6 +4,7 @@ import { MODEL_URLS, unrecalledLook } from './art/look';
 import { Ground, Prop } from './content/tiles';
 import { unrecalledContent } from './content/world';
 import { ARENA } from './levels/arena';
+import { LEAP, LEAP_CLIPS } from './extensions/leap';
 
 const content = unrecalledContent();
 
@@ -27,6 +28,15 @@ describe('Unrecalled content', () => {
     const missing = kinds.filter((kind) => {
       const model = unrecalledLook.actor(kind).model;
       return !model || !MODEL_URLS[model.name];
+    });
+    expect(missing).toEqual([]);
+  });
+
+  it('gives every clip a machine\'s moves play a clip in its look', () => {
+    const missing = Object.entries(content.enemies).flatMap(([kind, type]) => {
+      const clips = [...(type.combo?.names ?? ['attack']), ...(type.brain?.[LEAP] ? Object.values(LEAP_CLIPS) : [])];
+      const look = unrecalledLook.actor(kind);
+      return clips.filter((clip) => !look.model?.animations[look.moveClips?.[clip]?.clip ?? clip]).map((clip) => `${kind}: ${clip}`);
     });
     expect(missing).toEqual([]);
   });

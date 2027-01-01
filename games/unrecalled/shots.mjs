@@ -333,6 +333,16 @@ export default {
     // its shards falling from where it floats.
     { name: 'debris-hits', steps: [...closeUp({ pitch: 45, closeness: 2.2 }), ...face(SIDEWAYS), ...punched('loader', 3), { wait: 0.3 }] },
     { name: 'debris-death', steps: [...closeUp({ pitch: 45, closeness: 2.2 }), ...face(SIDEWAYS), ...wrecked('sentry').slice(0, -1), { wait: 0.9 }] },
+    // Two crawlers and a loader let loose on U-7 from in front of it, coming in and striking, each blow's clip playing.
+    {
+      name: 'crowd-fight',
+      steps: [
+        ...closeUp({ pitch: 50, closeness: 1.6 }), ...face(SIDEWAYS), ...bring('loader', 1), ...bring('crawler', 2),
+        { send: { type: 'arenaSwitch', name: 'heroDeathless', on: true } },
+        { send: { type: 'arenaSwitch', name: 'machinesFight', on: true } },
+        { wait: 0.6 },
+      ],
+    },
     // A sentry knocked down, crashed to the floor as its wreck.
     { name: 'sentry-fallen', steps: [...closeUp({ pitch: 45, closeness: 2.2 }), ...face(SIDEWAYS), ...wrecked('sentry')] },
     { name: 'wreck-countdown', steps: [...face(SIDEWAYS), ...wrecked('loader'), { wait: 2.5 }] },
@@ -361,7 +371,7 @@ export default {
             const length = Math.hypot(hero.facingX, hero.facingY) || 1;
             tracker.x = tracker.prevX = hero.x + (hero.facingX / length) * 1.5;
             tracker.y = tracker.prevY = hero.y + (hero.facingY / length) * 1.5;
-            Object.assign(tracker, { facingX: -hero.facingX, facingY: -hero.facingY, attackCooldown: 0, windUp: -1 });
+            Object.assign(tracker, { facingX: -hero.facingX, facingY: -hero.facingY, attackCooldown: 0 });
           },
         },
         { send: { type: 'arenaSwitch', name: 'machinesFight', on: true } },

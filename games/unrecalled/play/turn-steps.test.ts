@@ -20,16 +20,15 @@ describe('TurnSteps', () => {
     expect([steps.wasTurning(1), steps.wasTurning(2)]).toEqual([true, false]);
   });
 
-  it('steps round only a heavy machine standing and turning, never while it winds up or swings, so its blow shows', () => {
+  it('steps round only a heavy machine standing and turning, never in a move with a clip of its own, so its blow shows', () => {
     const heavy = { turnPace: 0.9 };
-    const standing = { moving: false, swing: -1, windUp: -1 };
+    const standing = { moving: false };
     const yes = () => true;
-    expect(stepsRound(heavy, standing, yes)).toBe(true);
-    expect(stepsRound(heavy, standing, () => false)).toBe(false);
-    expect(stepsRound({}, standing, yes)).toBe(false);
-    expect(stepsRound(heavy, { ...standing, windUp: 0.3 }, yes)).toBe(false);
-    expect(stepsRound(heavy, { ...standing, swing: 0.2 }, yes)).toBe(false);
-    expect(stepsRound(heavy, { ...standing, moving: true }, yes)).toBe(false);
-    expect(stepsRound(heavy, { ...standing, dead: true }, yes)).toBe(false);
+    expect(stepsRound(heavy, standing, false, yes)).toBe(true);
+    expect(stepsRound(heavy, standing, false, () => false)).toBe(false);
+    expect(stepsRound({}, standing, false, yes)).toBe(false);
+    expect(stepsRound(heavy, standing, true, yes)).toBe(false);
+    expect(stepsRound(heavy, { ...standing, moving: true }, false, yes)).toBe(false);
+    expect(stepsRound(heavy, { ...standing, dead: true }, false, yes)).toBe(false);
   });
 });

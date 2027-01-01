@@ -1,6 +1,7 @@
 import type { ActorLook, Look } from '../../../engine/render/look';
 import type { ItemLook } from '../effects/ground-items';
 import type { FallLook } from './falls';
+import type { MoveClipLook } from './move-clips';
 import type { WreckBodyLook } from './wreck-bodies';
 
 /** What the game's play draws on top of the engine's look: markers and things on the ground. */
@@ -28,10 +29,10 @@ export interface PlayActorLook extends ActorLook {
   /** Body size relative to an ordinary actor, 1 if not given: taps reach further and labels sit higher on bigger ones. */
   scale?: number;
   /**
-   * The animations its blows play through a run of blows (`EnemyType.combo`), by their place in the run, so the blows of
-   * a run differ; every blow plays `attack` if not given.
+   * How the clips its moves play are played (`move-clips.ts`), by the clip names its moves give, where not each
+   * stretched whole over its move.
    */
-  runAttacks?: readonly string[];
+  moveClips?: Readonly<Record<string, MoveClipLook>>;
   /**
    * A heavy machine turning on the spot steps its feet round, its move clip played at this pace in tiles a second,
    * rather than spinning on them; it turns standing still if not given.

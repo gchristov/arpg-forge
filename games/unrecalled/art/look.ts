@@ -191,6 +191,12 @@ const robot = (
   model: { name, animator: ANIMATOR, animations, matchPace: 'move' },
 });
 
+/**
+ * An ordinary machine's blow, with no follow-through in the rules: its attack clip plays over 1.8 times its wind-up, the
+ * blow landing a little past the clip's middle, and runs on under whatever it does next.
+ */
+const BLOW_RUNS_ON = { attack: { stretch: 1.8 } };
+
 /** The look the thrusters lie on the floor with, as an actor of their own. */
 const FLOOR_THRUSTERS = 'part.thrusters';
 
@@ -324,10 +330,11 @@ const ACTORS: Record<string, PlayActorLook> = {
     height: 0.28, radius: 0.15,
     model: { name: 'thrusters', animator: ANIMATOR, animations: {}, dress: thrusters.dressLying },
   },
-  crawler: robot('crawler', 0.6, { idle: 'Idle', move: 'Run', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 0.8),
-  loader: { ...robot('loader', 1.0, { idle: 'Idle', move: 'Walk', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 1.3) },
+  crawler: { ...robot('crawler', 0.6, { idle: 'Idle', move: 'Run', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 0.8), moveClips: BLOW_RUNS_ON },
+  loader: { ...robot('loader', 1.0, { idle: 'Idle', move: 'Walk', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 1.3), moveClips: BLOW_RUNS_ON },
   sentry: {
     ...robot('sentry', 0.75, { idle: 'Idle', attack: 'Attack', hit: 'Hit' }),
+    moveClips: BLOW_RUNS_ON,
     hover: { height: 0.8, bob: { height: 0.07, rate: 0.35 }, shadow: { size: 1.4, colour: 0x000000, opacity: 0.45 } },
   },
 };
@@ -350,14 +357,21 @@ for (const [name, packHeight] of Object.entries(MECH_PACK_HEIGHTS)) {
 
 /**
  * The tracker, a hunter, is Stan as it comes, grown to twice U-7's height so it looms as a heavy machine, with the
- * pack's jump for its leap and its two cuts a slash and a heavier thrust (the pack's punch, with the blade arm);
- * the part it wields, its eyes and its name are drawn over it (`art/hunter-look.ts`).
+ * pack's jump for its leap and its two cuts a slash and a heavier thrust (the pack's punch, with the blade arm), each
+ * played over its whole move, the follow-through included; the part it wields, its eyes and its name are drawn over it
+ * (`art/hunter-look.ts`).
  */
 ACTORS.tracker = {
   ...robot('mech-stan', 2.4, {
-    idle: 'Idle', move: 'Walk', attack: 'SwordSlash', thrust: 'Punch', hit: 'HitRecieve_1', death: 'Death', leap: 'Jump',
+    idle: 'Idle', move: 'Walk', slash: 'SwordSlash', thrust: 'Punch', hit: 'HitRecieve_1', death: 'Death', leap: 'Jump',
   }, 1.9),
-  runAttacks: ['attack', 'thrust'],
+  // The jump leaves the floor about 0.33 s into its 1.125 s and is down again by 0.67 s: its crouch is played over the
+  // rules' crouch, its time off the floor over their flight and its landing over their recovery.
+  moveClips: {
+    leapCrouch: { clip: 'leap', to: 0.3 },
+    leapFlight: { clip: 'leap', from: 0.3, to: 0.6 },
+    leapLand: { clip: 'leap', from: 0.6 },
+  },
   turnPace: 0.9,
 };
 

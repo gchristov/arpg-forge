@@ -5,6 +5,7 @@ import type { ArmPoint } from '../effects/fist-glow';
 import { PlasmaBlade } from '../effects/plasma-blade';
 import { softGlow } from '../effects/soft-glow';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
+import { windUpShare } from '../rules/moves/strike';
 import { currentLevel, type Enemy } from '../rules/state';
 import { BladeSnap } from './blade-snap';
 import { hunterSettingsOf, wieldsNow } from './hunters';
@@ -164,7 +165,7 @@ export class HunterEffects {
     tip.x = base.x + (dx / arm) * reach;
     tip.y = base.y + (dy / arm) * reach;
     tip.h = Math.max(0.03, base.h + (dh / arm) * reach);
-    const charge = Math.max(0, e.windUp);
+    const charge = Math.max(0, windUpShare(e));
     const flash = d.snap.flash;
     const { windUp } = blade;
     d.blade.show(

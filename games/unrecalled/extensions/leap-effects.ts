@@ -10,9 +10,6 @@ import { leapPhase, LEAP_SIGNALS } from './leap';
  * How a leap looks (`leap.ts`), for the look only, in tiles and seconds:
  *
  * - `mark`: the warning mark on the floor where it will land, from its crouch until it lands.
- * - `clip`: its clip for the leap, by the game's name for it, and where in that clip it leaves the floor and lands
- *   again, as shares of the clip: its crouch is stretched over the rules' wind-up and its time in the air over their
- *   flight, the rest of the clip landing at that pace.
  * - `landing`: as it lands, a ring of dust (`dust` across, `dustThickness` at the ring's own, lasting `dustSeconds`)
  *   round a thicker cloud in its middle (`cloud` across, `cloudThickness`, lasting as long),
  *   `shards` of metal flying, the floor cracked (`cracks` times the area it hits across, lying `crackSeconds`), the
@@ -21,7 +18,6 @@ import { leapPhase, LEAP_SIGNALS } from './leap';
  */
 export interface LeapLook {
   mark: MarkLook;
-  clip: { name: string; takeOff: number; land: number };
   landing: {
     dust: number; dustThickness: number; dustSeconds: number; cloud: number; cloudThickness: number; shards: number; cracks: number; crackSeconds: number;
     shake: number; light: { reach: number; intensity: number; seconds: number };
@@ -51,8 +47,8 @@ interface Marked {
 
 /**
  * Draws machines leaping (`leap.ts`) from its signals: the warning mark where each will land, shown while it crouches
- * and flies and gone as it lands or its crouch is broken off; its leap clip timed to the rules' crouch and flight; and
- * its landing, with dust, shards, cracks, a hot flash on the floor and the view shaken hard.
+ * and flies and gone as it lands or its crouch is broken off; and its landing, with dust, shards, cracks, a hot flash on
+ * the floor and the view shaken hard. Its clip plays as the world view plays every move's (`play/move-clips.ts`).
  */
 export class LeapEffects {
   /** Each mark shown, by the id of the machine that will land on it. */
@@ -87,22 +83,15 @@ export class LeapEffects {
   }
 
   react(events: readonly SimEvent[]): void {
-    const { renderer } = this.game;
-    const { clip } = this.look;
     for (const e of events) {
       if (e.type !== 'Signal' || e.actorId === undefined) continue;
-      const id = String(e.actorId);
       switch (e.name) {
-        case LEAP_SIGNALS.crouched: {
-          const seconds = e.seconds ?? 0;
-          this.markAt(e.actorId, e.x, e.y, e.radius ?? 0, seconds);
-          if (seconds > 0) renderer.playActor(id, clip.name, seconds / clip.takeOff);
+        case LEAP_SIGNALS.crouched:
+          this.markAt(e.actorId, e.x, e.y, e.radius ?? 0, e.seconds ?? 0);
           break;
-        }
         case LEAP_SIGNALS.leapt: {
           const marked = this.marks.get(e.actorId);
           if (marked) marked.seconds = marked.age + (e.seconds ?? 0);
-          if (e.seconds) renderer.retimeActor(id, (e.seconds * (1 - clip.takeOff)) / (clip.land - clip.takeOff));
           break;
         }
         case LEAP_SIGNALS.landed:
