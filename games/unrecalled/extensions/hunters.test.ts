@@ -162,6 +162,16 @@ describe('the tracker', () => {
     expect(places.slice(0, 4)).toEqual([0, 1, 2, 0]);
   });
 
+  it('comes round slowly, a heavy machine, turning no faster than its turn speed', () => {
+    const state = emptyArena();
+    const tracker = placed(state, 'tracker', 3);
+    Object.assign(tracker, { facingX: 1, facingY: 0 });
+    play(state, 0.25);
+    const turned = Math.acos(Math.max(-1, Math.min(1, tracker.facingX / Math.hypot(tracker.facingX, tracker.facingY))));
+    expect(turned).toBeLessThanOrEqual(TRACKER.turnSpeed! * 0.25 + 1e-6);
+    expect(turned).toBeGreaterThan(0);
+  });
+
   it('keeps the aim it wound up with, missing U-7 stepping round to its side within reach', () => {
     const state = emptyArena(true);
     const tracker = placed(state, 'tracker', 1.2);

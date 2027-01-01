@@ -117,8 +117,9 @@ describe('the tuning panel', () => {
       set('tracker wind-up seconds', 0.6);
       set('tracker slash gap seconds', 0.4);
       set('tracker pause after slashes', 1.5);
-      expect([type.hp, type.damage, type.windUp, type.combo!.gapSeconds, type.cooldown]).toEqual([200, [18, 22], 0.6, 0.4, 1.5]);
-      expect(tracker).toHaveLength(11);
+      set('tracker turn speed', 3);
+      expect([type.hp, type.damage, type.windUp, type.combo!.gapSeconds, type.cooldown, type.turnSpeed]).toEqual([200, [18, 22], 0.6, 0.4, 1.5, 3]);
+      expect(tracker).toHaveLength(12);
     } finally {
       Object.assign(type.combo!, before.combo);
       Object.assign(type, { ...before, combo: type.combo, brain: type.brain });
