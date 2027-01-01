@@ -495,8 +495,8 @@ export const unrecalledLook: GameLook = {
     items: { gold: coin(0xd8c070), healingItem: coin(0x50d070) },
     fall: FALL,
     wreckBody: WRECK_BODY,
-    // A little over its jump clip's own height at the top, so a leap across the floor reads as a leap, not a hop.
-    leapArc: 0.35,
+    // Well over its jump clip's own height at the top, so it rises high and comes crashing down, not a hop.
+    leapArc: 1.3,
   },
   mood: () => PLAIN_LIGHT,
   groundColour(_kind, tx, ty) {

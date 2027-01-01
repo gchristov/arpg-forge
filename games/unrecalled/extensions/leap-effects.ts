@@ -13,7 +13,8 @@ import { leapPhase, LEAP_SIGNALS } from './leap';
  * - `clip`: its clip for the leap, by the game's name for it, and where in that clip it leaves the floor and lands
  *   again, as shares of the clip: its crouch is stretched over the rules' wind-up and its time in the air over their
  *   flight, the rest of the clip landing at that pace.
- * - `landing`: as it lands, a ring of dust (`dust` across, `dustThickness` at the ring's own, lasting `dustSeconds`),
+ * - `landing`: as it lands, a ring of dust (`dust` across, `dustThickness` at the ring's own, lasting `dustSeconds`)
+ *   round a thicker cloud in its middle (`cloud` across, `cloudThickness`, lasting as long),
  *   `shards` of metal flying, the floor cracked (`cracks` times the area it hits across, lying `crackSeconds`), the
  *   view shaken (`shake`, 1 at full strength) and a hot flash on the floor (`light`: as far as the area it hits times
  *   `reach`, at `intensity`, fading over `seconds`).
@@ -22,7 +23,7 @@ export interface LeapLook {
   mark: MarkLook;
   clip: { name: string; takeOff: number; land: number };
   landing: {
-    dust: number; dustThickness: number; dustSeconds: number; shards: number; cracks: number; crackSeconds: number;
+    dust: number; dustThickness: number; dustSeconds: number; cloud: number; cloudThickness: number; shards: number; cracks: number; crackSeconds: number;
     shake: number; light: { reach: number; intensity: number; seconds: number };
   };
 }
@@ -153,6 +154,7 @@ export class LeapEffects {
     const { landing } = this.look;
     const { colours } = this;
     this.dust.show(x, y, landing.dust, landing.dustThickness, colours.dust, landing.dustSeconds);
+    this.dust.show(x, y, landing.cloud, landing.cloudThickness, colours.dust, landing.dustSeconds);
     this.shed(x, y, SHARD_HEIGHT, landing.shards);
     if (landing.cracks > 0) this.cracks.show(x, y, radius * 2 * landing.cracks, colours.cracks, colours.crackGlow, landing.crackSeconds);
     this.game.renderer.shake(landing.shake);

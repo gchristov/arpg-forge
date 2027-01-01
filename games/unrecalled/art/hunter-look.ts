@@ -27,15 +27,15 @@ export const HUNTER_LOOK: HunterLook = {
  * The tracker's leap (`extensions/leap-effects.ts`): a red mark on the floor where it will land, pulsing, filling in
  * from its middle as the landing comes; the pack's jump, its crouch stretched over the wind-up and its time off the
  * floor over the flight; and a blade slam on landing that shakes the view harder than U-7's own slam, with a wide ring
- * of dust, shards, cracks and a hot flash on the floor.
+ * of dust round a thick cloud, shards, cracks and a hot flash on the floor.
  */
 export const TRACKER_LEAP: LeapLook = {
   mark: { colour: 0xff3020, edgeOpacity: 0.85, fillOpacity: 0.32, edgeWidth: 0.1, pulseRate: 3 },
   // The jump clip leaves the floor about 0.33 s into its 1.125 s and is down again by 0.67 s.
   clip: { name: 'leap', takeOff: 0.3, land: 0.6 },
   landing: {
-    dust: 3.6, dustThickness: 1.4, dustSeconds: 0.8, shards: 10, cracks: 0.8, crackSeconds: 3, shake: 0.75,
-    light: { reach: 1.8, intensity: 2.2, seconds: 0.35 },
+    dust: 5.2, dustThickness: 1.8, dustSeconds: 1.1, cloud: 2.4, cloudThickness: 2.6, shards: 20, cracks: 1.1, crackSeconds: 3.5,
+    shake: 1, light: { reach: 2.2, intensity: 2.8, seconds: 0.4 },
   },
 };
 
