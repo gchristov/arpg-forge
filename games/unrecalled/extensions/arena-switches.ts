@@ -1,5 +1,6 @@
 import { dist, lerp } from '../../../engine/core/math';
-import { keepTime, sense, type EnemyTurn } from '../rules/enemy-brain';
+import { sense } from '../rules/enemy-brain';
+import { enemyTurn, hold, keepUp } from '../rules/moves/runner';
 import { killEnemy } from '../rules/combat';
 import { resetCrowds } from '../rules/crowds';
 import { clearAllies } from './allies';
@@ -130,9 +131,9 @@ function resetArenaCrowds(state: GameState, events: SimEvent[]): void {
 }
 
 /**
- * Machines that don't fight back, in place of their brains, once a step: each stands where it is, facing the nearest of
- * U-7 and its allies, and drops
- * any blow it was winding up; it's still knocked back, stunned and flinches when hit. The fallen lie as they would.
+ * Machines that don't fight back, in place of their brains, once a step: each stands where it is in its `held` move,
+ * facing the nearest of U-7 and its allies, breaking off the move it was in, such as a blow it was winding up; it's still
+ * knocked back, stunned and flinches when hit. The fallen lie as they would.
  */
 export function holdMachines(state: GameState, dt: number, events: SimEvent[]): void {
   const level = currentLevel(state);
@@ -141,14 +142,10 @@ export function holdMachines(state: GameState, dt: number, events: SimEvent[]): 
       enemy.deadFor += dt;
       continue;
     }
-    const type = state.rules.enemies[enemy.kind]!;
-    const turn: EnemyTurn<unknown> = {
-      state, level, enemy, type, dt, events, settings: undefined, memory: enemy.memory, foe: null, distance: 0, sees: false,
-      rooted: false,
-    };
-    if (!keepTime(turn)) continue;
+    const turn = enemyTurn(state, level, enemy, dt, events);
+    if (!keepUp(turn)) continue;
     sense(turn);
-    enemy.windUp = -1;
+    hold(turn);
     // Ready to swing once fighting resumes, but no more than ready, so held machines don't all swing at once.
     enemy.attackCooldown = Math.max(enemy.attackCooldown, 0);
     enemy.path = null;

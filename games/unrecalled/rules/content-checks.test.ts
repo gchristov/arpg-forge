@@ -59,7 +59,7 @@ describe('checkContent', () => {
 
   it('finds an enemy kind with a brain no game has made available, or more than one brain', () => {
     const c = room();
-    c.brains = { calm: { update: () => {} } };
+    c.brains = { calm: { choose: () => 'wait' } };
     c.enemies = { ...c.enemies, brute: { ...c.enemies.brute!, brain: { dreamy: {} } }, shooter: { ...c.enemies.shooter!, brain: { calm: {}, dreamy: {} } } };
     expect(checkContent(c)).toEqual(expect.arrayContaining([
       'enemy "brute" has unknown brain "dreamy"',

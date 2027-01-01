@@ -1,5 +1,5 @@
 import type { AbilityTurn } from './abilities';
-import { keepTime, sense, wander, type EnemyBrain } from './enemy-brain';
+import type { EnemyBrain } from './enemy-brain';
 import { describe, expect, it } from 'vitest';
 import { dist } from '../../../engine/core/math';
 import { damageEnemy } from './combat';
@@ -137,25 +137,23 @@ describe('abilities', () => {
     expect(turns.at(-1)!.turn).toBe(turns.length);
   });
 
-  it("are run by their kind's own brain in place of the standard one, built from the same blocks, with its settings", () => {
+  it("are run by their kind's own brain in place of the standard one, picking from the same moves, with its settings", () => {
     const given: unknown[] = [];
-    // Never notices the hero: it only keeps time and wanders.
+    // Never fights: it only wanders, whatever it sees.
     const unseeing: EnemyBrain<{ calm: boolean }> = {
-      update(turn) {
+      choose(turn) {
         given.push(turn.settings);
-        if (!keepTime(turn)) return;
-        sense(turn);
-        wander(turn);
+        return 'wander';
       },
     };
-    const modes = [false, true].map((own) => {
+    const fights = [false, true].map((own) => {
       const state = withBehaviours(arena(OPEN_ROOM, { x: 5.5, y: 5.5 }, [{ kind: 'brute', x: 7.5, y: 5.5 }]), { brains: { unseeing } });
       if (own) state.rules.enemies = { ...state.rules.enemies, brute: { ...state.rules.enemies.brute!, brain: { unseeing: { calm: true } } } };
-      run(state, 3);
+      const events = run(state, 3);
       const brute = enemiesOf(state)[0]!;
-      return { mode: brute.mode, moved: brute.x !== 7.5 || brute.y !== 5.5 };
+      return { hurts: ofType(events, 'HeroHurt').length > 0, moved: brute.x !== 7.5 || brute.y !== 5.5 };
     });
-    expect(modes).toEqual([{ mode: 'chase', moved: true }, { mode: 'idle', moved: true }]);
+    expect(fights).toEqual([{ hurts: true, moved: true }, { hurts: false, moved: true }]);
     expect(given[0]).toEqual({ calm: true });
   });
 

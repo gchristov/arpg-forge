@@ -3,6 +3,7 @@ import type { Rng } from '../../../engine/core/rng';
 import type { Level } from './level';
 import type { Behaviours } from './behaviours';
 import type { Container, Crowd, CrowdReturnRules, EnemyType, HeroRules, LeashRules } from './content';
+import type { Move } from './moves/move';
 import type { Walker } from './walking';
 
 export interface Actor extends Walker {
@@ -54,9 +55,8 @@ export interface Enemy extends Actor {
   maxHp: number;
   mode: EnemyMode;
   attackCooldown: number;
-  /** Progress through the wind-up of an attack from 0 to 1, or -1 when not attacking. */
-  windUp: number;
-  swing: Swing;
+  /** The one move it's in (`moves/runner.ts`). */
+  move: Move;
   wanderTimer: number;
   wanderX: number;
   wanderY: number;

@@ -62,20 +62,19 @@ export interface EnemyType {
   /**
    * Its melee blows come in runs of `blows`, each wound up afresh `gapSeconds` after the one before lands, its
    * `cooldown` the pause after a run's last. A run ends early, with that pause, if its foe is out of reach when the next
-   * blow is due. A run's last blow lands `finisher` times as hard (1 if not given). One blow at a time if not given.
+   * blow is due. A run's last blow lands `finisher` times as hard (1 if not given). Each blow is a move by its name in
+   * `names`, in turn, playing the clip of that name; a strike, playing `attack`, if not given. One blow at a time if
+   * not given.
    */
-  combo?: { blows: number; gapSeconds: number; finisher?: number };
+  combo?: { blows: number; gapSeconds: number; finisher?: number; names?: string[] };
   /**
    * Its melee blow sweeps an arc: it lands on everyone on its foe's side within reach and this many radians either side
    * of the way it faces, rather than only on its foe.
    */
   arc?: number;
-  /** It stands its ground when hit: blows don't knock it back. */
+  /** It stands its ground when hit: blows don't knock it back or break the move it's in. */
   steady?: boolean;
-  /**
-   * Seconds it stands through each blow's follow-through after it lands, doing nothing else, not walking, turning, winding
-   * up or leaping, so one move finishes before the next starts; none if not given.
-   */
+  /** Seconds it stands through each blow's follow-through after it lands, the end of its strike; none if not given. */
   followThrough?: number;
   /** It turns at most this many radians a second, a heavy machine slow to come round; as fast as it likes if not given. */
   turnSpeed?: number;
@@ -97,6 +96,19 @@ export interface EnemyType {
   brain?: Record<string, unknown>;
   /** What it drops on death: gold, a chance of a healing item, and extra healing items for certain. */
   drops: { gold: Range; healingChance: number; extraHealingItems?: number };
+  /** The phases it fights in as its health falls, such as a boss's, in order; as given throughout if none. */
+  phases?: EnemyPhase[];
+}
+
+/**
+ * A phase an enemy kind enters once its health falls below `below` of its most, fighting from then on with `kind`'s
+ * numbers and brain over its own, such as another brain picking other moves, after playing its `enter` move in full,
+ * such as a roar, if it has one: a move type of its brain's, by name.
+ */
+export interface EnemyPhase {
+  below: number;
+  enter?: string;
+  kind: Partial<Omit<EnemyType, 'phases'>>;
 }
 
 /** The hero's melee attack. */
