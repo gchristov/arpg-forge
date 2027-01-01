@@ -30,3 +30,18 @@ export class TurnSteps {
     return (this.actors.get(id)?.left ?? 0) > 0;
   }
 }
+
+/**
+ * Whether a machine should step its feet round as it turns on the spot: a heavy one (`turnPace` in its look), standing,
+ * alive and turning, and not winding up or swinging a blow, which its attack clip shows instead; stepping then would cut
+ * the blow's clip short, so it would land without a swing to be seen.
+ */
+export function stepsRound(
+  look: { turnPace?: number },
+  actor: { dead?: boolean; moving: boolean; swing?: number; windUp?: number },
+  turning: () => boolean,
+): boolean {
+  if (look.turnPace === undefined || actor.dead || actor.moving) return false;
+  if ((actor.windUp ?? -1) >= 0 || (actor.swing ?? -1) >= 0) return false;
+  return turning();
+}

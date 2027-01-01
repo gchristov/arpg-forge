@@ -17,7 +17,7 @@ import { fallLean, fallLift } from './falls';
 import { Recoils } from './recoils';
 import { Tilts } from './tilts';
 import { Twists } from './twists';
-import { TurnSteps } from './turn-steps';
+import { stepsRound, TurnSteps } from './turn-steps';
 import { WreckBodies } from './wreck-bodies';
 import { flightProgress } from '../extensions/leap';
 
@@ -231,7 +231,7 @@ export class WorldView {
   }
 
   private drawActor(
-    actor: Actor & { dead?: boolean; deadFor?: number }, alpha: number, fade = 1, kind = actor.kind, wearing?: readonly string[],
+    actor: Actor & { dead?: boolean; deadFor?: number; windUp?: number; swing?: number }, alpha: number, fade = 1, kind = actor.kind, wearing?: readonly string[],
     lift = 0,
   ): void {
     let x = lerp(actor.prevX, actor.x, alpha);
@@ -249,8 +249,7 @@ export class WorldView {
     const drawnAs = falling ? fallenLookOf(kind) : kind;
     const look = this.look.actor(drawnAs);
     const { light } = look;
-    const turning = look.turnPace !== undefined && !actor.dead && !actor.moving
-      && this.turnSteps.turning(actor.id, actor.facingX, actor.facingY, this.frameSeconds);
+    const turning = stepsRound(look, actor, () => this.turnSteps.turning(actor.id, actor.facingX, actor.facingY, this.frameSeconds));
     const pose = actorPose(look, actor.moving || turning, Boolean(actor.dead), turning ? look.turnPace! : speed);
     const facing = this.twists.turned(actor.id, actor.facingX, actor.facingY);
     this.renderer.setActor(

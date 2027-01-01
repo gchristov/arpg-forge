@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TurnSteps } from './turn-steps';
+import { stepsRound, TurnSteps } from './turn-steps';
 
 describe('TurnSteps', () => {
   it('counts an actor as turning while its facing changes, and a little after, then not once it has settled', () => {
@@ -18,5 +18,18 @@ describe('TurnSteps', () => {
     steps.turning(2, 1, 0, 1 / 60);
     steps.turning(1, 0, 1, 1 / 60);
     expect([steps.wasTurning(1), steps.wasTurning(2)]).toEqual([true, false]);
+  });
+
+  it('steps round only a heavy machine standing and turning, never while it winds up or swings, so its blow shows', () => {
+    const heavy = { turnPace: 0.9 };
+    const standing = { moving: false, swing: -1, windUp: -1 };
+    const yes = () => true;
+    expect(stepsRound(heavy, standing, yes)).toBe(true);
+    expect(stepsRound(heavy, standing, () => false)).toBe(false);
+    expect(stepsRound({}, standing, yes)).toBe(false);
+    expect(stepsRound(heavy, { ...standing, windUp: 0.3 }, yes)).toBe(false);
+    expect(stepsRound(heavy, { ...standing, swing: 0.2 }, yes)).toBe(false);
+    expect(stepsRound(heavy, { ...standing, moving: true }, yes)).toBe(false);
+    expect(stepsRound(heavy, { ...standing, dead: true }, yes)).toBe(false);
   });
 });
