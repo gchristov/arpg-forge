@@ -1,19 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { scanStrength, scanSweep } from './scan-beam';
+import { scanDown, scanStrength, scanWidth } from './scan-beam';
 
-describe('scanSweep', () => {
-  it('starts at one side, crosses to the other, and settles in the middle by its settling share, held there', () => {
-    expect(scanSweep(0, 0.5)).toBeCloseTo(-1);
-    const samples = Array.from({ length: 51 }, (_, i) => scanSweep((i / 50) * 0.5, 0.5));
-    expect(Math.max(...samples)).toBeGreaterThan(0.5);
-    for (const s of samples) expect(Math.abs(s)).toBeLessThanOrEqual(1 + 1e-9);
-    expect(scanSweep(0.5, 0.5)).toBeCloseTo(0);
-    expect(scanSweep(0.8, 0.5)).toBeCloseTo(0);
-    expect(scanSweep(1, 0.5)).toBeCloseTo(0);
+describe('scanDown', () => {
+  it('reads from the top down to the bottom over its sweep, easing in and out, then stays at the bottom', () => {
+    expect(scanDown(0, 0.7)).toBe(0);
+    expect(scanDown(0.35, 0.7)).toBeCloseTo(0.5);
+    expect(scanDown(0.1, 0.7)).toBeLessThan(0.1 / 0.7);
+    expect(scanDown(0.7, 0.7)).toBeCloseTo(1);
+    expect(scanDown(1, 0.7)).toBe(1);
+    expect(scanDown(0, 0)).toBe(1);
   });
+});
 
-  it('is settled from the start with no sweep to settle over', () => {
-    expect(scanSweep(0, 0)).toBeCloseTo(0);
+describe('scanWidth', () => {
+  it('is full while it sweeps down, then closes to nothing by the end as it locks on', () => {
+    expect(scanWidth(0.5, 0.7)).toBe(1);
+    expect(scanWidth(0.7, 0.7)).toBe(1);
+    expect(scanWidth(0.85, 0.7)).toBeCloseTo(0.5);
+    expect(scanWidth(1, 0.7)).toBe(0);
   });
 });
 

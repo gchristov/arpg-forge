@@ -3,7 +3,7 @@ import { lerp } from '../../../engine/core/math';
 import type { Game } from '../../../engine/game/game';
 import type { ArmPoint } from '../effects/fist-glow';
 import { PlasmaBlade } from '../effects/plasma-blade';
-import { ScanBeam, scanStrength, scanSweep, type BeamPoint } from '../effects/scan-beam';
+import { ScanBeam, scanDown, scanStrength, scanWidth, type BeamPoint } from '../effects/scan-beam';
 import { softGlow } from '../effects/soft-glow';
 import type { UnrecalledPlay } from '../play/unrecalled-play';
 import { windUpShare } from '../rules/moves/strike';
@@ -24,11 +24,11 @@ import { crouchedFor, scanOf } from './leap';
  * - `eyes`: a glow on each of its two eyes, `up` of the way from its head bone (`head`) to the bone at its top (`top`),
  *   `ahead` in front and `apart` from each other across its face, each `size` across, red, or cyan once on U-7's side,
  *   with a little of their light on what's round it.
- * - `scan`: as it scans its foe before a leap, a thin fan of light from each eye, in the eyes' colour, to an upright
- *   line across its foe from `foot` to `top` high, drawn `nearer` towards the hunter than its foe's middle so it lies on
- *   its front; the line sweeps `sweep` either side of its foe's middle and settles there by `settle` of the scan
- *   (`scanSweep`), fading in over the first `fadeIn` of it, the line `line` bright and the fan `fan`; with a glow on the
- *   floor where it lands (`light`). As it locks on, its eyes flash: `size` times as big, `white` of the way to white
+ * - `scan`: as it scans its foe before a leap, a thin fan of light from each eye, in the eyes' colour, to a level line
+ *   through its foe, `width` either side of its middle, that reads it from `top` high down to `foot` over the first
+ *   `sweep` of the scan (`scanDown`), then closes in on its middle, `lockAt` high, as it locks on (`scanWidth`), fading
+ *   in over the first `fadeIn` of it, the line `line` bright and the fan `fan`; with a glow on the floor under it
+ *   (`light`). As it locks on, its eyes flash: `size` times as big, `white` of the way to white
  *   and a glow of `light` round it, easing off over `seconds`.
  * - `name`: its name, `above` its look's height, in its colour, or cyan once on U-7's side, at `size` pixels.
  */
@@ -44,7 +44,7 @@ export interface HunterLook {
     light: { radius: number; intensity: number };
   };
   scan: {
-    foot: number; top: number; nearer: number; sweep: number; settle: number; fadeIn: number; line: number; fan: number;
+    foot: number; top: number; width: number; lockAt: number; sweep: number; fadeIn: number; line: number; fan: number;
     light: { radius: number; intensity: number };
     lock: { seconds: number; size: number; white: number; light: { radius: number; intensity: number } };
   };
@@ -69,6 +69,9 @@ interface Drawn extends Pieces {
  * Draws each standing hunter's own look (`HunterLook`), its own or U-7's ally: the part it wields, its eyes and its
  * name, with its name kept among the world's tags, which `main.ts` begins and ends each frame.
  */
+/** Each of the map's axes' share of a step across the screen, the camera looking down the map's diagonal. */
+const ACROSS_SCREEN = Math.SQRT1_2;
+
 export class HunterEffects {
   /** Each hunter drawn, by id, from as it first shows until it's gone. */
   private readonly drawn = new Map<number, Drawn>();
@@ -81,8 +84,8 @@ export class HunterEffects {
   private readonly head: ArmPoint = { x: 0, y: 0, h: 0 };
   private readonly top: ArmPoint = { x: 0, y: 0, h: 0 };
   private readonly eyeAt: readonly [BeamPoint, BeamPoint] = [{ x: 0, y: 0, h: 0 }, { x: 0, y: 0, h: 0 }];
-  private readonly foot: BeamPoint = { x: 0, y: 0, h: 0 };
-  private readonly lineTop: BeamPoint = { x: 0, y: 0, h: 0 };
+  private readonly lineFrom: BeamPoint = { x: 0, y: 0, h: 0 };
+  private readonly lineTo: BeamPoint = { x: 0, y: 0, h: 0 };
   private readonly white = new THREE.Color(0xffffff);
 
   constructor(
@@ -123,7 +126,7 @@ export class HunterEffects {
     d.snap.advance(frameSeconds);
     this.drawBlade(e, d);
     const eyes = this.drawEyes(e, d, x, y);
-    this.drawScan(e, d, x, y, eyes);
+    this.drawScan(e, d, eyes);
     const { name } = this.look;
     const text = this.names[e.kind];
     if (text) {
@@ -253,30 +256,29 @@ export class HunterEffects {
   }
 
   /** Its scan before a leap: a fan of light from each eye to a line sweeping across its foe and settling on it. */
-  private drawScan(e: Enemy, d: Drawn, x: number, y: number, eyesDrawn: boolean): void {
+  private drawScan(e: Enemy, d: Drawn, eyesDrawn: boolean): void {
     const scan = scanOf(e);
     if (!scan || !eyesDrawn) {
       d.scan.hide();
       return;
     }
     const look = this.look.scan;
-    const dx = scan.x - x;
-    const dy = scan.y - y;
-    const far = Math.hypot(dx, dy) || 1;
-    const ux = dx / far;
-    const uy = dy / far;
-    const side = scanSweep(scan.progress, look.settle) * look.sweep;
-    // Across the way it looks, then drawn back towards it onto its foe's front.
-    const lx = scan.x - uy * side - ux * look.nearer;
-    const ly = scan.y + ux * side - uy * look.nearer;
-    const { foot, lineTop } = this;
-    foot.x = lineTop.x = lx;
-    foot.y = lineTop.y = ly;
-    foot.h = look.foot;
-    lineTop.h = look.top;
+    // Down its foe from head to foot, then in to its middle as it locks on.
+    const down = scanDown(scan.progress, look.sweep);
+    const closing = scanWidth(scan.progress, look.sweep);
+    const h = closing < 1 ? lerp(look.lockAt, look.foot, closing) : lerp(look.top, look.foot, down);
+    const half = look.width * closing;
+    const { lineFrom, lineTo } = this;
+    // Level and across the screen, whichever way the beam comes from: the camera looks down the map's diagonal, so
+    // across the screen is along the other diagonal, and the line reads as sweeping down its foe's body.
+    lineFrom.x = scan.x - ACROSS_SCREEN * half;
+    lineFrom.y = scan.y + ACROSS_SCREEN * half;
+    lineTo.x = scan.x + ACROSS_SCREEN * half;
+    lineTo.y = scan.y - ACROSS_SCREEN * half;
+    lineFrom.h = lineTo.h = h;
     const strength = scanStrength(scan.progress, look.fadeIn);
     const colour = e.ally ? this.look.eyes.allyColour : this.look.eyes.colour;
-    d.scan.show(this.eyeAt, this.foot, this.lineTop, colour, strength, look.line, look.fan);
-    this.game.renderer.glow(lx, ly, look.light.radius, colour, look.light.intensity * strength);
+    d.scan.show(this.eyeAt, lineFrom, lineTo, colour, strength, look.line, look.fan);
+    this.game.renderer.glow(scan.x, scan.y, look.light.radius, colour, look.light.intensity * strength);
   }
 }

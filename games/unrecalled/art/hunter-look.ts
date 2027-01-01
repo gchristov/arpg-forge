@@ -24,7 +24,7 @@ export const HUNTER_LOOK: HunterLook = {
   // Its scan before a leap: a thin red fan from each eye to a line the height of U-7, sweeping across it and settling
   // on it in the first half of the scan, then the eyes flash as it locks on.
   scan: {
-    foot: 0.05, top: 1.2, nearer: 0.15, sweep: 0.55, settle: 0.55, fadeIn: 0.15, line: 2.5, fan: 0.14,
+    foot: 0.02, top: 1.3, width: 0.38, lockAt: 0.75, sweep: 0.7, fadeIn: 0.12, line: 2.5, fan: 0.14,
     light: { radius: 0.8, intensity: 0.6 },
     lock: { seconds: 0.25, size: 2.2, white: 0.5, light: { radius: 1.4, intensity: 1.2 } },
   },

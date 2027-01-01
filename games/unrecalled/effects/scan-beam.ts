@@ -8,12 +8,18 @@ export interface BeamPoint {
 }
 
 /**
- * Where a scan's line is across what it looks over at `progress`, from 0 to 1: from -1, one side, sweeping across to
- * the other and back, each pass narrower, settling at 0, its middle, once `settle` of the scan has gone, and held there.
+ * How far down what it looks over a scan's line is at `progress`, from 0 to 1: from 0 at the top, easing down to 1 at
+ * the bottom once `sweep` of the scan has gone; after that the scan has read it all and its beams close in on it.
  */
-export function scanSweep(progress: number, settle: number): number {
-  const u = settle > 0 ? Math.min(1, Math.max(0, progress / settle)) : 1;
-  return -(1 - u) * Math.cos(3 * Math.PI * u);
+export function scanDown(progress: number, sweep: number): number {
+  const u = sweep > 0 ? Math.min(1, Math.max(0, progress / sweep)) : 1;
+  return u * u * (3 - 2 * u);
+}
+
+/** How wide a scan's line still is at `progress`, from 1 while it sweeps down to 0 once it has closed in by the end. */
+export function scanWidth(progress: number, sweep: number): number {
+  if (progress <= sweep || sweep >= 1) return 1;
+  return Math.max(0, 1 - (progress - sweep) / (1 - sweep));
 }
 
 /** How bright a scan is at `progress`, from 0 to 1: rising over its first `fadeIn` of it, then full to its end. */
@@ -22,9 +28,9 @@ export function scanStrength(progress: number, fadeIn: number): number {
 }
 
 /**
- * A scan's beams: from each eye a thin flat fan of light spreading to an upright line across what it looks over,
- * faint along the fan and bright along the line. One small mesh, its points moved each frame, adding its light to
- * what's behind it; no real light.
+ * A scan's beams: from each eye a thin flat fan of light spreading to a line across what it looks over, faint along
+ * the fan and bright along the line, drawn over what it passes through rather than hidden by it. One small mesh, its
+ * points moved each frame, adding its light to what's behind it; no real light.
  */
 export class ScanBeam {
   private readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
@@ -36,7 +42,7 @@ export class ScanBeam {
     this.points = new THREE.BufferAttribute(new Float32Array(eyes * 9), 3);
     this.points.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('position', this.points);
-    // Each fan: the eye, then the line's foot and top.
+    // Each fan: the eye, then the line's two ends.
     geometry.setAttribute('along', new THREE.BufferAttribute(new Float32Array(Array.from({ length: eyes }, () => [0, 1, 1]).flat()), 1));
     this.mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
       vertexShader: VERTEX,
@@ -44,6 +50,8 @@ export class ScanBeam {
       uniforms: { colour: { value: new THREE.Color() }, strength: { value: 0 }, line: { value: 0 }, fan: { value: 0 } },
       transparent: true,
       depthWrite: false,
+      // Through what it scans, so its line reads across the body it's reading.
+      depthTest: false,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       toneMapped: false,
@@ -54,15 +62,15 @@ export class ScanBeam {
   }
 
   /**
-   * Casts a fan from each of `eyes` to the upright line from `foot` to `top`, `strength` 0 to 1, its line's brightness
-   * `line` and the fan's `fan` at full strength.
+   * Casts a fan from each of `eyes` to the line from `from` to `to`, `strength` 0 to 1, its line's brightness `line`
+   * and the fan's `fan` at full strength.
    */
-  show(eyes: readonly BeamPoint[], foot: BeamPoint, top: BeamPoint, colour: number, strength: number, line: number, fan: number): void {
+  show(eyes: readonly BeamPoint[], from: BeamPoint, to: BeamPoint, colour: number, strength: number, line: number, fan: number): void {
     const p = this.points;
     eyes.forEach((eye, i) => {
       p.setXYZ(i * 3, eye.x, eye.h, eye.y);
-      p.setXYZ(i * 3 + 1, foot.x, foot.h, foot.y);
-      p.setXYZ(i * 3 + 2, top.x, top.h, top.y);
+      p.setXYZ(i * 3 + 1, from.x, from.h, from.y);
+      p.setXYZ(i * 3 + 2, to.x, to.h, to.y);
     });
     p.needsUpdate = true;
     const { uniforms } = this.mesh.material;
