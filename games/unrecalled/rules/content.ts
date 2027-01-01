@@ -62,9 +62,9 @@ export interface EnemyType {
   /**
    * Its melee blows come in runs of `blows`, each wound up afresh `gapSeconds` after the one before lands, its
    * `cooldown` the pause after a run's last. A run ends early, with that pause, if its foe is out of reach when the next
-   * blow is due. One blow at a time if not given.
+   * blow is due. A run's last blow lands `finisher` times as hard (1 if not given). One blow at a time if not given.
    */
-  combo?: { blows: number; gapSeconds: number };
+  combo?: { blows: number; gapSeconds: number; finisher?: number };
   /**
    * Its melee blow sweeps an arc: it lands on everyone on its foe's side within reach and this many radians either side
    * of the way it faces, rather than only on its foe.

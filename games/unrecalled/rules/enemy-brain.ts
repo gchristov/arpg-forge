@@ -314,6 +314,7 @@ function strayed({ state, enemy: e }: EnemyTurn<unknown>): boolean {
 
 function attack(state: GameState, level: LevelState, e: Enemy, type: EnemyType, foe: Foe, fx: number, fy: number, events: SimEvent[]): void {
   e.windUp = -1;
+  const power = type.combo && blowsLanded(e) + 1 >= type.combo.blows ? type.combo.finisher ?? 1 : 1;
   e.attackCooldown = cooldownAfterBlow(state, e, type);
   if (type.ranged) {
     const x = e.x + fx * SHOT_OFFSET;
@@ -329,7 +330,7 @@ function attack(state: GameState, level: LevelState, e: Enemy, type: EnemyType, 
   }
   e.swing = 0.4;
   events.push({ type: 'Swung', actorId: e.id });
-  const roll = () => enemyDamage(state, e, int(state.rng, type.damage[0], type.damage[1]));
+  const roll = () => Math.round(enemyDamage(state, e, int(state.rng, type.damage[0], type.damage[1])) * power);
   if (type.arc === undefined) {
     if (reaches(e, type, foe)) strike(state, e, foe, roll(), fx, fy, events);
     return;

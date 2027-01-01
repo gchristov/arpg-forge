@@ -31,7 +31,7 @@ export const ENEMIES: Record<string, EnemyType> = {
   // crawler's bite, then stands only a moment before the next run. From middle range it leaps instead, crouching long
   // enough to step out of the spot it will land on, coming down harder than a cut, then standing a moment, open.
   tracker: {
-    hp: 150, damage: [8, 12], speed: 1.5, range: 1.0, cooldown: 1.2, windUp: 0.45, combo: { blows: 3, gapSeconds: 0.25 },
+    hp: 150, damage: [8, 12], speed: 1.5, range: 1.0, cooldown: 1.2, windUp: 0.7, combo: { blows: 2, gapSeconds: 0.25, finisher: 1.8 },
     arc: 1.05, steady: true, turnSpeed: 1.6, aggro: 7, xp: 60, drops: { gold: [12, 24], healingChance: 0.4 }, radius: 0.45, groupSize: 1,
     brain: {
       leap: {

@@ -97,27 +97,26 @@ describe('the tracker', () => {
     expect(state.hero.hp).toBeLessThan(state.hero.maxHp);
   });
 
-  it('winds up for about half a second before each slash', () => {
+  it('winds up slowly, a heavy machine, for well over half a second before each cut', () => {
     const state = emptyArena();
     const tracker = placed(state, 'tracker', 1.2);
     const { windUps, blows } = blowTimes(state, tracker, 4);
     expect(blows.length).toBeGreaterThanOrEqual(3);
     blows.forEach((blow, i) => expect(blow - windUps[i]!).toBeCloseTo(TRACKER.windUp, 1));
-    expect(TRACKER.windUp).toBeGreaterThanOrEqual(0.4);
-    expect(TRACKER.windUp).toBeLessThanOrEqual(0.5);
+    expect(TRACKER.windUp).toBeGreaterThanOrEqual(0.6);
+    expect(TRACKER.windUp).toBeLessThanOrEqual(0.8);
   });
 
-  it('cuts three times, then pauses a little over a second before the next run', () => {
+  it('cuts twice, then pauses a little over a second before the next run', () => {
     const state = emptyArena();
     const tracker = placed(state, 'tracker', 1.2);
-    const { blows } = blowTimes(state, tracker, 6);
+    const { blows } = blowTimes(state, tracker, 7);
     const gaps = blows.slice(1).map((t, i) => t - blows[i]!);
     const withinRun = TRACKER.windUp + TRACKER.combo!.gapSeconds;
     expect(gaps[0]).toBeCloseTo(withinRun, 1);
-    expect(gaps[1]).toBeCloseTo(withinRun, 1);
-    expect(gaps[2]).toBeGreaterThan(TRACKER.windUp + TRACKER.cooldown * 0.8);
+    expect(gaps[1]).toBeGreaterThan(TRACKER.windUp + TRACKER.cooldown * 0.8);
     expect(TRACKER.cooldown).toBeLessThanOrEqual(1.3);
-    expect(gaps[3]).toBeCloseTo(withinRun, 1);
+    expect(gaps[2]).toBeCloseTo(withinRun, 1);
   });
 
   it('ends its run early with its pause once U-7 is out of reach as the next cut is due', () => {
@@ -149,6 +148,16 @@ describe('the tracker', () => {
     expect(hurt(events)).toEqual([]);
   });
 
+  it('lands its second cut, the run\'s last, harder than its first', () => {
+    const state = emptyArena(true);
+    const tracker = placed(state, 'tracker', 1.2);
+    const cuts = hurt(play(state, TRACKER.windUp * 2 + TRACKER.combo!.gapSeconds + 0.2)).map((e) => e.type === 'HeroHurt' ? e.amount : 0);
+    expect(cuts).toHaveLength(2);
+    expect(cuts[1]!).toBeGreaterThanOrEqual(Math.round(TRACKER.damage[0] * TRACKER.combo!.finisher!));
+    expect(cuts[0]!).toBeLessThanOrEqual(TRACKER.damage[1]);
+    expect(TRACKER.combo!.finisher!).toBeGreaterThan(1.5);
+  });
+
   it('counts its blows through a run, so each can look its own, and starts again with the next run', () => {
     const state = emptyArena();
     const tracker = placed(state, 'tracker', 1.2);
@@ -159,7 +168,7 @@ describe('the tracker', () => {
       if (tracker.windUp >= 0 && !winding) places.push(blowsLanded(tracker));
       winding = tracker.windUp >= 0;
     }
-    expect(places.slice(0, 4)).toEqual([0, 1, 2, 0]);
+    expect(places.slice(0, 4)).toEqual([0, 1, 0, 1]);
   });
 
   it('comes round slowly, a heavy machine, turning no faster than its turn speed', () => {

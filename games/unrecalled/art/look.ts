@@ -350,14 +350,14 @@ for (const [name, packHeight] of Object.entries(MECH_PACK_HEIGHTS)) {
 
 /**
  * The tracker, a hunter, is Stan as it comes, grown to twice U-7's height so it looms as a heavy machine, with the
- * pack's jump for its leap and its three cuts a slash, a thrust (the pack's punch, with the blade arm) and a slash again;
+ * pack's jump for its leap and its two cuts a slash and a heavier thrust (the pack's punch, with the blade arm);
  * the part it wields, its eyes and its name are drawn over it (`art/hunter-look.ts`).
  */
 ACTORS.tracker = {
   ...robot('mech-stan', 2.4, {
     idle: 'Idle', move: 'Walk', attack: 'SwordSlash', thrust: 'Punch', hit: 'HitRecieve_1', death: 'Death', leap: 'Jump',
   }, 1.9),
-  runAttacks: ['attack', 'thrust', 'attack'],
+  runAttacks: ['attack', 'thrust'],
 };
 
 /** The parts U-7 wears that show on its body, by their ids in its look's `worn`. */
