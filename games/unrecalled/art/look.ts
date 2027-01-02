@@ -45,7 +45,7 @@ export const WRECK_SPARK_COLOUR = 0xffa040;
  * Where a wrecked machine's core sits, by kind, for Link's hand to drain, and the warm amber its light drains in; the
  * sentry's as it lies on the floor, fallen from where it floated.
  */
-export const MACHINE_CORES: CoreLook = { colour: 0xff9a1f, heights: { crawler: 0.42, loader: 0.55, sentry: 0.2, tracker: 0.45 } };
+export const MACHINE_CORES: CoreLook = { colour: 0xff9a1f, heights: { crawler: 0.42, loader: 0.55, sentry: 0.2, tracker: 0.45, lancer: 0.5 } };
 /**
  * How hard U-7's fists land, in U-7's core colour: the jab's, which every hit of the combo builds on by its own look
  * (`HIT_LOOKS` in `combo-look.ts`); tuned live with `?debug`'s panel.
@@ -188,7 +188,7 @@ const robot = (
   scale = 1,
 ): PlayActorLook => ({
   height, radius: 0.3 * scale, scale,
-  model: { name, animator: ANIMATOR, animations, matchPace: 'move' },
+  model: { name, animator: ANIMATOR, animations, matchPace: animations.charge ? ['move', 'charge'] : ['move'] },
 });
 
 /**
@@ -321,7 +321,7 @@ const ACTORS: Record<string, PlayActorLook> = {
           dress: thrusters.dressWorn,
         },
       },
-      matchPace: 'move',
+      matchPace: ['move'],
       dress: dressHero,
     },
   },
@@ -387,6 +387,49 @@ ACTORS.tracker = {
   },
 };
 
+/**
+ * The lancer, a hunter, is George as it comes, 1.6 times U-7's height, wearing the thrusters on its back as U-7 does,
+ * on its chest bone, their faces blowing back and a little down, their ducts glowing in the machines' amber
+ * (`MACHINE_CORES`) and flaring as it winds up a charge, charges and hops back (`extensions/thruster-fans.ts`). Its
+ * charge is wound up over the pack's jump's crouch, run flat out and recovered over the jump's landing; its hop back
+ * is the jump's time off the floor; its blows are the pack's punch and kick, each over its whole move. Its eye and its
+ * name are drawn over it (`art/hunter-look.ts`).
+ */
+const george = robot('mech-george', 1.9, {
+  idle: 'Idle', move: 'Walk', charge: 'Run', punch: 'Punch', kick: 'Kick', hop: 'Jump', hit: 'HitRecieve_1', death: 'Death',
+}, 1.5);
+ACTORS.lancer = {
+  ...george,
+  model: {
+    ...george.model!,
+    // Measured from `mech-george.glb`: the middle of the upper back plate, between its shoulder blades, is 1.24 up
+    // its chest bone and 0.54 behind it in the model's own units, 0.381 and 0.166 tiles at this height (0.307 tiles to
+    // the unit); the pair, 0.34 tiles across, sits with its back on the plate.
+    worn: {
+      thrusters: {
+        name: 'thrusters', bone: 'Chest', length: 0.34, turn: [-0.35, Math.PI, 0], offset: [0, 0.381, -0.166],
+        dress: thrusters.dressWornIn(MACHINE_CORES.colour),
+      },
+    },
+  },
+  // The jump crouches until 0.22 of the way through, is off the floor from 0.3 to 0.58 and has landed by 0.65.
+  // Each blow lands 0.6 of the way through its move (its wind-up over its wind-up and follow-through), played so that
+  // moment is where its clip's fist or foot is furthest ahead: 0.62 of the way through the punch, 0.67 through the kick.
+  moveClips: {
+    punch: { stretch: 0.6 / 0.62 },
+    kick: { stretch: 0.6 / 0.67 },
+    chargeWindUp: { clip: 'hop', to: 0.22 },
+    chargeRecover: { clip: 'hop', from: 0.6 },
+    hopBack: { clip: 'hop', from: 0.25, to: 0.65 },
+  },
+  turnPace: 1,
+  // It punches at its own shoulder height, over U-7's head, so it bends into the punch, its fist coming down to U-7's
+  // chest at the blow, where its reach is measured with it (`content/enemies.ts`).
+  moveLeans: {
+    punch: { lean: 0.35, rise: [0.2, 0.55], fall: [0.7, 0.98] },
+  },
+};
+
 /** The parts U-7 wears that show on its body, by their ids in its look's `worn`. */
 export const WORN_MODELS: Partial<Record<PartId, string>> = { thrusters: 'thrusters' };
 
@@ -436,7 +479,7 @@ export const ALLY_LOOK: AllyLook = {
 /** The look of a machine of `kind` fighting for U-7: its own, tinted cyan. */
 export const allyLookOf = (kind: string): string => `${kind}.ally`;
 
-for (const kind of ['crawler', 'loader', 'sentry', 'tracker']) {
+for (const kind of ['crawler', 'loader', 'sentry', 'tracker', 'lancer']) {
   const own = ACTORS[kind]!;
   ACTORS[allyLookOf(kind)] = { ...own, model: { ...own.model!, tint: ALLY_TINT } };
 }
@@ -459,7 +502,7 @@ const FALL: FallLook = {
  * in under 1.9 s.
  */
 const WRECK_BODY: WreckBodyLook = {
-  bone: { crawler: 'Body', loader: 'Body', sentry: 'Body', tracker: 'Torso' },
+  bone: { crawler: 'Body', loader: 'Body', sentry: 'Body', tracker: 'Torso', lancer: 'Torso' },
   settleSeconds: 2,
 };
 

@@ -1,16 +1,18 @@
+import type { ChargeDustLook } from '../extensions/charge-effects';
 import type { HeavyStepLook } from '../extensions/heavy-steps';
 import type { HunterLook } from '../extensions/hunter-effects';
 import type { LeapLook } from '../extensions/leap-effects';
+import type { MarkLook } from '../effects/leap-mark';
 import { PLASMA_BLADE } from './combo-look';
 import { ALLY_TINT } from './look';
 
 /**
- * A hunter's own look over its model: the plasma blade it wields drawn as U-7's is, out of its right forearm only as it
+ * The tracker's own look over its model: the plasma blade it wields drawn as U-7's is, out of its right forearm only as it
  * attacks, snapping out and folding away as U-7's does, longer for its size, burning brighter and whiter as each blow
  * winds up; its eyes glowing red, cyan once on U-7's side, scanning U-7 with a red beam before it leaps and flashing as
  * they lock on; and its name over it in a warm red.
  */
-export const HUNTER_LOOK: HunterLook = {
+const TRACKER_LOOK: HunterLook = {
   blade: {
     elbow: 'LowerArmR', hand: 'PalmIR', from: 0.45, length: 1.35,
     core: PLASMA_BLADE.core, glow: PLASMA_BLADE.glow, white: PLASMA_BLADE.white, brightness: PLASMA_BLADE.brightness,
@@ -39,6 +41,24 @@ export const HUNTER_LOOK: HunterLook = {
 };
 
 /**
+ * The lancer's own look over its model: its one round lens glowing red, cyan once on U-7's side, and its name over it
+ * in the tracker's warm red. The thrusters on its back are its model's own (`art/look.ts`).
+ */
+const LANCER_LOOK: HunterLook = {
+  eyes: {
+    // George's lens, measured from `mech-george.glb`: its glass is centred on the front of its head, 0.31 up from the
+    // head bone and 0.385 forward in the model's own units, and this is that point in the head bone's own space.
+    bone: 'Head', lenses: [[0, 0.391, 0.299]], nearer: 0.04,
+    size: 0.08, colour: TRACKER_LOOK.eyes.colour, allyColour: ALLY_TINT,
+    light: { radius: 0.8, intensity: 0.4 },
+  },
+  name: TRACKER_LOOK.name,
+};
+
+/** Each hunter's own look over its model, by its kind. */
+export const HUNTER_LOOKS: Readonly<Record<string, HunterLook>> = { tracker: TRACKER_LOOK, lancer: LANCER_LOOK };
+
+/**
  * The tracker's leap (`extensions/leap-effects.ts`): a red mark on the floor where it will land, pulsing, filling in
  * from its middle as the landing comes; and a blade slam on landing that shakes the view harder than U-7's own slam,
  * with a wide ring of dust round a thick cloud, shards, cracks and a hot flash on the floor. The pack's jump plays over
@@ -52,6 +72,16 @@ export const TRACKER_LEAP: LeapLook = {
   },
 };
 
+/**
+ * The lancer's charge (`extensions/charge-effects.ts`): a lane on the floor along its line, in the tracker's leap
+ * mark's red and in the same family, pulsing at its edges and filling from the lancer to the line's end as the wind-up
+ * runs.
+ */
+export const LANCER_CHARGE_LANE: MarkLook = { ...TRACKER_LEAP.mark, edgeWidth: 0.08 };
+
+/** The dust the lancer kicks up as it charges: small quick puffs where it runs, bigger and thicker as it skids to a stop. */
+export const LANCER_CHARGE_DUST: ChargeDustLook = { every: 0.06, size: 1.1, thickness: 0.7, seconds: 0.7, skid: 1.8 };
+
 /** The hot orange-white of the flash on the floor as the tracker lands. */
 export const LANDING_FLASH_COLOUR = 0xffb070;
 
@@ -62,7 +92,7 @@ export const LANDING_FLASH_COLOUR = 0xffb070;
  * looser mark fired the thud about a tenth of a second before the foot met the floor.
  */
 export const HEAVY_STEPS: HeavyStepLook = {
-  kinds: ['tracker'],
+  kinds: ['tracker', 'lancer'],
   feet: ['FootL', 'FootR'],
   lifted: 0.06,
   planted: 0.003,

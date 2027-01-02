@@ -69,7 +69,8 @@ function start(stage: BenchStage): (frame: BenchFrame) => void {
     // U-7's light is its core's; nothing else carries one.
     const core = heroGlow.draw(false, wallSeconds);
     renderer.dimViewerLight(isHero ? core : 0);
-    thrusters.draw(isHero && toggles.dashing === 1, frameSeconds, glow);
+    // Only one subject shows at a time: whoever wears the thrusters burns them.
+    thrusters.draw(() => toggles.dashing === 1, frameSeconds, glow);
 
     const out = isHero && toggles.blade === 1;
     if (out !== bladeOut) {
@@ -104,6 +105,7 @@ const bench: BenchConfig = {
     { name: 'Crawler', actor: 'crawler' },
     { name: 'Loader', actor: 'loader' },
     { name: 'Sentry', actor: 'sentry' },
+    { name: 'Lancer', actor: 'lancer', wearing: () => WORN_THRUSTERS },
     { name: 'Mech: George', actor: 'mech-george' },
     { name: 'Mech: Leela', actor: 'mech-leela' },
     { name: 'Mech: Mike', actor: 'mech-mike' },

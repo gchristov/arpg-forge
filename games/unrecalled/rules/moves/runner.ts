@@ -132,7 +132,7 @@ export function startMove(turn: EnemyTurn<unknown>, type: string): Move {
   const start = moveType(turn.brain, type).start(turn);
   e.move = {
     type, name: start.name ?? type, clip: start.clip, seconds: 0, length: start.length ?? DECISION_SECONDS,
-    open: start.length === undefined, startedAt: state.time,
+    open: start.length === undefined, startedAt: state.time, ...(start.pose ? { pose: start.pose } : {}),
   };
   return e.move;
 }

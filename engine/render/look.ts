@@ -105,7 +105,7 @@ export interface ActorAnimator {
   oneOffBlend: number;
   /** How quickly it leans in and back: the share of the way it closes in a second, at most all of it in a frame. */
   leanRate: number;
-  /** The slowest and fastest the `matchPace` clip plays, as times its own pace, so a badly measured clip still looks like walking. */
+  /** The slowest and fastest a `matchPace` clip plays, as times its own pace, so a badly measured clip still looks like walking. */
   paceRange: [number, number];
   /** How many times a second what it holds jumps to a new place while the pose shakes it. */
   shakeRate: number;
@@ -174,10 +174,11 @@ export interface ActorLook {
      */
     worn?: Record<string, HeldProp>;
     /**
-     * The game's name for the clip played faster or slower to match how fast the actor moves, such as a walk, so its
-     * feet stay planted. Leave it off for clips meant to play at their own pace whatever the speed.
+     * The game's names for the clips played faster or slower to match how fast the actor moves, such as a walk and a
+     * run, each by its own measured pace, so its feet stay planted. Leave a clip out to play at its own pace whatever the
+     * speed.
      */
-    matchPace?: string;
+    matchPace?: readonly string[];
   };
 }
 

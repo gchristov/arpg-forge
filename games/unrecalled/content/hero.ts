@@ -7,6 +7,7 @@ import type { LinkSettings } from '../extensions/link';
 import type { PalmBlastSettings } from '../extensions/palm-blast';
 import type { WreckSettings } from '../extensions/wrecks';
 import type { AllySettings } from '../extensions/allies';
+import { SHOVE_MOVE, type ShoveSettings } from '../rules/shove';
 
 /**
  * How U-7 fights with its fists and the parts it wears, every number in one place for tuning: seconds, and tiles from
@@ -113,6 +114,8 @@ export const HERO: HeroRules = {
       seconds: 0.4,
     } satisfies LinkSettings,
     dash: U7_FIGHTING.dash,
+    // Knocked back by a charge: thrown along it and skidding to a stop over a quarter of a second.
+    [SHOVE_MOVE]: { seconds: 0.25 } satisfies ShoveSettings,
   },
   parts: { palmBlast: U7_FIGHTING.palmBlast },
   systems: { energy: U7_FIGHTING.energy, wrecks: U7_FIGHTING.wrecks, allies: U7_FIGHTING.allies },

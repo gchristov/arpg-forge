@@ -376,7 +376,7 @@ describe('ActorFigure walking pace', () => {
     const walk = new THREE.AnimationClip('Walk', 1, [new THREE.VectorKeyframeTrack('foot.position', [0, 1], [0, 0, 0.5, 0, 0, -0.5])]);
     const template: ModelTemplate = { scene, animations: [new THREE.AnimationClip('Idle', 1, []), walk], height: 1 };
     const library = { get: () => template, instantiate: () => scene.clone() } as unknown as ModelLibrary;
-    const f = new ActorFigure({ height: 1, radius: 0.3, model: { name: 'm', animator: ANIMATOR, animations: { idle: 'Idle', move: 'Walk' }, matchPace: 'move' } }, library);
+    const f = new ActorFigure({ height: 1, radius: 0.3, model: { name: 'm', animator: ANIMATOR, animations: { idle: 'Idle', move: 'Walk' }, matchPace: ['move'] } }, library);
     const moveRate = () => (f as unknown as { actions: Map<string, THREE.AnimationAction> }).actions.get('Walk')!.timeScale;
     f.pose({ ...MOVING, speed: 2 });
     expect(moveRate()).toBeCloseTo(2);
@@ -384,6 +384,26 @@ describe('ActorFigure walking pace', () => {
     expect(moveRate()).toBeCloseTo(0.5);
     f.pose({ ...MOVING, speed: 50 });
     expect(moveRate()).toBe(5);
+  });
+
+  it('paces each of its paced clips by its own measured pace, such as a walk and a run twice as far a stride', () => {
+    const scene = new THREE.Group();
+    const foot = new THREE.Bone();
+    foot.name = 'foot';
+    scene.add(foot);
+    const walk = new THREE.AnimationClip('Walk', 1, [new THREE.VectorKeyframeTrack('foot.position', [0, 1], [0, 0, 0.5, 0, 0, -0.5])]);
+    const run = new THREE.AnimationClip('Run', 1, [new THREE.VectorKeyframeTrack('foot.position', [0, 1], [0, 0, 1, 0, 0, -1])]);
+    const template: ModelTemplate = { scene, animations: [new THREE.AnimationClip('Idle', 1, []), walk, run], height: 1 };
+    const library = { get: () => template, instantiate: () => scene.clone() } as unknown as ModelLibrary;
+    const f = new ActorFigure({
+      height: 1, radius: 0.3,
+      model: { name: 'm', animator: ANIMATOR, animations: { idle: 'Idle', move: 'Walk', charge: 'Run' }, matchPace: ['move', 'charge'] },
+    }, library);
+    const rate = (clip: string) => (f as unknown as { actions: Map<string, THREE.AnimationAction> }).actions.get(clip)!.timeScale;
+    f.pose({ base: 'charge', speed: 4 });
+    const runRate = rate('Run');
+    f.pose({ base: 'move', speed: 4 });
+    expect(rate('Walk')).toBeCloseTo(runRate * 2);
   });
 
   it("keeps the move animation within the look's pace range", () => {
@@ -395,7 +415,7 @@ describe('ActorFigure walking pace', () => {
     const template: ModelTemplate = { scene, animations: [new THREE.AnimationClip('Idle', 1, []), walk], height: 1 };
     const library = { get: () => template, instantiate: () => scene.clone() } as unknown as ModelLibrary;
     const animator: ActorAnimator = { ...ANIMATOR, paceRange: [0.8, 1.5] };
-    const f = new ActorFigure({ height: 1, radius: 0.3, model: { name: 'm', animator, animations: { idle: 'Idle', move: 'Walk' }, matchPace: 'move' } }, library);
+    const f = new ActorFigure({ height: 1, radius: 0.3, model: { name: 'm', animator, animations: { idle: 'Idle', move: 'Walk' }, matchPace: ['move'] } }, library);
     const moveRate = () => (f as unknown as { actions: Map<string, THREE.AnimationAction> }).actions.get('Walk')!.timeScale;
     f.pose({ ...MOVING, speed: 0.2 });
     expect(moveRate()).toBe(0.8);

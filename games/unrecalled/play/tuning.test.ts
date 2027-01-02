@@ -13,6 +13,7 @@ import type { PunchChargeLook } from '../extensions/punch-charge';
 import type { PunchImpactLook } from '../extensions/punch-impact';
 import { createGameState } from '../rules/setup';
 import { FEEL_KNOBS, FEEL_PRESETS, FeelKnobs, feelTunables, KNOB_RANGE, type FeelKnob } from './tuning';
+import type { SkirmishSettings } from '../extensions/skirmish';
 
 describe('the tuning panel', () => {
   it('starts every slider within its range', () => {
@@ -127,6 +128,40 @@ describe('the tuning panel', () => {
       Object.assign(type.combo!, before.combo);
       for (const [name, attack] of Object.entries(before.attacks!)) Object.assign(type.attacks![name]!, attack);
       Object.assign(type, { ...before, combo: type.combo, attacks: type.attacks, brain: type.brain });
+    }
+  });
+
+  it('changes the lancer in its rules in place, its damage keeping the width of its ranges', () => {
+    const state = createGameState(unrecalledContent(), 1);
+    const tunables = feelTunables(state, { ...PUNCH_IMPACT }, { ...PUNCH_CHARGE }, { ...LINK_LOOK });
+    const lancer = tunables.filter((t) => t.group === 'Lancer');
+    const set = (label: string, value: number) => lancer.find((t) => t.label === label)!.set(value);
+    const type = state.rules.enemies.lancer!;
+    const { charge, pullBack } = type.brain!.skirmish as SkirmishSettings;
+    const before = structuredClone(type);
+    try {
+      set('lancer health', 150);
+      set('lancer punch and kick damage', 10);
+      set('lancer punch reach tiles', 1.6);
+      set('lancer charge from tiles', 4);
+      set('lancer charge wind-up seconds', 0.8);
+      set('lancer charge speed', 7);
+      set('lancer charge damage', 20);
+      set('lancer charge knock-back tiles', 2);
+      set('lancer charge cooldown seconds', 6);
+      set('lancer pull-back within tiles', 2.5);
+      set('lancer pull-back cooldown seconds', 5);
+      expect([type.hp, type.damage, type.attacks!.punch!.reach]).toEqual([150, [8, 12], 1.6]);
+      expect([charge.minRange, charge.windUp, charge.speed, charge.damage, charge.knockBack, charge.cooldown])
+        .toEqual([4, 0.8, 7, [16, 24], 2, 6]);
+      expect([pullBack.near, pullBack.cooldown]).toEqual([2.5, 5]);
+      expect(lancer.map((t) => t.label)).toContain('lancer pull-back seconds');
+    } finally {
+      const was = before.brain!.skirmish as SkirmishSettings;
+      Object.assign(charge, was.charge);
+      Object.assign(pullBack, was.pullBack);
+      for (const [name, attack] of Object.entries(before.attacks!)) Object.assign(type.attacks![name]!, attack);
+      Object.assign(type, { ...before, attacks: type.attacks, brain: type.brain, combo: type.combo });
     }
   });
 
