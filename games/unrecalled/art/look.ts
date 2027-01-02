@@ -46,7 +46,7 @@ export const WRECK_SPARK_COLOUR = 0xffa040;
  * Where a wrecked machine's core sits, by kind, for Link's hand to drain, and the warm amber its light drains in; the
  * sentry's as it lies on the floor, fallen from where it floated.
  */
-export const MACHINE_CORES: CoreLook = { colour: 0xff9a1f, heights: { crawler: 0.42, loader: 0.55, sentry: 0.2, tracker: 0.45, lancer: 0.5, armouredCrawler: 1.13 } };
+export const MACHINE_CORES: CoreLook = { colour: 0xff9a1f, heights: { crawler: 0.42, loader: 0.55, sentry: 0.2, tracker: 0.45, lancer: 0.5, armouredCrawler: 0.94 } };
 /**
  * How hard U-7's fists land, in U-7's core colour: the jab's, which every hit of the combo builds on by its own look
  * (`HIT_LOOKS` in `combo-look.ts`); tuned live with `?debug`'s panel.
@@ -441,7 +441,7 @@ export const CRAWLER_TURRET: HeadTurnLook = { bone: 'Turret', speed: 4 };
 /**
  * The armoured crawler, a hunter, is the loader's skeleton and clips, made bigger, under a wide, low armoured hull of
  * its own slung between four massive legs, a turret on top with a sensor lens and a rotary gun under its chin, all
- * painted from the kit's own enemy texture (`art/armoured-crawler/crawler.py`), about twice U-7's height
+ * painted from the kit's own enemy texture (`art/armoured-crawler/crawler.py`), about one and three quarter times U-7's height
  * as it stands: its body crouches in its clips, so it's drawn a little taller than that at rest. Its turret turns on
  * its own to keep looking at U-7 (`headTurn`), at a turret's pace, while its body comes round slowly on its legs; the
  * gun's barrels spin on `Barrels`, and `Eye`, `Muzzle` and `Casings` mark the lens, the barrels' tip and where casings
@@ -449,7 +449,7 @@ export const CRAWLER_TURRET: HeadTurnLook = { bone: 'Turret', speed: 4 };
  * off one by one.
  */
 ACTORS.armouredCrawler = {
-  ...robot('armoured-crawler', 2.7, { idle: 'Idle', move: 'Walk', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 2.25),
+  ...robot('armoured-crawler', 2.25, { idle: 'Idle', move: 'Walk', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 1.9),
   turnPace: 0.6,
   headTurn: CRAWLER_TURRET,
 };
