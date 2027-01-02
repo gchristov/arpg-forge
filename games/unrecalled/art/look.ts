@@ -430,6 +430,16 @@ ACTORS.lancer = {
   },
 };
 
+/**
+ * The strider, a walker twice U-7's height: Leela's legs and hips under a wide armoured head of its own with a sensor
+ * and a rotary gun under its chin (`art/strider/strider.py`), painted from the same atlas as Leela. Its head turns on
+ * its `Turret` bone and its gun's barrels spin on `Barrels`, each about its own length (`turns` in its pose), and
+ * `Muzzle` and `Eye` mark the gun's tip and the sensor's lens.
+ */
+ACTORS.strider = robot('strider', 2.5, {
+  idle: 'Idle', move: 'Walk', shoot: 'Shoot', hit: 'HitRecieve_1', death: 'Death',
+}, 2.5);
+
 /** The parts U-7 wears that show on its body, by their ids in its look's `worn`. */
 export const WORN_MODELS: Partial<Record<PartId, string>> = { thrusters: 'thrusters' };
 

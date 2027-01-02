@@ -40,6 +40,15 @@ const ON_THE_FLOOR: Record<string, PartId> = {
 const WORN_THRUSTERS = [WORN_MODELS.thrusters!];
 
 /**
+ * The strider's head and its gun's barrels, each turned so far, in radians: the head set by its slider and spinning
+ * on from there while Head spinning is on, at a turret's pace, and the barrels whirling while Gun spinning is on.
+ */
+const striderTurns = { Turret: 0, Barrels: 0 };
+const HEAD_SPIN = (120 * Math.PI) / 180;
+const BARREL_SPIN = 3 * 2 * Math.PI;
+let headSpun = 0;
+
+/**
  * What the game draws round its subjects each frame: U-7's plating easing on and wearing, its core's glow and the light
  * it carries, its thrusters turning (burning as it dashes), its blade out, U-7 casting the palm blast as Fire is pressed
  * while it wears it, and a part lying on the floor.
@@ -84,6 +93,10 @@ function start(stage: BenchStage): (frame: BenchFrame) => void {
     fired = toggles.fire!;
     palm.draw(1, frameSeconds);
 
+    if (toggles.headSpin === 1) headSpun += wallSeconds * HEAD_SPIN;
+    striderTurns.Turret = (toggles.headTurn! * Math.PI) / 180 + headSpun;
+    if (toggles.gunSpin === 1) striderTurns.Barrels += wallSeconds * BARREL_SPIN;
+
     const part = ON_THE_FLOOR[subject.name] ?? null;
     if (part !== lying) {
       lying = part;
@@ -106,6 +119,7 @@ const bench: BenchConfig = {
     { name: 'Loader', actor: 'loader' },
     { name: 'Sentry', actor: 'sentry' },
     { name: 'Lancer', actor: 'lancer', wearing: () => WORN_THRUSTERS },
+    { name: 'Strider', actor: 'strider', turns: () => striderTurns },
     { name: 'Mech: George', actor: 'mech-george' },
     { name: 'Mech: Leela', actor: 'mech-leela' },
     { name: 'Mech: Mike', actor: 'mech-mike' },
@@ -124,6 +138,9 @@ const bench: BenchConfig = {
     { id: 'blade', label: 'Blade out', kind: 'switch', initial: 0 },
     { id: 'palmBlast', label: 'EMP', kind: 'switch', initial: 0 },
     { id: 'fire', label: 'Fire', kind: 'button' },
+    { id: 'headTurn', label: 'Head turn', kind: 'slider', initial: 0, min: -180, max: 180, step: 1 },
+    { id: 'headSpin', label: 'Head spinning', kind: 'switch', initial: 0 },
+    { id: 'gunSpin', label: 'Gun spinning', kind: 'switch', initial: 0 },
   ],
   start,
 };
