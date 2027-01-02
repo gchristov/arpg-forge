@@ -21,6 +21,7 @@ import { Tilts } from './tilts';
 import { Twists } from './twists';
 import { stepsRound, TurnSteps } from './turn-steps';
 import { WreckBodies } from './wreck-bodies';
+import { isHunter } from '../extensions/hunters';
 import { crouchedFor, flightProgress } from '../extensions/leap';
 import { wieldedPart } from '../extensions/hunters';
 
@@ -172,7 +173,8 @@ export class WorldView {
       const scale = this.scaleOf(e.kind);
       const x = lerp(e.prevX, e.x, alpha);
       const y = lerp(e.prevY, e.y, alpha);
-      if (!e.dead && (e.hp < e.maxHp || e.id === state.hero.targetId)) {
+      // A hunter shows its health from the start, as an elite does; an ordinary machine once hurt or aimed at.
+      if (!e.dead && (e.hp < e.maxHp || e.id === state.hero.targetId || isHunter(state, e.kind))) {
         labels.bar(this.project, x, y, (44 * scale + 6) * PX, e.hp / e.maxHp, 28 * Math.max(1, scale * 0.8) * renderer.zoom);
       }
     }

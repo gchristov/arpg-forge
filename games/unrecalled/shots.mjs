@@ -434,6 +434,21 @@ export default {
     // lens; winding up its charge from middle range, the red lane on the floor and its thrusters flaring; mid-charge,
     // running flat out; mid-hop back from U-7 come close; and mid-charge from the side, the thrusters and eye mid-clip.
     { name: 'lancer-front', steps: lancerInFront(AWAY, 2.2, false, LANCER_CAMERA) },
+    {
+      // Hurt, so its health bar shows with its name.
+      name: 'lancer-hurt',
+      steps: [
+        ...lancerInFront(AWAY, 2.2, false, LANCER_CAMERA),
+        {
+          run: (game) => {
+            const { levels, levelId } = game.state;
+            const lancer = levels[levelId].enemies.find((e) => e.kind === 'lancer');
+            lancer.hp = lancer.maxHp / 2;
+          },
+        },
+        { wait: 0.1 },
+      ],
+    },
     { name: 'lancer-side', steps: lancerInFront(SIDEWAYS, 2.2, false, LANCER_CAMERA) },
     { name: 'lancer-back', steps: lancerInFront(TOWARDS_CAMERA, 2.2, false, LANCER_CAMERA) },
     {
