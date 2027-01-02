@@ -5,8 +5,9 @@
 # turns round, and the gun's barrels on a Barrels bone along theirs, so the game can turn either about its own length
 # however the legs walk; Eye marks the lens, Muzzle the barrels' tip and Casings where spent casings leave the gun.
 # Each armour plate is a piece of its own, carried whole by a bone of its own named after it (Plate.Front,
-# Plate.LegFL and so on) on the bone it sits on, so the game can knock plates off one by one. Run on the loader's
-# model by tools/blender/run-script.py (see make.sh). The kit's front is -y, its left +x and its up +z.
+# Plate.LegFL and so on) on the bone it sits on, so the game can knock plates off one by one. Each stands off what it
+# covers on a dark bed with grey ribs across it, on the bone under it, so a plate knocked off leaves a stripped spot.
+# Run on the loader's model by tools/blender/run-script.py (see make.sh). The kit's front is -y, its left +x and its up +z.
 #
 # The loader's leg is a short strut down from under its body to a hip (Leg1), a thigh up and out from it to a high
 # knee (Leg2) and a shin down to the foot (Leg3). Its skeleton is scaled up whole against the hull, clips and all, so
@@ -71,19 +72,28 @@ LEGS = {'FL': 'Front_Leg', 'FR': 'Front_Leg', 'BL': 'Back_Leg', 'BR': 'Back_Leg'
 # the floor as the leg rests.
 SHIN = [
     # along, half width, inner, outer
-    (-0.26, 0.15, -0.08, 0.30),
-    (0.0, 0.18, -0.12, 0.40),
-    (0.25, 0.19, -0.13, 0.37),
-    (0.5, 0.20, -0.14, 0.32),
-    (0.75, 0.21, -0.15, 0.28),
-    (0.98, 0.24, -0.18, 0.25),
-    (None, 0.28, -0.24, 0.27),
+    (-0.26, 0.115, -0.06, 0.22),
+    (0.0, 0.13, -0.09, 0.29),
+    (0.25, 0.14, -0.095, 0.27),
+    (0.5, 0.145, -0.10, 0.235),
+    (0.75, 0.155, -0.11, 0.205),
+    (0.98, 0.175, -0.13, 0.185),
+    (None, 0.205, -0.175, 0.20),
 ]
-SHIN_CHAMFER = 0.06
+SHIN_CHAMFER = 0.045
 # The thigh, a beam from the hip to the knee, in sections along it: how far along it (0 at the hip, 1 at the knee),
 # its half width and half height: slim at the hip, to clear the hull as the leg lifts, and going into the shin's cap
 # between its sides.
-THIGH = [(-0.1, 0.10, 0.09), (0.35, 0.13, 0.11), (0.92, 0.12, 0.13)]
+THIGH = [(-0.1, 0.085, 0.08), (0.35, 0.11, 0.095), (0.92, 0.10, 0.11)]
+
+# How an armour plate stands off what it covers: on a bed BED thick, with ribs RIB high and RIB_WIDTH wide across it,
+# and the plate just clear of the ribs.
+BED = 0.012
+RIB = 0.03
+RIB_WIDTH = 0.035
+PLATE_GAP = BED + RIB + 0.005
+# How far a shin's plate reaches past the face it covers, towards the hull and away from it.
+LEG_PLATE_OVERHANG = 0.035
 
 
 def octagon(z, half_x, front, back, cut_front, cut_back, centre=Vector()):
@@ -112,18 +122,16 @@ def build(legs):
     parts.loft('Body', hull, lambda band, side: 'dark' if band == 0 else upper.get(side, 'grey'), bottom='dark',
                top='white')
     for name, (side, panel) in HULL_PLATES.items():
-        corners = band_face(hull, 1, side)
-        plates[name] = ('Body', sum(corners, Vector()) / 4, parts.slab(name, corners, panel, inset=0.12))
+        plates[name] = mount(parts, 'Body', name, band_face(hull, 1, side), panel, inset=0.12)
     deck = [Vector((x, y, HULL_TOP)) for x, y in ((-0.56, 0.28), (0.56, 0.28), (0.56, 0.7), (-0.56, 0.7))]
-    plates['Plate.Top'] = ('Body', sum(deck, Vector()) / 4,
-                           parts.slab('Plate.Top', deck, 'grey-seams', gap=0.01, thickness=0.03, inset=0.03))
+    plates['Plate.Top'] = mount(parts, 'Body', 'Plate.Top', deck, 'grey-seams', inset=0.03, thickness=0.03)
 
     turret = [octagon(*ring, centre=TURRET_AT) for ring in TURRET]
     parts.cylinder('Turret', TURRET_AT + Vector((0, 0, 0.025)), (0, 0, 1), 0.4, 0.05, 'grey', 'dark', segments=12)
     parts.loft('Turret', turret, lambda band, side: 'dark' if band == 0 else ('grey' if side % 2 else 'dark-big'),
                top='disc')
     lid = [TURRET_AT + Vector((x, y, TURRET_TOP - HULL_TOP)) for x, y in ((-0.24, -0.26), (0.24, -0.26), (0.24, 0.2), (-0.24, 0.2))]
-    plates['Plate.Turret'] = ('Turret', sum(lid, Vector()) / 4, parts.slab('Plate.Turret', lid, 'white-hatch', gap=0.01, inset=0.02))
+    plates['Plate.Turret'] = mount(parts, 'Turret', 'Plate.Turret', lid, 'white-hatch', inset=0.02, ribs=2)
     parts.box('Turret', LENS + Vector((0, 0.07, 0)), (0.24, 0.14, 0.12), {'-y': 'dark'}, bevel=0.015, default='grey')
     parts.cylinder('Turret', LENS + Vector((0, 0.015, 0)), (0, -1, 0), 0.05, 0.03, 'dark', 'lens', segments=12)
     build_gun(parts)
@@ -163,7 +171,7 @@ def build_leg(parts, side, leg):
     beam(parts, strut, shoulder, hip, thigh_across, [(0, 0.08, 0.08), (1, 0.08, 0.08)], 'dark', 'dark')
     parts.cylinder(strut, hip, thigh_across, 0.12, 0.3, 'dark', 'disc', segments=10)
     beam(parts, thigh, hip, knee, thigh_across, THIGH, 'dark-big', 'grey-seams')
-    parts.cylinder(shin, knee, across, 0.15, 2 * SHIN[1][1] + 0.1, 'grey', 'disc', segments=12)
+    parts.cylinder(shin, knee, across, 0.12, 2 * SHIN[1][1] + 0.1, 'grey', 'disc', segments=12)
 
     def section(along, width, inner, outer):
         middle = knee + down * along
@@ -191,17 +199,19 @@ def build_leg(parts, side, leg):
                   (0.035, -width + SHIN_CHAMFER))]
         parts.slab(shin, facing_out(cleat, out), 'dark', gap=0, thickness=0.035, inset=0, bevel=0)
 
-    # The plate over the shin's face that looks towards the hull's front, or its back for a back leg.
+    # The plate over the shin's face that looks towards the hull's front, or its back for a back leg, reaching
+    # LEG_PLATE_OVERHANG past the face's edges in and out, so it stands out round the shin as a shell.
     facing = 1 if across.y * knee.y > 0 else -1
-    _, width, inner, _ = SHIN[1]
-    _, width_low, inner_low, _ = SHIN[last]
-    corners = [knee + down * 0.2 + across * (facing * width) + out * inner,
-               knee + down * 0.2 + across * (facing * width) + out * (SHIN[1][3] - SHIN_CHAMFER),
-               knee + down * SHIN[last][0] + across * (facing * width_low) + out * (SHIN[last][3] - SHIN_CHAMFER),
-               knee + down * SHIN[last][0] + across * (facing * width_low) + out * inner_low]
-    name = f'Plate.Leg{side}'
-    normal = parts.slab(name, facing_out(corners, across * facing), 'grey-plate', gap=0.02, thickness=0.06, inset=0.08)
-    plate = (shin, sum(corners, Vector()) / 4, normal)
+
+    def side_face(overhang):
+        def point(along, outer):
+            width, inner, top = shin_at(along)
+            reach = top - SHIN_CHAMFER + overhang if outer else inner - overhang
+            return knee + down * along + across * (facing * width) + out * reach
+        low = SHIN[last][0]
+        return facing_out([point(0.2, False), point(0.2, True), point(low, True), point(low, False)], across * facing)
+    plate = mount(parts, shin, f'Plate.Leg{side}', side_face(LEG_PLATE_OVERHANG), 'grey-plate', inset=0, thickness=0.05,
+                  bed=side_face(0))
     # A touch of the kit's orange on the knee cap, facing out.
     cap = [rings[0][2], rings[0][3], rings[1][3], rings[1][2]]
     parts.slab(shin, facing_out(cap, out), 'orange', gap=0.005, thickness=0.02, inset=0.35, bevel=0.005)
@@ -219,6 +229,39 @@ def build_leg(parts, side, leg):
     cable(parts, thigh, hip.lerp(knee, 0.8) - thigh_up * 0.14 - thigh_across * 0.1,
           shin, knee + down * 0.3 + out * SHIN[2][2] - across * 0.12, 0.12)
     return plate
+
+
+def shin_at(along):
+    """The shin's half width, inner and outer reach a way down it, between the sections either side."""
+    sections = SHIN[:-1]
+    for (a0, *low), (a1, *high) in zip(sections, sections[1:]):
+        if along <= a1:
+            t = (along - a0) / (a1 - a0)
+            return [x + (y - x) * t for x, y in zip(low, high)]
+    return sections[-1][1:]
+
+
+def mount(parts, bone, name, corners, panel, inset, thickness=0.05, bed=None, ribs=3):
+    """An armour plate over a flat face of `bone`, its corners in order round it as seen from outside, standing off a
+    dark bed with ribs across it, the bed and ribs on `bone` and the plate a piece of its own on its own bone `name`.
+    The bed lies under the plate, or over `bed` where the plate reaches past the face under it. The plate's bone: the
+    bone it sits on, where it sits and its normal."""
+    if bed is None:
+        bed, bed_inset = corners, inset + 0.02
+    else:
+        bed_inset = 0.02
+    parts.slab(bone, bed, 'dark', gap=0, thickness=BED, inset=bed_inset, bevel=0)
+    middle = sum(bed, Vector()) / len(bed)
+    bed = [middle + (c - middle) * (1 - bed_inset) for c in bed]
+    middle = sum(corners, Vector()) / len(corners)
+    for k in range(ribs):
+        t = (k + 1) / (ribs + 1)
+        start, end = bed[0].lerp(bed[3], t), bed[1].lerp(bed[2], t)
+        half = (bed[3] - bed[0]).normalized() * (RIB_WIDTH / 2)
+        parts.slab(bone, [start - half, end - half, end + half, start + half], 'grey', gap=BED, thickness=RIB, inset=0,
+                   bevel=0)
+    normal = parts.slab(name, corners, panel, gap=PLATE_GAP, thickness=thickness, inset=inset)
+    return bone, middle, normal
 
 
 def facing_out(corners, direction):

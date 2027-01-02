@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+import type { ModelLibrary } from '../../engine/render/models';
 import type { BenchConfig, BenchFrame, BenchStage } from '../../tools/bench/config';
 import { BLADE_HIT, HIT_LOOKS, PLASMA_BLADE } from './art/combo-look';
 import {
@@ -19,7 +21,7 @@ import { PART_RULES } from './step';
 
 /**
  * Unrecalled's look bench (`tools/bench/`): U-7 with its plating, worn thrusters and blade, casting the palm blast, each
- * machine, the armoured crawler's turret turned and spun and its gun spinning, the thrusters as their model, and each part lying on the floor, in the arena as the game lights it, dressed
+ * machine, the armoured crawler's turret turned and spun, its gun spinning and its armour on or off, the thrusters as their model, and each part lying on the floor, in the arena as the game lights it, dressed
  * and drawn by the game's own look code. The game's state is only there for that code to read: U-7's id, and the parts
  * on the floor.
  */
@@ -50,6 +52,63 @@ const BARREL_SPIN = 3 * 2 * Math.PI;
 let headSpun = 0;
 
 /**
+ * The armoured crawler's model, and the bones that each carry one of its armour plates whole, `Plate.Front` and the
+ * like, which Three.js's loader names without the dot.
+ */
+const ARMOURED_CRAWLER = 'armoured-crawler';
+const PLATE_BONE = /^Plate[A-Z]/;
+
+/**
+ * Takes the armoured crawler's plates off, to see it stripped, or puts them back, by folding each plate's corners onto
+ * one point of the model every copy of it draws from. The bench shows one subject at a time, so only it changes. A
+ * model reloaded in place comes plated, and is stripped again if Armour on is off.
+ */
+class ArmourSwitch {
+  private model: THREE.Object3D | null = null;
+  private plates: { position: THREE.BufferAttribute | THREE.InterleavedBufferAttribute; corners: number[]; at: number[] }[] = [];
+  private on = true;
+
+  set(models: ModelLibrary, on: boolean): void {
+    const model = models.get(ARMOURED_CRAWLER)?.scene ?? null;
+    if (model !== this.model) {
+      this.model = model;
+      this.plates = model ? platesOf(model) : [];
+      this.on = true;
+    }
+    if (on === this.on) return;
+    this.on = on;
+    for (const { position, corners, at } of this.plates) {
+      corners.forEach((i, k) => {
+        if (on) position.setXYZ(i, at[3 * k]!, at[3 * k + 1]!, at[3 * k + 2]!);
+        else position.setXYZ(i, 0, 0, 0);
+      });
+      position.needsUpdate = true;
+    }
+  }
+}
+
+/** Each skinned mesh's corners carried by a plate's bone, and where they are. */
+function platesOf(model: THREE.Object3D): ArmourSwitch['plates'] {
+  const found: ArmourSwitch['plates'] = [];
+  model.traverse((o) => {
+    if (!(o instanceof THREE.SkinnedMesh)) return;
+    const plates = new Set(o.skeleton.bones.flatMap((bone, i) => (PLATE_BONE.test(bone.name) ? [i] : [])));
+    const position = o.geometry.getAttribute('position');
+    const bones = o.geometry.getAttribute('skinIndex');
+    const weights = o.geometry.getAttribute('skinWeight');
+    const corners: number[] = [];
+    const at: number[] = [];
+    for (let i = 0; i < position.count; i++) {
+      if (!plates.has(bones.getX(i)) || weights.getX(i) < 0.5) continue;
+      corners.push(i);
+      at.push(position.getX(i), position.getY(i), position.getZ(i));
+    }
+    if (corners.length) found.push({ position, corners, at });
+  });
+  return found;
+}
+
+/**
  * What the game draws round its subjects each frame: U-7's plating easing on and wearing, its core's glow and the light
  * it carries, its thrusters turning (burning as it dashes), its blade out, U-7 casting the palm blast as Fire is pressed
  * while it wears it, and a part lying on the floor.
@@ -65,6 +124,7 @@ function start(stage: BenchStage): (frame: BenchFrame) => void {
   const parts = new PartEffects(world, FLOOR_PART, PLASMA_BLADE, PART_NAMES, PART_RULES, strike);
   const blade = new BladeEffects({ ...world, play: { view } }, PLASMA_BLADE, BLADE_HIT, CORE_COLOUR, CHARGE_COLOUR);
   const glow = renderer.glow.bind(renderer);
+  const armour = new ArmourSwitch();
   let bladeOut = false;
   let lying: PartId | null = null;
   let landed = 0;
@@ -97,6 +157,7 @@ function start(stage: BenchStage): (frame: BenchFrame) => void {
     if (toggles.headSpin === 1) headSpun += wallSeconds * HEAD_SPIN;
     crawlerTurns.Turret = (toggles.headTurn! * Math.PI) / 180 + headSpun;
     if (toggles.gunSpin === 1) crawlerTurns.Barrels += wallSeconds * BARREL_SPIN;
+    armour.set(stage.models, toggles.armour === 1);
 
     const part = ON_THE_FLOOR[subject.name] ?? null;
     if (part !== lying) {
@@ -142,6 +203,7 @@ const bench: BenchConfig = {
     { id: 'headTurn', label: 'Head turn', kind: 'slider', initial: 0, min: -180, max: 180, step: 1 },
     { id: 'headSpin', label: 'Head spinning', kind: 'switch', initial: 0 },
     { id: 'gunSpin', label: 'Gun spinning', kind: 'switch', initial: 0 },
+    { id: 'armour', label: 'Armour on', kind: 'switch', initial: 1 },
   ],
   start,
 };
