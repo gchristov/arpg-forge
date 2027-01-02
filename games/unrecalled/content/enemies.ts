@@ -91,8 +91,8 @@ export const ENEMIES: Record<string, EnemyType> = {
   // placeholders.
   armouredCrawler: {
     hp: 220, damage: [0, 0], speed: 1.2, range: 1.0, cooldown: 1.5, windUp: 0.6,
-    steady: true, turnSpeed: 1.5, aggro: 9, xp: 90, drops: { gold: [16, 30], healingChance: 0.5 }, radius: 1.4, groupSize: 1,
-    brain: { standOff: { distance: 3, slack: 0.5, facing: 0.8 } satisfies StandOffSettings },
+    steady: true, turnSpeed: 1.5, aggro: 9, xp: 90, drops: { gold: [16, 30], healingChance: 0.5 }, radius: 1.05, groupSize: 1,
+    brain: { standOff: { distance: 3.5, slack: 0.5, facing: 0.8 } satisfies StandOffSettings },
     abilities: { hunter: { part: 'plating' } satisfies HunterSettings },
   },
 };
