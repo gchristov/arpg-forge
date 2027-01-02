@@ -216,7 +216,7 @@ const lancerStrikes = (distance, kick) => [
 ];
 
 /** Far enough back to take in the armoured crawler whole, two and a half times U-7's height, with U-7 by it. */
-const CRAWLER_CAMERA = { pitch: 35, closeness: 1.3, screenOffset: 60 };
+const CRAWLER_CAMERA = { pitch: 35, closeness: 1, screenOffset: 60 };
 
 /**
  * U-7 facing `direction`, the camera as `changes` says, and an armoured crawler called and put `distance` tiles in
@@ -547,19 +547,19 @@ export default {
       viewport: { width: 390, height: 844 },
       steps: [touch, ...face(SIDEWAYS), ...wrecked('loader'), { send: { type: 'link' } }, { wait: 2.5 }],
     },
-    // The armoured crawler, the third hunter, held still 4.5 tiles from U-7: facing the camera, from the side and from
-    // behind, its eye on its lens; its turret come round to U-7 behind it while its body faces away; mid-stride,
+    // The armoured crawler, the third hunter, held still 5 tiles from U-7, clear of its wide legs: facing the camera,
+    // from the side and from behind, its eye on its lens; its turret come round to U-7 behind it while its body faces away; mid-stride,
     // walking at U-7; and beside the tracker and U-7, as played on a desktop, for its size.
-    { name: 'crawler-front', steps: crawlerInFront(AWAY, 4.5) },
-    { name: 'crawler-side', steps: crawlerInFront(OTHER_SIDE, 4.5) },
-    { name: 'crawler-back', steps: crawlerInFront(TOWARDS_CAMERA, 4.5) },
+    { name: 'crawler-front', steps: crawlerInFront(AWAY, 5) },
+    { name: 'crawler-side', steps: crawlerInFront(OTHER_SIDE, 5) },
+    { name: 'crawler-back', steps: crawlerInFront(TOWARDS_CAMERA, 5) },
     { name: 'crawler-head-behind', steps: [...crawlerInFront(OTHER_SIDE, 4, { away: true, still: true }), { wait: 1.2 }] },
     { name: 'crawler-walk', steps: [...crawlerInFront(OTHER_SIDE, 7, { fights: true }), { wait: 2 }] },
     {
       name: 'crawler-size',
       viewport: { width: 1440, height: 900 },
       steps: [
-        ...crawlerInFront(OTHER_SIDE, 4.5, { still: true, changes: { pitch: 20, closeness: 1.4, screenOffset: 80 } }),
+        ...crawlerInFront(OTHER_SIDE, 4.5, { still: true, changes: { pitch: 20, closeness: 0.9, screenOffset: 80 } }),
         { send: { type: 'callHunter', kind: 'tracker' } },
         { wait: 1 },
         {
@@ -575,7 +575,8 @@ export default {
               Object.assign(e, { facingX: Math.SQRT1_2, facingY: Math.SQRT1_2 });
             };
             put(enemies.find((e) => e.kind === 'tracker'), 2);
-            put(enemies.find((e) => e.kind === 'armouredCrawler'), 5);
+            // The crawler's feet plant about four tiles out from its middle.
+            put(enemies.find((e) => e.kind === 'armouredCrawler'), 8);
             Object.assign(hero, { facingX: Math.SQRT1_2, facingY: Math.SQRT1_2 });
           },
         },

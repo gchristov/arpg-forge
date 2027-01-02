@@ -18,6 +18,8 @@ PANELS = {
     'grey': (1380, 440, 1440, 520),
     'grey-seams': (1444, 1700, 1690, 1950),
     'grey-plate': (110, 1800, 390, 1990),
+    # Dark grey, ruled by three pale seams down it: turned across a face, in bands, it reads as a track's treads.
+    'ribs': (1622, 700, 1762, 880),
     'disc': (315, 420, 545, 650),
     'slot-disc': (872, 222, 1024, 392),
     'lens': (140, 1394, 430, 1684),

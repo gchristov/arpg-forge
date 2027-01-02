@@ -9,7 +9,7 @@ Every asset that ships with the game, where it comes from and its licence. All o
 | U-7 (the hero) | Quaternius, [Universal Base Characters](https://quaternius.itch.io/universal-base-characters) | CC0 1.0 |
 | How U-7 stands and runs, its punches and its death | Quaternius, [Universal Animation Library, Standard](https://opengameart.org/content/universal-animation-library) | CC0 1.0 |
 | U-7's sword and melee swings | Quaternius, [Universal Animation Library 2, Standard](https://opengameart.org/content/universal-animation-library-2) | CC0 1.0 |
-| Crawlers, loaders and sentries, and the arena's salvage cache; the armoured crawler, the loader's legs, skeleton and clips under a hull, turret and armour of its own painted from the kit's enemy texture | Quaternius, [Sci-Fi Essentials Kit](https://opengameart.org/content/sci-fi-essentials-kit) | CC0 1.0 |
+| Crawlers, loaders and sentries, and the arena's salvage cache; the armoured crawler, the loader's skeleton and clips under a hull, turret, legs and armour of its own painted from the kit's enemy texture | Quaternius, [Sci-Fi Essentials Kit](https://opengameart.org/content/sci-fi-essentials-kit) | CC0 1.0 |
 | The four mechs George, Leela, Mike and Stan, on the look bench | Quaternius, [Animated Mech Pack](https://opengameart.org/content/animated-mech-pack) | CC0 1.0 |
 | The arena's walls, floor plates, wall lamps and the cables hanging over its walls, and U-7's thrusters (a pair of the kit's small fans) | Quaternius, [Modular Sci-Fi MegaKit, Standard](https://opengameart.org/content/modular-sci-fi-megakit) | CC0 1.0 |
 

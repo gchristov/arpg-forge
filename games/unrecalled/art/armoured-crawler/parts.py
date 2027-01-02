@@ -1,4 +1,6 @@
 # Hard-surface parts built with bmesh, each painted from the kit's atlas and carried whole by one bone.
+import math
+
 import bmesh
 from mathutils import Vector
 
@@ -6,7 +8,7 @@ import atlas
 
 
 class Parts:
-    """The parts put together so far, as one bmesh with a texture layer and each vertex's bone."""
+    """The parts put together so far, as one bmesh with a texture layer and each vertex's bones, by their weights."""
 
     def __init__(self):
         self.bm = bmesh.new()
@@ -16,7 +18,7 @@ class Parts:
     def loft(self, bone, rings, sides, bottom=None, top=None):
         """A solid through rings of points, each ring in the same order round it, from the lowest: each band's face
         `sides(band, i)` names the panel of, between point i and the next of each ring, and its ends `bottom` and
-        `top`, none left open."""
+        `top`, none left open. A panel can be given with a number of quarter turns, as (panel, turns)."""
         part = bmesh.new()
         layer = part.loops.layers.uv.new('UVMap')
         verts = [[part.verts.new(Vector(p)) for p in ring] for ring in rings]
@@ -34,7 +36,7 @@ class Parts:
         bmesh.ops.recalc_face_normals(part, faces=part.faces)
         part.normal_update()
         for face, panel in painted:
-            atlas.paint_flat(face, layer, panel)
+            atlas.paint_flat(face, layer, *(panel if isinstance(panel, tuple) else (panel,)))
         self._take(part, bone)
 
     def slab(self, bone, corners, panel, gap=0.02, thickness=0.05, inset=0.1, bevel=0.012, edge='edge'):
@@ -90,6 +92,27 @@ class Parts:
                 atlas.paint_wrapped(face, layer, side, axis, Vector(centre), length)
         self._take(part, bone)
 
+    def tube(self, path, weights, radius, panel, sides=5):
+        """A bendy tube, such as a cable, through points along `path`, each ring of it carried by the bones
+        `weights` gives for it ({bone: weight}), so it bends between the bones its ends hang from."""
+        part = bmesh.new()
+        layer = part.loops.layers.uv.new('UVMap')
+        rings = []
+        for k, point in enumerate(path):
+            along = (path[min(k + 1, len(path) - 1)] - path[max(k - 1, 0)]).normalized()
+            a = along.cross(Vector((0, 0, 1)) if abs(along.z) < 0.9 else Vector((1, 0, 0))).normalized()
+            b = along.cross(a)
+            turns = [i * 2 * math.pi / sides for i in range(sides)]
+            rings.append([part.verts.new(point + (a * math.cos(t) + b * math.sin(t)) * radius) for t in turns])
+        for k in range(len(rings) - 1):
+            for i in range(sides):
+                j = (i + 1) % sides
+                face = part.faces.new((rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]))
+                for loop, (s, t) in zip(face.loops, ((i, k), (i + 1, k), (i + 1, k + 1), (i, k + 1))):
+                    loop[layer].uv = atlas.uv(panel, s / sides, t / (len(rings) - 1))
+        bmesh.ops.recalc_face_normals(part, faces=part.faces)
+        self._take(part, [weights[k] for k, ring in enumerate(rings) for _ in ring])
+
     def _solid(self, bone, sections, facing, panel, edge, bevel):
         part = bmesh.new()
         verts = [[part.verts.new(p) for p in section] for section in sections]
@@ -110,11 +133,14 @@ class Parts:
         self._take(part, bone)
 
     def _take(self, part, bone):
+        """Takes a part in, carried whole by `bone`, or each of its vertices, in the order made, by the bones a list
+        of weights gives it."""
         layer = part.loops.layers.uv['UVMap']
         verts = {}
-        for v in part.verts:
+        part.verts.ensure_lookup_table()
+        for i, v in enumerate(part.verts):
             verts[v] = self.bm.verts.new(v.co)
-            self.bones.append(bone)
+            self.bones.append(bone[i] if isinstance(bone, list) else {bone: 1.0})
         for face in part.faces:
             made = self.bm.faces.new([verts[v] for v in face.verts])
             made.smooth = False

@@ -106,7 +106,7 @@ export const LANDING_FLASH_COLOUR = 0xffb070;
 /**
  * The hunters' heavy steps (`extensions/heavy-steps.ts`): each foot (the pack's leg targets, FootL and FootR on Stan
  * and on Leela alike, which their walk clips lift about 0.14 tiles at their sizes, and the armoured crawler's front
- * feet, the foot bones its build hangs at the tips of its lower legs) coming down raises a small puff of dust and jolts
+ * feet, the foot bones its build puts where its soles meet the floor) coming down raises a small puff of dust and jolts
  * the view once, enough to feel close by, to nothing 10 tiles off. A foot counts as down only within 0.003 tiles of the floor: measured in the browser, a
  * looser mark fired the thud about a tenth of a second before the foot met the floor.
  */

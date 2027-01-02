@@ -439,16 +439,17 @@ ACTORS.lancer = {
 export const CRAWLER_TURRET: HeadTurnLook = { bone: 'Turret', speed: 4 };
 
 /**
- * The armoured crawler, a hunter, is the loader's legs, skeleton and clips under a wide, low armoured hull of its own,
- * a turret on top with a sensor lens and a rotary gun under its chin, and angular guards over its lower legs, all
- * painted from the kit's own enemy texture (`art/armoured-crawler/crawler.py`), two and a half times U-7's height as it
- * stands. Its turret turns on its own to keep looking at U-7 (`headTurn`), at a turret's pace, while its body comes
- * round slowly on its legs; the gun's barrels spin on `Barrels`, and `Eye`, `Muzzle` and `Casings` mark the lens, the
- * barrels' tip and where casings leave the gun. Each armour plate is carried by a bone of its own, `Plate.Front` and the
- * like, for the game to knock off one by one.
+ * The armoured crawler, a hunter, is the loader's skeleton and clips, made bigger, under a wide, low armoured hull of
+ * its own slung between four massive legs, a turret on top with a sensor lens and a rotary gun under its chin, all
+ * painted from the kit's own enemy texture (`art/armoured-crawler/crawler.py`), about two and a half times U-7's height
+ * as it stands: its body crouches in its clips, so it's drawn a little taller than that at rest. Its turret turns on
+ * its own to keep looking at U-7 (`headTurn`), at a turret's pace, while its body comes round slowly on its legs; the
+ * gun's barrels spin on `Barrels`, and `Eye`, `Muzzle` and `Casings` mark the lens, the barrels' tip and where casings
+ * leave the gun. Each armour plate is carried by a bone of its own, `Plate.Front` and the like, for the game to knock
+ * off one by one.
  */
 ACTORS.armouredCrawler = {
-  ...robot('armoured-crawler', 3.4, { idle: 'Idle', move: 'Walk', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 3),
+  ...robot('armoured-crawler', 3.6, { idle: 'Idle', move: 'Walk', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 3),
   turnPace: 0.6,
   headTurn: CRAWLER_TURRET,
 };
