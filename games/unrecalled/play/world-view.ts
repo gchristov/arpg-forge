@@ -2,7 +2,6 @@ import { lerp } from '../../../engine/core/math';
 import type { GameLook } from './play-look';
 import { actorPose } from './actor-pose';
 import { allyLookOf, fallenLookOf, WORN_MODELS } from '../art/look';
-import { PX } from '../art/pixel';
 import type { SceneRenderer } from '../../../engine/render/scene-renderer';
 import { standsSteady } from '../rules/combat';
 import type { Move } from '../rules/moves/move';
@@ -22,6 +21,7 @@ import { Twists } from './twists';
 import { stepsRound, TurnSteps } from './turn-steps';
 import { WreckBodies } from './wreck-bodies';
 import { isHunter } from '../extensions/hunters';
+import { healthBarHeight } from './health-bar';
 import { crouchedFor, flightProgress } from '../extensions/leap';
 import { wieldedPart } from '../extensions/hunters';
 
@@ -175,14 +175,14 @@ export class WorldView {
       const y = lerp(e.prevY, e.y, alpha);
       // A hunter shows its health from the start, as an elite does; an ordinary machine once hurt or aimed at.
       if (!e.dead && (e.hp < e.maxHp || e.id === state.hero.targetId || isHunter(state, e.kind))) {
-        labels.bar(this.project, x, y, (44 * scale + 6) * PX, e.hp / e.maxHp, 28 * Math.max(1, scale * 0.8) * renderer.zoom);
+        labels.bar(this.project, x, y, healthBarHeight(this.look.actor(e.kind)), e.hp / e.maxHp, 28 * Math.max(1, scale * 0.8) * renderer.zoom);
       }
     }
     for (const a of ls.allies) {
       this.drawActor(a, alpha, a.dead ? Math.max(0, 1 - a.deadFor) : 1, allyLookOf(a.kind), undefined, 0, a.move);
       if (a.dead || a.hp >= a.maxHp) continue;
       const scale = this.scaleOf(a.kind);
-      labels.bar(this.project, lerp(a.prevX, a.x, alpha), lerp(a.prevY, a.y, alpha), (44 * scale + 6) * PX, a.hp / a.maxHp, 28 * Math.max(1, scale * 0.8) * renderer.zoom);
+      labels.bar(this.project, lerp(a.prevX, a.x, alpha), lerp(a.prevY, a.y, alpha), healthBarHeight(this.look.actor(a.kind)), a.hp / a.maxHp, 28 * Math.max(1, scale * 0.8) * renderer.zoom);
     }
     labels.endBars();
     this.moveClips.endFrame();

@@ -449,6 +449,7 @@ export default {
         { wait: 0.1 },
       ],
     },
+    { name: 'lancer-phone', viewport: { width: 390, height: 844 }, steps: [touch, ...lancerInFront(AWAY, 2.2, false)] },
     { name: 'lancer-side', steps: lancerInFront(SIDEWAYS, 2.2, false, LANCER_CAMERA) },
     { name: 'lancer-back', steps: lancerInFront(TOWARDS_CAMERA, 2.2, false, LANCER_CAMERA) },
     {

@@ -1,4 +1,5 @@
 import '@fontsource/alegreya-sans/500.css';
+import { healthBarHeight } from './play/health-bar';
 import '@fontsource/alegreya-sans/700.css';
 import '@fontsource/exo-2/600.css';
 import '@fontsource/exo-2/700.css';
@@ -228,7 +229,8 @@ const bladeEffects = new BladeEffects(game, PLASMA_BLADE, BLADE_HIT, CORE_COLOUR
 const strike = view.lightning.strike.bind(view.lightning);
 const partEffects = new PartEffects(game, FLOOR_PART, PLASMA_BLADE, PART_NAMES, PART_RULES, strike);
 const hunterEffects = new HunterEffects(
-  game, HUNTER_LOOKS, { blade: CORE_COLOUR, light: CHARGE_COLOUR }, HUNTER_NAMES, (kind) => unrecalledLook.actor(kind).height,
+  game, HUNTER_LOOKS, { blade: CORE_COLOUR, light: CHARGE_COLOUR }, HUNTER_NAMES,
+  (kind) => healthBarHeight(unrecalledLook.actor(kind)),
 );
 const platingEffects = new PlatingEffects(game, PLATING_EFFECTS, heroArmour, PART_RULES.plating);
 const linkEffects = new LinkEffects(game, CORE_COLOUR, MACHINE_CORES, LINK_LOOK, LINK_CLIPS);

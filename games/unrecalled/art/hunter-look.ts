@@ -37,7 +37,7 @@ const TRACKER_LOOK: HunterLook = {
     light: { radius: 0.8, intensity: 0.6 },
     lock: { seconds: 0.25, size: 2.2, white: 0.5, light: { radius: 1.4, intensity: 1.2 } },
   },
-  name: { above: 0.3, colour: '#ff9a80', allyColour: '#8ae8ff', size: 13 },
+  name: { abovePx: 20, colour: '#ff9a80', allyColour: '#8ae8ff', size: 13 },
 };
 
 /**
