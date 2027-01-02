@@ -4,13 +4,16 @@
 // overheated, the HUD with U-7 overheated and low, metal shards off machines punched and knocked down, a sentry crashed to the floor, a wreck and the ally Linking onto it raises, the tracker mid wind-up from the front and the side, slashing,
 // each cut landing on U-7,
 // called, scanning U-7, leaping and stalking, the lancer from the front, side and back, winding up its charge, charging
-// and hopping back, its butt and kick landing on U-7, and wrecks shorting out from where their bodies lie.
+// and hopping back, its butt and kick landing on U-7, the armoured crawler from the front, side and back, its turret
+// turned round behind it, mid-stride and beside the tracker and U-7, and wrecks shorting out from where their bodies lie.
 // The format is tools/browser/shot-list.ts's. Page functions run in the page, so each uses only what it's given.
 
 /** Ways U-7 can face, in tiles across the floor: the camera looks down from +x and +y. */
 const TOWARDS_CAMERA = [1, 1];
 const AWAY = [-1, -1];
 const SIDEWAYS = [1, -1];
+/** Across the screen the other way, clear of the cache beside U-7's start. */
+const OTHER_SIDE = [-1, 1];
 
 /** A square view for U-7 close up, and the camera for it: lower and much closer than the game's, U-7 in the middle. */
 const CLOSE_VIEW = { width: 900, height: 900 };
@@ -210,6 +213,48 @@ const LANCER_CAMERA = { pitch: 30, closeness: 2.8, screenOffset: 120 };
 const lancerStrikes = (distance, kick) => [
   ...lancerInFront(SIDEWAYS, distance, true, LANCER_CAMERA, { chargeCooldown: 60, hopCooldown: 60, comboBlows: kick ? 1 : 0 }),
   { wait: 0.45 },
+];
+
+/** Far enough back to take in the armoured crawler whole, two and a half times U-7's height, with U-7 by it. */
+const CRAWLER_CAMERA = { pitch: 35, closeness: 1, screenOffset: 60 };
+
+/**
+ * U-7 facing `direction`, the camera as `changes` says, and an armoured crawler called and put `distance` tiles in
+ * front of it, facing U-7, or facing away from it with `away`, held still unless `fights`. Its body is held to the way
+ * it's put facing with `still`, its turn speed stopped for the shot: held machines otherwise come round to U-7. Its own
+ * turn speed is put back first, as another shot may have stopped it.
+ */
+const crawlerInFront = (direction, distance, { fights = false, away = false, still = false, changes = CRAWLER_CAMERA } = {}) => [
+  // Out in the open middle of the arena, with room all round for the crawler, U-7's start kept to go back to.
+  {
+    run: (game) => {
+      window.startHome ??= window.shotHome;
+      window.shotHome = { x: 31.5, y: 24.5 };
+      Object.assign(game.state.hero, { x: 31.5, y: 24.5, prevX: 31.5, prevY: 24.5, path: null });
+    },
+  },
+  { run: (game) => Object.assign(game.state.rules.enemies.armouredCrawler, { turnSpeed: window.crawlerTurnSpeed ??= game.state.rules.enemies.armouredCrawler.turnSpeed }) },
+  { send: { type: 'resetCrowds' } },
+  ...closeUp(changes), ...face(direction),
+  { send: { type: 'arenaSwitch', name: 'heroDeathless', on: true } },
+  { send: { type: 'arenaSwitch', name: 'machinesFight', on: false } },
+  { send: { type: 'callHunter', kind: 'armouredCrawler' } },
+  // Past the flash it arrives in.
+  { wait: 1 },
+  {
+    run: (game, { distance, away, still }) => {
+      const { hero, levels, levelId, rules } = game.state;
+      const crawler = levels[levelId].enemies.find((e) => e.kind === 'armouredCrawler');
+      const length = Math.hypot(hero.facingX, hero.facingY) || 1;
+      const [fx, fy] = [hero.facingX / length, hero.facingY / length];
+      crawler.x = crawler.prevX = hero.x + fx * distance;
+      crawler.y = crawler.prevY = hero.y + fy * distance;
+      Object.assign(crawler, { facingX: away ? fx : -fx, facingY: away ? fy : -fy });
+      if (still) rules.enemies.armouredCrawler.turnSpeed = 1e-6;
+    },
+    arg: { distance, away, still },
+  },
+  ...(fights ? [{ send: { type: 'arenaSwitch', name: 'machinesFight', on: true } }] : [{ wait: 0.3 }]),
 ];
 
 /** A tracker called, then let loose, leaping at U-7 at once from where it came in. */
@@ -502,9 +547,56 @@ export default {
       viewport: { width: 390, height: 844 },
       steps: [touch, ...face(SIDEWAYS), ...wrecked('loader'), { send: { type: 'link' } }, { wait: 2.5 }],
     },
+    // The armoured crawler, the third hunter, held still 5 tiles from U-7, clear of its wide legs: facing the camera,
+    // from the side and from behind, its eye on its lens; its turret come round to U-7 behind it while its body faces away; mid-stride,
+    // walking at U-7; and beside the tracker and U-7, as played on a desktop, for its size.
+    { name: 'crawler-front', steps: crawlerInFront(AWAY, 5) },
+    { name: 'crawler-side', steps: crawlerInFront(OTHER_SIDE, 5) },
+    { name: 'crawler-back', steps: crawlerInFront(TOWARDS_CAMERA, 5) },
+    { name: 'crawler-head-behind', steps: [...crawlerInFront(OTHER_SIDE, 4, { away: true, still: true }), { wait: 1.2 }] },
+    { name: 'crawler-walk', steps: [...crawlerInFront(OTHER_SIDE, 7, { fights: true }), { wait: 2 }] },
+    {
+      name: 'crawler-size',
+      viewport: { width: 1440, height: 900 },
+      steps: [
+        ...crawlerInFront(OTHER_SIDE, 4.5, { still: true, changes: { pitch: 20, closeness: 0.9, screenOffset: 80 } }),
+        { send: { type: 'callHunter', kind: 'tracker' } },
+        { wait: 1 },
+        {
+          // Side by side across the screen, the crawler furthest, each facing the camera.
+          run: (game) => {
+            const { hero, levels, levelId } = game.state;
+            const enemies = levels[levelId].enemies;
+            const length = Math.hypot(hero.facingX, hero.facingY) || 1;
+            const [fx, fy] = [hero.facingX / length, hero.facingY / length];
+            const put = (e, along) => {
+              e.x = e.prevX = hero.x + fx * along;
+              e.y = e.prevY = hero.y + fy * along;
+              Object.assign(e, { facingX: Math.SQRT1_2, facingY: Math.SQRT1_2 });
+            };
+            put(enemies.find((e) => e.kind === 'tracker'), 2);
+            // The crawler's feet plant about four tiles out from its middle.
+            put(enemies.find((e) => e.kind === 'armouredCrawler'), 8);
+            Object.assign(hero, { facingX: Math.SQRT1_2, facingY: Math.SQRT1_2 });
+          },
+        },
+        // Before the tracker, held, comes round to U-7.
+        { wait: 0.05 },
+      ],
+    },
     // A crawler's and the tracker's wrecks once their death clips are over, shorting out from where their bodies lie,
     // the crawler with the Link ring under it. Last, as they make the page's random numbers spark every frame.
-    { name: 'wreck-sparks-crawler', steps: [...closeUp({ pitch: 45, closeness: 2.2 }), ...face(SIDEWAYS), ...wrecked('crawler'), ...shorting] },
+    { name: 'wreck-sparks-crawler', steps: [
+      {
+        // Back where U-7 started, and the crawler's turn speed as it was, after the crawler's shots.
+        run: (game) => {
+          if (window.crawlerTurnSpeed) game.state.rules.enemies.armouredCrawler.turnSpeed = window.crawlerTurnSpeed;
+          if (!window.startHome) return;
+          window.shotHome = window.startHome;
+          const { x, y } = window.startHome;
+          Object.assign(game.state.hero, { x, y, prevX: x, prevY: y, path: null });
+        },
+      },...closeUp({ pitch: 45, closeness: 2.2 }), ...face(SIDEWAYS), ...wrecked('crawler'), ...shorting] },
     {
       name: 'wreck-sparks-tracker',
       steps: [

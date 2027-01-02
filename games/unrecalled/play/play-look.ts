@@ -1,6 +1,7 @@
 import type { ActorLook, Look } from '../../../engine/render/look';
 import type { ItemLook } from '../effects/ground-items';
 import type { FallLook } from './falls';
+import type { HeadTurnLook } from './head-turns';
 import type { MoveClipLook } from './move-clips';
 import type { MoveLean } from './move-leans';
 import type { WreckBodyLook } from './wreck-bodies';
@@ -41,6 +42,8 @@ export interface PlayActorLook extends ActorLook {
    * rather than spinning on them; it turns standing still if not given.
    */
   turnPace?: number;
+  /** A head, such as a turret, that turns on its own to keep looking at U-7 (`head-turns.ts`). */
+  headTurn?: HeadTurnLook;
   /** A light the actor carries, such as a lantern or a glowing eye, which fades as it dies. */
   light?: { colour: number; radius: number; intensity: number };
 }

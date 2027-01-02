@@ -8,7 +8,7 @@ import { Synth } from '../../engine/audio/synth';
 import { Game } from '../../engine/game/game';
 import { PX } from './art/pixel';
 import { currentLevel, type RefusalReason, type SimEvent } from './rules/state';
-import { AIM_LOOK, CHARGE_COLOUR, CORE_COLOUR, CROWD_RETURN_LOOK, CRACK_COLOUR, EMP_LOOK, HEAT_COLOURS, FLOOR_PART, heroGlow, heroHeatGlow, VAPOUR_LOOK, LINK_CLIPS, LINK_LOOK, MACHINE_CORES, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, WRECK_LOOK, MACHINE_DEBRIS, ALLY_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
+import { AIM_LOOK, CHARGE_COLOUR, CORE_COLOUR, CRAWLER_TURRET, CROWD_RETURN_LOOK, CRACK_COLOUR, EMP_LOOK, HEAT_COLOURS, FLOOR_PART, heroGlow, heroHeatGlow, VAPOUR_LOOK, LINK_CLIPS, LINK_LOOK, MACHINE_CORES, MODEL_URLS, PUNCH_CHARGE, PUNCH_DUST_COLOUR, PALM_LOOK, WRECK_LOOK, MACHINE_DEBRIS, ALLY_LOOK, PLATING_ARMOUR, PLATING_EFFECTS, heroArmour, PUNCH_IMPACT, THRUSTER_LOOK, thrusters, unrecalledLook } from './art/look';
 import { BLADE_HIT, HIT_CLIPS, HIT_LOOKS, PLASMA_BLADE, SLAM } from './art/combo-look';
 import { LANCER_CHARGE_DUST, LANCER_CHARGE_LANE, HEAVY_STEPS, HUNTER_LOOKS, LANDING_FLASH_COLOUR, TRACKER_LEAP } from './art/hunter-look';
 import { ChargeEffects } from './extensions/charge-effects';
@@ -121,7 +121,7 @@ const tools = new URLSearchParams(location.search).has('debug') ? debugTools() :
 function debugTools(): ToolsPanel {
   const details = feelTunables(state, PUNCH_IMPACT, PUNCH_CHARGE, LINK_LOOK, { hits: HIT_LOOKS, slam: SLAM }, {
     floor: FLOOR_PART, thrusters: THRUSTER_LOOK, coat: PLATING_ARMOUR,
-  });
+  }, CRAWLER_TURRET);
   const knobs = new FeelKnobs(details);
   const camera = new CameraTools(game.renderer);
   // The HUD's looks to compare (`theme.css`, by `body[data-hud]`): Kit, drawn to match the game's art packs, as the page

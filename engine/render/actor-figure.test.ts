@@ -277,6 +277,25 @@ describe('ActorFigure bones', () => {
     expect(ahead.z).toBeCloseTo(0);
     expect(f.boneMatrix('tail', matrix)).toBe(false);
   });
+
+  it('turns a bone about its own length as its pose says, frame after frame, and back once it no longer says so', () => {
+    const f = figure();
+    const matrix = new THREE.Matrix4();
+    const ahead = () => {
+      f.boneMatrix('bone', matrix);
+      return new THREE.Vector3(0, 0, 1).transformDirection(matrix);
+    };
+    f.pose({ ...IDLE, turns: { bone: Math.PI / 2, tail: 1 } });
+    for (let i = 0; i < 5; i++) f.update(1 / 60);
+    // Still a quarter round after several frames, rather than a quarter more each frame.
+    expect(ahead().x).toBeCloseTo(1);
+    f.pose({ ...IDLE, turns: { bone: Math.PI } });
+    f.update(1 / 60);
+    expect(ahead().z).toBeCloseTo(-1);
+    f.pose(IDLE);
+    f.update(1 / 60);
+    expect(ahead().z).toBeCloseTo(1);
+  });
 });
 
 describe('ActorFigure without its model', () => {

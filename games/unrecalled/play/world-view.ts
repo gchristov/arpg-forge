@@ -18,6 +18,7 @@ import { Recoils } from './recoils';
 import { moveLean } from './move-leans';
 import { Tilts } from './tilts';
 import { Twists } from './twists';
+import { headAngle, HeadTurns } from './head-turns';
 import { stepsRound, TurnSteps } from './turn-steps';
 import { WreckBodies } from './wreck-bodies';
 import { isHunter } from '../extensions/hunters';
@@ -65,6 +66,7 @@ export class WorldView {
   /** Actors rocked by a blow. */
   private readonly tilts = new Tilts();
   private readonly twists = new Twists();
+  private readonly headTurns = new HeadTurns();
   /** The models of the parts U-7 wears, by their names in its look, filled afresh each frame. */
   private readonly wearing: string[] = [];
 
@@ -186,6 +188,7 @@ export class WorldView {
     }
     labels.endBars();
     this.moveClips.endFrame();
+    this.headTurns.keepOnly((id) => ls.enemies.some((e) => e.id === id) || ls.allies.some((e) => e.id === id));
     this.bodies.keepOnly(ls.enemies);
     renderer.effects.showProjectiles(state.projectiles, alpha);
     this.items.show(ls.items, performance.now() / 1000);
@@ -285,6 +288,10 @@ export class WorldView {
         ? { base: move.pose, interrupt: true, busy: true, speed }
         : actorPose(look, actor.moving && !committed, Boolean(actor.dead), speed);
     const facing = this.twists.turned(actor.id, actor.facingX, actor.facingY);
+    const { hero } = this.state;
+    const turns = look.headTurn
+      ? this.headTurns.turn(actor.id, look.headTurn, actor.dead ? null : headAngle(facing.x, facing.y, hero.x - x, hero.y - y), this.frameSeconds)
+      : undefined;
     const id = falling ? fallenLookOf(String(actor.id)) : String(actor.id);
     this.renderer.setActor(
       id, drawnAs, x, y, facing.x, facing.y,
@@ -296,6 +303,7 @@ export class WorldView {
         flash: this.brightFlashes.get(actor.id)?.glow ?? ((this.flashes.get(actor.id) ?? 0) > 0 ? HIT_GLOW : 0), fade,
         ...(falling ? { lift: fallLift(fall, (hover?.height ?? 0) - (look.hover?.height ?? 0), deadFor) } : lift > 0 ? { lift } : {}),
         ...(wearing ? { wearing } : {}),
+        ...(turns ? { turns } : {}),
       },
     );
     if (light && fade > 0) this.renderer.glow(x, y, light.radius, light.colour, light.intensity * fade);

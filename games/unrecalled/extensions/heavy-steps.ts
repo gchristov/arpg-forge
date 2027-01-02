@@ -5,10 +5,10 @@ import { currentLevel, type Enemy } from '../rules/state';
 import { leapPhase } from './leap';
 
 /**
- * How a heavy machine's steps land, for the look only, in tiles and seconds, by the kinds that step heavily
- * (`kinds`):
+ * How a heavy machine's steps land, for the look only, in tiles and seconds:
  *
- * - `feet`: its two feet, by their bones on its model, the left first.
+ * - `feet`: the two feet of each kind that steps heavily, by their bones on its model, the left first; for a machine on
+ *   four legs, its front pair, each landing as its diagonal partner does.
  * - `lifted` and `planted`: a foot is stepping once it's more than `lifted` higher than the other, and comes down
  *   once it's back within `planted` of it.
  * - `dust`: a puff of dust where it comes down, `size` across, `thickness` at the ring's own, lasting `seconds`.
@@ -16,8 +16,7 @@ import { leapPhase } from './leap';
  *   nothing from `reach` away.
  */
 export interface HeavyStepLook {
-  kinds: readonly string[];
-  feet: [string, string];
+  feet: Readonly<Record<string, readonly [string, string]>>;
   lifted: number;
   planted: number;
   dust: { size: number; thickness: number; seconds: number };
@@ -96,10 +95,11 @@ export class HeavySteps {
 
   private step(e: Enemy): void {
     const { look, foot } = this;
-    if (e.dead || !look.kinds.includes(e.kind)) return;
+    const feet = look.feet[e.kind];
+    if (e.dead || !feet) return;
     const { renderer, state } = this.game;
     const id = String(e.id);
-    if (!renderer.actorBone(id, look.feet[0], foot[0]) || !renderer.actorBone(id, look.feet[1], foot[1])) return;
+    if (!renderer.actorBone(id, feet[0], foot[0]) || !renderer.actorBone(id, feet[1], foot[1])) return;
     const down = this.footfalls.track(e.id, foot[0].h, foot[1].h);
     // Only a step lands heavily; a leap lands on its own.
     if (down === null || !this.stepping(e) || leapPhase(e)) return;

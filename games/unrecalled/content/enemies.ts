@@ -3,11 +3,13 @@ import type { CarrierSettings } from '../extensions/carriers';
 import type { HunterSettings } from '../extensions/hunters';
 import type { LeapSettings } from '../extensions/leap';
 import type { SkirmishSettings } from '../extensions/skirmish';
+import type { StandOffSettings } from '../extensions/stand-off';
 
 /**
  * The machines: crawlers in packs, slow heavy loaders, and sentries that shoot from range, each fighting by the
  * standard brain and carrying a part by its own chance, any part alike; and the hunters, tougher machines that wield a
- * part and always drop it: the tracker, with the plasma blade, and the lancer, with the thrusters.
+ * part and always drop it: the tracker, with the plasma blade, the lancer, with the thrusters, and the armoured crawler,
+ * with plating.
  */
 export const ENEMIES: Record<string, EnemyType> = {
   crawler: {
@@ -82,7 +84,18 @@ export const ENEMIES: Record<string, EnemyType> = {
     },
     abilities: { hunter: { part: 'thrusters' } satisfies HunterSettings },
   },
+  // The heaviest hunter, a wide armoured walker on four legs, two and a half times U-7's height, that will carry plating
+  // and fight with the gun on its turret. For now it only comes on: slowly, turning slowly, walking at U-7 and standing
+  // its ground about 3 tiles off, its turret tracking U-7 on its own. Its body is as wide as its hull, the legs
+  // standing out past it (`art/look.ts`). It strikes at nothing yet, so its blow's numbers are only its kind's
+  // placeholders.
+  armouredCrawler: {
+    hp: 220, damage: [0, 0], speed: 1.2, range: 1.0, cooldown: 1.5, windUp: 0.6,
+    steady: true, turnSpeed: 1.5, aggro: 9, xp: 90, drops: { gold: [16, 30], healingChance: 0.5 }, radius: 0.88, groupSize: 1,
+    brain: { standOff: { distance: 3, slack: 0.5, facing: 0.8 } satisfies StandOffSettings },
+    abilities: { hunter: { part: 'plating' } satisfies HunterSettings },
+  },
 };
 
 /** What each hunter is called, over it while it stands. */
-export const HUNTER_NAMES: Record<string, string> = { tracker: 'Tracker', lancer: 'Lancer' };
+export const HUNTER_NAMES: Record<string, string> = { tracker: 'Tracker', lancer: 'Lancer', armouredCrawler: 'Armoured Crawler' };
