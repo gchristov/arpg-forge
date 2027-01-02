@@ -24,6 +24,9 @@
     },
     "people": {
       "made": "games/unrecalled/art/people/make.sh"
+    },
+    "strider": {
+      "made": "games/unrecalled/art/strider/make.sh"
     }
   },
   "models": [
@@ -1196,6 +1199,18 @@
       "animations": ["Idle", "Walk", "Run", "SwordSlash", "Punch", "Kick", "Shoot", "HitRecieve_1", "HitRecieve_2", "Death", "Jump"],
       "paint": {
         "Stan_Texture": { "metalness": 0, "roughness": 1 }
+      },
+      "textures": {
+        "maxSize": 1024
+      }
+    },
+    {
+      "name": "strider",
+      "pack": "strider",
+      "path": "strider.glb",
+      "animations": ["Idle", "Walk", "Walk_Tall", "Shoot", "HitRecieve_1", "HitRecieve_2", "Death"],
+      "paint": {
+        "Leela_Texture": { "metalness": 0, "roughness": 1 }
       },
       "textures": {
         "maxSize": 1024

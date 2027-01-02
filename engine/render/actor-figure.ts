@@ -21,7 +21,17 @@ export interface ActorPose {
   /** How far it leans forward, in radians, and how far what it holds shakes each way, in tiles. */
   lean?: number;
   shake?: number;
+  /**
+   * Bones turned about their own length by these radians, by name, on top of whatever the clips make of them, such as
+   * a turret turning whichever way the legs walk.
+   */
+  turns?: Readonly<Record<string, number>>;
 }
+
+const NO_TURNS: Readonly<Record<string, number>> = {};
+/** A bone's own length is its y axis, in glTF as in Blender. */
+const BONE_LENGTH = new THREE.Vector3(0, 1, 0);
+const turn = new THREE.Quaternion();
 
 type FlashableMaterial = THREE.Material & { emissive?: THREE.Color };
 
@@ -83,6 +93,9 @@ export class ActorFigure {
   /** What it's drawn holding, by the game's name for it, or null for what it holds of its own. */
   private holding: string | null = null;
   private readonly bones = new Map<string, THREE.Object3D | null>();
+  private turns = NO_TURNS;
+  /** Each bone turned last frame, as the clips had left it, to put back before they move it again. */
+  private readonly turned = new Map<THREE.Object3D, THREE.Quaternion>();
   private baseName = '';
   private model: THREE.Object3D | null = null;
 
@@ -158,6 +171,7 @@ export class ActorFigure {
     this.lean = pose.lean ?? 0;
     this.shake = pose.shake ?? 0;
     this.busy = Boolean(pose.busy);
+    this.turns = pose.turns ?? NO_TURNS;
     this.setBase(pose.base, Boolean(pose.holdLast), Boolean(pose.interrupt));
     // Already in this base clip, as when casting while walking: it takes over rather than the one-off sliding along.
     if (pose.interrupt && this.moment && this.base) this.runOutOf(this.moment);
@@ -337,7 +351,10 @@ export class ActorFigure {
   }
 
   update(frameSeconds: number): void {
+    // A bone no clip moves would otherwise keep last frame's turn and add this one to it.
+    for (const [bone, unturned] of this.turned) bone.quaternion.copy(unturned);
     this.mixer?.update(frameSeconds);
+    this.turnBones();
     if (this.model && this.animator) {
       this.model.rotation.x += (this.lean - this.model.rotation.x) * Math.min(1, frameSeconds * this.animator.leanRate);
     }
@@ -356,6 +373,23 @@ export class ActorFigure {
       h.age += frameSeconds;
       h.model.position.y = h.look.height + Math.sin(h.age * h.look.bob.rate * Math.PI * 2) * h.look.bob.height;
     }
+  }
+
+  private turnBones(): void {
+    for (const [bone] of this.turned) if (!(bone.name in this.turns)) this.turned.delete(bone);
+    for (const name in this.turns) {
+      const bone = this.bone(name);
+      if (!bone) continue;
+      let unturned = this.turned.get(bone);
+      if (!unturned) this.turned.set(bone, (unturned = new THREE.Quaternion()));
+      unturned.copy(bone.quaternion);
+      bone.quaternion.multiply(turn.setFromAxisAngle(BONE_LENGTH, this.turns[name]!));
+    }
+  }
+
+  private bone(name: string): THREE.Object3D | null {
+    if (!this.bones.has(name)) this.bones.set(name, this.model?.getObjectByName(name) ?? null);
+    return this.bones.get(name)!;
   }
 
   dispose(): void {
