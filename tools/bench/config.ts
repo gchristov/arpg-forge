@@ -20,6 +20,8 @@ export interface BenchSubject {
   actorId?: string;
   /** The look's `worn` models it has on, by the game's toggles. */
   wearing?(toggles: ToggleValues): readonly string[];
+  /** Its bones turned about their own length, in radians, by name (`ActorPose.turns`), by the game's toggles. */
+  turns?(toggles: ToggleValues): Readonly<Record<string, number>>;
   /** The bones each close-up frames, if the model has them; otherwise a close-up frames a share of its height. */
   bones?: Partial<Record<BodyPart, readonly string[]>>;
 }

@@ -23,6 +23,7 @@ import type { CrowdReturnLook } from '../extensions/crowd-effects';
 import type { WreckLook } from '../extensions/wreck-effects';
 import type { MachineDebrisLook } from '../extensions/debris-effects';
 import type { FallLook } from '../play/falls';
+import type { HeadTurnLook } from '../play/head-turns';
 import type { WreckBodyLook } from '../play/wreck-bodies';
 import type { AllyLook } from '../extensions/ally-effects';
 import type { PalmLook } from '../extensions/palm-effects';
@@ -45,7 +46,7 @@ export const WRECK_SPARK_COLOUR = 0xffa040;
  * Where a wrecked machine's core sits, by kind, for Link's hand to drain, and the warm amber its light drains in; the
  * sentry's as it lies on the floor, fallen from where it floated.
  */
-export const MACHINE_CORES: CoreLook = { colour: 0xff9a1f, heights: { crawler: 0.42, loader: 0.55, sentry: 0.2, tracker: 0.45, lancer: 0.5 } };
+export const MACHINE_CORES: CoreLook = { colour: 0xff9a1f, heights: { crawler: 0.42, loader: 0.55, sentry: 0.2, tracker: 0.45, lancer: 0.5, armouredCrawler: 1.5 } };
 /**
  * How hard U-7's fists land, in U-7's core colour: the jab's, which every hit of the combo builds on by its own look
  * (`HIT_LOOKS` in `combo-look.ts`); tuned live with `?debug`'s panel.
@@ -434,6 +435,24 @@ ACTORS.lancer = {
   },
 };
 
+/** The armoured crawler's turret, turning on its own to keep looking at U-7, far quicker than its body comes round. */
+export const CRAWLER_TURRET: HeadTurnLook = { bone: 'Turret', speed: 4 };
+
+/**
+ * The armoured crawler, a hunter, is the loader's legs, skeleton and clips under a wide, low armoured hull of its own,
+ * a turret on top with a sensor lens and a rotary gun under its chin, and angular guards over its lower legs, all
+ * painted from the kit's own enemy texture (`art/armoured-crawler/crawler.py`), two and a half times U-7's height as it
+ * stands. Its turret turns on its own to keep looking at U-7 (`headTurn`), at a turret's pace, while its body comes
+ * round slowly on its legs; the gun's barrels spin on `Barrels`, and `Eye`, `Muzzle` and `Casings` mark the lens, the
+ * barrels' tip and where casings leave the gun. Each armour plate is carried by a bone of its own, `Plate.Front` and the
+ * like, for the game to knock off one by one.
+ */
+ACTORS.armouredCrawler = {
+  ...robot('armoured-crawler', 3.4, { idle: 'Idle', move: 'Walk', attack: 'Attack', hit: 'Hit', death: 'TurnOff' }, 3),
+  turnPace: 0.6,
+  headTurn: CRAWLER_TURRET,
+};
+
 /** The parts U-7 wears that show on its body, by their ids in its look's `worn`. */
 export const WORN_MODELS: Partial<Record<PartId, string>> = { thrusters: 'thrusters' };
 
@@ -483,7 +502,7 @@ export const ALLY_LOOK: AllyLook = {
 /** The look of a machine of `kind` fighting for U-7: its own, tinted cyan. */
 export const allyLookOf = (kind: string): string => `${kind}.ally`;
 
-for (const kind of ['crawler', 'loader', 'sentry', 'tracker', 'lancer']) {
+for (const kind of ['crawler', 'loader', 'sentry', 'tracker', 'lancer', 'armouredCrawler']) {
   const own = ACTORS[kind]!;
   ACTORS[allyLookOf(kind)] = { ...own, model: { ...own.model!, tint: ALLY_TINT } };
 }
@@ -506,7 +525,7 @@ const FALL: FallLook = {
  * bone, which its death clip throws about a tile and a half forward. The longest death clip is over in under 1.9 s.
  */
 const WRECK_BODY: WreckBodyLook = {
-  bone: { crawler: 'Body', loader: 'Body', sentry: 'Body', tracker: 'Torso', lancer: 'Head' },
+  bone: { crawler: 'Body', loader: 'Body', sentry: 'Body', tracker: 'Torso', lancer: 'Head', armouredCrawler: 'Body' },
   settleSeconds: 2,
 };
 

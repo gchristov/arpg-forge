@@ -24,6 +24,9 @@
     },
     "people": {
       "made": "games/unrecalled/art/people/make.sh"
+    },
+    "armouredCrawler": {
+      "made": "games/unrecalled/art/armoured-crawler/make.sh"
     }
   },
   "models": [
@@ -1060,6 +1063,21 @@
       "name": "loader",
       "pack": "essentials",
       "path": "glTF/Enemy_QuadShell.gltf",
+      "animations": [
+        "Idle",
+        "Walk",
+        "Attack",
+        "Hit",
+        "TurnOff"
+      ],
+      "textures": {
+        "maxSize": 1024
+      }
+    },
+    {
+      "name": "armoured-crawler",
+      "pack": "armouredCrawler",
+      "path": "armoured-crawler.glb",
       "animations": [
         "Idle",
         "Walk",

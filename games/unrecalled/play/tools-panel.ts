@@ -91,6 +91,7 @@ export class ToolsPanel {
       { label: 'Reset crowds', group: 'Machines', run: () => this.send({ type: 'resetCrowds' }) },
       { label: 'Tracker', group: 'Hunters', run: () => this.send({ type: 'callHunter', kind: 'tracker' }) },
       { label: 'Lancer', group: 'Hunters', run: () => this.send({ type: 'callHunter', kind: 'lancer' }) },
+      { label: 'Armoured Crawler', group: 'Hunters', run: () => this.send({ type: 'callHunter', kind: 'armouredCrawler' }) },
       { label: 'Level up', group: 'U-7', run: () => this.send({ type: 'shiftHeroLevel', by: 1 }) },
       { label: 'Level down', group: 'U-7', run: () => this.send({ type: 'shiftHeroLevel', by: -1 }) },
       { label: 'Drop blade', group: 'Gear', run: () => this.send({ type: 'dropPart', part: 'plasmaBlade' }) },

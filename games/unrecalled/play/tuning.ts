@@ -7,6 +7,7 @@ import { energySettingsOf } from '../extensions/energy';
 import type { HitLook, HitLooks } from '../extensions/hit-looks';
 import { LEAP, type LeapSettings } from '../extensions/leap';
 import { SKIRMISH, type SkirmishSettings } from '../extensions/skirmish';
+import type { HeadTurnLook } from './head-turns';
 import type { LinkSettings } from '../extensions/link';
 import type { LinkLook } from '../extensions/link-effects';
 import { palmBlastSettingsOf } from '../extensions/palm-blast';
@@ -25,6 +26,7 @@ const TUNED_MACHINE = 'loader';
 /** The hunters whose numbers the panel tunes. */
 const TUNED_HUNTER = 'tracker';
 const TUNED_SKIRMISHER = 'lancer';
+const TUNED_CRAWLER = 'armouredCrawler';
 
 /**
  * The numbers of how fighting feels that `?debug`'s tuning panel changes live, in the state's own rules, so a change
@@ -37,7 +39,8 @@ const TUNED_SKIRMISHER = 'lancer';
  * slots U-7 has at level 1 and more each level, the loader, under Tracker the tracker's health (from the next one
  * called), slash damage, wind-up, gap between slashes, the second cut's power, pause after its run, each cut's reach
  * (the slash's and the thrust's) and turn speed, and its leap's range (from
- * and to), scan, wind-up, cooldown, damage and radius, under Lancer the lancer's numbers (`lancerTunables`), and under
+ * and to), scan, wind-up, cooldown, damage and radius, under Lancer the lancer's numbers (`lancerTunables`),
+ * under Armoured Crawler its walk speed, body turn speed and head turn speed (`crawlerTunables`), and under
  * Crowds how far every machine
  * chases (its leash) and for how long past it before giving up, how long a crowd wiped out waits to come back and how
  * far U-7 must be from its spots. U-7's walk speed is its
@@ -62,6 +65,7 @@ export function feelTunables(
   link: LinkLook,
   combo?: { hits: HitLooks; slam: SlamLook },
   parts?: { floor: FloorPartLook; thrusters: ThrusterLook; coat: ArmourCoatLook },
+  crawlerTurret?: HeadTurnLook,
 ): Tunable[] {
   const { hero, rules } = state;
   const attack = rules.hero.melee.attack?.[BASIC_ATTACK] as BasicAttackSettings | undefined;
@@ -78,6 +82,7 @@ export function feelTunables(
   const leapSpread = leap ? (leap.damage[1] - leap.damage[0]) / 2 : 0;
   const lancer = rules.enemies[TUNED_SKIRMISHER];
   const skirmish = lancer?.brain?.[SKIRMISH] as SkirmishSettings | undefined;
+  const crawler = rules.enemies[TUNED_CRAWLER];
   return [
     ...(attack
       ? inGroup('Attack', [
@@ -200,6 +205,7 @@ export function feelTunables(
         ])
       : []),
     ...(lancer && skirmish ? inGroup('Lancer', lancerTunables(lancer, skirmish)) : []),
+    ...(crawler ? inGroup('Armoured Crawler', crawlerTunables(crawler, crawlerTurret)) : []),
     ...inGroup('Crowds', [
       tunable('leash distance', rules.leash, 'distance', { min: 3, max: 30, step: 0.5 }),
       tunable('give-up grace seconds', rules.leash, 'graceSeconds', { min: 0, max: 5, step: 0.1 }),
@@ -450,6 +456,22 @@ export class FeelKnobs {
       setting.set(setting.step >= 1 ? Math.round(scaled) : scaled);
     }
   }
+}
+
+/**
+ * The armoured crawler's numbers: how fast it walks and its body comes round, in its rules, and how fast its turret
+ * turns to U-7, in its look, at once.
+ */
+function crawlerTunables(crawler: EnemyType, turret?: HeadTurnLook): Tunable[] {
+  return [
+    tunable('armoured crawler walk speed', crawler, 'speed', { min: 0.3, max: 4, step: 0.1 }),
+    {
+      label: 'armoured crawler body turn speed', min: 0.2, max: 8, step: 0.1,
+      get: () => crawler.turnSpeed ?? 12,
+      set: (v: number) => (crawler.turnSpeed = v),
+    },
+    ...(turret ? [tunable('armoured crawler head turn speed', turret, 'speed', { min: 0.5, max: 12, step: 0.1 })] : []),
+  ];
 }
 
 /**

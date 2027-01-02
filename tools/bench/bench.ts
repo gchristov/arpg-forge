@@ -159,7 +159,7 @@ export class Bench {
     if (subject.actor !== undefined) {
       const facing = facingFor(this.view.turn);
       this.renderer.setActor(actorId, subject.actor, at.x, at.y, facing.x, facing.y, {
-        base: BENCH_CLIP, flash: 0, fade: 1, wearing: subject.wearing?.(toggles) ?? [],
+        base: BENCH_CLIP, flash: 0, fade: 1, wearing: subject.wearing?.(toggles) ?? [], turns: subject.turns?.(toggles),
       });
     }
     this.draw?.({ subject, toggles, x: at.x, y: at.y, actorId, frameSeconds, wallSeconds });

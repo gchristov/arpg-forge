@@ -56,8 +56,25 @@ const LANCER_LOOK: HunterLook = {
   name: TRACKER_LOOK.name,
 };
 
+/**
+ * The armoured crawler's own look over its model: its one lens, on the front of its turret, glowing red, cyan once on
+ * U-7's side, and its name over it in the tracker's warm red.
+ */
+const ARMOURED_CRAWLER_LOOK: HunterLook = {
+  eyes: {
+    // Its Eye bone is put at the middle of the lens's glass by its build (`art/armoured-crawler/crawler.py`), 0.1 tiles
+    // across at its height, so the glow sits on the bone itself, turning with the turret.
+    bone: 'Eye', lenses: [[0, 0, 0]], nearer: 0.04,
+    size: 0.16, colour: TRACKER_LOOK.eyes.colour, allyColour: ALLY_TINT,
+    light: { radius: 1, intensity: 0.4 },
+  },
+  name: TRACKER_LOOK.name,
+};
+
 /** Each hunter's own look over its model, by its kind. */
-export const HUNTER_LOOKS: Readonly<Record<string, HunterLook>> = { tracker: TRACKER_LOOK, lancer: LANCER_LOOK };
+export const HUNTER_LOOKS: Readonly<Record<string, HunterLook>> = {
+  tracker: TRACKER_LOOK, lancer: LANCER_LOOK, armouredCrawler: ARMOURED_CRAWLER_LOOK,
+};
 
 /**
  * The tracker's leap (`extensions/leap-effects.ts`): a red mark on the floor where it will land, pulsing, filling in
@@ -87,14 +104,14 @@ export const LANCER_CHARGE_DUST: ChargeDustLook = { every: 0.06, size: 1.1, thic
 export const LANDING_FLASH_COLOUR = 0xffb070;
 
 /**
- * The tracker's and the lancer's heavy steps (`extensions/heavy-steps.ts`): each foot (the pack's leg targets, FootL and
- * FootR on Stan and on Leela alike, which their walk clips lift about 0.14 tiles at their sizes) coming down raises a small puff of dust and jolts the view once, enough to feel close
- * by, to nothing 10 tiles off. A foot counts as down only within 0.003 tiles of the floor: measured in the browser, a
+ * The hunters' heavy steps (`extensions/heavy-steps.ts`): each foot (the pack's leg targets, FootL and FootR on Stan
+ * and on Leela alike, which their walk clips lift about 0.14 tiles at their sizes, and the armoured crawler's front
+ * feet, the foot bones its build hangs at the tips of its lower legs) coming down raises a small puff of dust and jolts
+ * the view once, enough to feel close by, to nothing 10 tiles off. A foot counts as down only within 0.003 tiles of the floor: measured in the browser, a
  * looser mark fired the thud about a tenth of a second before the foot met the floor.
  */
 export const HEAVY_STEPS: HeavyStepLook = {
-  kinds: ['tracker', 'lancer'],
-  feet: ['FootL', 'FootR'],
+  feet: { tracker: ['FootL', 'FootR'], lancer: ['FootL', 'FootR'], armouredCrawler: ['FootFL', 'FootFR'] },
   lifted: 0.06,
   planted: 0.003,
   dust: { size: 0.7, thickness: 0.45, seconds: 0.45 },
