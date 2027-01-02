@@ -141,8 +141,8 @@ describe('the tuning panel', () => {
     const before = structuredClone(type);
     try {
       set('lancer health', 150);
-      set('lancer punch and kick damage', 10);
-      set('lancer punch reach tiles', 1.6);
+      set('lancer butt and kick damage', 10);
+      set('lancer butt reach tiles', 1.6);
       set('lancer charge from tiles', 4);
       set('lancer charge wind-up seconds', 0.8);
       set('lancer charge speed', 7);
@@ -151,7 +151,7 @@ describe('the tuning panel', () => {
       set('lancer charge cooldown seconds', 6);
       set('lancer pull-back within tiles', 2.5);
       set('lancer pull-back cooldown seconds', 5);
-      expect([type.hp, type.damage, type.attacks!.punch!.reach]).toEqual([150, [8, 12], 1.6]);
+      expect([type.hp, type.damage, type.attacks!.butt!.reach]).toEqual([150, [8, 12], 1.6]);
       expect([charge.minRange, charge.windUp, charge.speed, charge.damage, charge.knockBack, charge.cooldown])
         .toEqual([4, 0.8, 7, [16, 24], 2, 6]);
       expect([pullBack.near, pullBack.cooldown]).toEqual([2.5, 5]);

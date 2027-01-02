@@ -55,20 +55,21 @@ export const ENEMIES: Record<string, EnemyType> = {
   // on U-7, winds up with its thrusters flaring long enough to step aside, then blasts along a line fixed as it wound
   // up, a little past where U-7 stood, at nearly three times its walk, hitting hard and knocking U-7 back, and stands
   // open a moment. Come close, it hops back out of reach, but only every few seconds; caught with its hop spent, it
-  // punches and kicks.
+  // butts with its pod and kicks, having no arms.
   lancer: {
     hp: 110, damage: [6, 10], speed: 2, range: 1.0, cooldown: 1.1, windUp: 0.45,
-    combo: { blows: 2, gapSeconds: 0.35, names: ['punch', 'kick'] }, followThrough: 0.3,
-    // Each blow's reach is where its fist or foot is as it lands, measured from `mech-george.glb` at the lancer's height
-    // at the moment of its clip the blow is played at (`art/look.ts`; `tools/assets/weapon-reach.mjs`): the punch's
-    // fist 1.46 tiles ahead and 0.87 up, bent forward into it as its look bends it, the kick's foot 1.42 ahead and 0.70
-    // up, both at U-7's chest. It steps in until they reach half way into U-7 and follows U-7 round through the first
-    // 60% of the wind-up.
+    combo: { blows: 2, gapSeconds: 0.35, names: ['butt', 'kick'] }, followThrough: 0.3,
+    // Each blow's reach is where its pod's face or its foot is as it lands, measured from `mech-leela.glb` at the
+    // lancer's height at the moment of its clip the blow is played at (`art/look.ts`; `tools/assets/weapon-reach.mjs`):
+    // the butt's pod 1.10 tiles ahead and 1.16 up, thrown forward into it as its look leans it, at U-7's head, and the
+    // kick's foot 1.59 ahead at the ankle and 1.69 at the toes, 0.8 to 1 up, at U-7's upper chest. It steps in until they
+    // reach half way into U-7 and follows U-7 round through the first 60% of the wind-up.
     attacks: {
-      punch: { reach: 1.45, depth: 0.5, grace: 0.15, arc: 0.3, arcGrace: 0.08, track: 0.6 },
-      kick: { reach: 1.4, depth: 0.5, grace: 0.15, arc: 0.3, arcGrace: 0.08, track: 0.6 },
+      butt: { reach: 1.1, depth: 0.5, grace: 0.15, arc: 0.3, arcGrace: 0.08, track: 0.6 },
+      kick: { reach: 1.65, depth: 0.5, grace: 0.15, arc: 0.3, arcGrace: 0.08, track: 0.6 },
     },
-    steady: true, turnSpeed: 4, aggro: 8, xp: 45, drops: { gold: [10, 20], healingChance: 0.35 }, radius: 0.4, groupSize: 1,
+    // Its body 0.45 tiles round, as far as its legs stand apart.
+    steady: true, turnSpeed: 4, aggro: 8, xp: 45, drops: { gold: [10, 20], healingChance: 0.35 }, radius: 0.45, groupSize: 1,
     brain: {
       skirmish: {
         // It charges only from further off than it hops back from, so it never charges where it would hop.

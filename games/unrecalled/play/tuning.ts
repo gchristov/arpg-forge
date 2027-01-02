@@ -469,8 +469,8 @@ function lancerTunables(lancer: EnemyType, { charge, pullBack }: SkirmishSetting
   };
   return [
     tunable('lancer health', lancer, 'hp', { min: 20, max: 400, step: 5 }),
-    middle('lancer punch and kick damage', lancer, 40),
-    tunable('lancer punch and kick wind-up seconds', lancer, 'windUp', { min: 0.1, max: 1.5, step: 0.05 }),
+    middle('lancer butt and kick damage', lancer, 40),
+    tunable('lancer butt and kick wind-up seconds', lancer, 'windUp', { min: 0.1, max: 1.5, step: 0.05 }),
     ...Object.entries(lancer.attacks ?? {}).map(([name, attack]) =>
       tunable(`lancer ${name} reach tiles`, attack, 'reach', { min: 0.5, max: 3, step: 0.05 })),
     {

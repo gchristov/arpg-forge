@@ -1169,7 +1169,7 @@
       "name": "mech-leela",
       "pack": "mechs",
       "path": "Animated Mech Pack - March 2021/FBX/Leela.fbx",
-      "animations": ["Idle", "Walk", "Run", "SwordSlash", "Punch", "Kick", "Shoot", "HitRecieve_1", "HitRecieve_2", "Death"],
+      "animations": ["Idle", "Walk", "Run", "SwordSlash", "Punch", "Kick", "Shoot", "HitRecieve_1", "HitRecieve_2", "Death", "Jump"],
       "paint": {
         "Leela_Texture": { "metalness": 0, "roughness": 1 }
       },

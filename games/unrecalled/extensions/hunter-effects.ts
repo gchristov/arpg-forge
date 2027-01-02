@@ -36,7 +36,8 @@ import { crouchedFor, scanOf } from './leap';
  *   `lockAt` high, as it locks on (`scanWidth`), fading in over the first `fadeIn` of it; with a glow on the floor under
  *   its foe (`light`). As it locks on, its eyes flash: `size` times as big, `white` of the way to white and a glow of
  *   `light` round it, easing off over `seconds`.
- * - `name`: its name, `above` its look's height, in its colour, or cyan once on U-7's side, at `size` pixels.
+ * - `name`: its name, `abovePx` pixels over its health bar on screen, whatever the zoom, so the two never overlap, in
+ *   its colour, or cyan once on U-7's side, at `size` pixels.
  */
 export interface HunterLook {
   blade?: {
@@ -56,7 +57,7 @@ export interface HunterLook {
     light: { radius: number; intensity: number };
     lock: { seconds: number; size: number; white: number; light: { radius: number; intensity: number } };
   };
-  name: { above: number; colour: string; allyColour: string; size: number };
+  name: { abovePx: number; colour: string; allyColour: string; size: number };
 }
 
 /** A point in a bone's own space: across (`x`), up (`y`) and forward (`z`), in the bone's own units. */
@@ -109,6 +110,9 @@ export class HunterEffects {
   private readonly base: ArmPoint = { x: 0, y: 0, h: 0 };
   private readonly tip: ArmPoint = { x: 0, y: 0, h: 0 };
   private readonly head = new THREE.Matrix4();
+  /** Screen points its name's height is found from, kept to be written into each frame. */
+  private readonly low = { x: 0, y: 0 };
+  private readonly high = { x: 0, y: 0 };
   private readonly lens = new THREE.Vector3();
   private readonly toCamera = new THREE.Vector3();
   private readonly lineFrom: BeamPoint = { x: 0, y: 0, h: 0 };
@@ -121,8 +125,8 @@ export class HunterEffects {
     /** The blade's own colour and the colour of its light: U-7's blade's. */
     private readonly colours: { blade: number; light: number },
     private readonly names: Readonly<Record<string, string>>,
-    /** How tall an actor of a kind stands, from its look. */
-    private readonly heightOf: (kind: string) => number,
+    /** How high over its feet an actor of a kind has its health bar, in tiles. */
+    private readonly barHeightOf: (kind: string) => number,
   ) {}
 
   draw(alpha: number, frameSeconds: number): void {
@@ -160,8 +164,16 @@ export class HunterEffects {
     const text = this.names[e.kind];
     if (text) {
       const { labels, project } = this.game;
-      labels.tag(project, x, y, this.heightOf(e.kind) + name.above, text, e.ally ? name.allyColour : name.colour, name.size);
+      labels.tag(project, x, y, this.nameHeight(e.kind, x, y, name.abovePx), text, e.ally ? name.allyColour : name.colour, name.size);
     }
+  }
+
+  /** How high its name goes: `abovePx` screen pixels over its health bar, at the camera's zoom now. */
+  private nameHeight(kind: string, x: number, y: number, abovePx: number): number {
+    const { project } = this.game;
+    const bar = this.barHeightOf(kind);
+    const pixelsPerTile = Math.abs(project(x, y, bar, this.low).y - project(x, y, bar + 1, this.high).y) || 1;
+    return bar + abovePx / pixelsPerTile;
   }
 
   private drawnFor(id: number, kind: string, look: HunterLook): Drawn {
