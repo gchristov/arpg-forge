@@ -46,10 +46,11 @@ const TRACKER_LOOK: HunterLook = {
  */
 const LANCER_LOOK: HunterLook = {
   eyes: {
-    // George's lens, measured from `mech-george.glb`: its glass is centred on the front of its head, 0.31 up from the
-    // head bone and 0.385 forward in the model's own units, and this is that point in the head bone's own space.
-    bone: 'Head', lenses: [[0, 0.391, 0.299]], nearer: 0.04,
-    size: 0.08, colour: TRACKER_LOOK.eyes.colour, allyColour: ALLY_TINT,
+    // Leela's lens, measured from `mech-leela.glb`: the big round glass in the middle of its pod's front, sunk in a
+    // rim about 0.15 tiles across at the lancer's height, its middle just below the head bone that carries the pod and
+    // 1.02 in front of it in the model's own units; this is that point in the head bone's own space.
+    bone: 'Head', lenses: [[0, -0.06, 1.02]], nearer: 0.04,
+    size: 0.14, colour: TRACKER_LOOK.eyes.colour, allyColour: ALLY_TINT,
     light: { radius: 0.8, intensity: 0.4 },
   },
   name: TRACKER_LOOK.name,
@@ -86,8 +87,8 @@ export const LANCER_CHARGE_DUST: ChargeDustLook = { every: 0.06, size: 1.1, thic
 export const LANDING_FLASH_COLOUR = 0xffb070;
 
 /**
- * The tracker's heavy steps (`extensions/heavy-steps.ts`): each foot (the pack's leg targets, which its walk clip lifts
- * about 0.14 tiles at this size) coming down raises a small puff of dust and jolts the view once, enough to feel close
+ * The tracker's and the lancer's heavy steps (`extensions/heavy-steps.ts`): each foot (the pack's leg targets, FootL and
+ * FootR on Stan and on Leela alike, which their walk clips lift about 0.14 tiles at their sizes) coming down raises a small puff of dust and jolts the view once, enough to feel close
  * by, to nothing 10 tiles off. A foot counts as down only within 0.003 tiles of the floor: measured in the browser, a
  * looser mark fired the thud about a tenth of a second before the foot met the floor.
  */

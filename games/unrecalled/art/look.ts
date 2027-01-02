@@ -388,45 +388,49 @@ ACTORS.tracker = {
 };
 
 /**
- * The lancer, a hunter, is George as it comes, 1.6 times U-7's height, wearing the thrusters on its back as U-7 does,
- * on its chest bone, their faces blowing back and a little down, their ducts glowing in the machines' amber
- * (`MACHINE_CORES`) and flaring as it winds up a charge, charges and hops back (`extensions/thruster-fans.ts`). Its
- * charge is wound up over the pack's jump's crouch, run flat out and recovered over the jump's landing; its hop back
- * is the jump's time off the floor; its blows are the pack's punch and kick, each over its whole move. Its eye and its
- * name are drawn over it (`art/hunter-look.ts`).
+ * The lancer, a hunter, is Leela as it comes, the pack's armless mech, all legs under a big rounded pod that is its
+ * head and body in one, 1.5 times U-7's height: a natural rammer. It wears the thrusters on the back of its pod, on its
+ * head bone, which carries the pod, their ducts glowing in the machines' amber (`MACHINE_CORES`) and flaring as it
+ * winds up a charge, charges and hops back (`extensions/thruster-fans.ts`). Its charge is wound up over the pack's
+ * jump's crouch, run flat out and recovered over the jump's landing; its hop back is the jump's time off the floor;
+ * with no arms, its blows are a butt with its pod (the pack's sword slash, which lunges the pod forward and down) and
+ * the pack's kick, each over its whole move. Its eye and its name are drawn over it (`art/hunter-look.ts`).
  */
-const george = robot('mech-george', 1.9, {
-  idle: 'Idle', move: 'Walk', charge: 'Run', punch: 'Punch', kick: 'Kick', hop: 'Jump', hit: 'HitRecieve_1', death: 'Death',
-}, 1.5);
+const leela = robot('mech-leela', 1.8, {
+  idle: 'Idle', move: 'Walk', charge: 'Run', butt: 'SwordSlash', kick: 'Kick', hop: 'Jump', hit: 'HitRecieve_1', death: 'Death',
+}, 1.6);
 ACTORS.lancer = {
-  ...george,
+  ...leela,
   model: {
-    ...george.model!,
-    // Measured from `mech-george.glb`: the middle of the upper back plate, between its shoulder blades, is 1.24 up
-    // its chest bone and 0.54 behind it in the model's own units, 0.381 and 0.166 tiles at this height (0.307 tiles to
-    // the unit); the pair, 0.34 tiles across, sits with its back on the plate.
+    ...leela.model!,
+    // Measured from `mech-leela.glb` at this height, in the head bone's own axes (the pod is skinned to it alone, so
+    // this holds in every clip): the back of the pod is a plate facing straight back along the bone, its two halves
+    // bulging to 0.28 tiles behind it either side of a seam, from 0.11 below the bone to 0.13 above; the pair, 0.34
+    // tiles across, sits with its back on the plate's middle, tipped down a little against the pod's own tilt so they blow about straight back.
     worn: {
       thrusters: {
-        name: 'thrusters', bone: 'Chest', length: 0.34, turn: [-0.35, Math.PI, 0], offset: [0, 0.381, -0.166],
+        name: 'thrusters', bone: 'Head', length: 0.34, turn: [-0.15, Math.PI, 0], offset: [0, 0.02, -0.285],
         dress: thrusters.dressWornIn(MACHINE_CORES.colour),
       },
     },
   },
   // The jump crouches until 0.22 of the way through, is off the floor from 0.3 to 0.58 and has landed by 0.65.
   // Each blow lands 0.6 of the way through its move (its wind-up over its wind-up and follow-through), played so that
-  // moment is where its clip's fist or foot is furthest ahead: 0.62 of the way through the punch, 0.67 through the kick.
+  // moment is where its clip reaches furthest: 0.62 of the way through the sword slash, the pod at the end of its
+  // lunge, and 0.68 through the kick, the foot at full stretch.
   moveClips: {
-    punch: { stretch: 0.6 / 0.62 },
-    kick: { stretch: 0.6 / 0.67 },
+    butt: { stretch: 0.6 / 0.62 },
+    kick: { stretch: 0.6 / 0.68 },
     chargeWindUp: { clip: 'hop', to: 0.22 },
     chargeRecover: { clip: 'hop', from: 0.6 },
     hopBack: { clip: 'hop', from: 0.25, to: 0.65 },
   },
   turnPace: 1,
-  // It punches at its own shoulder height, over U-7's head, so it bends into the punch, its fist coming down to U-7's
-  // chest at the blow, where its reach is measured with it (`content/enemies.ts`).
+  // The sword slash alone lunges the pod only a little past its legs, so it throws its weight forward into the butt
+  // as well, its pod's face coming to U-7's head at the blow, where its reach is measured with it
+  // (`content/enemies.ts`).
   moveLeans: {
-    punch: { lean: 0.35, rise: [0.2, 0.55], fall: [0.7, 0.98] },
+    butt: { lean: 0.35, rise: [0.2, 0.55], fall: [0.7, 0.98] },
   },
 };
 
@@ -498,11 +502,11 @@ const FALL: FallLook = {
 
 /**
  * Where a fallen machine's body is on its model: the Sci-Fi Essentials Kit's machines hang theirs from a bone called Body; Stan,
- * lying at full length, is taken at its waist (Torso), about the middle of it. Stan's death clip, the longest, is over
- * in under 1.9 s.
+ * lying at full length, is taken at its waist (Torso), about the middle of it; Leela at its pod, carried by its head
+ * bone, which its death clip throws about a tile and a half forward. The longest death clip is over in under 1.9 s.
  */
 const WRECK_BODY: WreckBodyLook = {
-  bone: { crawler: 'Body', loader: 'Body', sentry: 'Body', tracker: 'Torso', lancer: 'Torso' },
+  bone: { crawler: 'Body', loader: 'Body', sentry: 'Body', tracker: 'Torso', lancer: 'Head' },
   settleSeconds: 2,
 };
 

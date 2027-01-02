@@ -3,6 +3,7 @@ import { dist } from '../../../engine/core/math';
 import { isBlocked } from '../../../engine/world/collision';
 import { unrecalledContent } from '../content/world';
 import { damageEnemy } from '../rules/combat';
+import { attackOf, closeTo } from '../rules/moves/attacks';
 import { chargePhase } from '../rules/moves/line-charge';
 import { createGameState } from '../rules/setup';
 import { currentLevel, type Command, type GameState, type SimEvent } from '../rules/state';
@@ -44,6 +45,14 @@ describe('the lancer', () => {
     expect(SKIRMISH.charge.speed / LANCER.speed).toBeLessThanOrEqual(5);
     expect(SKIRMISH.charge.damage[0]).toBeGreaterThan(LANCER.damage[1]);
     expect(SKIRMISH.pullBack.near).toBeLessThan(SKIRMISH.charge.minRange);
+  });
+
+  it('stands clear of U-7 where it steps in to for each close blow, so every blow is one it can land', () => {
+    const heroRadius = unrecalledContent().hero.radius;
+    for (const name of LANCER.combo!.names!) {
+      const blow = attackOf(LANCER, name);
+      expect(closeTo(blow, heroRadius)).toBeGreaterThan(LANCER.radius + heroRadius);
+    }
   });
 
   it('is called from the arena\'s tools onto open floor near U-7, alone, hunting it', () => {

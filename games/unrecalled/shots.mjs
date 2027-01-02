@@ -4,7 +4,7 @@
 // overheated, the HUD with U-7 overheated and low, metal shards off machines punched and knocked down, a sentry crashed to the floor, a wreck and the ally Linking onto it raises, the tracker mid wind-up from the front and the side, slashing,
 // each cut landing on U-7,
 // called, scanning U-7, leaping and stalking, the lancer from the front, side and back, winding up its charge, charging
-// and hopping back, and wrecks shorting out from where their bodies lie.
+// and hopping back, its butt and kick landing on U-7, and wrecks shorting out from where their bodies lie.
 // The format is tools/browser/shot-list.ts's. Page functions run in the page, so each uses only what it's given.
 
 /** Ways U-7 can face, in tiles across the floor: the camera looks down from +x and +y. */
@@ -176,9 +176,9 @@ const trackerInFront = (direction, distance = 1.5, thrust = false) => [
 
 /**
  * U-7 facing `direction`, and a lancer called and put `distance` tiles in front of it, facing it, held still unless
- * `fights`, the camera as `changes` says.
+ * `fights`, the camera as `changes` says, with `memory` set in its memory, such as its charge and hop held off.
  */
-const lancerInFront = (direction, distance, fights, changes = { pitch: 40, closeness: 2.4 }) => [
+const lancerInFront = (direction, distance, fights, changes = { pitch: 40, closeness: 2.4 }, memory = {}) => [
   ...closeUp(changes), ...face(direction),
   { send: { type: 'arenaSwitch', name: 'heroDeathless', on: true } },
   { send: { type: 'arenaSwitch', name: 'machinesFight', on: false } },
@@ -186,21 +186,31 @@ const lancerInFront = (direction, distance, fights, changes = { pitch: 40, close
   // Past the flash it arrives in.
   { wait: 1 },
   {
-    run: (game, distance) => {
+    run: (game, { distance, memory }) => {
       const { hero, levels, levelId } = game.state;
       const lancer = levels[levelId].enemies.find((e) => e.kind === 'lancer');
       const length = Math.hypot(hero.facingX, hero.facingY) || 1;
       lancer.x = lancer.prevX = hero.x + (hero.facingX / length) * distance;
       lancer.y = lancer.prevY = hero.y + (hero.facingY / length) * distance;
       Object.assign(lancer, { facingX: -hero.facingX / length, facingY: -hero.facingY / length, attackCooldown: 0 });
+      Object.assign(lancer.memory, memory);
     },
-    arg: distance,
+    arg: { distance, memory },
   },
   ...(fights ? [{ send: { type: 'arenaSwitch', name: 'machinesFight', on: true } }] : [{ wait: 0.3 }]),
 ];
 
 /** Close to the lancer held in front of U-7, low enough to see its back and face. */
 const LANCER_CAMERA = { pitch: 30, closeness: 2.8, screenOffset: 120 };
+
+/**
+ * A lancer let loose `distance` tiles in front of U-7, seen from the side, its charge and hop held off so it strikes at
+ * once: its run's first blow, the butt, or its second, the kick, with `kick`; taken as the blow lands.
+ */
+const lancerStrikes = (distance, kick) => [
+  ...lancerInFront(SIDEWAYS, distance, true, LANCER_CAMERA, { chargeCooldown: 60, hopCooldown: 60, comboBlows: kick ? 1 : 0 }),
+  { wait: 0.45 },
+];
 
 /** A tracker called, then let loose, leaping at U-7 at once from where it came in. */
 const leapingTracker = [...calledTracker({ pitch: 45, closeness: 1.5 }), { send: { type: 'arenaSwitch', name: 'machinesFight', on: true } }];
@@ -442,6 +452,10 @@ export default {
       name: 'lancer-pullback', viewport: { width: 1440, height: 900 },
       steps: [...lancerInFront(SIDEWAYS, 1.5, true, LANCER_CAMERA), { wait: 0.15 }],
     },
+    // Each of its close blows as it lands, the lancer stood just inside where it steps in to for it, the pod or the foot
+    // reaching into U-7: seen from the side.
+    { name: 'lancer-butt-hit', viewport: { width: 1440, height: 900 }, steps: lancerStrikes(1.2, false) },
+    { name: 'lancer-kick-hit', viewport: { width: 1440, height: 900 }, steps: lancerStrikes(1.75, true) },
     {
       name: 'tracker-called',
       viewport: { width: 1440, height: 900 },
